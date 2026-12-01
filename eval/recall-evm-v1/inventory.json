@@ -1,0 +1,17 @@
+{
+  "schema": "suspect.corpus/v1",
+  "corpus_id": "recall-evm-v1",
+  "language": "solidity",
+  "created": "2026-12-01",
+  "salt": "52b049177db2606ec33911417a9184c6",
+  "split_rule": "int(sha256((salt + '|' + unit_id).encode()).hexdigest()[:8], 16) % 100: 0-39 DEV, 40-59 V1, 60-74 V2, 75-99 FINAL",
+  "tiers": {
+    "J": "judged in a contest or bounty, published platform/sponsor outcome (H/M valid)",
+    "A": "auditor finding with sponsor status fixed/resolved and a findable fix commit",
+    "ADV": "public security advisory (GHSA/RustSec/OSV) with a patch commit",
+    "X": "real incident with a public post-mortem and a locatable vulnerable commit",
+    "S": "synthetic insecure/secure pairs (DEV only)",
+    "N": "negative control (same codebase at fix_commit; clean audited program)"
+  },
+  "units": []
+}
