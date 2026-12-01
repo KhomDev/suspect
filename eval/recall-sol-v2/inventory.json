@@ -14,5 +14,111 @@
     "N": "negative control (same codebase at fix_commit; clean audited program)"
   },
   "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split and cluster only (prompt 3.4 step 6). mechanism/gt_spans/confirmation for non-DEV units live in the private labels file and are published only when that slice opens. DEV labels are readable by rule (prompt 0.3).",
-  "units": []
+  "units": [
+    {
+      "unit_id": "sol-sec3-helium-h51",
+      "tier": "A",
+      "cluster": "sec3-helium",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/helium/helium-program-library",
+      "vuln_commit": "522cc2a310e96702e229c1569acc166000c16cd9",
+      "fix_commit": "7e8b4faa4337271392e54e3fff4c08c51313a64a",
+      "gt_source": "fix",
+      "loc": 125,
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+    },
+    {
+      "unit_id": "sol-pashov-pumpscience-h01",
+      "tier": "A",
+      "cluster": "pashov-pumpscience",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/code-423n4/2025-01-pump-science",
+      "vuln_commit": "8ec830c8439dd8c2a6030a0aac01aecb78ca2339",
+      "fix_commit": "a4f956cb174dbeed131c851a6d287019735a7c19",
+      "gt_source": "fix",
+      "loc": 378,
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "52b993d058f2d7d7a321376f2708f6dfbb36eabc"
+    },
+    {
+      "unit_id": "sol-c4-pumpscience-h01",
+      "tier": "J",
+      "cluster": "c4-2025-01-pump-science",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/code-423n4/2025-01-pump-science",
+      "vuln_commit": "768ef58478724bf6b464c9f0952e3e5a3b2a2613",
+      "gt_source": "writeup",
+      "loc": 244,
+      "split": "V1",
+      "labels_sealed": true,
+      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2"
+    },
+    {
+      "unit_id": "sol-arena-franksol-140",
+      "tier": "J",
+      "cluster": "arena-franksol",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "vuln_commit": "81eaf902d971cc0a87c8107b23bf12c1d30525e0",
+      "gt_source": "writeup",
+      "mechanism": "rounding-order",
+      "loc": 47,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "FrankSol/programs/stake_v2/src/utils.rs",
+          "function": "sol_to_franksol",
+          "line_start": 13,
+          "line_end": 29
+        }
+      ],
+      "confirmation": "sol_to_franksol divides before multiplying",
+      "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/140",
+      "severity_at_source": "medium",
+      "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. Cited utils.rs:20-24; enclosing function span at the arena pin.",
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+    },
+    {
+      "unit_id": "sol-c4-jupiterlend-m01",
+      "tier": "J",
+      "cluster": "c4-2026-02-jupiter-lend",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/Instadapp/fluid-solana-programs",
+      "vuln_commit": "626b177f235224bc5d074d39439cd2558f542886",
+      "gt_source": "writeup",
+      "loc": 514,
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d"
+    },
+    {
+      "unit_id": "sol-sherlock-woofi-h2",
+      "tier": "J",
+      "cluster": "sherlock-2024-08-woofi",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "vuln_commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
+      "gt_source": "writeup",
+      "loc": 226,
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
+    }
+  ]
 }
