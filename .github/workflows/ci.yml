@@ -52,11 +52,31 @@ jobs:
           python3 eval/tools/measure.py --planted-check
           python3 eval/tools/measure.py --scale-check
           python3 eval/tools/test_measure.py
+          python3 eval/tools/clone_local.py --self-test
+          python3 eval/tools/plant.py --self-test
           python3 eval/tools/contamination_check.py --root .
       - name: measure.py self-test (S-tier pair, needs the binary)
         run: |
           cargo build --bin suspect
           python3 eval/tools/measure.py --check
+
+  plant-smoke:
+    name: planted smoke (50 synthetic mutants)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Build
+        run: cargo build --bin suspect
+      - name: Plant and score a 50-mutant synthetic slice
+        run: |
+          python3 eval/tools/plant.py \
+            --repo eval/fixtures/plant --repo-id synthetic-plant \
+            --repo-url https://example.invalid/plant-fixture \
+            --roles eval/fixtures/plant/roles.json --out-dir /tmp/plant-fixture
+          python3 eval/tools/plant_smoke.py \
+            --manifest /tmp/plant-fixture/private.json \
+            --binary target/debug/suspect --limit 50
 
   coverage:
     name: coverage (llvm-cov)
@@ -68,23 +88,38 @@ jobs:
       - run: cargo llvm-cov --all-targets --fail-under-lines 85
 
   mutants:
-    name: mutants (changed files)
+    name: mutants (changed files, shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@1.95.0
       - uses: taiki-e/install-action@cargo-mutants
-      - name: Mutate only the lines changed against main
+      - name: Mutate changed files in this shard
         run: |
           git fetch origin main
-          git diff origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' > /tmp/changes.diff || true
-          if [ -s /tmp/changes.diff ]; then
-            cargo mutants --in-diff /tmp/changes.diff --timeout 600 --jobs 2
+          git diff --name-only origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' \
+            > /tmp/changed.txt || true
+          : > /tmp/shard.txt
+          i=0
+          while IFS= read -r f; do
+            if [ -n "$f" ] && [ $((i % 4)) -eq "${{ matrix.shard }}" ]; then
+              echo "-f $f" >> /tmp/shard.txt
+            fi
+            i=$((i + 1))
+          done < /tmp/changed.txt
+          if [ -s /tmp/shard.txt ]; then
+            # One invocation over the shard's files; a per-mutant timeout turns
+            # the known relations::base_account hang into a caught TIMEOUT.
+            xargs cargo mutants --timeout 60 --jobs 2 < /tmp/shard.txt
           else
-            echo "no changed src lines against main; nothing to mutate"
+            echo "no changed src files in this shard; nothing to mutate"
           fi
 
   panel:

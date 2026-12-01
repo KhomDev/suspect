@@ -102,4 +102,29 @@ mod tests {
         );
         assert_eq!(a.lines, 1);
     }
+
+    fn demo_run(budget: usize) -> Run {
+        let dir =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/vault-anchor");
+        let (run, _p, _w) =
+            crate::scan::scan_with(&dir, crate::scan::FrameworkChoice::Auto, budget, true).unwrap();
+        run
+    }
+
+    #[test]
+    fn beyond_budget_returns_the_capped_hypotheses() {
+        // Kills the "beyond_budget -> vec![]" mutant: with budget 0 every
+        // reached hypothesis is beyond K and none is ranked.
+        let run = demo_run(0);
+        assert!(!run.hypotheses.is_empty(), "fixture must emit hypotheses");
+        assert!(run.ranked().is_empty());
+        assert_eq!(run.beyond_budget().len(), run.hypotheses.len());
+    }
+
+    #[test]
+    fn positive_loc_gives_a_positive_per_kloc_rate() {
+        let run = demo_run(25);
+        assert!(run.loc > 0);
+        assert!(run.hypotheses_per_kloc > 0.0);
+    }
 }

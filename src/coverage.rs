@@ -165,4 +165,57 @@ pub mod demo {
         assert_eq!(cov.cells_total, 0);
         assert_eq!(cov.summary, "0 of 0 cells not examined");
     }
+
+    fn resolved_src() -> &'static str {
+        r#"
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let v = &mut ctx.accounts.vault;
+        v.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#
+    }
+
+    #[test]
+    fn a_default_scan_does_not_call_gated_cells_examined() {
+        let p = parse_files(&[("src/lib.rs".into(), resolved_src().into())], None);
+        let facts = Facts::build(&p);
+        let default = build_with(&p, &facts, false);
+        assert!(default.cells_total > 0);
+        assert_eq!(default.cells_not_examined, default.cells_total);
+        assert!(default.rows.iter().all(|r| {
+            r.not_examined_reason
+                .as_deref()
+                .unwrap_or("")
+                .contains("gated off")
+        }));
+        assert!(
+            default
+                .rows
+                .iter()
+                .flat_map(|r| &r.mechanisms)
+                .all(|c| !c.enabled && !c.examined)
+        );
+        let experimental = build_with(&p, &facts, true);
+        assert_eq!(experimental.cells_not_examined, 0);
+        assert!(
+            experimental
+                .rows
+                .iter()
+                .flat_map(|r| &r.mechanisms)
+                .all(|c| c.enabled && c.examined)
+        );
+    }
 }

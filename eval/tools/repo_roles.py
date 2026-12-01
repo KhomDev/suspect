@@ -73,13 +73,28 @@ def git(repo: Path, *args: str) -> str | None:
         return None
 
 
-def norm_url(url: str) -> str:
-    u = url.strip().rstrip("/").removesuffix(".git").lower()
-    u = re.sub(r"^https?://", "", u)
-    u = re.sub(r"^ssh://git@", "", u)
-    u = re.sub(r"^git@", "", u).replace(":", "/", 1) if u.startswith("git@") else u
+def norm_url(url: str) -> str | None:
+    """Normalise a public remote URL, or None when the remote is not public.
+
+    A local origin (a drive path, `file://`, or a bare path) cannot enter the
+    committed ledger: it would publish a host path. Such repos are excluded and
+    counted in the private map.
+    """
+    raw = url.strip()
+    if re.match(r"^(?:[A-Za-z]:[\/]|/|file:|\\|/Users/|/home/)", raw):
+        return None
+    if raw.startswith("git@"):
+        u = re.sub(r"^git@", "", raw).replace(":", "/", 1).lower()
+    elif re.match(r"^(?:https?|ssh)://", raw, re.IGNORECASE):
+        u = re.sub(r"^(?:https?|ssh)://(?:git@)?", "", raw, flags=re.IGNORECASE).lower()
+    else:
+        u = raw
+    u = u.rstrip("/").removesuffix(".git")
     if u.startswith("www."):
         u = u[4:]
+    # Require a host and at least one path segment; reject anything path-like.
+    if "/" not in u or re.match(r"^[A-Za-z]:", u) or "\\" in u:
+        return None
     return u
 
 
@@ -170,6 +185,9 @@ def build(roots: list[Path], salt: str) -> tuple[dict, dict]:
             if not url or not commit:
                 continue
             nurl = norm_url(url)
+            if nurl is None:
+                private[f"_excluded:{str(repo).replace(chr(92), '/')}"] = "no public remote"
+                continue
             ncommits = int(git(repo, "rev-list", "--count", "HEAD") or "0")
             prev = repos.get(nurl)
             if prev and prev["commits"] >= ncommits:

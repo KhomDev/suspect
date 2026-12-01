@@ -21,6 +21,17 @@ use crate::relations::{self, InstructionRelations, Relation};
 pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     let rels = relations::build(program);
 
+    // Only fields some instruction declares with an explicit Anchor `has_one`
+    // are SX01 candidates. A body-only equality (e.g. `require!(member.key()
+    // == batch.creator)`) is a local check, not a relation every writer of the
+    // account must re-check (review E4).
+    let mut declared: BTreeSet<String> = BTreeSet::new();
+    for r in &rels {
+        for a in &r.accounts {
+            declared.extend(a.has_one.iter().cloned());
+        }
+    }
+
     // (entry point index, state type) -> enforced relations
     let mut enforced: BTreeMap<(usize, String), BTreeSet<Relation>> = BTreeMap::new();
     for (i, r) in rels.iter().enumerate() {
@@ -64,6 +75,13 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                 let Relation::FieldEq { field, target } = &rel else {
                     continue;
                 };
+                // A candidate is an explicit `has_one`, or a field whose name
+                // marks it as an authority. A body-only equality on an
+                // unrelated field (`batch.creator`, `list_state.get_x()`) is
+                // not a relation every writer must re-check (review E4).
+                if !declared.contains(field) && !relations::is_authority_name(field) {
+                    continue;
+                }
                 if enforced
                     .get(&(i, t.clone()))
                     .map(|s| s.contains(&rel))

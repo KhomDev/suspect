@@ -45,3 +45,25 @@ later round fixes the call-graph and constraint gaps and re-samples.
   struct literal / `RefMut` chain and the account mapping is lost.
 - SX02: the single item (Kamino `Obligation.owner`) is a real shape; n=1 is not
   enough to enable it.
+
+## R2 E4 note (2026-12-02)
+
+The gate numbers above are the **R1 sample** (seed 20261202, milestone `9774d22`).
+R2 E4 changed SX01 and SX06 output substantially (see `PANEL.md`, R2 E4):
+
+- SX01: 13 -> 6 hypotheses on the same panel. All 9 previously labelled
+  false-by-construction SX01 items are gone; 4 of the 5 labelled real items are
+  retained (the Kamino `repay_obligation_liquidity` item is retained under a new
+  id and does not appear in the id comparison). Two new items
+  (`marginfi_group_set_governance_admin`, `admin`/`risk_admin`) are unlabelled
+  and likely false: the body delegates to `require_admin` methods defined in
+  another crate, which the frontend cannot read.
+- SX06: 9 -> 14 hypotheses; counts are now correct (a swap-path `update_fee`
+  chain was previously lost): the `collect_*_fee` items read "5 of 6 writers"
+  instead of "3 of 4". New `recent_epoch`/`liquidity` and
+  `fee_a_pending`/`unlocked_liquidity` pairs are unlabelled.
+
+This note does **not** replace a gate decision. The enable gate still uses the
+R1 sample, all three generators stay `enabled: false`, and a fresh GATE-set
+sample (Amendment 2 A2.6: at most 30 per generator, two blinded readers,
+rotation after two decisions) is required before any R2 gate decision.

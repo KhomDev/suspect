@@ -688,7 +688,7 @@ impl<'a> Expander<'a> {
             RecvInfo::SelfTy(t) => Some(t.clone()),
             RecvInfo::Typed(t) => Some(t.clone()),
             RecvInfo::Local(None) => None,
-            RecvInfo::Local(Some(t)) => Some(t.clone()),
+            RecvInfo::Local(Some(t)) => Some(resolve_ty_string(t)),
             RecvInfo::Other => None,
         };
         let Some(ty) = target_ty else {
@@ -724,7 +724,29 @@ impl<'a> Expander<'a> {
                         _ => Ctx::Top,
                     },
                     _ => {
-                        if m.impl_is_accounts {
+                        // A method on a local/parameter whose type is a state
+                        // type (`pool_state: &mut RefMut<PoolState>`) writes
+                        // that state. Attribute its `self.*` writes to the one
+                        // account of that type in this instruction; with zero
+                        // or several candidates, stay conservative (review E4,
+                        // `update_fee` behind `swap_internal`).
+                        let state_acct = match &ty {
+                            t if accounts
+                                .values()
+                                .filter(|p| p.state_type().as_deref() == Some(t.as_str()))
+                                .count()
+                                == 1 =>
+                            {
+                                accounts
+                                    .values()
+                                    .find(|p| p.state_type().as_deref() == Some(t.as_str()))
+                                    .map(|p| p.name.clone())
+                            }
+                            _ => None,
+                        };
+                        if let Some(a) = state_acct {
+                            Ctx::StateAccount(a)
+                        } else if m.impl_is_accounts {
                             Ctx::AccountsMethod
                         } else {
                             Ctx::Top
@@ -1460,9 +1482,15 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         match id.as_str() {
             "require" | "assert" => {
                 let detail = node.tokens.to_string();
-                let kind = if detail.contains(".key()") {
+                // `to_token_stream().to_string()` puts spaces between every
+                // token (`ctx . input_vault . key ()`), so match on a compact
+                // form. Without this, a direction-dependent `require!` that
+                // compares keys is recorded as a generic Require and the
+                // relation parser never sees it (review E4).
+                let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+                let kind = if compact.contains(".key()") {
                     GuardKind::KeyEq
-                } else if detail.contains("is_signer") {
+                } else if compact.contains("is_signer") {
                     GuardKind::Signer
                 } else {
                     GuardKind::Require
@@ -1492,10 +1520,33 @@ impl<'ast> Visit<'ast> for Scan<'_> {
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
         let cond = node.cond.to_token_stream().to_string();
-        if cond.contains(".key()") || cond.contains("is_signer") || cond.contains("owner") {
-            let kind = if cond.contains(".key()") {
+        let compact: String = cond.chars().filter(|c| !c.is_whitespace()).collect();
+        // `if self.admin != signer { return Err(..) }` is an equality guard in
+        // a helper method (`require_admin`). Record it as a KeyEq guard with
+        // `!=` rewritten to `==`; only when the branch rejects, so an ordinary
+        // `if a != b { do_work() }` is not mistaken for a guard (review E4).
+        if compact.contains("!=")
+            && compact.contains("self.")
+            && node
+                .then_branch
+                .to_token_stream()
+                .to_string()
+                .contains("Err")
+            && let Some(pos) = cond.find("!=")
+        {
+            let mut detail = cond.clone();
+            detail.replace_range(pos..pos + 2, "==");
+            self.out.base.guards.push(Guard {
+                kind: GuardKind::KeyEq,
+                detail,
+                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
+            });
+        }
+        if compact.contains(".key()") || compact.contains("is_signer") || compact.contains("owner")
+        {
+            let kind = if compact.contains(".key()") {
                 GuardKind::KeyEq
-            } else if cond.contains("is_signer") {
+            } else if compact.contains("is_signer") {
                 GuardKind::Signer
             } else {
                 GuardKind::OwnerEq
@@ -1611,7 +1662,7 @@ impl<'a> Scan<'a> {
                 Some(Alias::Account(a)) => return RecvInfo::Account(a.clone()),
                 None => {
                     if let Some((_, ty)) = self.def.params.iter().find(|(n, _)| n == &chain[0]) {
-                        return RecvInfo::Local(Some(ty.clone()));
+                        return RecvInfo::Local(Some(resolve_ty_string(ty)));
                     }
                     return RecvInfo::Local(None);
                 }
@@ -2010,12 +2061,57 @@ fn param_kind(ty: &str) -> ParamKind {
 }
 
 fn type_name(ty: &Type) -> String {
+    // Strip references and parens so a `&mut PoolState` parameter resolves to
+    // `PoolState`; without this a method call on a reference parameter is an
+    // unresolved receiver and its writes are lost (review E4, `update_fee`).
+    match ty {
+        Type::Reference(r) => return type_name(&r.elem),
+        Type::Paren(p) => return type_name(&p.elem),
+        Type::Group(g) => return type_name(&g.elem),
+        _ => {}
+    }
     if let Type::Path(tp) = ty
         && let Some(seg) = tp.path.segments.last()
     {
+        // Unwrap the smart-pointer wrappers that commonly hold state so a
+        // method call resolves on the state type: `&mut RefMut<PoolState>` is
+        // `PoolState` for method lookup (review E4, `update_fee`).
+        if matches!(
+            seg.ident.to_string().as_str(),
+            "RefMut" | "Ref" | "Box" | "Arc" | "Rc" | "Pin"
+        ) && let Some(inner) = first_type_arg(ty)
+        {
+            return inner;
+        }
         return seg.ident.to_string();
     }
     type_to_string(ty)
+}
+
+/// Reduce a raw stored parameter type string (`&mutRefMut<PoolState>`) to the
+/// type method lookup should use (`PoolState`).
+fn resolve_ty_string(raw: &str) -> String {
+    let mut s = raw.trim().to_string();
+    loop {
+        if let Some(rest) = s.strip_prefix('&') {
+            s = rest.trim_start_matches("mut").trim_start().to_string();
+            continue;
+        }
+        if let Some(open) = s.find('<')
+            && s.ends_with('>')
+        {
+            let head = &s[..open];
+            if matches!(
+                head,
+                "RefMut" | "Ref" | "Box" | "Arc" | "Rc" | "Pin" | "Option"
+            ) {
+                s = s[open + 1..s.len() - 1].to_string();
+                continue;
+            }
+        }
+        break;
+    }
+    s
 }
 
 fn first_type_arg(ty: &Type) -> Option<String> {
@@ -2325,6 +2421,16 @@ fn dedup_spans(v: Vec<Span>) -> Vec<Span> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn type_name_strips_references_and_mutability() {
+        let t: syn::Type = syn::parse_quote!(&mut PoolState);
+        assert_eq!(type_name(&t), "PoolState");
+        let t: syn::Type = syn::parse_quote!(&AccountLoader<'info, PoolState>);
+        assert_eq!(type_name(&t), "AccountLoader");
+        let t: syn::Type = syn::parse_quote!((PoolState));
+        assert_eq!(type_name(&t), "PoolState");
+    }
 
     const SRC: &str = r#"
 use anchor_lang::prelude::*;

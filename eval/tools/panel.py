@@ -73,8 +73,14 @@ def measure(binary: str, prog: dict, corpus: Path) -> dict:
         rec["status"] = "not fetched"
         return rec
     head = run(["git", "-C", str(dest), "rev-parse", "HEAD"]).strip()
+    rec["commit"] = prog["commit"]
     rec["commit_ok"] = head == prog["commit"]
     rec["tree_sha1"] = tree_sha1(str(dest))
+    if prog.get("framework") != "solana-anchor":
+        # Native/Pinocchio frontend is not implemented: the program was fetched
+        # and pinned, but no entry point was read. Say that, never "ok" (E6).
+        rec["status"] = "fetched (frontend not implemented)"
+        return rec
     target = dest / prog.get("path", "")
     if not target.is_dir():
         rec["status"] = f"path missing: {prog.get('path')}"
@@ -146,18 +152,22 @@ def render(label: str, rows: list[dict], pins: dict) -> str:
         "",
         "## Anchor programs",
         "",
-        "| program | commit | LOC | entry pts | resolved | silent | writes | sinks | Other accts | hyps | parked | not examined |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| program | commit | tree | LOC | entry pts | resolved | silent | writes | sinks | Other accts | hyps | parked | not examined |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in anchor:
         if r.get("status") != "ok":
-            lines.append(f"| {r['name']} | - | - | - | - | - | - | - | - | - | - | {r['status']} |")
+            lines.append(
+                f"| {r['name']} | {r.get('commit','')[:12]} | {r.get('tree_sha1','')[:12]} "
+                f"| - | - | - | - | - | - | - | - | - | {r['status']} |"
+            )
             continue
         lines.append(
-            "| {name} | {commit} | {loc} | {eps} | {res} ({resp}) | {silent} | {w} | {s} | "
+            "| {name} | {commit} | {tree} | {loc} | {eps} | {res} ({resp}) | {silent} | {w} | {s} | "
             "{other}/{acc} ({otherp}) | {hyps} ({hpk}/kLOC) | {parked} | {ne}/{ct} ({nep}) |".format(
                 name=r["name"],
-                commit=r.get("tree_sha1", "")[:12],
+                commit=r.get("commit", "")[:12],
+                tree=r.get("tree_sha1", "")[:12],
                 loc=r.get("loc", 0),
                 eps=r.get("entry_points", 0),
                 res=r.get("body_resolved", 0),
@@ -181,12 +191,12 @@ def render(label: str, rows: list[dict], pins: dict) -> str:
             "",
             "## Native / Pinocchio programs (frontend not implemented yet)",
             "",
-            "| program | framework | commit | status |",
-            "|---|---|---|---|",
+            "| program | framework | commit | tree | status |",
+            "|---|---|---|---|---|",
         ]
         for r in native:
             lines.append(
-                f"| {r['name']} | {r.get('framework')} | {r.get('tree_sha1','')[:12]} | {r.get('status')} |"
+                f"| {r['name']} | {r.get('framework')} | {r.get('commit','')[:12]} | {r.get('tree_sha1','')[:12]} | {r.get('status')} |"
             )
 
     ok = [r for r in anchor if r.get("status") == "ok"]

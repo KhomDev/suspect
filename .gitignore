@@ -15,3 +15,6 @@ fuzz/corpus/**/crash-*
 
 # python tooling
 __pycache__/
+
+# cargo-mutants output
+/mutants.out

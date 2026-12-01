@@ -391,4 +391,54 @@ mod extra_tests {
                 .any(|(p, m)| p == "big.rs" && m.contains("size cap"))
         );
     }
+
+    #[test]
+    fn a_file_exactly_at_the_cap_is_kept() {
+        // Kills a `>` -> `>=` flip on the size cap.
+        let dir = tempdir().unwrap();
+        let exact = "a".repeat(MAX_FILE_BYTES as usize);
+        fs::write(dir.path().join("exact.rs"), exact).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.files, vec!["exact.rs".to_string()]);
+    }
+
+    #[test]
+    fn only_rust_and_solidity_sources_are_collected() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "not source").unwrap();
+        fs::write(dir.path().join("b.rs"), "pub fn f() {}").unwrap();
+        fs::write(dir.path().join("C.sol"), "contract C {}").unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert!(program.files.contains(&"b.rs".to_string()));
+        assert!(program.files.contains(&"C.sol".to_string()));
+        assert!(!program.files.iter().any(|f| f.ends_with(".txt")));
+    }
+
+    #[test]
+    fn every_skipped_directory_name_is_recognised() {
+        for name in [
+            "target",
+            ".git",
+            ".corpus",
+            "node_modules",
+            "vendor",
+            ".github",
+        ] {
+            assert!(is_skipped_dir(std::path::Path::new(name)), "{name}");
+        }
+        assert!(!is_skipped_dir(std::path::Path::new("programs")));
+    }
+
+    #[test]
+    fn non_utf8_source_is_reported_not_read() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("bad.rs"), [0xff, 0xfe, 0x00]).unwrap();
+        let (_run, program, warnings) = scan(dir.path(), FrameworkChoice::Anchor, 25).unwrap();
+        assert!(program.files.is_empty());
+        assert!(
+            warnings
+                .iter()
+                .any(|(p, m)| p == "bad.rs" && m.contains("UTF-8"))
+        );
+    }
 }

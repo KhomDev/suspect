@@ -47,6 +47,11 @@ pub struct AccountRelations {
     pub discriminator: bool,
     /// Checks: attribute constraints, `require*`, `if` guards.
     pub relations: BTreeSet<Relation>,
+    /// Fields declared with an explicit Anchor `has_one`. SX01 uses this to
+    /// keep its candidates to declared relations, not every body equality
+    /// (review E4: a body `require!(creator == ..)` in one instruction is not
+    /// a relation every writer of the account must re-check).
+    pub has_one: BTreeSet<String>,
     /// Establishments: `state.field = target.key()` in the body. These bind
     /// for this instruction but are not omissions a sibling must re-check.
     pub established: BTreeSet<Relation>,
@@ -132,6 +137,47 @@ fn build_one(program: &Program, ep: &EntryPoint) -> InstructionRelations {
             }
         }
     }
+    // A constraint written on one account can name the *owner* of the field:
+    // `constraint = executor.key() == rebalance_record.load()?.executor`. The
+    // state type may live outside the scanned tree (a separate crate), so the
+    // field-ownership check above cannot see it. Attach the relation to the
+    // account named as the field's base whenever that account holds state
+    // (review E4, marginfi `settle_rebalance_tip`).
+    for a in &ep.accounts {
+        for c in &a.constraints {
+            if let Constraint::Constraint { expr } = c
+                && let Some((owner, rel)) = field_relation_owner(expr, &names)
+                && owner != a.name
+                && let Some(ar) = accounts.iter_mut().find(|x| x.name == owner)
+                && ar.state_type.is_some()
+            {
+                ar.relations.insert(rel);
+            }
+        }
+    }
+    // Helper authorisation (`is_allowed_to_update_*`, `is_authorized_*`): the
+    // helper's body is outside the attribute, and it may be defined in another
+    // module. A constraint that calls such a helper with `signer.key()` binds
+    // that signer to the state it guards (review E4, Kamino
+    // `update_lending_market`).
+    for a in &ep.accounts {
+        for c in &a.constraints {
+            if let Constraint::Constraint { expr } = c
+                && looks_like_auth_helper(expr)
+            {
+                let compact: String = expr.chars().filter(|ch| !ch.is_whitespace()).collect();
+                for target in &names {
+                    if compact.contains(&format!("{target}.key()")) {
+                        for ar in accounts.iter_mut().filter(|x| x.state_type.is_some()) {
+                            ar.relations.insert(Relation::AuthorizedBy {
+                                target: target.clone(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
     // Body guards can bind relations the attributes do not.
     for g in &ep.guards {
         if !matches!(g.kind, GuardKind::KeyEq | GuardKind::AssignBinding) {
@@ -187,6 +233,7 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
             }
             Constraint::HasOne { field } => {
                 if names.contains(field) {
+                    out.has_one.insert(field.clone());
                     out.relations.insert(Relation::FieldEq {
                         field: field.clone(),
                         target: field.clone(),
@@ -194,13 +241,15 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
                 }
             }
             Constraint::Constraint { expr } => {
-                // `a.x == b.key() && a.y == c.key()` is two relations, not one.
-                let mut found = false;
-                for conjunct in expr.split("&&") {
-                    if let Some(r) = parse_eq(conjunct, names) {
-                        out.relations.insert(r);
-                        found = true;
-                    }
+                // `constraint = a.x == b.key()` binds one relation; `a.x ==
+                // b.key() && a.y == c.key()` binds two. A direction-dependent
+                // `constraint = if zero_for_one { a == v0 } else { a == v1 }`
+                // binds the account in every branch, so both branches are read
+                // and their relations unioned (review E4).
+                let rels = parse_guards(expr, names);
+                let found = !rels.is_empty();
+                for r in rels {
+                    out.relations.insert(r);
                 }
                 if !found && a.writable && a.state_type().is_some() {
                     // A helper-based authorization: any account whose `.key()`
@@ -340,6 +389,43 @@ fn role_of(program: &Program, ep: &EntryPoint, accounts: &[AccountRelations]) ->
     Role::User
 }
 
+/// `X.key() == S.load()?.field` or `S.field == X.key()`: the owner account `S`
+/// and the relation it establishes. Used when the state type's fields are not
+/// available because the type lives in another crate.
+fn field_relation_owner(expr: &str, names: &BTreeSet<String>) -> Option<(String, Relation)> {
+    let text = strip_annotation(expr);
+    let (left, right) = text.split_once("==")?;
+    let (lb, lf, _lk) = side(left)?;
+    let (rb, rf, _rk) = side(right)?;
+    if let Some(field) = lf
+        && names.contains(&rb)
+    {
+        return Some((lb, Relation::FieldEq { field, target: rb }));
+    }
+    if let Some(field) = rf
+        && names.contains(&lb)
+    {
+        return Some((rb, Relation::FieldEq { field, target: lb }));
+    }
+    None
+}
+
+/// A constraint that delegates authorisation to a same-crate helper whose name
+/// says so. Deliberately narrow: the helper's body is not read here, so only a
+/// name that states the check counts, and the effect is to suppress (never to
+/// invent) a hypothesis.
+fn looks_like_auth_helper(expr: &str) -> bool {
+    let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+    [
+        "is_allowed_to_",
+        "is_authorized",
+        "is_authorised",
+        "authorized_to_",
+    ]
+    .iter()
+    .any(|p| compact.contains(p))
+}
+
 pub fn is_authority_name(name: &str) -> bool {
     matches!(
         name,
@@ -412,6 +498,12 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
     };
     let s = s.trim();
     if s.is_empty() {
+        return None;
+    }
+    if s.ends_with(')') {
+        // A method call that is not `.key()` (stripped above): its result is
+        // not a state field. `list_state.get_rent_payer()` is the canonical
+        // case; treating it as a field invents a relation (review E4).
         return None;
     }
     if let Some((base, field)) = s.rsplit_once('.') {
@@ -748,5 +840,649 @@ pub struct Vault { pub authority: Pubkey }
         assert!(rels[0].enforces(&Relation::TokenAuthority {
             target: "authority".into()
         }));
+    }
+
+    #[test]
+    fn by_state_type_groups_relations_under_the_state_type() {
+        // Kills the "by_state_type -> empty map" mutant: nothing else calls it.
+        let p = parse_files(&[("src/lib.rs".into(), SRC.into())], None);
+        let rels = build(&p);
+        let grouped = by_state_type(&rels[0]);
+        let vault = grouped.get("Vault").expect("Vault is keyed");
+        assert!(vault.iter().any(|(acct, r)| acct == "vault"
+            && *r
+                == Relation::FieldEq {
+                    field: "authority".into(),
+                    target: "authority".into()
+                }));
+        assert!(
+            by_state_type(&InstructionRelations {
+                accounts: Vec::new(),
+                role: Role::User,
+            })
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn seed_target_reads_keys_and_rejects_literals() {
+        // Boundary cases for the seed-binding rule: a literal seed binds no
+        // account, a key expression and a bare identifier do.
+        assert_eq!(
+            seed_target("authority.key().as_ref()"),
+            Some("authority".into())
+        );
+        assert_eq!(seed_target("vault.key()"), Some("vault".into()));
+        assert_eq!(seed_target("authority"), Some("authority".into()));
+        assert_eq!(seed_target(" b\"vault\" "), None);
+        assert_eq!(seed_target("\"vault\""), None);
+        assert_eq!(seed_target(""), None);
+    }
+
+    #[test]
+    fn base_account_strips_an_accessor_chain() {
+        assert_eq!(base_account("rebalance_record.load()?"), "rebalance_record");
+        assert_eq!(base_account("state.as_ref()"), "state");
+        assert_eq!(base_account("plain"), "plain");
+        // A suffix that is not an accessor must terminate the loop (the
+        // 600 s timeout mutant lives here).
+        assert_eq!(base_account("not_a_chain"), "not_a_chain");
+    }
+
+    #[test]
+    fn role_of_separates_admin_and_user_paths() {
+        let p = parse_files(&[("src/lib.rs".into(), SRC.into())], None);
+        let rels = build(&p);
+        assert_eq!(rels[0].role, Role::Admin); // has_one = authority
+        assert_eq!(rels[1].role, Role::Admin); // constraint = vault.authority == authority.key()
+        assert!(is_authority_name("authority"));
+        assert!(!is_authority_name("amount"));
+    }
+
+    // ---- direct unit tests for the relation lattice internals. These exist
+    // to kill the mutation survivors in `relation_from_sides`, `side`,
+    // `parse_guards`, `before_top_level_comma`, `seed_target`,
+    // `guard_attaches`, `relation_mentions` and `role_of`.
+
+    fn names(items: &[&str]) -> BTreeSet<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn acct(name: &str) -> AccountRelations {
+        AccountRelations {
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    fn state_acct(name: &str, ty: &str) -> AccountRelations {
+        AccountRelations {
+            name: name.into(),
+            state_type: Some(ty.into()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn lookup_helpers_filter_by_kind_and_state_type() {
+        let mut vault = state_acct("vault", "Vault");
+        vault.relations.insert(Relation::FieldEq {
+            field: "authority".into(),
+            target: "authority".into(),
+        });
+        vault.established.insert(Relation::KeyEq {
+            a: "vault".into(),
+            b: "mint".into(),
+        });
+        let ir = InstructionRelations {
+            accounts: vec![vault],
+            role: Role::User,
+        };
+        let enforced = Relation::FieldEq {
+            field: "authority".into(),
+            target: "authority".into(),
+        };
+        let established = Relation::KeyEq {
+            a: "vault".into(),
+            b: "mint".into(),
+        };
+        let absent = Relation::SeedsInclude {
+            target: "nope".into(),
+        };
+        assert!(ir.enforces(&enforced));
+        assert!(!ir.enforces(&established));
+        assert!(!ir.enforces(&absent));
+        assert!(ir.binds(&enforced));
+        assert!(ir.binds(&established));
+        assert!(!ir.binds(&absent));
+        let state = ir.state_relations("Vault");
+        assert_eq!(state.len(), 1);
+        assert_eq!(state[0].0, "vault");
+        assert!(ir.state_relations("Other").is_empty());
+    }
+
+    #[test]
+    fn field_relations_propagate_only_to_state_accounts_that_own_the_field() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, constraint = record.x == signer.key() && record.y == signer.key())]
+    pub record: Account<'info, Record>,
+    #[account(mut)]
+    pub mirror: Account<'info, Mirror>,
+    pub signer: Signer<'info>,
+}
+#[account]
+pub struct Record { pub x: Pubkey, pub y: Pubkey }
+#[account]
+pub struct Mirror { pub x: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let record = rels[0].account("record").unwrap();
+        assert!(record.relations.contains(&Relation::FieldEq {
+            field: "x".into(),
+            target: "signer".into()
+        }));
+        assert!(record.relations.contains(&Relation::FieldEq {
+            field: "y".into(),
+            target: "signer".into()
+        }));
+        let mirror = rels[0].account("mirror").unwrap();
+        // Mirror owns `x`, so the propagated relation is attached...
+        assert!(mirror.relations.contains(&Relation::FieldEq {
+            field: "x".into(),
+            target: "signer".into()
+        }));
+        // ...but not `y`, which Mirror does not own.
+        assert!(!mirror.relations.contains(&Relation::FieldEq {
+            field: "y".into(),
+            target: "signer".into()
+        }));
+    }
+
+    #[test]
+    fn a_body_only_key_guard_attaches_a_relation() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn c(ctx: Context<C>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.vault.authority, ctx.accounts.authority.key());
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct C<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        assert!(rels[0].enforces(&Relation::FieldEq {
+            field: "authority".into(),
+            target: "authority".into()
+        }));
+    }
+
+    #[test]
+    fn account_flags_come_from_types_and_constraints() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    #[account(signer)]
+    pub raw: AccountInfo<'info>,
+    #[account(owner = crate::ID)]
+    pub owned: UncheckedAccount<'info>,
+    #[account(token::authority = authority)]
+    pub tok: Account<'info, TokenAccount>,
+    #[account(token::decimals = authority)]
+    pub tok2: Account<'info, TokenAccount>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let vault = rels[0].account("vault").unwrap();
+        assert!(vault.writable);
+        assert!(vault.owner_checked);
+        assert!(vault.discriminator);
+        assert!(rels[0].account("raw").unwrap().signer);
+        assert!(rels[0].account("owned").unwrap().owner_checked);
+        let tok = rels[0].account("tok").unwrap();
+        assert!(tok.owner_checked);
+        assert!(tok.relations.contains(&Relation::TokenAuthority {
+            target: "authority".into()
+        }));
+        // token::decimals is not an authority/mint relation.
+        let tok2 = rels[0].account("tok2").unwrap();
+        assert!(!tok2.relations.iter().any(|r| matches!(
+            r,
+            Relation::TokenAuthority { .. } | Relation::TokenMint { .. }
+        )));
+    }
+
+    #[test]
+    fn helper_authorization_requires_a_writable_state_account() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(constraint = { some_generic_helper(&data, authority.key()) })]
+    pub data: Account<'info, Data>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Data { pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        // Not writable: the conservative helper-authorization rule must not
+        // invent a relation for it.
+        assert!(!rels[0].enforces(&Relation::AuthorizedBy {
+            target: "authority".into()
+        }));
+    }
+
+    #[test]
+    fn guard_attaches_picks_the_owning_state_account() {
+        let p = parse_files(&[("src/lib.rs".into(), SRC.into())], None);
+        let owning = state_acct("vault", "Vault");
+        let r = Relation::FieldEq {
+            field: "authority".into(),
+            target: "authority".into(),
+        };
+        assert!(guard_attaches(&p, &owning, &r));
+        assert!(!guard_attaches(
+            &p,
+            &owning,
+            &Relation::FieldEq {
+                field: "missing".into(),
+                target: "signer".into()
+            }
+        ));
+        // A non-state account named as the target is not the carrier.
+        assert!(!guard_attaches(&p, &acct("authority"), &r));
+        // A key-equality relation attaches to either named account only.
+        assert!(guard_attaches(
+            &p,
+            &acct("vault"),
+            &Relation::KeyEq {
+                a: "vault".into(),
+                b: "mint".into()
+            }
+        ));
+        assert!(!guard_attaches(
+            &p,
+            &acct("other"),
+            &Relation::KeyEq {
+                a: "vault".into(),
+                b: "mint".into()
+            }
+        ));
+    }
+
+    #[test]
+    fn relation_mentions_every_variant() {
+        let f = Relation::FieldEq {
+            field: "owner".into(),
+            target: "target".into(),
+        };
+        assert!(relation_mentions(&f, "target"));
+        assert!(relation_mentions(&f, "owner"));
+        assert!(!relation_mentions(&f, "other"));
+        let k = Relation::KeyEq {
+            a: "a".into(),
+            b: "b".into(),
+        };
+        assert!(relation_mentions(&k, "a"));
+        assert!(relation_mentions(&k, "b"));
+        assert!(!relation_mentions(&k, "c"));
+        for r in [
+            Relation::SeedsInclude { target: "t".into() },
+            Relation::TokenAuthority { target: "t".into() },
+            Relation::TokenMint { target: "t".into() },
+            Relation::AuthorizedBy { target: "t".into() },
+        ] {
+            assert!(relation_mentions(&r, "t"));
+            assert!(!relation_mentions(&r, "u"));
+        }
+    }
+
+    #[test]
+    fn role_of_admin_and_user_boundaries() {
+        let p = parse_files(&[("src/lib.rs".into(), SRC.into())], None);
+        let ep = &p.entry_points[0];
+        // A plain signer is a user path (`payer` is admin-named by rule).
+        let mut viewer = acct("viewer");
+        viewer.signer = true;
+        assert_eq!(role_of(&p, ep, &[viewer]), Role::User);
+        // An admin-named signer is admin-gated.
+        let mut authority = acct("authority");
+        authority.signer = true;
+        assert_eq!(role_of(&p, ep, &[authority]), Role::Admin);
+        // A signer carrying a relation is admin-gated even under a plain name.
+        let mut bound = acct("viewer");
+        bound.signer = true;
+        bound.relations.insert(Relation::KeyEq {
+            a: "viewer".into(),
+            b: "vault".into(),
+        });
+        assert_eq!(role_of(&p, ep, &[bound]), Role::Admin);
+        // A FieldEq on an authority field of a state type is admin-gated.
+        let mut vault = state_acct("vault", "Vault");
+        vault.relations.insert(Relation::FieldEq {
+            field: "authority".into(),
+            target: "someone".into(),
+        });
+        let mut viewer = acct("viewer");
+        viewer.signer = true;
+        assert_eq!(role_of(&p, ep, &[viewer, vault]), Role::Admin);
+        // A FieldEq on a non-authority field is not.
+        let mut vault = state_acct("vault", "Vault");
+        vault.relations.insert(Relation::FieldEq {
+            field: "total".into(),
+            target: "someone".into(),
+        });
+        assert_eq!(role_of(&p, ep, &[vault]), Role::User);
+    }
+
+    #[test]
+    fn relation_from_sides_covers_both_directions() {
+        let n = names(&["a", "b", "signer"]);
+        let rfs = |l: &str, r: &str| relation_from_sides(side(l).unwrap(), side(r).unwrap(), &n);
+        assert_eq!(
+            rfs("a.field", "b.key()"),
+            Some(Relation::FieldEq {
+                field: "field".into(),
+                target: "b".into()
+            })
+        );
+        // `b.key() == a.field`: the field is bound to b's key.
+        assert_eq!(
+            rfs("b.key()", "a.field"),
+            Some(Relation::FieldEq {
+                field: "field".into(),
+                target: "b".into()
+            })
+        );
+        // A bare account on the other side is still a binding.
+        assert_eq!(
+            rfs("a.field", "b"),
+            Some(Relation::FieldEq {
+                field: "field".into(),
+                target: "b".into()
+            })
+        );
+        // `b == a.field`: b is the account bound to a's field.
+        assert_eq!(
+            rfs("b", "a.field"),
+            Some(Relation::FieldEq {
+                field: "field".into(),
+                target: "b".into()
+            })
+        );
+        assert_eq!(
+            rfs("a.key()", "b.key()"),
+            Some(Relation::KeyEq {
+                a: "a".into(),
+                b: "b".into()
+            })
+        );
+        // Same pair, reversed: the KeyEq is canonical (a <= b).
+        assert_eq!(
+            rfs("b.key()", "a.key()"),
+            Some(Relation::KeyEq {
+                a: "a".into(),
+                b: "b".into()
+            })
+        );
+        assert_eq!(rfs("a.key()", "a.key()"), None);
+        assert_eq!(rfs("a.x", "b.y"), None); // two fields, neither a key
+        assert_eq!(rfs("a.key()", "z.key()"), None); // z is not an account
+        assert_eq!(rfs("z.field", "w.field"), None); // two fields, no key side
+        // `a.key() == b` is a key equality between two known accounts.
+        assert_eq!(
+            rfs("a.key()", "b"),
+            Some(Relation::KeyEq {
+                a: "a".into(),
+                b: "b".into()
+            })
+        );
+    }
+
+    #[test]
+    fn side_trims_and_resolves_context_bases() {
+        assert_eq!(
+            side("{a.field}"),
+            Some(("a".to_string(), Some("field".to_string()), false))
+        );
+        assert_eq!(side("(a.key())"), Some(("a".to_string(), None, true)));
+        assert_eq!(side("&*a.key()"), Some(("a".to_string(), None, true)));
+        assert_eq!(side("ctx.vault"), Some(("vault".to_string(), None, false)));
+        assert_eq!(
+            side("ctx.accounts.vault.key()"),
+            Some(("vault".to_string(), None, true))
+        );
+        assert_eq!(side("a."), None);
+        assert_eq!(side(".field"), None);
+        assert_eq!(side(""), None);
+    }
+
+    #[test]
+    fn parse_guards_reads_key_equality_forms() {
+        let n = names(&["vault", "authority"]);
+        assert_eq!(
+            parse_guards("vault.authority,authority.key(),E", &n),
+            vec![Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            }]
+        );
+        assert!(parse_guards("only_one", &n).is_empty());
+        assert!(
+            parse_guards("vault,authority,E", &n).contains(&Relation::KeyEq {
+                a: "authority".into(),
+                b: "vault".into()
+            })
+        );
+    }
+
+    #[test]
+    fn before_top_level_comma_respects_nesting() {
+        assert_eq!(before_top_level_comma("a,b"), "a");
+        assert_eq!(before_top_level_comma("abc"), "abc");
+        assert_eq!(before_top_level_comma("a(b,c),d"), "a(b,c)");
+        assert_eq!(before_top_level_comma("{a,b},c"), "{a,b}");
+        assert_eq!(before_top_level_comma("[a,b],c"), "[a,b]");
+        assert_eq!(before_top_level_comma("a{b}c,d"), "a{b}c");
+        assert_eq!(before_top_level_comma("f(a,(b,c),d),e"), "f(a,(b,c),d)");
+    }
+
+    #[test]
+    fn seed_target_accepts_underscored_identifiers() {
+        assert_eq!(seed_target("my_vault"), Some("my_vault".into()));
+        assert_eq!(
+            seed_target("my_vault.key().as_ref()"),
+            Some("my_vault".into())
+        );
+        assert_eq!(seed_target("a[0]"), None);
+    }
+
+    #[test]
+    fn a_direction_dependent_attribute_constraint_binds_in_every_branch() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn swap(ctx: Context<Swap>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Swap<'info> {
+    #[account(
+        constraint = if zero_for_one {
+            input_vault.key() == pool.token_vault_0
+        } else {
+            input_vault.key() == pool.token_vault_1
+        }
+    )]
+    pub input_vault: Account<'info, TokenAccount>,
+    pub pool: Account<'info, Pool>,
+    pub zero_for_one: Signer<'info>,
+}
+#[account]
+pub struct Pool { pub token_vault_0: Pubkey, pub token_vault_1: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let pool = rels[0].account("pool").unwrap();
+        for field in ["token_vault_0", "token_vault_1"] {
+            assert!(
+                pool.relations.contains(&Relation::FieldEq {
+                    field: field.into(),
+                    target: "input_vault".into()
+                }),
+                "{field} not bound: {:?}",
+                pool.relations
+            );
+        }
+    }
+
+    #[test]
+    fn a_direction_dependent_body_require_binds_in_every_branch() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn swap(ctx: Context<Swap>) -> Result<()> {
+        require!(
+            if zero_for_one {
+                ctx.input_vault.key() == pool.token_vault_0
+                    && ctx.output_vault.key() == pool.token_vault_1
+            } else {
+                ctx.input_vault.key() == pool.token_vault_1
+                    && ctx.output_vault.key() == pool.token_vault_0
+            },
+            ErrorCode::Bad
+        );
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Swap<'info> {
+    pub input_vault: Account<'info, TokenAccount>,
+    pub output_vault: Account<'info, TokenAccount>,
+    pub pool: Account<'info, Pool>,
+    pub zero_for_one: Signer<'info>,
+}
+#[account]
+pub struct Pool { pub token_vault_0: Pubkey, pub token_vault_1: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let pool = rels[0].account("pool").unwrap();
+        for (field, target) in [
+            ("token_vault_0", "input_vault"),
+            ("token_vault_1", "input_vault"),
+            ("token_vault_0", "output_vault"),
+            ("token_vault_1", "output_vault"),
+        ] {
+            assert!(
+                pool.relations.contains(&Relation::FieldEq {
+                    field: field.into(),
+                    target: target.into()
+                }),
+                "{field} == {target} not bound: {:?}",
+                pool.relations
+            );
+        }
+    }
+
+    #[test]
+    fn a_constraint_binds_the_owner_even_when_the_state_type_is_external() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn settle(ctx: Context<Settle>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Settle<'info> {
+    #[account(constraint = executor.key() == record.load()?.executor)]
+    pub executor: UncheckedAccount<'info>,
+    pub record: AccountLoader<'info, ExternalRecord>,
+}
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let record = rels[0].account("record").unwrap();
+        assert!(
+            record.relations.contains(&Relation::FieldEq {
+                field: "executor".into(),
+                target: "executor".into()
+            }),
+            "{:?}",
+            record.relations
+        );
+    }
+
+    #[test]
+    fn a_helper_authorisation_constraint_binds_the_signer_to_the_state() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn update(ctx: Context<Update>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Update<'info> {
+    #[account(constraint = is_allowed_to_update_lending_market(signer.key(), &market)?)]
+    pub signer: Signer<'info>,
+    #[account(mut)]
+    pub market: AccountLoader<'info, Market>,
+}
+#[account]
+pub struct Market { pub owner: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let market = rels[0].account("market").unwrap();
+        assert!(
+            market.relations.contains(&Relation::AuthorizedBy {
+                target: "signer".into()
+            }),
+            "{:?}",
+            market.relations
+        );
     }
 }
