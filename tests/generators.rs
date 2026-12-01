@@ -22,6 +22,7 @@ fn scan_example(name: &str) -> Run {
 fn generators(run: &Run) -> Vec<&str> {
     run.hypotheses
         .iter()
+        .chain(run.parked.iter())
         .map(|h| h.generator.as_str())
         .collect()
 }
@@ -38,6 +39,7 @@ fn vulnerable_fixture_fires_sx01_sx02_and_sx06() {
     let sx01: Vec<String> = run
         .hypotheses
         .iter()
+        .chain(run.parked.iter())
         .filter(|h| h.generator == "SX01")
         .flat_map(|h| h.entry_points.clone())
         .collect();
@@ -50,6 +52,7 @@ fn fixed_twin_fires_none_of_the_three() {
     let bad: Vec<&str> = run
         .hypotheses
         .iter()
+        .chain(run.parked.iter())
         .filter(|h| matches!(h.generator.as_str(), "SX01" | "SX02" | "SX06"))
         .map(|h| h.generator.as_str())
         .collect();
@@ -78,4 +81,271 @@ fn text_and_sarif_are_deterministic() {
     let b = scan_example("vault-anchor");
     assert_eq!(render::text(&a), render::text(&b));
     assert_eq!(render::sarif(&a).unwrap(), render::sarif(&b).unwrap());
+}
+
+// ---------------------------------------------------------------------------
+// R1 regression tests: the real-code defects from the 2026-12-01 review.
+// ---------------------------------------------------------------------------
+
+use std::fs;
+use suspect::hypothesis::Hypothesis;
+use tempfile::tempdir;
+
+fn scan_src(src: &str) -> Run {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("lib.rs"), src).unwrap();
+    let (run, _p, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+    run
+}
+
+fn all(run: &Run) -> Vec<&Hypothesis> {
+    run.hypotheses.iter().chain(run.parked.iter()).collect()
+}
+
+fn count(run: &Run, generator: &str, mechanism: &str) -> usize {
+    all(run)
+        .iter()
+        .filter(|h| h.generator == generator && h.mechanism == mechanism)
+        .count()
+}
+
+#[test]
+fn r1_1_unresolved_handler_is_not_examined() {
+    let run = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        missing_module::handler(ctx)
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+    );
+    assert_eq!(
+        run.coverage.cells_not_examined, run.coverage.cells_total,
+        "an unresolved handler must leave every cell not examined"
+    );
+    assert!(run.coverage.rows.iter().all(|r| {
+        r.not_examined_reason
+            .as_deref()
+            .unwrap_or("")
+            .contains("body not resolved")
+    }));
+}
+
+#[test]
+fn r1_2_option_box_account_keeps_its_state_type() {
+    let run = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let v = &mut ctx.accounts.vault;
+        v.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Option<Box<Account<'info, Vault>>>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+    );
+    // The write resolves through the (optional, boxed) typed account, so SX06
+    // and the coverage map see it; the kind is not `Other`.
+    let p = run.coverage.rows.len();
+    assert!(p > 0);
+    assert!(
+        run.hypotheses
+            .iter()
+            .chain(run.parked.iter())
+            .all(|h| !h.assumption.contains("Other"))
+    );
+}
+
+#[test]
+fn r1_7_seeded_unchecked_account_is_not_owner_unchecked() {
+    let seeded = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    /// CHECK: address-bound by the PDA
+    #[account(mut, seeds = [b"vault"], bump)]
+    pub vault: UncheckedAccount<'info>,
+}
+"#,
+    );
+    assert_eq!(
+        count(&seeded, "SX02", "account-owner-unchecked"),
+        0,
+        "a seeded unchecked account is address-bound and must not fire"
+    );
+
+    let unseeded = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    /// CHECK: deliberately unchecked twin
+    #[account(mut)]
+    pub vault: UncheckedAccount<'info>,
+}
+"#,
+    );
+    assert_eq!(
+        count(&unseeded, "SX02", "account-owner-unchecked"),
+        1,
+        "the same account without any binding must fire"
+    );
+}
+
+#[test]
+fn r1_7_stored_bump_does_not_fire_but_a_parameter_bump_does() {
+    let stored = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, seeds = [b"vault", config.key().as_ref()], bump = config.bump)]
+    pub vault: Account<'info, Vault>,
+    pub config: Account<'info, Config>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+#[account]
+pub struct Config { pub bump: u8 }
+"#,
+    );
+    assert_eq!(
+        count(&stored, "SX02", "pda-noncanonical-bump"),
+        0,
+        "a stored canonical bump is Anchor's recommended pattern"
+    );
+
+    let parameter = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>, bump: u8) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, seeds = [b"vault"], bump = bump)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+    );
+    assert_eq!(count(&parameter, "SX02", "pda-noncanonical-bump"), 1);
+}
+
+#[test]
+fn r1_6_sx01_only_diffs_within_the_role_group_and_needs_the_target() {
+    let run = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn initialize(ctx: Context<Admin>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+    pub fn skim(ctx: Context<SameRole>) -> Result<()> {
+        ctx.accounts.vault.total += 1;
+        Ok(())
+    }
+    pub fn wrap(ctx: Context<NoAuthority>) -> Result<()> {
+        ctx.accounts.vault.total -= 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Admin<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct SameRole<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct NoAuthority<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub user: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#,
+    );
+    let sx01: Vec<&str> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX01")
+        .flat_map(|h| h.entry_points.iter().map(String::as_str))
+        .collect();
+    assert!(
+        sx01.contains(&"skim"),
+        "same-role omission must fire: {sx01:?}"
+    );
+    assert!(
+        !sx01.contains(&"wrap"),
+        "a user instruction with no authority account must not be diffed against an admin sibling: {sx01:?}"
+    );
+}
+
+#[test]
+fn r1_8_parked_and_reached_are_separate_and_ranked_within_budget() {
+    let run = scan_example("vault-anchor");
+    assert!(run.hypotheses.iter().all(|h| h.sink.is_reached()));
+    assert!(run.parked.iter().all(|h| !h.sink.is_reached()));
+    assert!(run.hypotheses.iter().filter(|h| h.within_budget).count() <= run.budget);
+    assert!(run.hypotheses_total == run.hypotheses.len());
 }

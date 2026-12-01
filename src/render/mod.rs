@@ -28,6 +28,21 @@ pub fn text(run: &Run) -> String {
         render_hypothesis(&mut s, i + 1, h);
     }
 
+    let beyond = run.beyond_budget();
+    if !beyond.is_empty() {
+        s.push_str(&format!(
+            "\nBEYOND BUDGET K={} ({})\n",
+            run.budget,
+            beyond.len()
+        ));
+        for h in &beyond {
+            s.push_str(&format!(
+                "  - {} [{}] rank {}\n",
+                h.id, h.mechanism, h.rank_position
+            ));
+        }
+    }
+
     let parked = run.parked();
     s.push_str(&format!("\nPARKED ({})\n", parked.len()));
     if parked.is_empty() {
@@ -36,6 +51,11 @@ pub fn text(run: &Run) -> String {
     for h in &parked {
         s.push_str(&format!("  - {} [{}]\n", h.id, h.mechanism));
     }
+
+    s.push_str(&format!(
+        "\nBUDGET: {} reached hypothesis(es), {:.3} per kLOC over {} LOC; {} beyond K\n",
+        run.hypotheses_total, run.hypotheses_per_kloc, run.loc, run.hypotheses_beyond_budget
+    ));
 
     s.push_str("\nCOVERAGE\n");
     s.push_str(&format!("  {}\n", run.coverage.summary));

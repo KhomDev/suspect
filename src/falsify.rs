@@ -18,6 +18,7 @@ pub fn emit(run: &Run, framework: Framework, id: &str, dir: &Path) -> Result<()>
     let h = run
         .hypotheses
         .iter()
+        .chain(run.parked.iter())
         .find(|h| h.id == id)
         .with_context(|| {
             format!("hypothesis id {id} is not in this run; run `suspect scan` first")

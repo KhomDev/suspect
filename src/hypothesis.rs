@@ -30,6 +30,12 @@ pub struct Hypothesis {
     pub priors: Vec<Prior>,
     pub rank_score: f64,
     pub rank_features: BTreeMap<String, f64>,
+    /// 1-based position in the ranked output (reached hypotheses only).
+    #[serde(default)]
+    pub rank_position: u32,
+    /// False when a per-generator or per-entry-point cap moved it beyond K.
+    #[serde(default)]
+    pub within_budget: bool,
     pub filters: Vec<Filter>,
     pub status: Status,
 }

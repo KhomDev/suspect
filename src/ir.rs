@@ -29,6 +29,13 @@ pub struct Program {
     pub anchor_version: Option<String>,
     /// Repo-relative files examined, in sorted order.
     pub files: Vec<String>,
+    /// In-scope source lines read, for hypotheses-per-kLOC.
+    #[serde(default)]
+    pub loc: usize,
+    /// (path, contents) as read. Not serialised: `--dump-ir` is the IR, not a
+    /// copy of the target's source.
+    #[serde(skip)]
+    pub sources: Vec<(String, String)>,
     pub entry_points: Vec<EntryPoint>,
     pub accounts_structs: Vec<AccountsStruct>,
     pub state_types: Vec<StateType>,
@@ -42,6 +49,8 @@ impl Program {
             crate_name: None,
             anchor_version: None,
             files: Vec::new(),
+            loc: 0,
+            sources: Vec::new(),
             entry_points: Vec::new(),
             accounts_structs: Vec::new(),
             state_types: Vec::new(),
@@ -61,8 +70,14 @@ impl Program {
 pub struct EntryPoint {
     /// The instruction or function name a reader sees.
     pub name: String,
-    /// The Rust/Solidity function that implements it.
+    /// The Rust/Solidity function that implements it. Qualified with the
+    /// module path when the handler was resolved through the call graph
+    /// (`instructions::deposit::handler`).
     pub handler: String,
+    /// Whether the handler body was located and walked. A cell is "examined"
+    /// only when this is true (prompt review R1-5); an entry point whose body
+    /// could not be resolved is "not examined", never silently clean.
+    pub body_resolved: bool,
     pub span: Span,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accounts_type: Option<String>,
@@ -76,6 +91,11 @@ pub struct EntryPoint {
     pub arith: Vec<ArithSite>,
     pub guards: Vec<Guard>,
     pub uses_remaining_accounts: bool,
+    /// Spans of every resolved function body reached from this instruction.
+    /// Generators put these in `where` so a ground-truth span inside a handler
+    /// can match the hypothesis (review D7 / Amendment 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handler_spans: Vec<Span>,
     pub unknowns: Vec<Unknown>,
 }
 
@@ -103,17 +123,38 @@ pub struct Param {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum AccountKind {
-    Typed { ty: String },
-    Loader { ty: String },
-    InterfaceAccount { ty: String },
-    Interface { ty: String },
-    Program { program: Option<String> },
+    Typed {
+        ty: String,
+    },
+    Loader {
+        ty: String,
+    },
+    InterfaceAccount {
+        ty: String,
+    },
+    Interface {
+        ty: String,
+    },
+    /// A token or mint account. `ty` is `TokenAccount`, `Mint` or
+    /// `TokenInterface`; `owners` records the program(s) Anchor checks.
+    TokenAccount {
+        ty: String,
+        owners: Vec<String>,
+        interface: bool,
+    },
+    Program {
+        program: Option<String>,
+    },
     Signer,
     SystemAccount,
     UncheckedAccount,
     AccountInfo,
-    Sysvar { ty: String },
-    Other { ty: String },
+    Sysvar {
+        ty: String,
+    },
+    Other {
+        ty: String,
+    },
 }
 
 impl AccountKind {
@@ -124,12 +165,24 @@ impl AccountKind {
             AccountKind::Typed { .. }
                 | AccountKind::Loader { .. }
                 | AccountKind::InterfaceAccount { .. }
+                | AccountKind::TokenAccount { .. }
         )
     }
 
-    /// Whether this account can be written by the program through it.
+    /// Whether this account can hold the program's own state (so the
+    /// generators may mine writes to it).
     pub fn can_hold_state(&self) -> bool {
-        self.auto_owner_and_discriminator()
+        matches!(
+            self,
+            AccountKind::Typed { .. }
+                | AccountKind::Loader { .. }
+                | AccountKind::InterfaceAccount { .. }
+        )
+    }
+
+    /// Whether the kind is a token program account rather than program state.
+    pub fn is_token(&self) -> bool {
+        matches!(self, AccountKind::TokenAccount { .. })
     }
 }
 
@@ -155,6 +208,8 @@ impl AccountParam {
     /// The account data type name for a typed account, if any.
     pub fn state_type(&self) -> Option<&str> {
         match &self.kind {
+            // A token/mint layout is not the program's state: mining writes to
+            // it would manufacture co-update rules about an external layout.
             AccountKind::Typed { ty }
             | AccountKind::Loader { ty }
             | AccountKind::InterfaceAccount { ty }
@@ -181,6 +236,10 @@ pub enum Constraint {
     Seeds {
         seeds: Vec<String>,
         bump: Bump,
+        /// The `bump = <expr>` text, when one was written. SX02 uses it to
+        /// distinguish a caller-supplied bump from a stored canonical bump.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bump_expr: Option<String>,
     },
     Constraint {
         expr: String,

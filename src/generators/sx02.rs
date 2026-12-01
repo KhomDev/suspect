@@ -1,53 +1,65 @@
 //! SX02: missing-constraint baseline.
 //!
 //! Per account, compare the constraints its role needs with what is enforced:
-//! - a writable untyped account needs an owner or address check;
-//! - a PDA needs a canonical bump;
-//! - a writable state account whose struct has an authority field needs the
-//!   signer of that name bound by `has_one` (or an equivalent check).
+//! - a writable untyped account needs an owner, address, seed or token binding;
+//! - a PDA needs a canonical bump (review R1-7: a stored canonical bump is not
+//!   a finding; only a caller-supplied bump is);
+//! - a writable state account whose struct has an authority field needs that
+//!   field bound to the present signer by any relation mechanism.
+//!
+//! Every rule consumes the normalised relation lattice (R1-3), not just
+//! `has_one`, so an equivalent `constraint =`, `address =`, seed or body guard
+//! suppresses the hypothesis.
 
 use std::collections::BTreeMap;
 
 use crate::facts::Facts;
-use crate::generators::{has_one_fields, is_authority_field};
 use crate::hypothesis::{Evidence, Hypothesis, Prior, Status};
 use crate::ir::{AccountKind, Bump, Constraint, Program};
-use crate::span::Span;
+use crate::relations::{self, AccountRelations, InstructionRelations, Relation};
 
 pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
+    let rels = relations::build(program);
     let mut out = Vec::new();
-    for ep in &program.entry_points {
-        // (a) writable untyped account without an owner/address check
+    for (idx, ep) in program.entry_points.iter().enumerate() {
+        let ir = &rels[idx];
+
         for a in &ep.accounts {
+            let ar = ir.account(&a.name);
+
+            // (a) writable untyped account without an owner/address/seed/token
+            // binding.
             let untyped = matches!(
                 a.kind,
                 AccountKind::UncheckedAccount
                     | AccountKind::AccountInfo
                     | AccountKind::Other { .. }
             );
-            let has_owner =
-                a.has(|c| matches!(c, Constraint::Owner { .. } | Constraint::Address { .. }));
-            if untyped && a.writable && !has_owner {
+            if untyped
+                && a.writable
+                && !a.is_signer()
+                && !bound_beyond_owner(ar)
+                && ep.writes.iter().any(|w| w.account == a.name)
+            {
                 let sink = facts.sink_ref(
                     ep,
                     None,
                     "writable untyped account on an entry point with no value sink",
                 );
                 out.push(base(
-                    "SX02",
                     "account-owner-unchecked",
                     format!(
-                        "`{}` assumes the writable account `{}` belongs to this program, but it does not check its owner or address.",
+                        "`{}` assumes the writable account `{}` belongs to this program, but it does not check its owner, address, seeds or token binding.",
                         ep.name, a.name
                     ),
                     format!(
-                        "An attacker passes an account they own or a look-alike program account as `{}`; `{}` writes it without an owner or address check.",
+                        "An attacker passes an account they own as `{}`; `{}` writes it without an owner or address check.",
                         a.name, ep.name
                     ),
                     ep,
                     vec![Evidence {
                         claim: format!(
-                            "writable `{}` account `{}` has no `owner =` or `address =` constraint",
+                            "writable `{}` account `{}` has no owner/address/seed/token constraint",
                             kind_name(&a.kind),
                             a.name
                         ),
@@ -55,53 +67,56 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                     }],
                     sink,
                     format!(
-                        "Pass an attacker-owned account as `{}`, call `{}`, and check whether it is written. If an owner or address check rejects it, the hypothesis is dead.",
+                        "Pass an attacker-owned account as `{}`, call `{}`, and check whether it is written. If an owner, address, seed or token check rejects it, the hypothesis is dead.",
                         a.name, ep.name
                     ),
                     vec![("rule".into(), "untyped_writable_without_owner".into())],
                 ));
             }
 
-            // (b) PDA with a stored (possibly non-canonical) bump
-            if let Some(sp) = seed_span(a)
-                && a.has(|c| {
-                    matches!(
-                        c,
-                        Constraint::Seeds {
-                            bump: Bump::Expr,
-                            ..
-                        }
-                    )
-                })
+            // (b) a caller-supplied bump. `bump = state.bump` is Anchor's
+            // stored canonical bump and must not fire (review R1-7).
+            if let Some(Constraint::Seeds {
+                bump, bump_expr, ..
+            }) = a
+                .constraints
+                .iter()
+                .find(|c| matches!(c, Constraint::Seeds { .. }))
+                && matches!(*bump, Bump::Expr)
+                && let Some(expr) = bump_expr
+                && is_caller_supplied_bump(expr, ep)
             {
                 let sink = facts.sink_ref(ep, a.state_type(), "no value sink reachable");
                 out.push(base(
-                        "SX02",
-                        "pda-noncanonical-bump",
-                        format!(
-                            "`{}` assumes the bump supplied for `{}` is the canonical one, but it accepts a stored or client-supplied bump.",
-                            ep.name, a.name
-                        ),
-                        format!(
-                            "An attacker supplies a non-canonical bump for the seeds of `{}` and reaches a different, still-valid PDA.",
+                    "pda-noncanonical-bump",
+                    format!(
+                        "`{}` assumes the bump supplied for `{}` is the canonical one, but it accepts the caller-supplied `{expr}`.",
+                        ep.name, a.name
+                    ),
+                    format!(
+                        "An attacker supplies a non-canonical bump for the seeds of `{}` and reaches a different, still-valid PDA.",
+                        a.name
+                    ),
+                    ep,
+                    vec![Evidence {
+                        claim: format!(
+                            "`{}` derives with `bump = {expr}`, which comes from an instruction parameter",
                             a.name
                         ),
-                        ep,
-                        vec![Evidence {
-                            claim: format!("`{}` derives with `bump = <expr>` instead of the canonical bump", a.name),
-                            span: sp,
-                        }],
-                        sink,
-                        format!(
-                            "Derive `{}` with a non-canonical bump and call `{}`; if it is accepted, the hypothesis stands.",
-                            a.name, ep.name
-                        ),
-                        vec![("rule".into(), "noncanonical_bump".into())],
-                    ));
+                        span: a.span.clone(),
+                    }],
+                    sink,
+                    format!(
+                        "Derive `{}` with a non-canonical bump equal to the supplied parameter and call `{}`; if it is accepted, the hypothesis stands.",
+                        a.name, ep.name
+                    ),
+                    vec![("rule".into(), "noncanonical_bump".into())],
+                ));
             }
         }
 
         // (c) a signer of the authority name exists but is not bound to state
+        // by any relation mechanism.
         for a in &ep.accounts {
             let Some(t) = a.state_type() else { continue };
             if !a.writable || a.has(|c| matches!(c, Constraint::Init { .. })) {
@@ -110,23 +125,27 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
             let Some(state) = program.state_types.iter().find(|s| s.name == t) else {
                 continue;
             };
-            let bound = has_one_fields(a);
             for field in &state.fields {
-                if !is_authority_field(&field.name) || bound.contains(&field.name) {
+                if !crate::generators::is_authority_field(&field.name) {
                     continue;
                 }
-                let signer = ep
+                let Some(signer) = ep
                     .accounts
                     .iter()
-                    .find(|s| s.name == field.name && s.is_signer());
-                let Some(signer) = signer else { continue };
-                let sink = facts.sink_ref(
+                    .find(|s| s.name == field.name && s.is_signer())
+                else {
+                    continue;
+                };
+                if relation_binds(ir, t, &field.name, &signer.name) {
+                    continue;
+                }
+                let sink = facts.sink_ref_field(
                     ep,
                     Some(t),
+                    Some(&field.name),
                     "writable state on an entry point with no value sink",
                 );
                 out.push(base(
-                    "SX02",
                     "account-relation-unchecked",
                     format!(
                         "`{}` assumes `{}.{}` equals the signer `{}`, but it does not bind them.",
@@ -144,7 +163,7 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                         },
                         Evidence {
                             claim: format!(
-                                "writable `{}` `{}` has no `has_one = {}`, though a signer `{}` is present",
+                                "writable `{}` `{}` has no relation binding `{}` to signer `{}`",
                                 t, a.name, field.name, signer.name
                             ),
                             span: a.span.clone(),
@@ -152,7 +171,7 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                     ],
                     sink,
                     format!(
-                        "Pass a `{}` whose `{}` is not the signer `{}`, call `{}`, and check whether the write lands. If the relation is enforced, the hypothesis is dead.",
+                        "Pass a `{}` whose `{}` is not the signer `{}`, call `{}`, and check whether the write lands. If a relation is enforced, the hypothesis is dead.",
                         t, field.name, signer.name, ep.name
                     ),
                     vec![("rule".into(), "signer_not_bound_to_state".into())],
@@ -164,16 +183,69 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-fn seed_span(a: &crate::ir::AccountParam) -> Option<Span> {
-    a.constraints
-        .iter()
-        .find(|c| matches!(c, Constraint::Seeds { .. }))
-        .map(|_| a.span.clone())
+fn bound_beyond_owner(ar: Option<&AccountRelations>) -> bool {
+    let Some(ar) = ar else { return false };
+    ar.owner_checked
+        || ar.address_checked
+        || ar.seeded
+        || ar.relations.iter().any(|r| {
+            matches!(
+                r,
+                Relation::KeyEq { .. }
+                    | Relation::SeedsInclude { .. }
+                    | Relation::TokenAuthority { .. }
+                    | Relation::TokenMint { .. }
+            )
+        })
+}
+
+/// A bump is caller-controlled only when it is an instruction parameter, not a
+/// field read (a stored bump) and not a derived canonical bump.
+fn is_caller_supplied_bump(expr: &str, ep: &crate::ir::EntryPoint) -> bool {
+    let e = expr.replace(' ', "");
+    if e.contains("find_program_address") {
+        return false;
+    }
+    if e.contains('.') {
+        // `state.bump`, `vault.bump`: a stored bump, the recommended pattern.
+        return false;
+    }
+    let bare = e.trim_matches(|c| c == '&' || c == '*' || c == '(' || c == ')');
+    ep.params.iter().any(|p| p.name == bare)
+}
+
+fn relation_binds(ir: &InstructionRelations, ty: &str, field: &str, signer: &str) -> bool {
+    // `has_one`-style field relation on the state account.
+    if has_one_fields_for(ir, ty, field) {
+        return true;
+    }
+    // Any relation that ties the target account or key to the signer.
+    ir.accounts.iter().any(|a| {
+        a.relations.iter().any(|r| match r {
+            Relation::FieldEq { field: f, target } => {
+                f == field && target == signer && a.state_type.as_deref() == Some(ty)
+            }
+            Relation::KeyEq { a: x, b: y } => x == signer || y == signer,
+            Relation::SeedsInclude { target } => target == signer,
+            Relation::TokenAuthority { target } => target == signer,
+            Relation::AuthorizedBy { target } => target == signer,
+            Relation::TokenMint { .. } => false,
+        })
+    })
+}
+
+fn has_one_fields_for(ir: &InstructionRelations, ty: &str, field: &str) -> bool {
+    ir.accounts.iter().any(|a| {
+        a.state_type.as_deref() == Some(ty)
+            && a.relations.contains(&Relation::FieldEq {
+                field: field.to_string(),
+                target: field.to_string(),
+            })
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
 fn base(
-    generator: &str,
     mechanism: &str,
     assumption: String,
     inversion: String,
@@ -198,11 +270,11 @@ fn base(
         .collect();
     Hypothesis {
         id: String::new(),
-        generator: generator.into(),
+        generator: "SX02".into(),
         mechanism: mechanism.into(),
         assumption,
         inversion,
-        where_: vec![ep.span.clone()],
+        where_: super::sx01::hypothesis_spans(ep),
         entry_points: vec![ep.name.clone()],
         attacker_capability: "an account the attacker controls, passed at the named position"
             .into(),
@@ -218,6 +290,8 @@ fn base(
         rank_features,
         filters: Vec::new(),
         status: Status::Open,
+        rank_position: 0,
+        within_budget: true,
     }
     .with_stable_id()
 }

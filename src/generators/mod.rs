@@ -9,7 +9,7 @@ pub mod sx06;
 
 use crate::facts::Facts;
 use crate::hypothesis::Hypothesis;
-use crate::ir::{AccountParam, Constraint, Program};
+use crate::ir::Program;
 
 /// Run every generator the current build implements.
 pub fn run_all(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
@@ -18,17 +18,6 @@ pub fn run_all(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out.extend(sx02::generate(program, facts));
     out.extend(sx06::generate(program, facts));
     out
-}
-
-/// The fields a parameter enforces with `has_one = <field>`.
-pub(crate) fn has_one_fields(a: &AccountParam) -> Vec<String> {
-    a.constraints
-        .iter()
-        .filter_map(|c| match c {
-            Constraint::HasOne { field } => Some(field.clone()),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Field names that conventionally hold an authority the state trusts.

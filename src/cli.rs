@@ -205,6 +205,7 @@ fn cmd_card(args: CardArgs) -> Result<()> {
     let h = run
         .hypotheses
         .iter()
+        .chain(run.parked.iter())
         .find(|h| h.id == args.id)
         .ok_or_else(|| anyhow!("hypothesis id {} is not in this run", args.id))?;
     let card = serde_json::json!({

@@ -1,10 +1,16 @@
 //! The run object (`suspect.run/v1`): tool version, input hashes, hypotheses,
 //! parked list, coverage map and the blind-spot footer.
+//!
+//! Reached hypotheses are ranked in `hypotheses`; hypotheses that reach no
+//! value sink are in `parked`, never mixed into the ranked list (review R1-8).
+//! Hypotheses beyond the budget stay in `hypotheses` with `within_budget=false`,
+//! so a capped hypothesis is visible and marked, not silently dropped.
 
 use serde::{Deserialize, Serialize};
 
 use crate::coverage::Coverage;
-use crate::hypothesis::{Hypothesis, fnv1a64};
+use crate::hypothesis::Hypothesis;
+use crate::sha256;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Run {
@@ -12,7 +18,15 @@ pub struct Run {
     pub tool: Tool,
     pub inputs: Vec<Input>,
     pub budget: usize,
+    /// Reached hypotheses in rank order, including those beyond the budget.
     pub hypotheses: Vec<Hypothesis>,
+    /// Examined but no value sink reached.
+    pub parked: Vec<Hypothesis>,
+    /// In-scope source lines read (all `.rs`/`.sol` inputs).
+    pub loc: usize,
+    pub hypotheses_total: usize,
+    pub hypotheses_beyond_budget: usize,
+    pub hypotheses_per_kloc: f64,
     pub coverage: Coverage,
     pub blind_spots: Vec<String>,
 }
@@ -27,15 +41,19 @@ pub struct Tool {
 pub struct Input {
     /// Repo-relative path. Never an absolute host path.
     pub path: String,
-    /// FNV-1a 64 of the bytes read. A provenance id, not a security hash.
-    pub fnv1a64: String,
+    /// SHA-256 of the bytes read (review R1-10).
+    pub sha256: String,
+    /// Line count, used for hypotheses-per-kLOC.
+    pub lines: usize,
 }
 
 impl Input {
     pub fn of(path: impl Into<String>, bytes: &[u8]) -> Self {
         Input {
             path: path.into(),
-            fnv1a64: format!("{:016x}", fnv1a64(bytes)),
+            sha256: sha256::hex(bytes),
+            lines: bytes.iter().filter(|&&b| b == b'\n').count()
+                + usize::from(!bytes.is_empty() && !bytes.ends_with(b"\n")),
         }
     }
 }
@@ -45,26 +63,26 @@ impl Run {
         "suspect.run/v1"
     }
 
-    /// Reached hypotheses in rank order, truncated at the budget.
+    /// Reached hypotheses within the budget, in rank order.
     pub fn ranked(&self) -> Vec<&Hypothesis> {
-        let mut v: Vec<&Hypothesis> = self
-            .hypotheses
+        self.hypotheses
             .iter()
-            .filter(|h| h.sink.is_reached())
-            .collect();
-        v.truncate(self.budget);
-        v
+            .filter(|h| h.within_budget)
+            .take(self.budget)
+            .collect()
+    }
+
+    /// Reached hypotheses that the cap or the budget moved beyond K.
+    pub fn beyond_budget(&self) -> Vec<&Hypothesis> {
+        self.hypotheses
+            .iter()
+            .filter(|h| !h.within_budget)
+            .collect()
     }
 
     /// Parked hypotheses, deterministic order.
     pub fn parked(&self) -> Vec<&Hypothesis> {
-        let mut v: Vec<&Hypothesis> = self
-            .hypotheses
-            .iter()
-            .filter(|h| !h.sink.is_reached())
-            .collect();
-        v.sort_by(|a, b| a.id.cmp(&b.id));
-        v
+        self.parked.iter().collect()
     }
 }
 
@@ -73,10 +91,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn input_hash_is_deterministic() {
+    fn input_hash_is_sha256() {
         let a = Input::of("src/lib.rs", b"hello");
         let b = Input::of("src/lib.rs", b"hello");
         assert_eq!(a, b);
-        assert_eq!(a.fnv1a64.len(), 16);
+        assert_eq!(a.sha256.len(), 64);
+        assert_eq!(
+            a.sha256,
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+        assert_eq!(a.lines, 1);
     }
 }

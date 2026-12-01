@@ -5,7 +5,7 @@
   "description": "One deterministic, offline run: tool version, input hashes, hypotheses, coverage and the blind-spot footer.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "tool", "inputs", "budget", "hypotheses", "coverage", "blind_spots"],
+  "required": ["schema", "tool", "inputs", "budget", "hypotheses", "parked", "loc", "hypotheses_total", "hypotheses_beyond_budget", "hypotheses_per_kloc", "coverage", "blind_spots"],
   "properties": {
     "schema": { "const": "suspect.run/v1" },
     "tool": {
@@ -22,10 +22,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path", "fnv1a64"],
+        "required": ["path", "sha256", "lines"],
         "properties": {
           "path": { "type": "string" },
-          "fnv1a64": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "lines": { "type": "integer", "minimum": 0 }
         }
       }
     },
@@ -34,6 +35,14 @@
       "type": "array",
       "items": { "$ref": "https://github.com/KhomDev/suspect/schemas/v1/hypothesis.schema.json" }
     },
+    "parked": {
+      "type": "array",
+      "items": { "$ref": "https://github.com/KhomDev/suspect/schemas/v1/hypothesis.schema.json" }
+    },
+    "loc": { "type": "integer", "minimum": 0 },
+    "hypotheses_total": { "type": "integer", "minimum": 0 },
+    "hypotheses_beyond_budget": { "type": "integer", "minimum": 0 },
+    "hypotheses_per_kloc": { "type": "number", "minimum": 0 },
     "coverage": {
       "type": "object",
       "additionalProperties": false,

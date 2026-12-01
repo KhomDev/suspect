@@ -37,7 +37,11 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
         types.insert(t.clone());
     }
 
-    let mut out = Vec::new();
+    // One hypothesis per (state type, deviant entry point): a deviant write
+    // that omits several co-updated fields is one shadow-accounting site, not
+    // one hypothesis per pair. Keep the strongest rule by (confidence, support,
+    // field names) so the surviving hypothesis is deterministic (review D6).
+    let mut best: BTreeMap<(String, String), (f64, usize, Hypothesis)> = BTreeMap::new();
     for t in &types {
         // per entry point write-set for this type
         let mut per_ep: Vec<(usize, BTreeSet<String>)> = Vec::new();
@@ -52,21 +56,58 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
         for (_, set) in &per_ep {
             fields.extend(set.iter().cloned());
         }
-        let field_list: Vec<String> = fields.into_iter().collect();
+        // Padding and reserved fields are not accounting quantities; a rule
+        // pairing them is an artefact of small write sets. Require both sides
+        // to be numeric state fields of this type (review D6: volume).
+        let field_list: Vec<String> = fields
+            .into_iter()
+            .filter(|f| is_accounting_field(program, t, f))
+            .collect();
 
         for ai in 0..field_list.len() {
             for bi in (ai + 1)..field_list.len() {
                 let a = &field_list[ai];
                 let b = &field_list[bi];
                 // rule a -> b, then rule b -> a
-                consider_rule(program, facts, t, &per_ep, a, b, &mut out);
-                consider_rule(program, facts, t, &per_ep, b, a, &mut out);
+                consider_rule(program, facts, t, &per_ep, a, b, &mut best);
+                consider_rule(program, facts, t, &per_ep, b, a, &mut best);
             }
         }
     }
 
+    let mut out: Vec<Hypothesis> = best.into_values().map(|(_, _, h)| h).collect();
     out.sort_by(|x, y| x.id.cmp(&y.id));
     out
+}
+
+fn is_accounting_field(program: &Program, ty: &str, field: &str) -> bool {
+    let lower = field.to_ascii_lowercase();
+    if lower.starts_with("padding")
+        || lower.contains("padding")
+        || lower.starts_with("reserved")
+        || lower.contains("reserved")
+    {
+        return false;
+    }
+    let Some(state) = program.state_types.iter().find(|s| s.name == ty) else {
+        return false;
+    };
+    let Some(f) = state.fields.iter().find(|f| f.name == field) else {
+        return false;
+    };
+    let t = f.ty.trim();
+    t == "u64"
+        || t == "u128"
+        || t == "u32"
+        || t == "u16"
+        || t == "u8"
+        || t == "i64"
+        || t == "i128"
+        || t == "i32"
+        || t == "i16"
+        || t == "i8"
+        || t.ends_with("Uint128")
+        || t.ends_with("Int128")
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -77,7 +118,7 @@ fn consider_rule(
     per_ep: &[(usize, BTreeSet<String>)],
     a: &str,
     b: &str,
-    out: &mut Vec<Hypothesis>,
+    out: &mut BTreeMap<(String, String), (f64, usize, Hypothesis)>,
 ) {
     let a_count = per_ep.iter().filter(|(_, s)| s.contains(a)).count();
     if a_count < MIN_SUPPORT {
@@ -99,9 +140,10 @@ fn consider_rule(
             continue;
         }
         let ep = &program.entry_points[*i];
-        let sink = facts.sink_ref(
+        let sink = facts.sink_ref_field(
             ep,
             Some(ty),
+            Some(a),
             "deviant write reaches no value sink and feeds none",
         );
         let mut rank_features = BTreeMap::new();
@@ -131,8 +173,7 @@ fn consider_rule(
                 }
             }
         }
-        out.push(
-            Hypothesis {
+        let h = Hypothesis {
                 id: String::new(),
                 generator: "SX06".into(),
                 mechanism: "accounting-desync".into(),
@@ -144,7 +185,7 @@ fn consider_rule(
                     "`{}` writes `{}` without `{}`, leaving the two accounting quantities inconsistent for a caller who takes this path.",
                     ep.name, a, b
                 ),
-                where_: vec![ep.span.clone()],
+                where_: super::sx01::hypothesis_spans(ep),
                 entry_points: vec![ep.name.clone()],
                 attacker_capability: format!(
                     "a caller able to use the `{}` path (an account they control in the right state)",
@@ -177,8 +218,17 @@ fn consider_rule(
                 rank_features,
                 filters: Vec::new(),
                 status: Status::Open,
+                rank_position: 0,
+                within_budget: true,
             }
-            .with_stable_id(),
-        );
+            .with_stable_id();
+        let key = (ty.to_string(), ep.name.clone());
+        let better = match out.get(&key) {
+            None => true,
+            Some((c, s, _)) => (confidence, both) > (*c, *s),
+        };
+        if better {
+            out.insert(key, (confidence, both, h));
+        }
     }
 }

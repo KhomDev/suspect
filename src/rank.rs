@@ -70,6 +70,50 @@ pub fn sort_ranked(hyps: &mut [Hypothesis]) {
     });
 }
 
+/// Sort and assign `rank_position` / `within_budget`, applying a per-generator
+/// and a per-(generator, entry point) cap so one generator cannot flood the
+/// ranked list (review R1-8). Capped hypotheses stay in the output, marked
+/// beyond the budget; nothing is deleted.
+pub fn rank_reached(hyps: &mut Vec<Hypothesis>, budget: usize) {
+    sort_ranked(hyps);
+    let max_per_generator = (budget / 3).max(2);
+    let max_per_entry_point = 2;
+
+    let mut gen_count: BTreeMap<String, usize> = BTreeMap::new();
+    let mut ep_count: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut selected: Vec<usize> = Vec::new();
+    let mut deferred: Vec<usize> = Vec::new();
+
+    for (i, h) in hyps.iter().enumerate() {
+        let ep = h.entry_points.first().cloned().unwrap_or_default();
+        let gk = (h.generator.clone(), ep);
+        let gc = gen_count.get(&h.generator).copied().unwrap_or(0);
+        let ec = ep_count.get(&gk).copied().unwrap_or(0);
+        if selected.len() < budget && gc < max_per_generator && ec < max_per_entry_point {
+            selected.push(i);
+            *gen_count.entry(h.generator.clone()).or_default() += 1;
+            *ep_count.entry(gk).or_default() += 1;
+        } else {
+            deferred.push(i);
+        }
+    }
+
+    // Stable output order: selected in rank order, then deferred in rank order.
+    let selected_len = selected.len();
+    let order: Vec<usize> = selected.into_iter().chain(deferred).collect();
+    let old = std::mem::take(hyps);
+    let mut reordered: Vec<Hypothesis> = Vec::with_capacity(old.len());
+    let mut by_index: Vec<Option<Hypothesis>> = old.into_iter().map(Some).collect();
+    for (pos, idx) in order.iter().enumerate() {
+        if let Some(mut h) = by_index[*idx].take() {
+            h.rank_position = (pos + 1) as u32;
+            h.within_budget = pos < selected_len;
+            reordered.push(h);
+        }
+    }
+    *hyps = reordered;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,6 +136,49 @@ mod tests {
         let base = w.score(&feats(&[("sink_reach", 1.0)]));
         let demoted = w.score(&feats(&[("sink_reach", 1.0), ("test_demote", 1.0)]));
         assert!(demoted < base);
+    }
+
+    fn hyp(generator: &str, ep: &str, id: &str, score: f64) -> Hypothesis {
+        Hypothesis {
+            id: id.into(),
+            generator: generator.into(),
+            mechanism: "m".into(),
+            assumption: "a".into(),
+            inversion: "i".into(),
+            where_: Vec::new(),
+            entry_points: vec![ep.into()],
+            attacker_capability: "c".into(),
+            sink: crate::hypothesis::SinkRef::Parked {
+                reason: "test".into(),
+            },
+            evidence: Vec::new(),
+            falsifier: "f".into(),
+            kill_conditions: Vec::new(),
+            priors: Vec::new(),
+            rank_score: score,
+            rank_features: BTreeMap::new(),
+            rank_position: 0,
+            within_budget: true,
+            filters: Vec::new(),
+            status: crate::hypothesis::Status::Open,
+        }
+    }
+
+    #[test]
+    fn per_generator_and_per_entry_point_caps_hold() {
+        let mut hyps: Vec<Hypothesis> = (0..20)
+            .map(|i| hyp("SX02", "go", &format!("SX02-{i:016x}"), 10.0 - i as f64))
+            .collect();
+        hyps.push(hyp("SX06", "other", "SX06-0000000000000001", 1.0));
+        rank_reached(&mut hyps, 25);
+        let gens = hyps.iter().filter(|h| h.within_budget).count();
+        assert!(gens <= 25);
+        let sx02 = hyps
+            .iter()
+            .filter(|h| h.generator == "SX02" && h.within_budget)
+            .count();
+        assert!(sx02 <= 2, "per-entry-point cap failed: {sx02}");
+        assert!(hyps.iter().all(|h| h.rank_position > 0));
     }
 
     #[test]

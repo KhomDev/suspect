@@ -35,3 +35,67 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0
       - run: cargo build --all-targets
+
+  eval:
+    name: eval offline checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Corpus structure, split, label policy and contamination
+        run: |
+          python3 eval/tools/fetch.py --inventory eval/recall-sol-v1/inventory.json --check
+          python3 eval/tools/fetch.py --inventory eval/recall-evm-v1/inventory.json --check
+          python3 eval/tools/split.py --self-test
+          python3 eval/tools/gt_from_fix.py --self-test
+          python3 eval/tools/contamination_check.py --root .
+
+  coverage:
+    name: coverage (llvm-cov)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo llvm-cov --all-targets --fail-under-lines 85
+
+  mutants:
+    name: mutants (changed files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: taiki-e/install-action@cargo-mutants
+      - name: Mutate only the lines changed against main
+        run: |
+          git fetch origin main
+          git diff origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' > /tmp/changes.diff || true
+          if [ -s /tmp/changes.diff ]; then
+            cargo mutants --in-diff /tmp/changes.diff --timeout 600 --jobs 2
+          else
+            echo "no changed src lines against main; nothing to mutate"
+          fi
+
+  panel:
+    name: real-code panel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Fetch the pinned panel programs
+        run: python3 eval/tools/panel_fetch.py --pins eval/panel/pins.json --dest .corpus/panel
+      - name: Build
+        run: cargo build --bin suspect
+      - name: Measure
+        run: |
+          python3 eval/tools/panel.py \
+            --binary target/debug/suspect \
+            --label "ci ${{ github.sha }}" \
+            --out eval/panel/PANEL.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-metrics
+          path: eval/panel/PANEL.md

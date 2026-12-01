@@ -138,6 +138,8 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         other => {
             let mut p = Program::empty(other);
             p.files = files.iter().map(|(f, _)| f.clone()).collect();
+            p.sources = files.clone();
+            p.loc = files.iter().map(|(_, s)| s.lines().count()).sum();
             p.unknowns.push(crate::ir::Unknown::new(format!(
                 "framework {other:?} is not supported in this build; no entry point was examined"
             )));
@@ -150,16 +152,36 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
 /// Build a [`Run`] from a parsed program.
 pub fn build_run(program: Program, budget: usize) -> Run {
     let facts = Facts::build(&program);
-    let mut hypotheses = generators::run_all(&program, &facts);
-    rank::apply(&rank::DEFAULT, &mut hypotheses);
-    rank::sort_ranked(&mut hypotheses);
+    let mut all = generators::run_all(&program, &facts);
+    rank::apply(&rank::DEFAULT, &mut all);
+    let (mut reached, mut parked): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|h| h.sink.is_reached());
+    rank::rank_reached(&mut reached, budget);
+    parked.sort_by(|a, b| a.id.cmp(&b.id));
     let cov = coverage::build(&program, &facts);
 
-    let inputs: Vec<Input> = program
-        .files
-        .iter()
-        .map(|f| Input::of(f.clone(), f.as_bytes()))
-        .collect();
+    let inputs: Vec<Input> = if program.sources.is_empty() {
+        program
+            .files
+            .iter()
+            .map(|f| Input::of(f.clone(), f.as_bytes()))
+            .collect()
+    } else {
+        program
+            .sources
+            .iter()
+            .map(|(f, src)| Input::of(f.clone(), src.as_bytes()))
+            .collect()
+    };
+
+    let loc = program.loc;
+    let hypotheses_total = reached.len();
+    let hypotheses_beyond_budget = reached.iter().filter(|h| !h.within_budget).count();
+    let per_kloc = if loc > 0 {
+        ((hypotheses_total as f64) * 1000.0 / loc as f64 * 1000.0).round() / 1000.0
+    } else {
+        0.0
+    };
 
     let mut blind_spots = vec![
         "hypotheses, not findings: no severity, no exploitability verdict, no score beyond the rank".into(),
@@ -190,7 +212,12 @@ pub fn build_run(program: Program, budget: usize) -> Run {
         },
         inputs,
         budget,
-        hypotheses,
+        hypotheses: reached,
+        parked,
+        loc,
+        hypotheses_total,
+        hypotheses_beyond_budget,
+        hypotheses_per_kloc: per_kloc,
         coverage: cov,
         blind_spots,
     }

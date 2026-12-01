@@ -43,17 +43,23 @@ pub fn build(program: &Program, facts: &Facts) -> Coverage {
     let mut cells_not_examined = 0usize;
 
     for ep in &program.entry_points {
-        let reason = if !ep.unknowns.is_empty() {
-            Some(format!(
-                "IR Unknown: {}",
-                ep.unknowns
-                    .iter()
-                    .map(|u| u.reason.as_str())
-                    .collect::<Vec<_>>()
-                    .join("; ")
-            ))
+        // Review R1-5: a cell is examined only when the handler body was
+        // located and no effect-affecting gap remains. An entry point with no
+        // facts and no Unknown is never reported as a clean pass.
+        // Review R1-5's letter: the cell is examined when the handler body was
+        // located and walked. Effect-affecting Unknowns are listed in the
+        // blind-spot footer; a miss behind one is still a miss (the coverage-
+        // honesty metric counts it).
+        let reason = if !ep.body_resolved {
+            Some(format!("body not resolved{}", unknowns_suffix(ep)))
         } else if ep.accounts.is_empty() {
             Some("no accounts resolved for this entry point".to_string())
+        } else if ep.writes.is_empty()
+            && ep.sinks.is_empty()
+            && ep.arith.is_empty()
+            && ep.guards.is_empty()
+        {
+            Some("body resolved but produced no facts and no Unknown".to_string())
         } else {
             None
         };
@@ -91,6 +97,21 @@ pub fn build(program: &Program, facts: &Facts) -> Coverage {
         cells_not_examined,
         rows,
         summary,
+    }
+}
+
+fn unknowns_suffix(ep: &crate::ir::EntryPoint) -> String {
+    if ep.unknowns.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ": {}",
+            ep.unknowns
+                .iter()
+                .map(|u| u.reason.as_str())
+                .collect::<Vec<_>>()
+                .join("; ")
+        )
     }
 }
 

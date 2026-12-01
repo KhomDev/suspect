@@ -68,6 +68,7 @@ fn ep_writing(name: &str, fields: &[&str]) -> EntryPoint {
     EntryPoint {
         name: name.into(),
         handler: name.into(),
+        body_resolved: true,
         span: span.clone(),
         accounts_type: None,
         params: Vec::new(),
@@ -85,6 +86,7 @@ fn ep_writing(name: &str, fields: &[&str]) -> EntryPoint {
         arith: Vec::new(),
         guards: Vec::new(),
         uses_remaining_accounts: false,
+        handler_spans: Vec::new(),
         unknowns: Vec::new(),
     }
 }

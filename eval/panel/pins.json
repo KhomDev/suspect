@@ -1,0 +1,118 @@
+{
+  "schema": "suspect.panel/v1",
+  "created": "2026-12-01",
+  "role": "DEV only. Real public programs used to measure whether the frontend reads real code. No ground truth, no recall number, and never a benchmark unit (prompt 4.0). A panel repo and a benchmark unit are mutually exclusive in both directions.",
+  "pin_rule": "Default-branch HEAD resolved on 2026-12-01 with git ls-remote, then cloned shallow into the gitignored .corpus/panel/<name>. The commit is the pin; the tree hash is recorded after clone.",
+  "programs": [
+    {
+      "name": "orca-whirlpools",
+      "repo": "https://github.com/orca-so/whirlpools",
+      "commit": "cc683ec92acb5e7606caa3d8e514d9383e9c7c11",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/whirlpool",
+      "tree_sha1": "42035180e94b593d3dd872b121ee4813ab06e291"
+    },
+    {
+      "name": "raydium-clmm",
+      "repo": "https://github.com/raydium-io/raydium-clmm",
+      "commit": "6d7a0f82d2f293c553c69aaf943377367c6c4cc6",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/amm",
+      "tree_sha1": "8403f1e2dac0ecca68b9ab1842dde93e30f804eb"
+    },
+    {
+      "name": "marginfi-v2",
+      "repo": "https://github.com/mrgnlabs/marginfi-v2",
+      "commit": "8665b8d1afc4d39bf7e575a85c663580e35c6314",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/marginfi",
+      "tree_sha1": "6a51fb6f91a5898306fbd35117e0cb437b9c8b65"
+    },
+    {
+      "name": "squads-v4",
+      "repo": "https://github.com/Squads-Protocol/v4",
+      "commit": "3a39735d0c56249bf2ce4b16b3229d7be87ad55f",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/squads_multisig_program",
+      "tree_sha1": "6e8e46d29870847feb3bb31cba18e7ad62acd7ab"
+    },
+    {
+      "name": "marinade-liquid-staking",
+      "repo": "https://github.com/marinade-finance/liquid-staking-program",
+      "commit": "6909edc329dbf3fefcb0e6605b852c2d5f9ca8fe",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/marinade-finance",
+      "tree_sha1": "d95ba9fadd322a110d46237699335ff33a5def8a"
+    },
+    {
+      "name": "kamino-klend",
+      "repo": "https://github.com/Kamino-Finance/klend",
+      "commit": "686913ee421e0c5f3dc44c4c8344461ee0e4fb89",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/klend",
+      "tree_sha1": "357050267d6924e0eff5267d59256a2311693d64"
+    },
+    {
+      "name": "tensor-marketplace",
+      "repo": "https://github.com/tensor-foundation/marketplace",
+      "commit": "8be7f2c3d60c18871e0913b5f837408eeb69047d",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "program",
+      "tree_sha1": "8d8134297282f4e108c5af692aadfe642c252545"
+    },
+    {
+      "name": "meteora-damm-v2",
+      "repo": "https://github.com/MeteoraAg/damm-v2",
+      "commit": "ca5cc75a691520751e0942808a2ec02602ce5380",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "path": "programs/cp-amm",
+      "tree_sha1": "2217617928850a634297ff30307bb0dc5476255c"
+    },
+    {
+      "name": "spl-token-lending",
+      "repo": "https://github.com/solana-labs/solana-program-library",
+      "commit": "264ca72de06b0c2b45c0b15d298000fe3f82db2e",
+      "language": "solana",
+      "framework": "solana-native",
+      "path": "token-lending/program",
+      "clone_dir": "spl",
+      "tree_sha1": "d07c2912866b062cc4718e72b59e6c49b83d4096"
+    },
+    {
+      "name": "spl-token-swap",
+      "repo": "https://github.com/solana-labs/solana-program-library",
+      "commit": "264ca72de06b0c2b45c0b15d298000fe3f82db2e",
+      "language": "solana",
+      "framework": "solana-native",
+      "path": "token-swap/program",
+      "clone_dir": "spl",
+      "tree_sha1": "d07c2912866b062cc4718e72b59e6c49b83d4096"
+    },
+    {
+      "name": "pinocchio-token",
+      "repo": "https://github.com/anza-xyz/pinocchio",
+      "commit": "b45dd2a98e3437a42140bafd98b49b78c9e76305",
+      "language": "solana",
+      "framework": "solana-pinocchio",
+      "path": "programs/token",
+      "clone_dir": "pinocchio",
+      "tree_sha1": "08433530de75bfcb8f852d04811ef197bede7dcd"
+    }
+  ],
+  "reserved_candidates": [
+    {
+      "repo": "https://github.com/raydium-io/raydium-cp-swap",
+      "commit": "3d69122790e97cd6aff24e8ba95940793773f58c",
+      "decision": "reserved benchmark-unit candidate; not a panel program and not examined in this session",
+      "reason": "It had a critical Immunefi finding in March 2025. Pinning it as a panel program would permanently forbid using it as a benchmark unit (prompt 4.0). The panel does not need it: eight other Anchor programs cover the same constructs. Decision recorded before anyone looks at the fix."
+    }
+  ]
+}

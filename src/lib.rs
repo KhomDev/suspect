@@ -24,9 +24,11 @@ pub mod generators;
 pub mod hypothesis;
 pub mod ir;
 pub mod rank;
+pub mod relations;
 pub mod render;
 pub mod run;
 pub mod scan;
+pub mod sha256;
 pub mod span;
 pub mod vocab;
 
