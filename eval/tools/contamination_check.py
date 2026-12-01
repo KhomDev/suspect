@@ -115,11 +115,16 @@ def check_privacy(root: Path, errors: list[str]) -> None:
 
     def walk(obj):
         if isinstance(obj, dict):
+            # A corpus unit is a benchmark record (id + gt_spans), not tool
+            # output; its GT is expected to live in a UNIT-SOURCE repo.
+            if "unit_id" in obj:
+                return
             repo = obj.get("repo")
-            if isinstance(repo, str) and norm_repo(repo) in restricted and (
-                "where" in obj or "gt_spans" in obj or "hypotheses" in obj
-            ):
-                errors.append(f"hypothesis/label text on a restricted-role repo: {repo}")
+            is_tool_output = "hypotheses" in obj or (
+                "where" in obj and "generator" in obj
+            )
+            if isinstance(repo, str) and norm_repo(repo) in restricted and is_tool_output:
+                errors.append(f"hypothesis text on a restricted-role repo: {repo}")
             for v in obj.values():
                 walk(v)
         elif isinstance(obj, list):
