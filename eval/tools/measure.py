@@ -114,7 +114,26 @@ def gt_instructions(ir: dict, gt_spans: list[dict]) -> set[str]:
         for gt in gt_spans:
             if any(overlaps(s, gt) for s in spans):
                 mapped.add(ep["name"])
-            elif gt.get("function") == ep["name"] or gt.get("function") == ep.get("handler", "").split("::")[-1]:
+                continue
+            fn = gt.get("function")
+            if not fn:
+                continue
+            # Name fallback, used by writeup units whose span names a symbol
+            # rather than a line range. A generic handler name ("apply",
+            # "handler") must not map every instruction that shares it: require
+            # the handler's own file to be the GT file.
+            generic = fn in {"apply", "handler", "process", "process_instruction", "run", "execute"}
+            handler_file = None
+            if ep.get("handler_spans"):
+                handler_file = ep["handler_spans"][-1]["file"]
+            if fn == ep["name"] or (
+                not generic
+                and fn == ep.get("handler", "").split("::")[-1]
+            ) or (
+                generic
+                and fn == ep.get("handler", "").split("::")[-1]
+                and handler_file == gt["file"]
+            ):
                 mapped.add(ep["name"])
     return mapped
 

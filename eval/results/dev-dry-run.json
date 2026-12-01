@@ -1,0 +1,138 @@
+{
+  "schema": "suspect.measurement/v1",
+  "seed": 20261201,
+  "split": "DEV",
+  "k": 25,
+  "unit_rows": [
+    {
+      "unit_id": "sol-ghsa-metaplex-3",
+      "status": "unsupported framework",
+      "miss": true
+    },
+    {
+      "unit_id": "sol-sherlock-orderly-1",
+      "status": "ok",
+      "cluster": "sherlock-2024-09-orderly",
+      "n_hypotheses": 0,
+      "mapped_instructions": [
+        "deposit"
+      ],
+      "suspect_hit": false,
+      "b1_hit": false,
+      "b2_hit": false,
+      "suspect_top": [],
+      "b1_top": [
+        "deposit/reentrancy",
+        "deposit/rounding-precision",
+        "deposit/oracle-staleness",
+        "deposit/oracle-manipulation",
+        "deposit/access-control",
+        "deposit/accounting-desync",
+        "deposit/signature-replay",
+        "deposit/unchecked-return",
+        "deposit/dos-unbounded-loop",
+        "deposit/frontrunning-mev",
+        "deposit/initialisation",
+        "deposit/upgrade-storage-collision",
+        "deposit/fee-on-transfer",
+        "deposit/rebasing-token",
+        "deposit/liquidation-logic",
+        "deposit/arithmetic-overflow",
+        "deposit/delegatecall",
+        "deposit/price-impact",
+        "deposit/donation-inflation",
+        "deposit/pause-freeze",
+        "lz_receive/reentrancy",
+        "lz_receive/rounding-precision",
+        "lz_receive/oracle-staleness",
+        "lz_receive/oracle-manipulation",
+        "lz_receive/access-control"
+      ]
+    },
+    {
+      "unit_id": "sol-sherlock-orderly-4",
+      "status": "ok",
+      "cluster": "sherlock-2024-09-orderly",
+      "n_hypotheses": 0,
+      "mapped_instructions": [
+        "lz_receive",
+        "lz_receive_types",
+        "set_rate_limit"
+      ],
+      "suspect_hit": false,
+      "b1_hit": true,
+      "b2_hit": false,
+      "suspect_top": [],
+      "b1_top": [
+        "deposit/reentrancy",
+        "deposit/rounding-precision",
+        "deposit/oracle-staleness",
+        "deposit/oracle-manipulation",
+        "deposit/access-control",
+        "deposit/accounting-desync",
+        "deposit/signature-replay",
+        "deposit/unchecked-return",
+        "deposit/dos-unbounded-loop",
+        "deposit/frontrunning-mev",
+        "deposit/initialisation",
+        "deposit/upgrade-storage-collision",
+        "deposit/fee-on-transfer",
+        "deposit/rebasing-token",
+        "deposit/liquidation-logic",
+        "deposit/arithmetic-overflow",
+        "deposit/delegatecall",
+        "deposit/price-impact",
+        "deposit/donation-inflation",
+        "deposit/pause-freeze",
+        "lz_receive/reentrancy",
+        "lz_receive/rounding-precision",
+        "lz_receive/oracle-staleness",
+        "lz_receive/oracle-manipulation",
+        "lz_receive/access-control"
+      ]
+    }
+  ],
+  "summary": {
+    "n": 2,
+    "k": 25,
+    "cells": {
+      "suspect": {
+        "k": 0,
+        "n": 2,
+        "rate": 0.0,
+        "wilson": null
+      },
+      "b1": {
+        "k": 1,
+        "n": 2,
+        "rate": 0.5,
+        "wilson": null
+      },
+      "b2": {
+        "k": 0,
+        "n": 2,
+        "rate": 0.0,
+        "wilson": null
+      }
+    },
+    "suspect_minus_b1": -0.5,
+    "suspect_minus_b2": 0.0,
+    "bootstrap_suspect": [
+      0.0,
+      0.0
+    ],
+    "paired_suspect_b1": [
+      -0.5,
+      -0.5
+    ],
+    "paired_suspect_b2": [
+      0.0,
+      0.0
+    ]
+  },
+  "notes": [
+    "n<5 cells are counts only (no Wilson interval).",
+    "Unsupported-framework units count as misses in the primary number and are also listed separately.",
+    "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers."
+  ]
+}
