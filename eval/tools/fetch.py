@@ -12,7 +12,12 @@
         and -- for any unit already fetched -- verify the local clone's git tree
         hash against the recorded one. Exit 0 iff every check passes.
 
-Nothing is written to the inventory by --check. --fetch rewrites tree_sha256
+Sealed slices (VALIDATION/FINAL) are committed as ids, pins, tree hashes, split
+and cluster only (prompt 3.4 step 6). Their mechanism/confirmation labels live in
+the private labels file until the slice opens; --check therefore requires those
+fields only for opened (DEV, or labels_sealed=false) units.
+
+Nothing is written to the inventory by --check. --fetch rewrites tree_sha1
 fields when it learns them, which must then be committed as a new seal.
 """
 from __future__ import annotations
@@ -35,11 +40,10 @@ REQUIRED = [
     "licence",
     "language",
     "framework",
-    "mechanism",
     "repo",
     "vuln_commit",
-    "confirmation",
 ]
+LABEL_FIELDS = ["mechanism", "confirmation"]
 
 
 def split_h(salt: str, unit_id: str) -> int:
@@ -85,6 +89,11 @@ def check(inv_path: str) -> int:
         for field in REQUIRED:
             if field not in u:
                 errors.append(f"{uid}: missing required field {field!r}")
+        sealed = bool(u.get("labels_sealed")) and u.get("split") != "DEV"
+        if not sealed:
+            for field in LABEL_FIELDS:
+                if field not in u:
+                    errors.append(f"{uid}: missing label field {field!r} (unit is not sealed)")
         if uid in seen_ids:
             errors.append(f"{uid}: duplicate unit_id")
         seen_ids.add(uid)
@@ -96,14 +105,23 @@ def check(inv_path: str) -> int:
             got = u.get("split")
             if got is not None and got != want:
                 errors.append(f"{uid}: recorded split {got} != recomputed {want} (h={h})")
+            if sealed and want == "DEV":
+                errors.append(f"{uid}: labels_sealed but split is DEV")
+            if not sealed and want != "DEV" and got is not None:
+                errors.append(
+                    f"{uid}: unsealed unit is in {want}; only DEV units may carry public labels"
+                )
 
         # hash well-formedness
         vc = u.get("vuln_commit")
         if vc is not None and not HEX40.match(str(vc)):
             errors.append(f"{uid}: vuln_commit is not 40-hex: {vc!r}")
-        th = u.get("tree_sha256")
-        if th is not None and not HEX64.match(str(th)):
-            errors.append(f"{uid}: tree_sha256 is not 64-hex: {th!r}")
+        th = u.get("tree_sha1")
+        if th is not None and not HEX40.match(str(th)):
+            errors.append(f"{uid}: tree_sha1 is not 40-hex: {th!r}")
+        th64 = u.get("tree_sha256")
+        if th64 is not None and not HEX64.match(str(th64)):
+            errors.append(f"{uid}: tree_sha256 is not 64-hex: {th64!r}")
 
         clusters[u.get("cluster", "?")] = clusters.get(u.get("cluster", "?"), 0) + 1
 
@@ -129,10 +147,26 @@ def check(inv_path: str) -> int:
             if 100.0 * k / n > cap:
                 errors.append(f"cluster {c!r} exceeds {cap:.0f}% cap ({k}/{n})")
 
+    # A panel repo can never be a benchmark unit, and the reverse (prompt 4.0).
+    panel_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(inv_path))), "panel", "pins.json"
+    )
+    if os.path.isfile(panel_path):
+        panel = load(panel_path)
+        panel_repos = {norm_repo(p.get("repo", "")) for p in panel.get("programs", [])}
+        unit_repos = {norm_repo(u.get("repo", "")) for u in units}
+        overlap = sorted(panel_repos & unit_repos - {""})
+        for r in overlap:
+            errors.append(f"panel/benchmark repo overlap: {r}")
+
     for e in errors:
         print(f"ERROR {e}", file=sys.stderr)
     print(f"fetch.py --check: {n} units, {len(errors)} error(s)")
     return 0 if not errors else 1
+
+
+def norm_repo(url: str) -> str:
+    return url.strip().rstrip("/").removesuffix(".git").lower()
 
 
 def fetch(inv_path: str) -> int:
@@ -158,7 +192,7 @@ def fetch(inv_path: str) -> int:
                 ["git", "-C", dest, "checkout", "--quiet", u["vuln_commit"]]
             )
             th = tree_hash(dest, u["vuln_commit"])
-            u["tree_sha256"] = th
+            u["tree_sha1"] = th
             print(f"{uid}: {u['vuln_commit']} tree {th}")
         except subprocess.CalledProcessError as exc:
             failed += 1
