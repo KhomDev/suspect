@@ -1,0 +1,287 @@
+//! The `suspect` command tree.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use anyhow::{Context, Result, anyhow, bail};
+use clap::{Args, Parser, Subcommand};
+
+use crate::render;
+use crate::scan::{self, FrameworkChoice};
+
+#[derive(Parser)]
+#[command(
+    name = "suspect",
+    version,
+    about = "Ranked, falsifiable hypotheses for Solana and Solidity programs. Never a verdict."
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+pub enum Cmd {
+    /// Scan a target tree and print ranked hypotheses.
+    Scan(ScanArgs),
+    /// Explain why a generator exists and how it can be wrong.
+    Explain { id: String },
+    /// Emit the falsifier and the realism-gate/priorart hand-off for a hypothesis.
+    Falsify(FalsifyArgs),
+    /// Print a bounded question card for a hypothesis.
+    Card(CardArgs),
+    /// Kill ledger (local, append-only). Not implemented in this build.
+    Ledger {
+        #[command(subcommand)]
+        cmd: LedgerCmd,
+    },
+    /// Print only the coverage map.
+    Coverage(ScanArgs),
+}
+
+#[derive(Args, Clone)]
+pub struct ScanArgs {
+    /// Target directory or file.
+    #[arg(default_value = ".")]
+    pub target: PathBuf,
+    /// Framework: auto|anchor|native|pinocchio|solidity.
+    #[arg(long, default_value = "auto")]
+    pub framework: String,
+    /// Top-K budget.
+    #[arg(long, default_value_t = 25)]
+    pub budget: usize,
+    /// priorart dossier (suspect.dossier demotion; not read in this build).
+    #[arg(long)]
+    pub dossier: Option<PathBuf>,
+    /// Fork-diff prior, `repo@commit` (not used in this build).
+    #[arg(long)]
+    pub upstream: Option<String>,
+    /// Kill ledger path (not used in this build).
+    #[arg(long)]
+    pub ledger: Option<PathBuf>,
+    /// Print the IR JSON instead of a run.
+    #[arg(long = "dump-ir")]
+    pub dump_ir: bool,
+    #[arg(long, group = "format")]
+    pub json: bool,
+    #[arg(long, group = "format")]
+    pub sarif: bool,
+    #[arg(long, group = "format")]
+    pub text: bool,
+}
+
+#[derive(Args)]
+pub struct FalsifyArgs {
+    /// Hypothesis id from a run.
+    pub id: String,
+    /// Directory to emit FALSIFY.md, claims.yaml, the skeleton and the stub.
+    #[arg(long)]
+    pub emit: PathBuf,
+    /// Target tree to rescan for the hypothesis.
+    #[arg(long, default_value = ".")]
+    pub target: PathBuf,
+    #[arg(long, default_value = "auto")]
+    pub framework: String,
+    #[arg(long, default_value_t = 200)]
+    pub budget: usize,
+}
+
+#[derive(Args)]
+pub struct CardArgs {
+    pub id: String,
+    #[arg(long, default_value = ".")]
+    pub target: PathBuf,
+    #[arg(long, default_value = "auto")]
+    pub framework: String,
+    #[arg(long, default_value_t = 200)]
+    pub budget: usize,
+}
+
+#[derive(Subcommand)]
+pub enum LedgerCmd {
+    Kill {
+        id: String,
+        #[arg(long)]
+        reason: String,
+    },
+    Promote {
+        id: String,
+    },
+    Import {
+        #[arg(long)]
+        file: PathBuf,
+    },
+    Show,
+}
+
+/// Entry point used by the `suspect` binary. Exit 2 on any usage/input error.
+pub fn main_entry() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("suspect: {e:#}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run(cli: Cli) -> Result<()> {
+    match cli.cmd {
+        Cmd::Scan(args) => cmd_scan(args, false),
+        Cmd::Coverage(args) => cmd_scan(args, true),
+        Cmd::Explain { id } => {
+            println!("{}", explain(&id)?);
+            Ok(())
+        }
+        Cmd::Falsify(args) => cmd_falsify(args),
+        Cmd::Card(args) => cmd_card(args),
+        Cmd::Ledger { cmd } => cmd_ledger(cmd),
+    }
+}
+
+fn framework(s: &str) -> Result<FrameworkChoice> {
+    FrameworkChoice::parse(s).ok_or_else(|| {
+        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|solidity")
+    })
+}
+
+fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
+    if args.dossier.is_some() || args.upstream.is_some() || args.ledger.is_some() {
+        eprintln!(
+            "note: --dossier, --upstream and --ledger are accepted but not applied in this build"
+        );
+    }
+    let fw = framework(&args.framework)?;
+    let (run, program, warnings) = scan::scan(&args.target, fw, args.budget)?;
+    for (path, msg) in &warnings {
+        eprintln!("warning: {path}: {msg}");
+    }
+
+    if args.dump_ir {
+        let mut s = serde_json::to_string_pretty(&program)?;
+        s.push('\n');
+        print!("{s}");
+        return Ok(());
+    }
+
+    if coverage_only {
+        println!("{}", run.coverage.summary);
+        for row in &run.coverage.rows {
+            let state = if let Some(r) = &row.not_examined_reason {
+                format!("not examined: {r}")
+            } else if row.parked {
+                "parked".to_string()
+            } else {
+                "examined".to_string()
+            };
+            println!("{:<24} {}", row.entry_point, state);
+        }
+        return Ok(());
+    }
+
+    let out = if args.json {
+        render::json(&run)?
+    } else if args.sarif {
+        render::sarif(&run)?
+    } else {
+        render::text(&run)
+    };
+    print!("{out}");
+    Ok(())
+}
+
+fn cmd_falsify(args: FalsifyArgs) -> Result<()> {
+    let fw = framework(&args.framework)?;
+    let (run, program, _w) = scan::scan(&args.target, fw, args.budget)?;
+    crate::falsify::emit(&run, program.framework, &args.id, &args.emit)
+        .with_context(|| format!("falsify {}", args.id))?;
+    println!("wrote falsifier for {} to {}", args.id, args.emit.display());
+    Ok(())
+}
+
+fn cmd_card(args: CardArgs) -> Result<()> {
+    let fw = framework(&args.framework)?;
+    let (run, program, _w) = scan::scan(&args.target, fw, args.budget)?;
+    let h = run
+        .hypotheses
+        .iter()
+        .find(|h| h.id == args.id)
+        .ok_or_else(|| anyhow!("hypothesis id {} is not in this run", args.id))?;
+    let card = serde_json::json!({
+        "schema": "suspect.card/v1",
+        "tool": { "name": "suspect", "version": crate::VERSION },
+        "hypothesis": h,
+        "answer_schema": {
+            "supported": "the hypothesis holds",
+            "refuted": "reason class: by-design | unreachable | out-of-scope | duplicate",
+            "unclear": "not enough evidence",
+        },
+        "framework": format!("{:?}", program.framework),
+    });
+    println!("{}", serde_json::to_string_pretty(&card)?);
+    Ok(())
+}
+
+fn cmd_ledger(cmd: LedgerCmd) -> Result<()> {
+    match cmd {
+        LedgerCmd::Show => bail!("ledger support is not implemented in this build"),
+        LedgerCmd::Kill { .. } => bail!("ledger support is not implemented in this build"),
+        LedgerCmd::Promote { .. } => bail!("ledger support is not implemented in this build"),
+        LedgerCmd::Import { .. } => bail!("ledger support is not implemented in this build"),
+    }
+}
+
+/// `suspect explain <SXnn>`: why the generator exists and how it can be wrong.
+pub fn explain(id: &str) -> Result<String> {
+    let text = match id {
+        "SX01" => {
+            "SX01 constraint lattice (cross-instruction consistency diff).\n\
+             Why: most Solana access-control bugs are an instruction that writes a shared \
+             account while a sibling instruction checks a relation it skips. The program \
+             disagrees with itself; the deviant instruction is the hypothesis.\n\
+             How it can be wrong: the relation may be enforced in a helper the frontend did \
+             not follow; the `has_one` field names may differ per instruction; two logical \
+             accounts may share a type and be conflated (returned as one type-level diff)."
+        }
+        "SX02" => {
+            "SX02 missing-constraint baseline.\n\
+             Why: each account role needs a minimum constraint set (owner/discriminator for \
+             writable state, canonical bump for a PDA, a signer bound to an authority field). \
+             SX02 compares what the role needs with what the instruction enforces.\n\
+             How it can be wrong: Anchor's typed deserialiser already enforces owner and \
+             discriminator; the baseline is only meaningful for untyped accounts and missing \
+             relations. A manually written `require!` the frontend did not model can enforce \
+             the same check."
+        }
+        "SX06" => {
+            "SX06 deviant co-update mining.\n\
+             Why: Engler et al. (SOSP 2001) on DeFi state. Mine co-update rules from the \
+             program's own write sets; the entry point that writes one and not the other is \
+             a shadow-accounting hypothesis. Rules with support < 3 are not used.\n\
+             How it can be wrong: the two fields may be independent by design on that path; \
+             the write may happen in a helper not followed; a small program yields no rule."
+        }
+        other => bail!(
+            "unknown generator id {other:?}; this build implements {}",
+            crate::generators::implemented_ids().join(", ")
+        ),
+    };
+    Ok(text.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explain_known_and_unknown() {
+        assert!(explain("SX01").unwrap().contains("constraint lattice"));
+        assert!(explain("SX99").is_err());
+    }
+
+    #[test]
+    fn framework_parser() {
+        assert_eq!(framework("auto").unwrap(), FrameworkChoice::Auto);
+        assert!(framework("cobol").is_err());
+    }
+}

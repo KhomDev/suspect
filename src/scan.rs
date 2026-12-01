@@ -1,0 +1,257 @@
+//! The scan pipeline: target tree -> IR -> facts -> hypotheses -> run.
+//!
+//! Offline and deterministic. No network, no LLM, no wall-clock field.
+
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use walkdir::WalkDir;
+
+use crate::coverage;
+use crate::facts::Facts;
+use crate::frontend::anchor;
+use crate::generators;
+use crate::ir::{Framework, Program};
+use crate::rank;
+use crate::run::{Input, Run, Tool};
+
+const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+/// A repo-relative source file: (path, contents).
+type SourceFile = (String, String);
+/// A (subject, message) warning collected while reading the target.
+type Warning = (String, String);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameworkChoice {
+    Auto,
+    Anchor,
+    Native,
+    Pinocchio,
+    Solidity,
+}
+
+impl FrameworkChoice {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "auto" => Self::Auto,
+            "anchor" => Self::Anchor,
+            "native" => Self::Native,
+            "pinocchio" => Self::Pinocchio,
+            "solidity" | "sol" => Self::Solidity,
+            _ => return None,
+        })
+    }
+}
+
+/// Read the target tree into (repo-relative path, source) pairs plus warnings.
+fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
+    let root = target
+        .canonicalize()
+        .with_context(|| format!("cannot read target {}", target.display()))?;
+    let mut files = Vec::new();
+    let mut warnings = Vec::new();
+
+    for entry in WalkDir::new(&root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !is_skipped_dir(e.path()))
+    {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                warnings.push(("walk".into(), e.to_string()));
+                continue;
+            }
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if ext != "rs" && ext != "sol" {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
+            warnings.push((
+                rel(&root, path),
+                "file exceeds the size cap; skipped".into(),
+            ));
+            continue;
+        }
+        match std::fs::read_to_string(path) {
+            Ok(src) => files.push((rel(&root, path), src)),
+            Err(e) => warnings.push((rel(&root, path), format!("not read as UTF-8: {e}"))),
+        }
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok((files, warnings))
+}
+
+fn is_skipped_dir(p: &Path) -> bool {
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    matches!(
+        name,
+        "target" | ".git" | ".corpus" | "node_modules" | "vendor" | ".github"
+    )
+}
+
+fn rel(root: &Path, p: &Path) -> String {
+    p.strip_prefix(root)
+        .unwrap_or(p)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Load the target into a [`Program`], choosing the framework.
+pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
+    let (files, warnings) = collect(target)?;
+    let has_anchor = files
+        .iter()
+        .any(|(_, s)| s.contains("#[program]") || s.contains("anchor_lang"));
+    let has_sol = files.iter().any(|(p, _)| p.ends_with(".sol"));
+
+    let framework = match choice {
+        FrameworkChoice::Auto => {
+            if has_anchor {
+                Framework::Anchor
+            } else if has_sol {
+                Framework::Solidity
+            } else {
+                Framework::Native
+            }
+        }
+        FrameworkChoice::Anchor => Framework::Anchor,
+        FrameworkChoice::Native => Framework::Native,
+        FrameworkChoice::Pinocchio => Framework::Pinocchio,
+        FrameworkChoice::Solidity => Framework::Solidity,
+    };
+
+    let program = match framework {
+        Framework::Anchor => {
+            let rs: Vec<(String, String)> = files
+                .into_iter()
+                .filter(|(p, _)| p.ends_with(".rs"))
+                .collect();
+            anchor::parse_files(&rs, None)
+        }
+        other => {
+            let mut p = Program::empty(other);
+            p.files = files.iter().map(|(f, _)| f.clone()).collect();
+            p.unknowns.push(crate::ir::Unknown::new(format!(
+                "framework {other:?} is not supported in this build; no entry point was examined"
+            )));
+            p
+        }
+    };
+    Ok((program, warnings))
+}
+
+/// Build a [`Run`] from a parsed program.
+pub fn build_run(program: Program, budget: usize) -> Run {
+    let facts = Facts::build(&program);
+    let mut hypotheses = generators::run_all(&program, &facts);
+    rank::apply(&rank::DEFAULT, &mut hypotheses);
+    rank::sort_ranked(&mut hypotheses);
+    let cov = coverage::build(&program, &facts);
+
+    let inputs: Vec<Input> = program
+        .files
+        .iter()
+        .map(|f| Input::of(f.clone(), f.as_bytes()))
+        .collect();
+
+    let mut blind_spots = vec![
+        "hypotheses, not findings: no severity, no exploitability verdict, no score beyond the rank".into(),
+        "offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible".into(),
+        "deterministic and offline: no network, no LLM, no wall-clock field".into(),
+    ];
+    if cov.cells_not_examined > 0 {
+        blind_spots.push(cov.summary.clone());
+    }
+    if program.all_unknowns().next().is_some() {
+        let n = program.all_unknowns().count();
+        blind_spots.push(format!(
+            "{n} IR Unknown(s): resolution failed and is reported, never guessed"
+        ));
+    }
+    if !crate::facts::is_supported(program.framework) {
+        blind_spots.push(format!(
+            "framework {:?} is not supported in this build",
+            program.framework
+        ));
+    }
+
+    Run {
+        schema: Run::schema_id().to_string(),
+        tool: Tool {
+            name: "suspect".into(),
+            version: crate::VERSION.to_string(),
+        },
+        inputs,
+        budget,
+        hypotheses,
+        coverage: cov,
+        blind_spots,
+    }
+}
+
+/// Full scan: parse, generate, rank, cover.
+pub fn scan(
+    target: &Path,
+    choice: FrameworkChoice,
+    budget: usize,
+) -> Result<(Run, Program, Vec<Warning>)> {
+    let (program, warnings) = load_program(target, choice)?;
+    let run = build_run(program.clone(), budget);
+    Ok((run, program, warnings))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn scans_a_tiny_anchor_tree() {
+        let dir = tempdir().unwrap();
+        let src = r#"
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let v = &mut ctx.accounts.vault;
+        v.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        fs::write(dir.path().join("lib.rs"), src).unwrap();
+        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Anchor);
+        assert_eq!(
+            run.hypotheses.len(),
+            run.hypotheses.iter().filter(|h| !h.id.is_empty()).count()
+        );
+        assert_eq!(run.schema, "suspect.run/v1");
+    }
+
+    #[test]
+    fn unsupported_framework_is_honest() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("Vault.sol"), "contract V {}").unwrap();
+        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Solidity);
+        assert!(run.hypotheses.is_empty());
+        assert!(run.blind_spots.iter().any(|s| s.contains("not supported")));
+    }
+}

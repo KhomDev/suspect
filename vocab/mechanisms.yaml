@@ -1,0 +1,87 @@
+# Mechanism vocabulary for `suspect` hypotheses.
+#
+# The closed set is priorart's 20 root-cause ids, VERBATIM, plus Solana
+# extensions. A hypothesis names ONE mechanism from this file. The `maps_to`
+# table lets a Solana extension collapse to a priorart root cause when a report
+# or classifier only knows the priorart vocabulary; it is the committed mapping
+# table referenced by the hit rule (prompt §8.1).
+#
+# This file is DATA: class ids and one-line definitions, no finding quoted, no
+# program named. Extensions are proposed to priorart under _orchestration/
+# upstream/ as a file, never committed to priorart (prompt §6.1).
+#
+# Freeze point: this vocabulary must be finalised in DEV and frozen before the
+# first V1 run. Additions after the freeze are a schema change and need a new
+# contract version.
+
+version: 1
+
+priorart_root_causes:
+  - reentrancy
+  - rounding-precision
+  - oracle-staleness
+  - oracle-manipulation
+  - access-control
+  - accounting-desync
+  - signature-replay
+  - unchecked-return
+  - dos-unbounded-loop
+  - frontrunning-mev
+  - initialisation
+  - upgrade-storage-collision
+  - fee-on-transfer
+  - rebasing-token
+  - liquidation-logic
+  - arithmetic-overflow
+  - delegatecall
+  - price-impact
+  - donation-inflation
+  - pause-freeze
+
+solana_extensions:
+  - id: account-owner-unchecked
+    definition: "A writable or trusted account is used without checking that its owner is the expected program."
+    maps_to: access-control
+  - id: account-type-confusion
+    definition: "Two account types share a layout and a missing discriminator lets one be passed where the other is expected."
+    maps_to: access-control
+  - id: signer-missing
+    definition: "An authority field is trusted although no signer check binds it to a signature."
+    maps_to: access-control
+  - id: pda-seed-collision
+    definition: "PDA seeds are not unique across the values they must separate, so two logical accounts collide."
+    maps_to: access-control
+  - id: pda-noncanonical-bump
+    definition: "A bump is accepted without checking it is the canonical one for the seeds."
+    maps_to: access-control
+  - id: account-relation-unchecked
+    definition: "A has_one or key-equality relation between two accounts is not enforced."
+    maps_to: access-control
+  - id: duplicate-mutable-account
+    definition: "Two writable accounts of the same type are accepted with no key-inequality check, so aliasing double-counts."
+    maps_to: accounting-desync
+  - id: remaining-accounts-unchecked
+    definition: "ctx.remaining_accounts is used without owner, type or key checks."
+    maps_to: access-control
+  - id: arbitrary-cpi
+    definition: "A CPI target program id is not constrained to the expected program."
+    maps_to: access-control
+  - id: account-revival
+    definition: "A closed account can be revived or re-initialised in the same transaction, or realloc leaves uninitialised bytes."
+    maps_to: initialisation
+  - id: instruction-introspection
+    definition: "Instruction sysvar data is read without load_instruction_at_checked, without a program-id check, or with relative-index assumptions."
+    maps_to: access-control
+  - id: token2022-extension
+    definition: "A Token-2022 mint or account is accepted but a transfer-fee, hook, delegate, close-authority or other extension is not handled."
+    maps_to: fee-on-transfer
+  - id: cpi-signer-escalation
+    definition: "Signer seeds are forwarded to a CPI whose program id the caller partly controls."
+    maps_to: access-control
+  - id: compute-dos
+    definition: "User-growable collections, remaining_accounts or account growth drive unbounded work toward the compute or size limit."
+    maps_to: dos-unbounded-loop
+
+# A hypothesis may name a priorart id directly (e.g. rounding-precision for a
+# truncating cast, accounting-desync for a co-update deviation). The mapping is
+# only used when collapsing an extension for the hit rule or a report reader.

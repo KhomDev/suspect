@@ -15,6 +15,21 @@
 
 #![forbid(unsafe_code)]
 
+pub mod cli;
+pub mod coverage;
+pub mod facts;
+pub mod falsify;
+pub mod frontend;
+pub mod generators;
+pub mod hypothesis;
+pub mod ir;
+pub mod rank;
+pub mod render;
+pub mod run;
+pub mod scan;
+pub mod span;
+pub mod vocab;
+
 /// The crate version, as reported to consumers and in run manifests.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
