@@ -13,6 +13,7 @@
     "S": "synthetic insecure/secure pairs (DEV only)",
     "N": "negative control (same codebase at fix_commit; clean audited program)"
   },
+  "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split and cluster only (prompt 3.4 step 6). mechanism/gt_spans/confirmation for non-DEV units live in the private labels file and are published only when that slice opens. DEV labels are readable by rule (prompt 0.3).",
   "units": [
     {
       "unit_id": "sol-ghsa-anchor-1",
@@ -21,31 +22,14 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "account-type-confusion",
       "repo": "https://github.com/solana-foundation/anchor",
       "vuln_commit": "415a16b57e7a7fee093a38dc4f2588b020324242",
       "fix_commit": "3eb1fb0427d4fed0e944b627aef76db651a93aab",
       "gt_source": "fix",
-      "gt_spans": [
-        {
-          "file": "lang/src/accounts/program.rs",
-          "function": "try_from",
-          "line_start": 151,
-          "line_end": 162
-        },
-        {
-          "file": "lang/src/accounts/program.rs",
-          "function": "id",
-          "line_start": 224,
-          "line_end": 229
-        }
-      ],
-      "confirmation": "accept any program id when requiring the system program id",
-      "confirmation_url": "https://github.com/solana-foundation/anchor/security/advisories/GHSA-c6rc-8jpp-2fgc",
-      "severity_at_source": "high",
       "loc": 230,
-      "notes": "GHSA-c6rc-8jpp-2fgc / CVE-2026-45137. Program<'info, System> validated against Pubkey::default(), so T=() and T=System behave alike and any executable account passes; downstream CPI to the passed 'system program' can be redirected. vuln_commit is the parent of the GHSA fix commit; gt spans recomputed with eval/tools/gt_from_fix.py (they match the advisory's cited L148-L163). Fix message: 'fix(lang): Improve `Program` generic key checking logic'.",
-      "split": "V1"
+      "split": "V1",
+      "labels_sealed": true,
+      "tree_sha1": "fdc617c8fcba4fed13da3efa61acf104cea50131"
     },
     {
       "unit_id": "sol-ghsa-anchor-2",
@@ -54,37 +38,14 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "account-type-confusion",
       "repo": "https://github.com/solana-foundation/anchor",
       "vuln_commit": "6374139ba383d22a75cfacfdabd9506f4d390663",
       "fix_commit": "26ef36968a62e28a1f028e7adae4806af30c747d",
       "gt_source": "fix",
-      "gt_spans": [
-        {
-          "file": "lang/src/accounts/interface_account.rs",
-          "function": "reload",
-          "line_start": 195,
-          "line_end": 209
-        },
-        {
-          "file": "lang/src/accounts/interface_account.rs",
-          "function": "try_from",
-          "line_start": 243,
-          "line_end": 252
-        },
-        {
-          "file": "lang/src/accounts/interface_account.rs",
-          "function": "try_from_unchecked",
-          "line_start": 260,
-          "line_end": 267
-        }
-      ],
-      "confirmation": "Any uses of `InterfaceAccount` allows another unexpected account type to be passed",
-      "confirmation_url": "https://github.com/solana-foundation/anchor/security/advisories/GHSA-429q-fhh4-r6hj",
-      "severity_at_source": "critical",
       "loc": 353,
-      "notes": "GHSA-429q-fhh4-r6hj / RUSTSEC-2026-0146. PR #3837 disabled discriminator checking for InterfaceAccount; the fix (GHSA-labelled commit 26ef369, PR #4139) restores type checking. vuln_commit is the parent of the fix commit; gt spans recomputed with eval/tools/gt_from_fix.py.",
-      "split": "FINAL"
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "980a8dd1a605afd94410147f0af6b745eaf73a8b"
     },
     {
       "unit_id": "sol-ghsa-metaplex-1",
@@ -93,25 +54,14 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-native",
-      "mechanism": "account-relation-unchecked",
       "repo": "https://github.com/metaplex-foundation/metaplex-program-library",
       "vuln_commit": "b8735d98ad592ea5847631435ceff5d9b2881a01",
       "fix_commit": "7f163a1777d2540af92d7cb5cf89ea0393094619",
       "gt_source": "fix",
-      "gt_spans": [
-        {
-          "file": "token-metadata/program/src/processor/metadata/transfer.rs",
-          "function": "transfer_v1",
-          "line_start": 90,
-          "line_end": 417
-        }
-      ],
-      "confirmation": "asserts the mint matches the mint that is in the metadata account",
-      "confirmation_url": "https://github.com/metaplex-foundation/metaplex-program-library/security/advisories/GHSA-5233-j5mj-qxww",
-      "severity_at_source": "high",
       "loc": 417,
-      "notes": "GHSA-5233-j5mj-qxww, token-metadata. Transfer lacked a mint/metadata-mint match; the fix adds assert_holding_amount requiring mint, token, owner and metadata to match. vuln_commit is the parent of the GHSA-labelled fix commit; gt spans recomputed with eval/tools/gt_from_fix.py.",
-      "split": "FINAL"
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "78842a73b95fb8d31afe3505722b4b5c791a41ca"
     },
     {
       "unit_id": "sol-ghsa-metaplex-2",
@@ -120,25 +70,14 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-native",
-      "mechanism": "instruction-introspection",
       "repo": "https://github.com/metaplex-foundation/metaplex-program-library",
       "vuln_commit": "c18591a7ce9bb561940cb94df4b7c35ef9cc0f57",
       "fix_commit": "e6b3aff603ac06236bf77c2ec21ead93c6836dce",
       "gt_source": "fix",
-      "gt_spans": [
-        {
-          "file": "candy-machine/program/src/processor/collection/set_collection_during_mint.rs",
-          "function": "handle_set_collection_during_mint",
-          "line_start": 41,
-          "line_end": 158
-        }
-      ],
-      "confirmation": "It checks previous program ID but doesn't check current.",
-      "confirmation_url": "https://github.com/metaplex-foundation/metaplex-program-library/security/advisories/GHSA-9v25-r5q2-2p6w",
-      "severity_at_source": "medium",
       "loc": 158,
-      "notes": "GHSA-9v25-r5q2-2p6w, candy-machine v2 (not CMv3). set_collection_during_mint inspected index_relative_to_current-1 but not the current instruction's program id, so an arbitrary NFT minted via a wrapping handler could be set into a collection. Fix adds a current-instruction program-id check. vuln_commit is the parent of the GHSA-labelled fix commit; spans recomputed with eval/tools/gt_from_fix.py.",
-      "split": "V2"
+      "split": "V2",
+      "labels_sealed": true,
+      "tree_sha1": "0483c8ab3216362fa19fde110eb001f21a998807"
     },
     {
       "unit_id": "sol-ghsa-metaplex-3",
@@ -231,7 +170,9 @@
       "severity_at_source": "high",
       "loc": 2158,
       "notes": "GHSA-8r76-fr72-j32w, mpl-bubblegum <0.6.0 and mpl-token-metadata <1.6.3. A creator could be marked verified without signing, via the compressed-NFT decompress/activate path. vuln_commit is the parent of the GHSA-labelled fix commit; gt_from_fix output includes test-file spans because the squashed fix commit also updates tests (kept as emitted). loc is the sum of distinct non-test source files in gt_spans.",
-      "split": "DEV"
+      "split": "DEV",
+      "labels_sealed": false,
+      "tree_sha1": "646ec264ca4f3db39ca8f59d837973e9ad3d7fe4"
     },
     {
       "unit_id": "sol-sec3-uxd-1",
@@ -240,37 +181,14 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "account-relation-unchecked",
       "repo": "https://github.com/UXDProtocol/uxd-program",
       "vuln_commit": "958d36a20a77c0ae1945375ebda7a8a660999f46",
       "fix_commit": "e95bd2192b23926e1f35e8e784d5ca62e6168294",
       "gt_source": "fix",
-      "gt_spans": [
-        {
-          "file": "programs/uxd/src/instructions/mango_dex/mint_with_mango_depository.rs",
-          "function": "handler",
-          "line_start": 175,
-          "line_end": 329
-        },
-        {
-          "file": "programs/uxd/src/instructions/mango_dex/redeem_from_mango_depository.rs",
-          "function": "handler",
-          "line_start": 179,
-          "line_end": 319
-        },
-        {
-          "file": "programs/uxd/src/instructions/mango_dex/rebalance_mango_depository_lite.rs",
-          "function": "handler",
-          "line_start": 202,
-          "line_end": 493
-        }
-      ],
-      "confirmation": "[C-1] manipulate perpetual trade parameters and steal assets",
-      "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_uxd_3.0.1.pdf",
-      "severity_at_source": "critical",
       "loc": 1756,
-      "notes": "Sec3 (Soteria) UXD v3.0.1, Critical, status Resolved. Report states audit commit 958d36a20a77c0ae1945375ebda7a8a660999f46 and post-audit tag v3.0.2 / commit e95bd2192b23926e1f35e8e784d5ca62e6168294; both resolve in the public repo; fix commit message 'Soteria Audit re review (v3.0.2) (#137)'. C-1 covers the unprivileged mint/redeem/rebalance instructions accepting four Mango perp-market AccountInfos. gt_from_fix emitted 32 spans for this broad refactor; only the three handlers in the files C-1 names are kept.",
-      "split": "V2"
+      "split": "V2",
+      "labels_sealed": true,
+      "tree_sha1": "4e40e220f707e624153d094459f17358788ba13c"
     },
     {
       "unit_id": "sol-sec3-uxd-2",
@@ -279,25 +197,14 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "rounding-precision",
       "repo": "https://github.com/UXDProtocol/uxd-program",
       "vuln_commit": "6b11a457b46b7cce81270e19ee50cd07cfe9286d",
       "fix_commit": "df527fe9a8e2627ba977c5ee7a5d7b1d717317f2",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "programs/uxd/src/mango_utils/order_delta.rs",
-          "function": "taker_fee_amount_ceil",
-          "line_start": 50,
-          "line_end": 56
-        }
-      ],
-      "confirmation": "quote_delta at line 70 can be negative",
-      "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_uxd_3.1.0.pdf",
-      "severity_at_source": "medium",
       "loc": 80,
-      "notes": "Sec3 UXD v3.1.0, Medium [M-1] Fee rounding issues, status Resolved. Report states audit commit 6b11a457b46b7cce81270e19ee50cd07cfe9286d and post-audit tag v3.1.0 / commit df527fe9a8e2627ba977c5ee7a5d7b1d717317f2; both resolve; fix commit message 'Audit 2 Fixes (#160)'. The commit is a bundled audit-fix commit whose gt_from_fix output is 17 spans across several files, so the precise M-1 span from the report (order_delta.rs taker_fee_amount_ceil) is used; it matches the script's own span for that file exactly.",
-      "split": "V2"
+      "split": "V2",
+      "labels_sealed": true,
+      "tree_sha1": "4905f074b85e5d3cc6dede58d29e71ef34066b07"
     },
     {
       "unit_id": "sol-sherlock-orderly-1",
@@ -323,7 +230,9 @@
       "severity_at_source": "high",
       "loc": 182,
       "notes": "Sherlock 2024-09 Orderly, judge-validated High. Verified at snapshot: deposit.rs declares `deposit_token: Account<Mint>` with no constraint against oapp_config.usdc_mint or the mint recorded in allowed_token; the transfer moves the caller-supplied mint while the cross-chain message credits deposit_params.token_hash. Transfer helper plus handler at deposit.rs:107-166.",
-      "split": "DEV"
+      "split": "DEV",
+      "labels_sealed": false,
+      "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357"
     },
     {
       "unit_id": "sol-sherlock-orderly-2",
@@ -332,24 +241,13 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "account-relation-unchecked",
       "repo": "https://github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
       "vuln_commit": "a40ed80ce4a196bc81bfa6dfb749c19b92c623b0",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "solana-vault/packages/solana/contracts/programs/solana-vault/src/instructions/oapp_instr/oapp_lz_receive.rs",
-          "function": "apply",
-          "line_start": 75,
-          "line_end": 132
-        }
-      ],
-      "confirmation": "A malicious user can withdrawals another user's money",
-      "confirmation_url": "https://github.com/sherlock-audit/2024-09-orderly-network-solana-contract-judging/blob/main/099.md",
-      "severity_at_source": "high",
       "loc": 386,
-      "notes": "Sherlock 2024-09 Orderly, judge-validated High. Verified at snapshot: `user: AccountInfo` is unconstrained and apply() transfers to user_deposit_wallet without comparing user to withdraw_params.receiver (oapp_lz_receive.rs:75-132); oapp_lz_receive_types.rs:72 shows the intended receiver but lz_receive does not enforce it.",
-      "split": "V2"
+      "split": "V2",
+      "labels_sealed": true,
+      "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357"
     },
     {
       "unit_id": "sol-sherlock-orderly-3",
@@ -358,24 +256,13 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "initialisation",
       "repo": "https://github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
       "vuln_commit": "a40ed80ce4a196bc81bfa6dfb749c19b92c623b0",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "solana-vault/packages/solana/contracts/programs/solana-vault/src/instructions/vault_instr/init_vault.rs",
-          "function": "apply",
-          "line_start": 25,
-          "line_end": 35
-        }
-      ],
-      "confirmation": "Vault Authority initialization can be frontrun",
-      "confirmation_url": "https://github.com/sherlock-audit/2024-09-orderly-network-solana-contract-judging/blob/main/002/004.md",
-      "severity_at_source": "medium",
       "loc": 44,
-      "notes": "Sherlock 2024-09 Orderly, judge-validated Medium. Verified at snapshot: InitVault has a plain `signer: Signer` and a single-seed `init` PDA; apply() writes owner, dst_eid, sol_chain_id and order_delivery from caller params with no authority check, so the first caller owns the vault authority.",
-      "split": "V1"
+      "split": "V1",
+      "labels_sealed": true,
+      "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357"
     },
     {
       "unit_id": "sol-sherlock-orderly-4",
@@ -407,7 +294,9 @@
       "severity_at_source": "medium",
       "loc": 436,
       "notes": "Sherlock 2024-09 Orderly, judge-validated Medium. Verified at snapshot: Peer::try_consume exists (peer.rs:46) and set_rate_limit stores a RateLimiter, but grep over the program shows no call site in deposit or lz_receive; the admin-configured withdrawal rate limit is therefore never enforced.",
-      "split": "DEV"
+      "split": "DEV",
+      "labels_sealed": false,
+      "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357"
     },
     {
       "unit_id": "sol-sherlock-woofi-1",
@@ -416,36 +305,13 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "oracle-staleness",
       "repo": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "vuln_commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/instructions/admin/set_woo_state.rs",
-          "function": "set_coeff_handler",
-          "line_start": 89,
-          "line_end": 92
-        },
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/instructions/admin/set_woo_state.rs",
-          "function": "set_spread_handler",
-          "line_start": 94,
-          "line_end": 97
-        },
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/instructions/get_price.rs",
-          "function": "get_price_impl",
-          "line_start": 45,
-          "line_end": 105
-        }
-      ],
-      "confirmation": "get_price function returns stale price",
-      "confirmation_url": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment-judging/blob/main/066.md",
-      "severity_at_source": "high",
       "loc": 216,
-      "notes": "Sherlock 2024-08 WOOFi, judge-validated High. Verified at the pinned snapshot: set_coeff_handler/set_spread_handler call update_now() (set_woo_state.rs:89-97), refreshing updated_at without moving price; get_price_impl checks now <= wo_timestamp + stale_duration (get_price.rs:77). Spans from the finding's cited lines, computed with the gt_from_fix find_symbols helper.",
-      "split": "FINAL"
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
     },
     {
       "unit_id": "sol-sherlock-woofi-2",
@@ -454,24 +320,13 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "duplicate-mutable-account",
       "repo": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "vuln_commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/instructions/swap.rs",
-          "function": "handler",
-          "line_start": 96,
-          "line_end": 226
-        }
-      ],
-      "confirmation": "State changes are overwritten during anchor serialization",
-      "confirmation_url": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment-judging/blob/main/073.md",
-      "severity_at_source": "high",
       "loc": 226,
-      "notes": "Sherlock 2024-08 WOOFi, judge-validated High. Verified at snapshot: swap handler writes woopool_to.reserve (swap.rs:190) then woopool_quote.unclaimed_fee (swap.rs:193); when woopool_to == woopool_quote Anchor serializes the latter last and drops the to_amount deduction. The finding includes a runnable PoC with observed reserves.",
-      "split": "V1"
+      "split": "V1",
+      "labels_sealed": true,
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
     },
     {
       "unit_id": "sol-sherlock-woofi-3",
@@ -480,36 +335,13 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "initialisation",
       "repo": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "vuln_commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/lib.rs",
-          "function": "create_config",
-          "line_start": 50,
-          "line_end": 52
-        },
-        {
-          "file": "WOOFi_Solana/programs/rebate_manager/src/lib.rs",
-          "function": "create_rebate_info",
-          "line_start": 49,
-          "line_end": 51
-        },
-        {
-          "file": "WOOFi_Solana/programs/rebate_manager/src/lib.rs",
-          "function": "create_rebate_manager",
-          "line_start": 53,
-          "line_end": 55
-        }
-      ],
-      "confirmation": "Initialization functions of rebate_manager, woofi are front-runnable",
-      "confirmation_url": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment-judging/blob/main/084.md",
-      "severity_at_source": "high",
       "loc": 109,
-      "notes": "Sherlock 2024-08 WOOFi, judge-validated High. Verified at snapshot: CreateConfig / CreateRebateInfo / CreateRebateManager declare only `authority: Signer` plus an `init` PDA, with no constraint binding the signer to a trusted authority, so the first caller sets the admin.",
-      "split": "V2"
+      "split": "V2",
+      "labels_sealed": true,
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
     },
     {
       "unit_id": "sol-sherlock-woofi-4",
@@ -518,30 +350,13 @@
       "licence": "pointer-only",
       "language": "solana",
       "framework": "solana-anchor",
-      "mechanism": "frontrunning-mev",
       "repo": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "vuln_commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
       "gt_source": "writeup",
-      "gt_spans": [
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/lib.rs",
-          "function": "create_wooracle",
-          "line_start": 54,
-          "line_end": 56
-        },
-        {
-          "file": "WOOFi_Solana/programs/woofi/src/lib.rs",
-          "function": "create_pool",
-          "line_start": 123,
-          "line_end": 125
-        }
-      ],
-      "confirmation": "Attacker can control Oracles and Pools by front-running their creation",
-      "confirmation_url": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment-judging/blob/main/025.md",
-      "severity_at_source": "high",
       "loc": 195,
-      "notes": "Sherlock 2024-08 WOOFi, judge-validated High. Verified at snapshot: create_wooracle.rs:51-57 seeds [WOORACLE_SEED, wooconfig, token_mint, feed_account, price_update] omit the signer and there is no authority constraint; create_pool then lets the oracle authority define the pool. Front-running the first create_wooracle sets the attacker as authority.",
-      "split": "V2"
+      "split": "V2",
+      "labels_sealed": true,
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
     }
   ]
 }

@@ -35,6 +35,20 @@ Tier X and the remaining Tier A sources are not yet mined; reasons are in
 URLs not locatable, PDF reports deferred). The corpus is sealed at 15 units for
 this pass; adding units later requires a new commit and a re-run of --check.
 
+## Label visibility (seal policy)
+
+The public inventory is the sealed commitment: ids, pins, tree hashes, split,
+cluster, tier, language, framework, licence and `gt_source`. Mechanism,
+`gt_spans`, confirmation text and per-unit notes are carried in the repository
+only for DEV units, which are readable and tunable by rule (prompt §0.3).
+
+Every non-DEV unit is committed with `labels_sealed: true`. Its labels live in
+the private per-unit notes file outside the repository and are published only
+when that split is opened. `fetch.py --check` enforces the distinction: an
+unsealed unit outside DEV is an error, and a sealed unit may not claim DEV.
+The policy exists because `SEARCH_LOG.md` and the inventory are builder-readable;
+publishing a sealed unit's mechanism would invalidate it (prompt §0.3).
+
 ## Conventions used in the inventory
 
 - `cluster` is one engagement: `sherlock-<contest>` for a judged contest,
