@@ -3,6 +3,28 @@
 Each generator has a stable id (gaps are on purpose: SX12 is built as SX-A4).
 Ids are never reused. `suspect explain <SXnn>` prints the same rationale.
 
+## The enable gate (item E1)
+
+`scan` emits only generators whose `enabled` field is true in the committed
+`data/generator_gate.json` (schema: `schemas/generator_gate.schema.json`). The
+field records the generator's construction precision on the committed gate set:
+sample size, real count, rate, Wilson interval, reader kappa and decision.
+
+A generator is enabled only when the Wilson lower bound of its construction
+precision is at least 50% on the gate set (operator decision 1, 2026-12-01). A
+generator whose entry is missing, or whose sample is smaller than 5, is gated
+off.
+
+`--experimental` adds the gated-off generators. Every hypothesis they emit
+carries `experimental: true` and the same gate numbers, so a reader can see why
+it is off. The run's blind-spot footer names the gated-off generators in both
+modes.
+
+At the time of writing, **SX01, SX02 and SX06 are all gated off** (SX01 4/13,
+Wilson lower 12.7%; SX06 7/9, 45.3%; SX02 n=1). A default scan emits no
+hypotheses from them; `--experimental` is how their output is measured for the
+§11 verdict, per Amendment 2 A2.1.
+
 ## Implemented
 
 ### SX01 - constraint lattice, cross-instruction consistency diff

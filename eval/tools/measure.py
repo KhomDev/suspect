@@ -221,7 +221,7 @@ def run_binary(binary: str, target: Path) -> tuple[dict, dict]:
     exe = os.path.abspath(binary)
     run = json.loads(
         subprocess.check_output(
-            [exe, "scan", target.as_posix(), "--json", "--budget", "50"],
+            [exe, "scan", target.as_posix(), "--json", "--budget", "50", "--experimental"],
             text=True,
             stderr=subprocess.DEVNULL,
         )
@@ -482,7 +482,7 @@ def run_measured(binary: str, target: Path, budget: int = 25) -> dict:
     exe = os.path.abspath(binary)
     start = time.perf_counter()
     proc = subprocess.Popen(
-        [exe, "scan", target.as_posix(), "--json", "--budget", str(budget)],
+        [exe, "scan", target.as_posix(), "--json", "--budget", str(budget), "--experimental"],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -817,6 +817,7 @@ def main() -> int:
             "Unsupported-framework and scan-failed units count as misses in the primary n and are also listed separately (Amendment 1 M1.3).",
             "A not-fetched unit is excluded from n and reported separately: infrastructure, not a miss.",
             "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers.",
+            "All runs use --experimental (Amendment 2 A2.1): the verdict measures every implemented generator.",
         ],
     }
     _write(result, args.out)

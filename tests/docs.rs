@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use suspect::scan::{FrameworkChoice, scan};
+use suspect::scan::{FrameworkChoice, scan_with};
 
 const BEGIN: &str = "<!-- BEGIN GENERATED EXAMPLE -->";
 const END: &str = "<!-- END GENERATED EXAMPLE -->";
@@ -29,7 +29,7 @@ fn readme_example_matches_fixture() {
     let block = readme_block(&readme);
 
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/vault-anchor");
-    let (run, _p, _w) = scan(&dir, FrameworkChoice::Auto, 25).expect("scan");
+    let (run, _p, _w) = scan_with(&dir, FrameworkChoice::Auto, 25, true).expect("scan");
     let generated = suspect::render::text(&run);
 
     assert_eq!(

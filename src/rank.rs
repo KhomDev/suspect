@@ -159,6 +159,8 @@ mod tests {
             rank_features: BTreeMap::new(),
             rank_position: 0,
             within_budget: true,
+            experimental: false,
+            gate: None,
             filters: Vec::new(),
             status: crate::hypothesis::Status::Open,
         }

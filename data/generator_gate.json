@@ -1,0 +1,63 @@
+{
+  "schema": "suspect.generator_gate/v1",
+  "updated": "2026-12-01",
+  "threshold": {
+    "statistic": "wilson_lower_bound",
+    "comparison": ">=",
+    "value": 0.5
+  },
+  "gate_sets": [
+    {
+      "id": "panel-tune-r1",
+      "commit": "9774d22",
+      "seed": 20261202,
+      "readers": "two blinded AI readers (C, D), labels are AI, not human",
+      "kappa": 0.802,
+      "sample": 23
+    }
+  ],
+  "generators": [
+    {
+      "id": "SX01",
+      "enabled": false,
+      "gate_set": "panel-tune-r1",
+      "seed": 20261202,
+      "n": 13,
+      "real": 4,
+      "rate": 0.3077,
+      "wilson_low": 0.1266,
+      "wilson_high": 0.5758,
+      "kappa": 0.802,
+      "decision": "fail",
+      "note": "direction-dependent vault constraints and helper authorisation are not normalised yet (review E3/E4)"
+    },
+    {
+      "id": "SX02",
+      "enabled": false,
+      "gate_set": "panel-tune-r1",
+      "seed": 20261202,
+      "n": 1,
+      "real": 1,
+      "rate": 1.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.802,
+      "decision": "insufficient",
+      "note": "n<5 is counts only; a generator with n<5 is never enabled by default (Amendment 1 M1.5)"
+    },
+    {
+      "id": "SX06",
+      "enabled": false,
+      "gate_set": "panel-tune-r1",
+      "seed": 20261202,
+      "n": 9,
+      "real": 7,
+      "rate": 0.7778,
+      "wilson_low": 0.4526,
+      "wilson_high": 0.9372,
+      "kappa": 0.802,
+      "decision": "fail",
+      "note": "co-update counts under-report writers through struct-literal and RefMut chains; the two wrong counts are a generator defect (review E4)"
+    }
+  ]
+}

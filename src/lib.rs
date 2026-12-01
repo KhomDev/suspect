@@ -20,6 +20,7 @@ pub mod coverage;
 pub mod facts;
 pub mod falsify;
 pub mod frontend;
+pub mod gate;
 pub mod generators;
 pub mod hypothesis;
 pub mod ir;

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use suspect::render;
 use suspect::run::Run;
-use suspect::scan::{FrameworkChoice, scan};
+use suspect::scan::{FrameworkChoice, scan_with};
 
 fn example_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -15,7 +15,7 @@ fn example_dir(name: &str) -> PathBuf {
 
 fn scan_example(name: &str) -> Run {
     let (run, _program, _warnings) =
-        scan(&example_dir(name), FrameworkChoice::Auto, 25).expect("scan");
+        scan_with(&example_dir(name), FrameworkChoice::Auto, 25, true).expect("scan");
     run
 }
 
@@ -93,7 +93,7 @@ use tempfile::tempdir;
 fn scan_src(src: &str) -> Run {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("lib.rs"), src).unwrap();
-    let (run, _p, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+    let (run, _p, _w) = scan_with(dir.path(), FrameworkChoice::Auto, 25, true).unwrap();
     run
 }
 

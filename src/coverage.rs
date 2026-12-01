@@ -34,9 +34,17 @@ pub struct CoverageRow {
 pub struct MechanismCell {
     pub mechanism: String,
     pub examined: bool,
+    /// False when the generator is gated off in a default scan (item E1).
+    /// The cell is still "examined" in the IR-resolution sense; this field
+    /// records that the generator did not run for this output.
+    pub enabled: bool,
 }
 
 pub fn build(program: &Program, facts: &Facts) -> Coverage {
+    build_with(program, facts, true)
+}
+
+pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Coverage {
     let mechanisms = implemented_ids();
     let mut rows = Vec::new();
     let mut cells_total = 0usize;
@@ -64,24 +72,37 @@ pub fn build(program: &Program, facts: &Facts) -> Coverage {
             None
         };
         let examined = reason.is_none();
+
+        let mut cells = Vec::new();
+        let mut any_enabled = false;
+        for m in mechanisms {
+            let enabled = experimental || crate::gate::is_enabled(m);
+            any_enabled |= enabled;
+            cells_total += 1;
+            // A cell is examined only when the body was resolved *and* the
+            // generator that would examine it ran in this mode. A default scan
+            // with a generator gated off did not examine that cell.
+            if !examined || !enabled {
+                cells_not_examined += 1;
+            }
+            cells.push(MechanismCell {
+                mechanism: (*m).to_string(),
+                examined: examined && enabled,
+                enabled,
+            });
+        }
+        let reason = reason.or_else(|| {
+            (!any_enabled).then(|| {
+                "all implemented generators are gated off in a default scan; use --experimental"
+                    .to_string()
+            })
+        });
         let parked = !ep.has_sink()
             && !ep
                 .accounts
                 .iter()
                 .filter_map(|a| a.state_type())
                 .any(|t| facts.is_sink_type(t));
-
-        let mut cells = Vec::new();
-        for m in mechanisms {
-            cells_total += 1;
-            if !examined {
-                cells_not_examined += 1;
-            }
-            cells.push(MechanismCell {
-                mechanism: (*m).to_string(),
-                examined,
-            });
-        }
         rows.push(CoverageRow {
             entry_point: ep.name.clone(),
             span: ep.span.clone(),

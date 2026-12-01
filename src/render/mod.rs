@@ -37,8 +37,11 @@ pub fn text(run: &Run) -> String {
         ));
         for h in &beyond {
             s.push_str(&format!(
-                "  - {} [{}] rank {}\n",
-                h.id, h.mechanism, h.rank_position
+                "  - {} [{}]{} rank {}\n",
+                h.id,
+                h.mechanism,
+                gate_tag(h),
+                h.rank_position
             ));
         }
     }
@@ -49,7 +52,7 @@ pub fn text(run: &Run) -> String {
         s.push_str("  (none)\n");
     }
     for h in &parked {
-        s.push_str(&format!("  - {} [{}]\n", h.id, h.mechanism));
+        s.push_str(&format!("  - {} [{}]{}\n", h.id, h.mechanism, gate_tag(h)));
     }
 
     s.push_str(&format!(
@@ -77,10 +80,20 @@ pub fn text(run: &Run) -> String {
     s
 }
 
+fn gate_tag(h: &Hypothesis) -> String {
+    match &h.gate {
+        Some(g) => format!(" [experimental: gate {} {}]", g.gate_set, g.decision),
+        None => String::new(),
+    }
+}
+
 fn render_hypothesis(s: &mut String, n: usize, h: &Hypothesis) {
     s.push_str(&format!(
-        "{n:>2}. {} [{}] score={}\n",
-        h.id, h.mechanism, h.rank_score
+        "{n:>2}. {} [{}]{} score={}\n",
+        h.id,
+        h.mechanism,
+        gate_tag(h),
+        h.rank_score
     ));
     let where_: Vec<String> = h.where_.iter().map(|w| w.display()).collect();
     s.push_str(&format!("    where: {}\n", where_.join(", ")));

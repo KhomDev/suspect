@@ -220,6 +220,8 @@ fn consider_rule(
                 status: Status::Open,
                 rank_position: 0,
                 within_budget: true,
+                        experimental: false,
+                        gate: None,
             }
             .with_stable_id();
         let key = (ty.to_string(), ep.name.clone());

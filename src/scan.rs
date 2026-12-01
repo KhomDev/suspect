@@ -149,16 +149,32 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
     Ok((program, warnings))
 }
 
-/// Build a [`Run`] from a parsed program.
+/// Build a [`Run`] from a parsed program with the default gate policy
+/// (only generators enabled in `data/generator_gate.json` are emitted).
 pub fn build_run(program: Program, budget: usize) -> Run {
+    build_run_with(program, budget, false)
+}
+
+/// Build a [`Run`]. With `experimental == false`, hypotheses from generators
+/// that are not enabled in the committed gate file are dropped (E1). With
+/// `experimental == true`, they are kept and each carries `experimental: true`
+/// plus its gate numbers.
+pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Run {
     let facts = Facts::build(&program);
     let mut all = generators::run_all(&program, &facts);
+    if experimental {
+        for h in &mut all {
+            crate::gate::annotate(h);
+        }
+    } else {
+        all.retain(|h| crate::gate::is_enabled(&h.generator));
+    }
     rank::apply(&rank::DEFAULT, &mut all);
     let (mut reached, mut parked): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|h| h.sink.is_reached());
     rank::rank_reached(&mut reached, budget);
     parked.sort_by(|a, b| a.id.cmp(&b.id));
-    let cov = coverage::build(&program, &facts);
+    let cov = coverage::build_with(&program, &facts, experimental);
 
     let inputs: Vec<Input> = if program.sources.is_empty() {
         program
@@ -203,6 +219,24 @@ pub fn build_run(program: Program, budget: usize) -> Run {
             program.framework
         ));
     }
+    let disabled: Vec<&str> = generators::implemented_ids()
+        .iter()
+        .copied()
+        .filter(|id| !crate::gate::is_enabled(id))
+        .collect();
+    if experimental {
+        if !disabled.is_empty() {
+            blind_spots.push(format!(
+                "experimental: {} generator(s) are gated off by default; their hypotheses carry `experimental: true` and their construction-precision numbers (--experimental)",
+                disabled.join(", ")
+            ));
+        }
+    } else if !disabled.is_empty() {
+        blind_spots.push(format!(
+            "{} generator(s) are gated off by default (construction precision below the 50% gate); --experimental includes them with their numbers",
+            disabled.join(", ")
+        ));
+    }
 
     Run {
         schema: Run::schema_id().to_string(),
@@ -223,14 +257,25 @@ pub fn build_run(program: Program, budget: usize) -> Run {
     }
 }
 
-/// Full scan: parse, generate, rank, cover.
+/// Full scan: parse, generate, rank, cover. Default gate policy.
 pub fn scan(
     target: &Path,
     choice: FrameworkChoice,
     budget: usize,
 ) -> Result<(Run, Program, Vec<Warning>)> {
+    scan_with(target, choice, budget, false)
+}
+
+/// Full scan with an explicit gate policy (`experimental` adds gated-off
+/// generators; item E1).
+pub fn scan_with(
+    target: &Path,
+    choice: FrameworkChoice,
+    budget: usize,
+    experimental: bool,
+) -> Result<(Run, Program, Vec<Warning>)> {
     let (program, warnings) = load_program(target, choice)?;
-    let run = build_run(program.clone(), budget);
+    let run = build_run_with(program.clone(), budget, experimental);
     Ok((run, program, warnings))
 }
 

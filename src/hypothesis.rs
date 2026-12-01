@@ -36,6 +36,13 @@ pub struct Hypothesis {
     /// False when a per-generator or per-entry-point cap moved it beyond K.
     #[serde(default)]
     pub within_budget: bool,
+    /// True when the generator that emitted this hypothesis is gated off by
+    /// default and the run used `--experimental` (item E1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub experimental: bool,
+    /// The gate numbers for an experimental hypothesis (item E1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<crate::gate::GateNumbers>,
     pub filters: Vec<Filter>,
     pub status: Status,
 }

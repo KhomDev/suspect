@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "suspect.generator_gate/v1",
+  "title": "suspect generator enable gate",
+  "type": "object",
+  "required": ["schema", "updated", "threshold", "gate_sets", "generators"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "suspect.generator_gate/v1" },
+    "updated": { "type": "string" },
+    "threshold": {
+      "type": "object",
+      "required": ["statistic", "comparison", "value"],
+      "properties": {
+        "statistic": { "type": "string", "enum": ["wilson_lower_bound"] },
+        "comparison": { "type": "string", "enum": [">="] },
+        "value": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "gate_sets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "commit", "seed", "readers", "kappa", "sample"],
+        "properties": {
+          "id": { "type": "string" },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+          "seed": { "type": "integer" },
+          "readers": { "type": "string" },
+          "kappa": { "type": "number" },
+          "sample": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "generators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id", "enabled", "gate_set", "seed", "n", "real", "rate",
+          "wilson_low", "wilson_high", "kappa", "decision", "note"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^SX[0-9]{2}$" },
+          "enabled": { "type": "boolean" },
+          "gate_set": { "type": "string" },
+          "seed": { "type": "integer" },
+          "n": { "type": "integer", "minimum": 0 },
+          "real": { "type": "integer", "minimum": 0 },
+          "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "wilson_low": { "type": ["number", "null"] },
+          "wilson_high": { "type": ["number", "null"] },
+          "kappa": { "type": "number" },
+          "decision": { "type": "string", "enum": ["pass", "fail", "insufficient"] },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

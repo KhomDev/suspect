@@ -60,7 +60,7 @@ def count_loc(root: Path) -> int:
 
 def scan(binary: str, target: Path) -> tuple[dict, dict]:
     env = dict(os.environ)
-    out = run([binary, "scan", str(target), "--json", "--budget", "25"])
+    out = run([binary, "scan", str(target), "--json", "--budget", "25", "--experimental"])
     ir = run([binary, "scan", str(target), "--dump-ir"])
     return json.loads(out), json.loads(ir)
 

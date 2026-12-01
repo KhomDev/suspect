@@ -50,6 +50,10 @@ pub struct ScanArgs {
     /// Top-K budget.
     #[arg(long, default_value_t = 25)]
     pub budget: usize,
+    /// Also emit hypotheses from generators that are gated off by default.
+    /// Each such hypothesis carries `experimental: true` and its gate numbers.
+    #[arg(long)]
+    pub experimental: bool,
     /// priorart dossier (suspect.dossier demotion; not read in this build).
     #[arg(long)]
     pub dossier: Option<PathBuf>,
@@ -152,7 +156,8 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
         );
     }
     let fw = framework(&args.framework)?;
-    let (run, program, warnings) = scan::scan(&args.target, fw, args.budget)?;
+    let (run, program, warnings) =
+        scan::scan_with(&args.target, fw, args.budget, args.experimental)?;
     for (path, msg) in &warnings {
         eprintln!("warning: {path}: {msg}");
     }
@@ -192,7 +197,7 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
 
 fn cmd_falsify(args: FalsifyArgs) -> Result<()> {
     let fw = framework(&args.framework)?;
-    let (run, program, _w) = scan::scan(&args.target, fw, args.budget)?;
+    let (run, program, _w) = scan::scan_with(&args.target, fw, args.budget, true)?;
     crate::falsify::emit(&run, program.framework, &args.id, &args.emit)
         .with_context(|| format!("falsify {}", args.id))?;
     println!("wrote falsifier for {} to {}", args.id, args.emit.display());
@@ -201,7 +206,7 @@ fn cmd_falsify(args: FalsifyArgs) -> Result<()> {
 
 fn cmd_card(args: CardArgs) -> Result<()> {
     let fw = framework(&args.framework)?;
-    let (run, program, _w) = scan::scan(&args.target, fw, args.budget)?;
+    let (run, program, _w) = scan::scan_with(&args.target, fw, args.budget, true)?;
     let h = run
         .hypotheses
         .iter()

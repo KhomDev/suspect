@@ -12,7 +12,7 @@ use suspect::generators;
 use suspect::ir::{
     AccountKind, AccountParam, EntryPoint, Framework, Program, StateField, StateRef, StateType,
 };
-use suspect::scan::{FrameworkChoice, scan};
+use suspect::scan::{FrameworkChoice, scan_with};
 use suspect::span::Span;
 
 fn fixture_source() -> String {
@@ -33,10 +33,11 @@ fn score_multiset(run: &suspect::run::Run) -> Vec<(String, i64)> {
 
 #[test]
 fn renaming_identifiers_preserves_the_score_multiset() {
-    let (base, _p, _w) = scan(
+    let (base, _p, _w) = scan_with(
         &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/vault-anchor"),
         FrameworkChoice::Auto,
         25,
+        true,
     )
     .unwrap();
 
@@ -49,7 +50,7 @@ fn renaming_identifiers_preserves_the_score_multiset() {
     std::fs::create_dir_all(&sub).unwrap();
     std::fs::write(sub.join("lib.rs"), renamed).unwrap();
 
-    let (after, _p, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+    let (after, _p, _w) = scan_with(dir.path(), FrameworkChoice::Auto, 25, true).unwrap();
 
     assert_eq!(base.hypotheses.len(), after.hypotheses.len());
     assert_eq!(score_multiset(&base), score_multiset(&after));

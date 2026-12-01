@@ -168,6 +168,7 @@
     "n<5 cells are counts only (no Wilson interval).",
     "Unsupported-framework and scan-failed units count as misses in the primary n and are also listed separately (Amendment 1 M1.3).",
     "A not-fetched unit is excluded from n and reported separately: infrastructure, not a miss.",
-    "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers."
+    "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers.",
+    "All runs use --experimental (Amendment 2 A2.1): the verdict measures every implemented generator."
   ]
 }
