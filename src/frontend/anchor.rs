@@ -198,6 +198,7 @@ struct FnDef {
     is_instruction: bool,
     ctx_type: Option<String>,
     params: Vec<(String, String)>,
+    attrs: Vec<syn::Attribute>,
     span: Span,
     block: syn::Block,
 }
@@ -373,6 +374,7 @@ fn make_fn(
         is_instruction,
         ctx_type,
         params,
+        attrs: f.attrs.clone(),
         span,
         block: (*f.block).clone(),
     }
@@ -409,6 +411,15 @@ enum Ctx {
     AccountsMethod,
 }
 
+/// `Context<Self>` in an `impl Accounts` method means the impl type.
+fn effective_accounts_type(def: &FnDef, top: Option<&str>) -> Option<String> {
+    match def.ctx_type.as_deref() {
+        Some("Self") => def.impl_ty.clone(),
+        Some(t) => Some(t.to_string()),
+        None => top.map(str::to_string),
+    }
+}
+
 struct Expander<'a> {
     model: &'a Model,
 }
@@ -431,10 +442,11 @@ impl<'a> Expander<'a> {
         let mut resolved = true;
         let mut unresolved_handler = false;
         let mut visited: BTreeSet<(usize, Ctx)> = BTreeSet::new();
-        let mut queue: VecDeque<(&'a FnDef, Ctx, usize)> = VecDeque::new();
-        queue.push_back((f, Ctx::Top, 0));
+        let mut queue: VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)> =
+            VecDeque::new();
+        queue.push_back((f, Ctx::Top, 0, BTreeMap::new()));
 
-        while let Some((def, ctx, depth)) = queue.pop_front() {
+        while let Some((def, ctx, depth, param_accounts)) = queue.pop_front() {
             let key = (fn_key(def), ctx.clone());
             if !visited.insert(key) {
                 continue;
@@ -453,12 +465,8 @@ impl<'a> Expander<'a> {
             }
 
             let accounts = self.accounts_for(def, top_accounts);
-            let acct_type = def
-                .ctx_type
-                .as_deref()
-                .or(top_accounts_type)
-                .map(str::to_string);
-            let scan = scan_fn(def, &accounts, acct_type.as_deref());
+            let acct_type = effective_accounts_type(def, top_accounts_type);
+            let scan = scan_fn(def, &accounts, acct_type.as_deref(), &param_accounts);
             let mut eff = scan;
             if !eff.calls.is_empty() && depth == MAX_DEPTH {
                 complete = false;
@@ -520,7 +528,12 @@ impl<'a> Expander<'a> {
 
             for call in eff.calls {
                 match call {
-                    CallSite::Free { path, span } => {
+                    CallSite::Free {
+                        path,
+                        span,
+                        arg_accounts,
+                        arg_fields,
+                    } => {
                         // `AccountsStruct::instruction(ctx, ..)` is an
                         // associated function on the accounts type, not an
                         // external call (the Squads v4 pattern).
@@ -533,15 +546,27 @@ impl<'a> Expander<'a> {
                             } else {
                                 Ctx::Top
                             };
-                            queue.push_back((m, ctx, depth + 1));
+                            queue.push_back((m, ctx, depth + 1, BTreeMap::new()));
                             continue;
                         }
                         if is_external_path(&path) {
                             continue;
                         }
-                        match self.resolve_free(&path, acct_type.as_deref()) {
+                        match self.resolve_free(&path, acct_type.as_deref(), &def.module) {
                             Resolve::One(idx) => {
-                                queue.push_back((&self.model.free[idx], Ctx::Free, depth + 1));
+                                let callee = &self.model.free[idx];
+                                let mut pmap = BTreeMap::new();
+                                for (i, (name, _)) in callee.params.iter().enumerate() {
+                                    if let Some(Some(acc)) = arg_accounts.get(i) {
+                                        pmap.insert(name.clone(), acc.clone());
+                                    }
+                                    if let Some(fs) = arg_fields.get(i) {
+                                        for (field, acc) in fs {
+                                            pmap.insert(format!("{name}.{field}"), acc.clone());
+                                        }
+                                    }
+                                }
+                                queue.push_back((callee, Ctx::Free, depth + 1, pmap));
                             }
                             Resolve::Ambiguous => {
                                 out.unknowns.push(Unknown::at(
@@ -579,6 +604,7 @@ impl<'a> Expander<'a> {
                             &mut queue,
                             &mut out,
                             &mut complete,
+                            &ctx,
                             &recv,
                             &name,
                             &span,
@@ -606,7 +632,7 @@ impl<'a> Expander<'a> {
         def: &FnDef,
         top_accounts: &BTreeMap<String, AccountParam>,
     ) -> BTreeMap<String, AccountParam> {
-        if let Some(t) = &def.ctx_type
+        if let Some(t) = &effective_accounts_type(def, None)
             && self.model.accounts.contains_key(t)
         {
             let mut v = Vec::new();
@@ -629,9 +655,10 @@ impl<'a> Expander<'a> {
     #[allow(clippy::too_many_arguments)]
     fn expand_method(
         &self,
-        queue: &mut VecDeque<(&'a FnDef, Ctx, usize)>,
+        queue: &mut VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)>,
         out: &mut Effects,
         complete: &mut bool,
+        current_ctx: &Ctx,
         recv: &RecvInfo,
         name: &str,
         span: &Span,
@@ -685,21 +712,29 @@ impl<'a> Expander<'a> {
         match self.resolve_method(&ty, name) {
             Resolve::One(idx) => {
                 let m = &self.model.methods[idx];
-                let ctx = if matches!(recv, RecvInfo::Account(_)) {
-                    if let RecvInfo::Account(a) = recv {
-                        Ctx::StateAccount(a.clone())
-                    } else {
-                        Ctx::Top
+                let ctx = match recv {
+                    RecvInfo::Account(a) => Ctx::StateAccount(a.clone()),
+                    RecvInfo::Accounts => Ctx::AccountsMethod,
+                    // A `self.method()` inside a state-account method keeps
+                    // writing to the same account; losing this made helper
+                    // writes invisible to SX06.
+                    RecvInfo::SelfTy(_) => match current_ctx {
+                        Ctx::StateAccount(a) => Ctx::StateAccount(a.clone()),
+                        Ctx::AccountsMethod => Ctx::AccountsMethod,
+                        _ => Ctx::Top,
+                    },
+                    _ => {
+                        if m.impl_is_accounts {
+                            Ctx::AccountsMethod
+                        } else {
+                            Ctx::Top
+                        }
                     }
-                } else if m.impl_is_accounts || matches!(recv, RecvInfo::Accounts) {
-                    Ctx::AccountsMethod
-                } else {
-                    Ctx::Top
                 };
                 // Carry the caller's type criteria (the Accounts type) so a
                 // `handler` disambiguation can use it.
                 let _ = criteria;
-                queue.push_back((m, ctx, depth + 1));
+                queue.push_back((m, ctx, depth + 1, BTreeMap::new()));
             }
             Resolve::Ambiguous => {
                 out.unknowns.push(Unknown::at(
@@ -723,7 +758,12 @@ impl<'a> Expander<'a> {
         }
     }
 
-    fn resolve_free(&self, path: &[String], ctx_type: Option<&str>) -> Resolve {
+    fn resolve_free(
+        &self,
+        path: &[String],
+        ctx_type: Option<&str>,
+        caller_module: &[String],
+    ) -> Resolve {
         let Some(name) = path.last() else {
             return Resolve::None;
         };
@@ -770,6 +810,15 @@ impl<'a> Expander<'a> {
         }
         if cands.len() == 1 {
             return Resolve::One(cands[0]);
+        }
+        // Rust prefers a name in the caller's own module over a sibling.
+        let same_module: Vec<usize> = cands
+            .iter()
+            .copied()
+            .filter(|i| self.model.free[*i].module == caller_module)
+            .collect();
+        if same_module.len() == 1 {
+            return Resolve::One(same_module[0]);
         }
         // Disambiguate `handler` by the Context<T> type the caller holds.
         if let Some(ct) = ctx_type {
@@ -856,6 +905,10 @@ enum CallSite {
     Free {
         path: Vec<String>,
         span: Span,
+        /// One entry per call argument: the account it resolves to, if any.
+        arg_accounts: Vec<Option<String>>,
+        /// For a struct-literal argument, field name -> account it maps to.
+        arg_fields: Vec<Vec<(String, String)>>,
     },
     Method {
         recv: RecvInfo,
@@ -880,6 +933,7 @@ struct Scan<'a> {
     aliases: BTreeMap<String, Alias>,
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
+    param_accounts: &'a BTreeMap<String, String>,
     out: ScanOut,
 }
 
@@ -887,12 +941,14 @@ fn scan_fn<'a>(
     def: &'a FnDef,
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
+    param_accounts: &'a BTreeMap<String, String>,
 ) -> ScanOut {
     let mut scan = Scan {
         def,
         aliases: BTreeMap::new(),
         accounts,
         accounts_type,
+        param_accounts,
         out: ScanOut {
             base: Effects::default(),
             self_writes: Vec::new(),
@@ -903,20 +959,63 @@ fn scan_fn<'a>(
             body_found: true,
         },
     };
-    collect_aliases(&def.block, &mut scan.aliases, accounts);
+    collect_aliases(&def.block, &mut scan.aliases, accounts, param_accounts);
+    collect_access_control(def, accounts, &mut scan.out.calls);
     scan.visit_block(&def.block);
     scan.out
+}
+
+/// `#[access_control(ctx.accounts.validate())]` runs a method before the body.
+/// The method is where the binding check lives (Squads v4), so resolve it.
+fn collect_access_control(
+    def: &FnDef,
+    accounts: &BTreeMap<String, AccountParam>,
+    calls: &mut Vec<CallSite>,
+) {
+    for attr in &def.attrs {
+        if !attr.path().is_ident("access_control") {
+            continue;
+        }
+        let syn::Meta::List(list) = &attr.meta else {
+            continue;
+        };
+        for seg in split_top_commas(list.tokens.clone()) {
+            let Ok(expr) = syn::parse2::<Expr>(seg) else {
+                continue;
+            };
+            if let Expr::MethodCall(m) = unwrap_expr(&expr) {
+                let recv = if is_accounts_expr(&m.receiver)
+                    || field_chain(&m.receiver)
+                        .map(|c| c.len() >= 2 && c[0] == "ctx" && c[1] == "accounts")
+                        .unwrap_or(false)
+                {
+                    RecvInfo::Accounts
+                } else {
+                    RecvInfo::Other
+                };
+                let _ = accounts;
+                calls.push(CallSite::Method {
+                    recv,
+                    name: m.method.to_string(),
+                    span: Span::new(def.file.clone(), line(attr.span()), line(attr.span())),
+                    criteria: def.ctx_type.iter().cloned().collect(),
+                });
+            }
+        }
+    }
 }
 
 fn collect_aliases(
     block: &syn::Block,
     aliases: &mut BTreeMap<String, Alias>,
     accounts: &BTreeMap<String, AccountParam>,
+    param_accounts: &BTreeMap<String, String>,
 ) {
     fn walk_stmt(
         stmt: &syn::Stmt,
         aliases: &mut BTreeMap<String, Alias>,
         accounts: &BTreeMap<String, AccountParam>,
+        param_accounts: &BTreeMap<String, String>,
     ) {
         match stmt {
             syn::Stmt::Local(local) => {
@@ -942,6 +1041,14 @@ fn collect_aliases(
                         aliases.insert(name, a);
                         return;
                     }
+                    if let Some(chain) = field_chain(expr) {
+                        for k in (1..=chain.len()).rev() {
+                            if let Some(acc) = param_accounts.get(&chain[..k].join(".")) {
+                                aliases.insert(name, Alias::Account(acc.clone()));
+                                return;
+                            }
+                        }
+                    }
                     if let Some(t) = annotation {
                         aliases.insert(name, Alias::Typed(t));
                     }
@@ -949,13 +1056,15 @@ fn collect_aliases(
                     aliases.insert(name, Alias::Typed(t));
                 }
             }
-            syn::Stmt::Expr(e, _) => walk_expr_blocks(e, aliases, accounts),
-            syn::Stmt::Item(Item::Fn(f)) => collect_aliases(&f.block, aliases, accounts),
+            syn::Stmt::Expr(e, _) => walk_expr_blocks(e, aliases, accounts, param_accounts),
+            syn::Stmt::Item(Item::Fn(f)) => {
+                collect_aliases(&f.block, aliases, accounts, param_accounts)
+            }
             syn::Stmt::Item(Item::Mod(m)) => {
                 if let Some((_, items)) = &m.content {
                     for it in items {
                         if let Item::Fn(f) = it {
-                            collect_aliases(&f.block, aliases, accounts);
+                            collect_aliases(&f.block, aliases, accounts, param_accounts);
                         }
                     }
                 }
@@ -967,46 +1076,47 @@ fn collect_aliases(
         e: &Expr,
         aliases: &mut BTreeMap<String, Alias>,
         accounts: &BTreeMap<String, AccountParam>,
+        param_accounts: &BTreeMap<String, String>,
     ) {
         match e {
             Expr::Block(b) => {
                 for s in &b.block.stmts {
-                    walk_stmt(s, aliases, accounts);
+                    walk_stmt(s, aliases, accounts, param_accounts);
                 }
             }
             Expr::If(i) => {
                 for s in &i.then_branch.stmts {
-                    walk_stmt(s, aliases, accounts);
+                    walk_stmt(s, aliases, accounts, param_accounts);
                 }
                 if let Some((_, else_branch)) = &i.else_branch {
-                    walk_expr_blocks(else_branch, aliases, accounts);
+                    walk_expr_blocks(else_branch, aliases, accounts, param_accounts);
                 }
             }
             Expr::Match(m) => {
                 for arm in &m.arms {
-                    walk_expr_blocks(&arm.body, aliases, accounts);
+                    walk_expr_blocks(&arm.body, aliases, accounts, param_accounts);
                 }
             }
             Expr::ForLoop(l) => {
                 for s in &l.body.stmts {
-                    walk_stmt(s, aliases, accounts);
+                    walk_stmt(s, aliases, accounts, param_accounts);
                 }
             }
             Expr::While(w) => {
                 for s in &w.body.stmts {
-                    walk_stmt(s, aliases, accounts);
+                    walk_stmt(s, aliases, accounts, param_accounts);
                 }
             }
             Expr::Unsafe(u) => {
                 for s in &u.block.stmts {
-                    walk_stmt(s, aliases, accounts);
+                    walk_stmt(s, aliases, accounts, param_accounts);
                 }
             }
             _ => {}
         }
     }
     for s in &block.stmts {
-        walk_stmt(s, aliases, accounts);
+        walk_stmt(s, aliases, accounts, param_accounts);
     }
 }
 
@@ -1094,6 +1204,7 @@ fn account_and_fields(
     aliases: &BTreeMap<String, Alias>,
     accounts: &BTreeMap<String, AccountParam>,
     impl_is_accounts: bool,
+    param_accounts: &BTreeMap<String, String>,
 ) -> Option<(String, Vec<String>)> {
     let chain = field_chain(e)?;
     if chain.is_empty() {
@@ -1104,6 +1215,13 @@ fn account_and_fields(
         let account = longest_account_prefix(rest, accounts);
         let used = account.split('.').count();
         return Some((account, rest.iter().skip(used).cloned().collect()));
+    }
+    // A struct-literal parameter maps fields (`ctx.input_vault`) to accounts.
+    for k in (1..=chain.len()).rev() {
+        let key = chain[..k].join(".");
+        if let Some(acc) = param_accounts.get(&key) {
+            return Some((acc.clone(), chain[k..].to_vec()));
+        }
     }
     if impl_is_accounts && chain[0] == "self" {
         let rest = &chain[1..];
@@ -1125,6 +1243,24 @@ fn account_and_fields(
 impl<'ast> Visit<'ast> for Scan<'_> {
     fn visit_expr_assign(&mut self, node: &'ast syn::ExprAssign) {
         self.record_write(&node.left);
+        // `record.liquidation_receiver = liquidation_receiver.key()` establishes
+        // the relation at this call path; record it as a binding guard so SX01
+        // does not report a relation the body just set.
+        if let Some((account, fields)) = account_and_fields(
+            &node.left,
+            &self.aliases,
+            self.accounts,
+            self.def.impl_is_accounts,
+            self.param_accounts,
+        ) && let Some(field) = fields.first()
+            && let Some(target) = self.key_expr_account(&node.right)
+        {
+            self.out.base.guards.push(Guard {
+                kind: GuardKind::AssignBinding,
+                detail: format!("{account}.{field} , {target}.key()"),
+                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
+            });
+        }
         syn::visit::visit_expr_assign(self, node);
     }
 
@@ -1178,12 +1314,16 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             self.out.base.uses_remaining_accounts = true;
         }
         let span = Span::new(self.def.file.clone(), line(node.span()), line(node.span()));
-        if let Some((account, fields)) = account_and_fields(
+        if let Some((account, mut fields)) = account_and_fields(
             &node.base,
             &self.aliases,
             self.accounts,
             self.def.impl_is_accounts,
+            self.param_accounts,
         ) {
+            // The member itself is a field of the resolved account when the
+            // base is exactly the account (`ctx.accounts.vault.authority`).
+            fields.push(member);
             if let Some(field) = fields.first() {
                 self.out.base.reads.push(StateRef {
                     account,
@@ -1195,9 +1335,11 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             && !self.def.impl_is_accounts
             && let Some(chain) = field_chain(&node.base)
             && chain.first().map(String::as_str) == Some("self")
-            && let Some(field) = chain.get(1)
         {
-            self.out.self_reads.push((field.clone(), span));
+            let field = chain.get(1).cloned().or(Some(member));
+            if let Some(field) = field {
+                self.out.self_reads.push((field, span));
+            }
         }
         syn::visit::visit_expr_field(self, node);
     }
@@ -1290,7 +1432,19 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             }
             // CpiContext::new* builds the CPI; the sink is recorded above.
             if !is_cpi_constructor(&segs) {
-                self.out.calls.push(CallSite::Free { path: segs, span });
+                let (arg_accounts, arg_fields) = call_args(
+                    &node.args,
+                    &self.aliases,
+                    self.accounts,
+                    self.def.impl_is_accounts,
+                    self.param_accounts,
+                );
+                self.out.calls.push(CallSite::Free {
+                    path: segs,
+                    span,
+                    arg_accounts,
+                    arg_fields,
+                });
             }
         }
         syn::visit::visit_expr_call(self, node);
@@ -1376,6 +1530,7 @@ impl<'a> Scan<'a> {
                 &self.aliases,
                 self.accounts,
                 self.def.impl_is_accounts,
+                self.param_accounts,
             )
         {
             let field = fields
@@ -1393,6 +1548,7 @@ impl<'a> Scan<'a> {
             &self.aliases,
             self.accounts,
             self.def.impl_is_accounts,
+            self.param_accounts,
         ) && let Some(field) = fields.first()
         {
             self.out.base.writes.push(StateRef {
@@ -1403,13 +1559,41 @@ impl<'a> Scan<'a> {
         }
     }
 
+    /// The account whose `.key()` is assigned, if the RHS is `x.key()`.
+    fn key_expr_account(&self, e: &Expr) -> Option<String> {
+        let e = unwrap_expr(e);
+        if let Expr::MethodCall(m) = e
+            && m.method == "key"
+            && let Some((a, _)) = account_and_fields(
+                &m.receiver,
+                &self.aliases,
+                self.accounts,
+                self.def.impl_is_accounts,
+                self.param_accounts,
+            )
+        {
+            return Some(a);
+        }
+        if let Some(chain) = field_chain(e)
+            && chain.len() == 1
+            && self.accounts.contains_key(&chain[0])
+        {
+            return Some(chain[0].clone());
+        }
+        None
+    }
+
     fn receiver_info(&self, e: &Expr) -> RecvInfo {
         if is_accounts_expr(e) {
             return RecvInfo::Accounts;
         }
-        if let Some((account, _)) =
-            account_and_fields(e, &self.aliases, self.accounts, self.def.impl_is_accounts)
-        {
+        if let Some((account, _)) = account_and_fields(
+            e,
+            &self.aliases,
+            self.accounts,
+            self.def.impl_is_accounts,
+            self.param_accounts,
+        ) {
             return RecvInfo::Account(account);
         }
         let chain = field_chain(e);
@@ -1866,6 +2050,37 @@ fn context_generic(ty: &Type) -> Option<String> {
         }
     }
     None
+}
+
+type CallArgMap = (Vec<Option<String>>, Vec<Vec<(String, String)>>);
+
+fn call_args(
+    args: &syn::punctuated::Punctuated<Expr, syn::token::Comma>,
+    aliases: &BTreeMap<String, Alias>,
+    accounts: &BTreeMap<String, AccountParam>,
+    impl_is_accounts: bool,
+    param_accounts: &BTreeMap<String, String>,
+) -> CallArgMap {
+    let mut accs = Vec::new();
+    let mut fields = Vec::new();
+    for a in args {
+        let acc = account_and_fields(a, aliases, accounts, impl_is_accounts, param_accounts)
+            .map(|(x, _)| x);
+        accs.push(acc);
+        let mut fs = Vec::new();
+        if let Expr::Struct(st) = unwrap_expr(a) {
+            for f in &st.fields {
+                let name = f.member.to_token_stream().to_string().replace(' ', "");
+                if let Some((fa, _)) =
+                    account_and_fields(&f.expr, aliases, accounts, impl_is_accounts, param_accounts)
+                {
+                    fs.push((name, fa));
+                }
+            }
+        }
+        fields.push(fs);
+    }
+    (accs, fields)
 }
 
 fn receiver_string(e: &Expr) -> String {

@@ -14,7 +14,7 @@ suspect (generate) -> PoC (falsify) -> realism-gate check -> priorart check
 suspect scan examples/vault-anchor --json > run.json
 
 # 2. emit the falsifier and the hand-off for one hypothesis
-suspect falsify SX01-5ed392061e3f2f45 --emit out/ --target examples/vault-anchor
+suspect falsify SX01-c0f3f9f259d10f84 --emit out/ --target examples/vault-anchor
 #    out/FALSIFY.md      the experiment in words
 #    out/claims.yaml     realism-gate.claims/v1
 #    out/falsify_test.rs a skeleton with a separate attacker key and a control

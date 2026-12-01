@@ -45,7 +45,11 @@ pub struct AccountRelations {
     pub canonical_bump: bool,
     pub bump_expr: Option<String>,
     pub discriminator: bool,
+    /// Checks: attribute constraints, `require*`, `if` guards.
     pub relations: BTreeSet<Relation>,
+    /// Establishments: `state.field = target.key()` in the body. These bind
+    /// for this instruction but are not omissions a sibling must re-check.
+    pub established: BTreeSet<Relation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +71,13 @@ impl InstructionRelations {
 
     pub fn enforces(&self, r: &Relation) -> bool {
         self.accounts.iter().any(|a| a.relations.contains(r))
+    }
+
+    /// Enforced or established by this instruction.
+    pub fn binds(&self, r: &Relation) -> bool {
+        self.accounts
+            .iter()
+            .any(|a| a.relations.contains(r) || a.established.contains(r))
     }
 
     /// Relations on a state type, with the account that carries them.
@@ -98,14 +109,43 @@ fn build_one(program: &Program, ep: &EntryPoint) -> InstructionRelations {
     for a in &ep.accounts {
         accounts.push(build_account(a, &names));
     }
+    // A constraint written on the target account (`executor.key() ==
+    // record.load()?.executor`) binds the state account's field too. Attach
+    // field relations to any state account in this instruction that owns the
+    // field.
+    let snapshot = accounts.clone();
+    for ar in &mut accounts {
+        let Some(ty) = &ar.state_type else { continue };
+        let Some(state) = program.state_types.iter().find(|s| &s.name == ty) else {
+            continue;
+        };
+        for src in &snapshot {
+            if src.name == ar.name {
+                continue;
+            }
+            for r in src.relations.iter().chain(src.established.iter()) {
+                if let Relation::FieldEq { field, .. } = r
+                    && state.fields.iter().any(|f| &f.name == field)
+                {
+                    ar.relations.insert(r.clone());
+                }
+            }
+        }
+    }
     // Body guards can bind relations the attributes do not.
     for g in &ep.guards {
-        if g.kind == GuardKind::KeyEq
-            && let Some(r) = parse_guard(&g.detail, &names)
-        {
+        if !matches!(g.kind, GuardKind::KeyEq | GuardKind::AssignBinding) {
+            continue;
+        }
+        let established = g.kind == GuardKind::AssignBinding;
+        for r in parse_guards(&g.detail, &names) {
             for ar in &mut accounts {
-                if relation_mentions(&r, &ar.name) {
-                    ar.relations.insert(r.clone());
+                if guard_attaches(program, ar, &r) {
+                    if established {
+                        ar.established.insert(r.clone());
+                    } else {
+                        ar.relations.insert(r.clone());
+                    }
                 }
             }
         }
@@ -135,7 +175,8 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
             Constraint::Owner { .. } => out.owner_checked = true,
             Constraint::Address { expr } => {
                 out.address_checked = true;
-                if let Some(target) = key_target(expr)
+                let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+                if let Some(target) = key_target(&compact)
                     && names.contains(&target)
                 {
                     out.relations.insert(Relation::KeyEq {
@@ -215,6 +256,30 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
         }
     }
     out
+}
+
+/// A body guard usually writes `state.field, signer.key()`. Attach the
+/// relation to the state account that owns the field, not to the signer that
+/// happens to be named in it; otherwise the lattice records the binding on the
+/// wrong account and the generators still fire.
+fn guard_attaches(program: &Program, ar: &AccountRelations, r: &Relation) -> bool {
+    match r {
+        Relation::FieldEq { field, target } => {
+            if ar.name == *target && ar.state_type.is_none() {
+                // Keep the target side too: a signer-to-signer binding is
+                // symmetric enough for the baseline checks.
+                return false;
+            }
+            if let Some(ty) = &ar.state_type
+                && let Some(state) = program.state_types.iter().find(|s| &s.name == ty)
+                && state.fields.iter().any(|f| &f.name == field)
+            {
+                return true;
+            }
+            ar.name == *target
+        }
+        other => relation_mentions(other, &ar.name),
+    }
 }
 
 fn relation_mentions(r: &Relation, account: &str) -> bool {
@@ -297,6 +362,14 @@ pub fn parse_eq(text: &str, names: &BTreeSet<String>) -> Option<Relation> {
     let (lb, lf, lk) = side(left)?;
     let (rb, rf, rk) = side(right)?;
 
+    relation_from_sides((lb, lf, lk), (rb, rf, rk), names)
+}
+
+fn relation_from_sides(
+    (lb, lf, lk): (String, Option<String>, bool),
+    (rb, rf, rk): (String, Option<String>, bool),
+    names: &BTreeSet<String>,
+) -> Option<Relation> {
     if let Some(ref field) = lf
         && (rk || rf.is_none())
         && names.contains(&rb)
@@ -325,7 +398,7 @@ pub fn parse_eq(text: &str, names: &BTreeSet<String>) -> Option<Relation> {
 /// `(base, Some(field), key)`: `a.field` -> `(a, Some(field), false)`;
 /// `a.key()` -> `(a, None, true)`; `a` -> `(a, None, false)`.
 fn side(s: &str) -> Option<(String, Option<String>, bool)> {
-    let s = s.trim();
+    let s = s.trim().trim_matches(|c| c == '{' || c == '}').trim();
     // Strip one wrapping paren pair, but never the `()` of `.key()`.
     let s = match s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
         Some(inner) => inner.trim(),
@@ -342,10 +415,15 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
         return None;
     }
     if let Some((base, field)) = s.rsplit_once('.') {
-        let base = last_ident(base);
+        let base = base_account(base);
         let field = last_ident(field);
         if base.is_empty() || field.is_empty() {
             return None;
+        }
+        // `ctx.input_vault.key()`, `ctx.accounts.input_vault.key()`: the base
+        // is the account field, not the Context/Accounts struct.
+        if base == "ctx" || base == "accounts" {
+            return Some((field, None, key));
         }
         return Some((base, Some(field), key));
     }
@@ -357,22 +435,82 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
     }
 }
 
-fn parse_guard(detail: &str, names: &BTreeSet<String>) -> Option<Relation> {
-    let detail = strip_annotation(detail);
-    if detail.contains("==") {
-        return parse_eq(&detail, names);
-    }
-    // require_keys_eq!(a, b) tokens: "a , b"
-    let parts: Vec<&str> = detail.split(',').collect();
-    if parts.len() == 2 {
-        let a = key_target(parts[0])?;
-        let b = key_target(parts[1])?;
-        if names.contains(&a) && names.contains(&b) && a != b {
-            let (a, b) = if a <= b { (a, b) } else { (b, a) };
-            return Some(Relation::KeyEq { a, b });
+/// `rebalance_record.load()?.executor` -> base `rebalance_record`: strip the
+/// accessor chain that sits between an account and its field.
+fn base_account(base: &str) -> String {
+    let mut b = base.trim().to_string();
+    loop {
+        let mut changed = false;
+        for suffix in [
+            ".load()?",
+            ".load()",
+            ".get()?",
+            ".get()",
+            ".as_ref()?",
+            ".as_ref()",
+            ".unwrap()",
+            ".unwrap()?",
+            ".try_into()?",
+        ] {
+            if let Some(stripped) = b.strip_suffix(suffix) {
+                b = stripped.to_string();
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
         }
     }
-    None
+    last_ident(&b)
+}
+
+fn parse_guards(detail: &str, names: &BTreeSet<String>) -> Vec<Relation> {
+    let detail = strip_annotation(detail);
+    // Macro token text keeps spaces (`a . key ()`); normalize before splitting.
+    let detail: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut out = Vec::new();
+    if detail.contains("==") {
+        // `require!(if c { a == b && c == d } else { .. }, Err)` carries
+        // several equalities; extract every conjunct, not just the first.
+        let cond = before_top_level_comma(&detail);
+        // Braces and the `if`/`else` keywords separate equalities; treat them
+        // as conjunct separators so both branches are read.
+        let cond = cond
+            .replace("else", "&&")
+            .replace("if", "&&")
+            .replace(['{', '}'], "&&");
+        for piece in cond.split("&&").flat_map(|p| p.split("||")) {
+            if let Some(r) = parse_eq(piece, names) {
+                out.push(r);
+            }
+        }
+        return out;
+    }
+    // require_keys_eq!(a.x, b.key(), Err): same relation shapes as
+    // `constraint =`, so a field binding counts however it is written.
+    let parts: Vec<&str> = detail.split(',').collect();
+    if parts.len() >= 2
+        && let (Some(l), Some(r)) = (side(parts[0]), side(parts[1]))
+        && let Some(rel) = relation_from_sides(l, r, names)
+    {
+        out.push(rel);
+    }
+    out
+}
+
+/// The condition of `require!(cond, Err)`: text before the first comma that is
+/// not inside braces, brackets or parentheses.
+fn before_top_level_comma(s: &str) -> &str {
+    let mut depth = 0i32;
+    for (i, c) in s.char_indices() {
+        match c {
+            '{' | '(' | '[' => depth += 1,
+            '}' | ')' | ']' => depth -= 1,
+            ',' if depth == 0 => return &s[..i],
+            _ => {}
+        }
+    }
+    s
 }
 
 fn strip_annotation(text: &str) -> String {
@@ -529,6 +667,56 @@ pub struct Vault { pub authority: Pubkey }
         }));
         assert!(rels[1].enforces(&Relation::AuthorizedBy {
             target: "authority".into()
+        }));
+    }
+
+    #[test]
+    fn every_equality_in_a_require_is_extracted() {
+        let names: BTreeSet<String> = ["pool", "owner", "order"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let rels = parse_guards(
+            "if c { order.pool_id == pool.key() && order.owner == owner.key() } else { order.pool_id == pool.key() } , E",
+            &names,
+        );
+        assert!(rels.contains(&Relation::FieldEq {
+            field: "pool_id".into(),
+            target: "pool".into()
+        }));
+        assert!(rels.contains(&Relation::FieldEq {
+            field: "owner".into(),
+            target: "owner".into()
+        }));
+    }
+
+    #[test]
+    fn address_and_mint_constraints_bind_accounts() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(address = mint.key())]
+    pub token: Account<'info, TokenAccount>,
+    #[account(mint::mint = mint)]
+    pub mint: Account<'info, Mint>,
+    pub authority: Signer<'info>,
+}
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        assert!(rels[0].account("token").unwrap().address_checked);
+        assert!(rels[0].enforces(&Relation::KeyEq {
+            a: "token".into(),
+            b: "mint".into()
+        }));
+        assert!(rels[0].enforces(&Relation::TokenMint {
+            target: "mint".into()
         }));
     }
 

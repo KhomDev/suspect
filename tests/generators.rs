@@ -28,11 +28,10 @@ fn generators(run: &Run) -> Vec<&str> {
 }
 
 #[test]
-fn vulnerable_fixture_fires_sx01_sx02_and_sx06() {
+fn vulnerable_fixture_fires_sx01_and_sx06() {
     let run = scan_example("vault-anchor");
     let gens = generators(&run);
     assert!(gens.contains(&"SX01"), "expected SX01; got {gens:?}");
-    assert!(gens.contains(&"SX02"), "expected SX02; got {gens:?}");
     assert!(gens.contains(&"SX06"), "expected SX06; got {gens:?}");
 
     // The SX01 deviant names the instruction that skips `has_one = authority`.
@@ -348,4 +347,32 @@ fn r1_8_parked_and_reached_are_separate_and_ranked_within_budget() {
     assert!(run.parked.iter().all(|h| !h.sink.is_reached()));
     assert!(run.hypotheses.iter().filter(|h| h.within_budget).count() <= run.budget);
     assert!(run.hypotheses_total == run.hypotheses.len());
+}
+
+#[test]
+fn sx02_signer_not_bound_fires_when_the_authority_field_is_touched() {
+    let run = scan_src(
+        r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let current = ctx.accounts.vault.authority;
+        msg!("{:?}", current);
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#,
+    );
+    assert_eq!(count(&run, "SX02", "account-relation-unchecked"), 1);
 }

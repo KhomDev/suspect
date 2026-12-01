@@ -64,8 +64,8 @@ the headline, not a reason to tune against the DEV labels.
 |---|---|---|
 | body-resolved entry points | 2 (0.5%) | 434 (100%) |
 | accounts classified `Other` | 21.1% | 0.0% |
-| writes / sinks found | 0 / 0 | 191 / 205 |
-| hypotheses | 1872 | 32 |
+| entry points with writes / sinks | 0 / 0 | 273 / 200 |
+| hypotheses | 1872 | 23 |
 | cells not examined | 1.4% | 14.1% |
 
 The panel carries no ground truth and is never a recall number. The

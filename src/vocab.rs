@@ -148,6 +148,14 @@ mod tests {
     }
 
     #[test]
+    fn every_mechanism_has_a_definition() {
+        for id in all() {
+            assert!(!definition(id).is_empty(), "{id} has no definition");
+        }
+        assert!(definition("account-relation-unchecked").contains("has_one"));
+    }
+
+    #[test]
     fn unknown_is_not_known() {
         assert!(!is_known("not-a-mechanism"));
         assert_eq!(maps_to("not-a-mechanism"), None);

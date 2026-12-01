@@ -69,9 +69,8 @@ RANKED HYPOTHESES (2) budget K=25
       - `deposit` writes both `total_assets` and `total_shares` (programs/vault/src/lib.rs:24-30)
       - `withdraw` writes both `total_assets` and `total_shares` (programs/vault/src/lib.rs:32-38)
 
-PARKED (2)
+PARKED (1)
   - SX01-c0f3f9f259d10f84 [account-relation-unchecked]
-  - SX02-785e61c45769261e [account-relation-unchecked]
 
 BUDGET: 2 reached hypothesis(es), 24.691 per kLOC over 81 LOC; 0 beyond K
 

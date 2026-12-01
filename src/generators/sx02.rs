@@ -139,6 +139,17 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                 if relation_binds(ir, t, &field.name, &signer.name) {
                     continue;
                 }
+                // If the instruction never reads or writes the authority field,
+                // the "assumption" is not operative on this path (reader
+                // finding: PoolState.owner is not touched by collect_fund_fee).
+                let touched = ep
+                    .reads
+                    .iter()
+                    .chain(ep.writes.iter())
+                    .any(|r| r.account == a.name && r.field == field.name);
+                if !touched {
+                    continue;
+                }
                 let sink = facts.sink_ref_field(
                     ep,
                     Some(t),
@@ -188,7 +199,7 @@ fn bound_beyond_owner(ar: Option<&AccountRelations>) -> bool {
     ar.owner_checked
         || ar.address_checked
         || ar.seeded
-        || ar.relations.iter().any(|r| {
+        || ar.relations.iter().chain(ar.established.iter()).any(|r| {
             matches!(
                 r,
                 Relation::KeyEq { .. }
@@ -221,16 +232,19 @@ fn relation_binds(ir: &InstructionRelations, ty: &str, field: &str, signer: &str
     }
     // Any relation that ties the target account or key to the signer.
     ir.accounts.iter().any(|a| {
-        a.relations.iter().any(|r| match r {
-            Relation::FieldEq { field: f, target } => {
-                f == field && target == signer && a.state_type.as_deref() == Some(ty)
-            }
-            Relation::KeyEq { a: x, b: y } => x == signer || y == signer,
-            Relation::SeedsInclude { target } => target == signer,
-            Relation::TokenAuthority { target } => target == signer,
-            Relation::AuthorizedBy { target } => target == signer,
-            Relation::TokenMint { .. } => false,
-        })
+        a.relations
+            .iter()
+            .chain(a.established.iter())
+            .any(|r| match r {
+                Relation::FieldEq { field: f, target } => {
+                    f == field && target == signer && a.state_type.as_deref() == Some(ty)
+                }
+                Relation::KeyEq { a: x, b: y } => x == signer || y == signer,
+                Relation::SeedsInclude { target } => target == signer,
+                Relation::TokenAuthority { target } => target == signer,
+                Relation::AuthorizedBy { target } => target == signer,
+                Relation::TokenMint { .. } => false,
+            })
     })
 }
 

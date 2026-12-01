@@ -22,3 +22,11 @@ and 50 in the benchmark harness.
 
 Demotion never deletes a hypothesis: it lowers the score and moves the item down
 or into the parked list (which is still printed).
+
+## Caps (review R1-8)
+
+After sorting, the ranker applies a per-generator cap of `max(2, K/3)` and a
+per-(generator, entry point) cap of 2. Capped hypotheses stay in the output with
+`within_budget=false` and a `rank_position`; nothing is silently dropped. This
+stops one generator (SX06 on a program with small write sets) from flooding the
+top-K. The parked list is separate from `hypotheses` in `suspect.run/v1`.

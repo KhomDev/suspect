@@ -68,12 +68,37 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                     .get(&(i, t.clone()))
                     .map(|s| s.contains(&rel))
                     .unwrap_or(false)
+                    || rels[i].accounts.iter().any(|a| {
+                        a.state_type.as_deref() == Some(t.as_str()) && a.established.contains(&rel)
+                    })
+                {
+                    continue;
+                }
+                // The field is bound to *some* account on this path (e.g. a
+                // direction-dependent `token_vault_0 == input_vault ||
+                // token_vault_1 == output_vault`). The specific sibling target
+                // is then not a missing binding.
+                if enforced
+                    .get(&(i, t.clone()))
+                    .map(|s| {
+                        s.iter()
+                            .any(|r| matches!(r, Relation::FieldEq { field: f, .. } if f == field))
+                    })
+                    .unwrap_or(false)
                 {
                     continue;
                 }
                 // The account may already be bound by a seed that includes the
-                // relation target, or by an address equality.
+                // relation target, by an address equality, or by being itself
+                // address-/seed-bound (review D5; reader findings).
                 if bound_another_way(&rels[i], t, target) {
+                    continue;
+                }
+                if rels[i]
+                    .account(target)
+                    .map(|a| a.address_checked || a.seeded)
+                    .unwrap_or(false)
+                {
                     continue;
                 }
                 // Relevance: the target account must be passed by this
@@ -82,6 +107,36 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                 let Some(target_param) = ep.accounts.iter().find(|a| &a.name == target) else {
                     continue;
                 };
+                // A relation the state account has with itself (`pool_id ==
+                // pool_state.key()`) is a self-consistency check, not a
+                // cross-account binding.
+                let state_account = ep
+                    .accounts
+                    .iter()
+                    .find(|a| a.writable && a.state_type() == Some(t.as_str()));
+                if state_account.map(|a| &a.name) == Some(target) {
+                    continue;
+                }
+                // If the target is already bound by some relation on another
+                // account in this instruction (e.g. `rebalance_order.has_one =
+                // marginfi_account`), the binding exists through that chain.
+                if target_bound_elsewhere(&rels[i], target) {
+                    continue;
+                }
+                // A symmetric pair (`A.record == record.key()` and
+                // `record.account == account.key()`) is one binding written
+                // from either side.
+                if let Some(state_account) = state_account
+                    && rels[i].accounts.iter().any(|a| {
+                        a.name != state_account.name
+                            && a.relations.contains(&Relation::FieldEq {
+                                field: state_account.name.clone(),
+                                target: state_account.name.clone(),
+                            })
+                    })
+                {
+                    continue;
+                }
 
                 // Same role group only.
                 let siblings: Vec<(usize, crate::span::Span)> = (0..program.entry_points.len())
@@ -200,6 +255,20 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
 
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
+}
+
+fn target_bound_elsewhere(ir: &InstructionRelations, target: &str) -> bool {
+    ir.accounts.iter().any(|a| {
+        a.name != target
+            && a.relations.iter().any(|r| match r {
+                Relation::FieldEq { target: t, .. } => t == target,
+                Relation::KeyEq { a: x, b: y } => x == target || y == target,
+                Relation::SeedsInclude { target: t }
+                | Relation::TokenAuthority { target: t }
+                | Relation::TokenMint { target: t }
+                | Relation::AuthorizedBy { target: t } => t == target,
+            })
+    })
 }
 
 fn same_role(rels: &[InstructionRelations], i: usize, j: usize) -> bool {

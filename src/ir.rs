@@ -340,6 +340,9 @@ pub enum GuardKind {
     Seeds,
     Require,
     Discriminator,
+    /// `state.field = target.key()`: the body establishes the relation. It
+    /// binds for this instruction, but it is not a check a sibling must copy.
+    AssignBinding,
     Other,
 }
 

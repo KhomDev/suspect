@@ -233,7 +233,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64, pub other: u64 }
         let f = Facts::build(&p);
         let touch = p.entry_points.iter().find(|e| e.name == "touch").unwrap();
         let reached = f.sink_ref_field(touch, Some("Vault"), Some("total"), "no sink");
-        assert!(reached.is_reached(), "field written by a skink entry point");
+        assert!(reached.is_reached(), "field written by a sink entry point");
         let other = f.sink_ref_field(touch, Some("Vault"), Some("other"), "no sink");
         assert!(
             !other.is_reached(),

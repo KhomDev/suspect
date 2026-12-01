@@ -282,3 +282,68 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
         assert!(run.blind_spots.iter().any(|s| s.contains("not supported")));
     }
 }
+
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn framework_choice_parses_every_variant() {
+        assert_eq!(FrameworkChoice::parse("auto"), Some(FrameworkChoice::Auto));
+        assert_eq!(
+            FrameworkChoice::parse("anchor"),
+            Some(FrameworkChoice::Anchor)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("native"),
+            Some(FrameworkChoice::Native)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("pinocchio"),
+            Some(FrameworkChoice::Pinocchio)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("solidity"),
+            Some(FrameworkChoice::Solidity)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("sol"),
+            Some(FrameworkChoice::Solidity)
+        );
+        assert_eq!(FrameworkChoice::parse("cobol"), None);
+    }
+
+    #[test]
+    fn empty_target_has_zero_loc_and_per_kloc() {
+        let dir = tempdir().unwrap();
+        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.loc, 0);
+        assert_eq!(run.hypotheses_per_kloc, 0.0);
+        assert_eq!(run.loc, 0);
+    }
+
+    #[test]
+    fn skipped_directories_are_not_walked() {
+        assert!(is_skipped_dir(std::path::Path::new("target")));
+        assert!(is_skipped_dir(std::path::Path::new(".git")));
+        assert!(is_skipped_dir(std::path::Path::new("node_modules")));
+        assert!(!is_skipped_dir(std::path::Path::new("src")));
+    }
+
+    #[test]
+    fn oversized_file_is_skipped_with_a_warning() {
+        let dir = tempdir().unwrap();
+        let big = "a".repeat((MAX_FILE_BYTES + 1) as usize);
+        fs::write(dir.path().join("big.rs"), big).unwrap();
+        fs::write(dir.path().join("ok.rs"), "pub fn f() {}").unwrap();
+        let (_run, program, warnings) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.files, vec!["ok.rs".to_string()]);
+        assert!(
+            warnings
+                .iter()
+                .any(|(p, m)| p == "big.rs" && m.contains("size cap"))
+        );
+    }
+}
