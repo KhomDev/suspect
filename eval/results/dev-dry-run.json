@@ -7,12 +7,20 @@
     {
       "unit_id": "sol-ghsa-metaplex-3",
       "status": "unsupported framework",
-      "miss": true
+      "cluster": "metaplex-advisories",
+      "framework": "solana-native",
+      "suspect_hit": false,
+      "b1_hit": false,
+      "b2_hit": false,
+      "suspect_rank": null,
+      "b1_rank": null,
+      "b2_rank": null
     },
     {
       "unit_id": "sol-sherlock-orderly-1",
       "status": "ok",
       "cluster": "sherlock-2024-09-orderly",
+      "framework": "solana-anchor",
       "n_hypotheses": 0,
       "mapped_instructions": [
         "deposit"
@@ -20,6 +28,9 @@
       "suspect_hit": false,
       "b1_hit": false,
       "b2_hit": false,
+      "suspect_rank": null,
+      "b1_rank": null,
+      "b2_rank": null,
       "suspect_top": [],
       "b1_top": [
         "deposit/reentrancy",
@@ -53,6 +64,7 @@
       "unit_id": "sol-sherlock-orderly-4",
       "status": "ok",
       "cluster": "sherlock-2024-09-orderly",
+      "framework": "solana-anchor",
       "n_hypotheses": 0,
       "mapped_instructions": [
         "lz_receive",
@@ -62,6 +74,9 @@
       "suspect_hit": false,
       "b1_hit": true,
       "b2_hit": false,
+      "suspect_rank": null,
+      "b1_rank": 25,
+      "b2_rank": null,
       "suspect_top": [],
       "b1_top": [
         "deposit/reentrancy",
@@ -93,29 +108,48 @@
     }
   ],
   "summary": {
-    "n": 2,
+    "n": 3,
     "k": 25,
     "cells": {
       "suspect": {
         "k": 0,
-        "n": 2,
+        "n": 3,
         "rate": 0.0,
         "wilson": null
       },
       "b1": {
         "k": 1,
-        "n": 2,
-        "rate": 0.5,
+        "n": 3,
+        "rate": 0.3333333333333333,
         "wilson": null
       },
       "b2": {
         "k": 0,
-        "n": 2,
+        "n": 3,
         "rate": 0.0,
         "wilson": null
+      },
+      "unsupported framework": {
+        "k": 0,
+        "n": 1,
+        "rate": null,
+        "wilson": null,
+        "note": "counts only; every row is a miss by Amendment 1 M1.3"
+      },
+      "scan failed": {
+        "k": 0,
+        "n": 0,
+        "rate": null,
+        "wilson": null,
+        "note": "counts only; every row is a miss by Amendment 1 M1.3"
       }
     },
-    "suspect_minus_b1": -0.5,
+    "by_status": {
+      "unsupported framework": 1,
+      "ok": 2
+    },
+    "not_fetched": [],
+    "suspect_minus_b1": -0.3333333333333333,
     "suspect_minus_b2": 0.0,
     "bootstrap_suspect": [
       0.0,
@@ -123,7 +157,7 @@
     ],
     "paired_suspect_b1": [
       -0.5,
-      -0.5
+      0.0
     ],
     "paired_suspect_b2": [
       0.0,
@@ -132,7 +166,8 @@
   },
   "notes": [
     "n<5 cells are counts only (no Wilson interval).",
-    "Unsupported-framework units count as misses in the primary number and are also listed separately.",
+    "Unsupported-framework and scan-failed units count as misses in the primary n and are also listed separately (Amendment 1 M1.3).",
+    "A not-fetched unit is excluded from n and reported separately: infrastructure, not a miss.",
     "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers."
   ]
 }

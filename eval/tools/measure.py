@@ -1,17 +1,33 @@
 #!/usr/bin/env python3
-"""Measure `suspect` recall on a sealed corpus slice.
+"""Measure `suspect` on a sealed corpus, on planted bugs, and at scale.
 
 Offline. Implements the preregistered hit rules (prompt 8.1), the B1 checklist
 baseline, B2 shuffled `suspect`, Wilson 95% intervals, a source-clustered
-bootstrap and a paired cluster bootstrap (prompt 0.3). Every number is k/n;
-cells with n<5 are counts only.
+bootstrap and a paired cluster bootstrap (prompt 0.3). Every recall number is
+k/n; cells with n<5 are counts only.
 
+Modes
+-----
     measure.py --check
         Self-test on the committed S-tier pair (examples/vault-anchor and its
-        fixed twin). No sealed data.
+        fixed twin), plus the hand-computed recall fixtures. No sealed data.
     measure.py --split DEV --inventory eval/recall-sol-v1/inventory.json \
         --labels <private labels, optional> --corpus <dir with unit clones> \
         --binary target/debug/suspect --out eval/results/dev.json
+    measure.py --planted <manifest.json> --binary <bin> --out <json>
+        Planted-bug scoring (prompt 3.4). A hit is a *new* hypothesis on the
+        mutant (absent on the original) whose mechanism matches the operator's
+        class and whose span overlaps the edited region, within top K.
+    measure.py --scale <manifest.json> --binary <bin> --out <json>
+        Unlabeled scale reporting (prompt 3.5): per-repo time, peak memory,
+        volume, not-examined share, Unknown reasons and determinism.
+    measure.py --planted-check / --scale-check
+        Self-tests for the two scorers on synthetic fixtures, no binary needed.
+
+Status policy (Amendment 1 M1.3; review E2). Unsupported-framework and
+scan-failed units count as misses in the primary n, and are also reported as
+their own rows. A unit that was never fetched is excluded from n and reported
+separately: it is an infrastructure failure, not a miss.
 
 GT-to-instruction mapping (Amendment 1): a GT span maps to every instruction
 whose resolved call graph (span or handler_spans) or Accounts-struct field
@@ -23,17 +39,23 @@ vocab/mechanisms.yaml.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
 import re
+import statistics
 import subprocess
 import sys
+import time
+from collections import Counter
 from pathlib import Path
 
 SEED = 20261201
 BOOTSTRAP_DRAWS = 10_000
 Z = 1.959963984540054
+SCALE_TIME_BUDGET_S = 60.0
+SCALE_MEM_BUDGET_MB = 1536.0
 
 
 # --------------------------------------------------------------------------
@@ -49,12 +71,18 @@ def wilson(k: int, n: int, z: float = Z) -> tuple[float, float] | None:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
+def cluster_of(row: dict) -> str:
+    return row.get("cluster") or row.get("unit_id") or "?"
+
+
 def cluster_bootstrap(units: list[dict], metric, seed: int = SEED, draws: int = BOOTSTRAP_DRAWS):
     """Cluster-resampled interval for the mean of a per-unit 0/1 metric."""
     clusters: dict[str, list[dict]] = {}
     for u in units:
-        clusters.setdefault(u["cluster"], []).append(u)
+        clusters.setdefault(cluster_of(u), []).append(u)
     names = sorted(clusters)
+    if not names:
+        return (0.0, 0.0)
     rng = random.Random(seed)
     vals = []
     for _ in range(draws):
@@ -68,8 +96,10 @@ def cluster_bootstrap(units: list[dict], metric, seed: int = SEED, draws: int = 
 def paired_cluster_bootstrap(units: list[dict], metric_a, metric_b, seed: int = SEED, draws: int = BOOTSTRAP_DRAWS):
     clusters: dict[str, list[dict]] = {}
     for u in units:
-        clusters.setdefault(u["cluster"], []).append(u)
+        clusters.setdefault(cluster_of(u), []).append(u)
     names = sorted(clusters)
+    if not names:
+        return (0.0, 0.0)
     rng = random.Random(seed)
     vals = []
     for _ in range(draws):
@@ -156,6 +186,15 @@ def recall_at(items: list[dict], unit: dict, instructions: set[str], k: int, map
     return any(is_hit(h, unit, instructions, mapping) for h in items[:k])
 
 
+def first_hit_rank(items: list[dict], unit: dict, instructions: set[str], k: int | None, mapping: dict[str, str]) -> int | None:
+    """1-based rank of the first hit, or None. `k=None` scans the whole list."""
+    window = items if k is None else items[:k]
+    for i, h in enumerate(window, 1):
+        if is_hit(h, unit, instructions, mapping):
+            return i
+    return None
+
+
 # --------------------------------------------------------------------------
 # Baselines
 # --------------------------------------------------------------------------
@@ -213,6 +252,23 @@ def load_units(inv_path: Path, labels_path: Path | None, split: str) -> list[dic
     return out
 
 
+def _base_row(unit: dict, status: str) -> dict:
+    """A non-ok row still carries its cluster/framework so n and the bootstrap
+    can include it (Amendment 1 M1.3, review E2)."""
+    return {
+        "unit_id": unit["unit_id"],
+        "status": status,
+        "cluster": unit.get("cluster", unit["unit_id"]),
+        "framework": unit.get("framework"),
+        "suspect_hit": False,
+        "b1_hit": False,
+        "b2_hit": False,
+        "suspect_rank": None,
+        "b1_rank": None,
+        "b2_rank": None,
+    }
+
+
 def measure_unit(
     binary: str,
     unit: dict,
@@ -223,13 +279,13 @@ def measure_unit(
 ) -> dict:
     target = corpus / unit["unit_id"]
     if not target.is_dir():
-        return {"unit_id": unit["unit_id"], "status": "not fetched"}
+        return {"unit_id": unit["unit_id"], "status": "not fetched", "cluster": unit.get("cluster")}
     if unit.get("framework") not in ("solana-anchor",):
-        return {"unit_id": unit["unit_id"], "status": "unsupported framework", "miss": True}
+        return _base_row(unit, "unsupported framework")
     try:
         run, ir = run_binary(binary, target)
-    except subprocess.CalledProcessError as exc:
-        return {"unit_id": unit["unit_id"], "status": f"scan failed: {exc}", "miss": True}
+    except (subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        return _base_row(unit, f"scan failed: {exc}")
     hyps = run.get("hypotheses", []) + run.get("parked", [])
     instr = gt_instructions(ir, unit["gt_spans"])
     b1 = b1_items(ir, mechanisms)
@@ -238,43 +294,280 @@ def measure_unit(
         "unit_id": unit["unit_id"],
         "status": "ok",
         "cluster": unit["cluster"],
+        "framework": unit.get("framework"),
         "n_hypotheses": len(hyps),
         "mapped_instructions": sorted(instr),
         "suspect_hit": recall_at(hyps, unit, instr, k, mapping),
         "b1_hit": recall_at(b1, unit, instr, k, mapping),
         "b2_hit": recall_at(b2, unit, instr, k, mapping),
+        "suspect_rank": first_hit_rank(hyps, unit, instr, None, mapping),
+        "b1_rank": first_hit_rank(b1, unit, instr, None, mapping),
+        "b2_rank": first_hit_rank(b2, unit, instr, None, mapping),
         "suspect_top": [h["id"] for h in hyps[:k]],
         "b1_top": [f"{i['entry_points'][0]}/{i['mechanism']}" for i in b1[:k]],
     }
 
 
+def status_class(status: str) -> str:
+    if status == "ok":
+        return "ok"
+    if status.startswith("unsupported"):
+        return "unsupported framework"
+    if status.startswith("scan failed"):
+        return "scan failed"
+    if status.startswith("not fetched"):
+        return "not fetched"
+    return status
+
+
+def is_considered(row: dict) -> bool:
+    """Counted in the primary n. Not-fetched units are an infrastructure
+    failure and are excluded from n, then reported separately."""
+    return status_class(row.get("status", "")) != "not fetched"
+
+
 def summarize(rows: list[dict], k: int) -> dict:
-    ok = [r for r in rows if r.get("status") == "ok"]
-    n = len(ok)
-    out = {"n": n, "k": k, "cells": {}}
+    considered = [r for r in rows if is_considered(r)]
+    n = len(considered)
+    not_fetched = [r for r in rows if status_class(r.get("status", "")) == "not fetched"]
+    out = {
+        "n": n,
+        "k": k,
+        "cells": {},
+        "by_status": dict(Counter(status_class(r.get("status", "")) for r in rows)),
+        "not_fetched": [r["unit_id"] for r in not_fetched],
+    }
     for name, key in (("suspect", "suspect_hit"), ("b1", "b1_hit"), ("b2", "b2_hit")):
-        c = sum(1 for r in ok if r[key])
+        c = sum(1 for r in considered if r.get(key))
         out["cells"][name] = {
             "k": c,
             "n": n,
             "rate": (c / n) if n else None,
             "wilson": wilson(c, n),
         }
+    # Non-ok units are reported as their own rows, with the same denominators.
+    for status in ("unsupported framework", "scan failed"):
+        sub = [r for r in considered if status_class(r.get("status", "")) == status]
+        out["cells"][status] = {
+            "k": sum(1 for r in sub if r.get("suspect_hit")),
+            "n": len(sub),
+            "rate": None,
+            "wilson": None,
+            "note": "counts only; every row is a miss by Amendment 1 M1.3",
+        }
     if n:
         out["suspect_minus_b1"] = out["cells"]["suspect"]["rate"] - out["cells"]["b1"]["rate"]
         out["suspect_minus_b2"] = out["cells"]["suspect"]["rate"] - out["cells"]["b2"]["rate"]
-        out["bootstrap_suspect"] = cluster_bootstrap(ok, lambda r: int(r["suspect_hit"]))
+        out["bootstrap_suspect"] = cluster_bootstrap(considered, lambda r: int(bool(r.get("suspect_hit"))))
         out["paired_suspect_b1"] = paired_cluster_bootstrap(
-            ok, lambda r: int(r["suspect_hit"]), lambda r: int(r["b1_hit"])
+            considered, lambda r: int(bool(r.get("suspect_hit"))), lambda r: int(bool(r.get("b1_hit")))
         )
         out["paired_suspect_b2"] = paired_cluster_bootstrap(
-            ok, lambda r: int(r["suspect_hit"]), lambda r: int(r["b2_hit"])
+            considered, lambda r: int(bool(r.get("suspect_hit"))), lambda r: int(bool(r.get("b2_hit")))
         )
     return out
 
 
 # --------------------------------------------------------------------------
-# Self-test on the committed S-tier pair
+# Planted-bug scoring (prompt 3.4)
+# --------------------------------------------------------------------------
+def same_region(h: dict, file: str, start: int, end: int) -> bool:
+    for w in h.get("where", []):
+        if w.get("file") != file:
+            continue
+        a, b = w.get("start", 0), w.get("end", w.get("start", 0))
+        if a <= end and start <= b:
+            return True
+    return False
+
+
+def score_planted_entry(entry: dict, mapping: dict[str, str], k: int = 25) -> dict:
+    """A planted hit is mutant-specific: a hypothesis present on the mutant and
+    absent on the original, of the operator's class, overlapping the edit."""
+    orig_ids = {h["id"] for h in entry.get("original_hypotheses", [])}
+    mut = entry.get("mutant_hypotheses", [])
+    new = [h for h in mut if h["id"] not in orig_ids]
+    rank = None
+    for i, h in enumerate(mut[:k], 1):
+        if h["id"] in orig_ids:
+            continue
+        if mechanism_matches(h["mechanism"], entry["class"], mapping) and same_region(
+            h, entry["file"], entry["line_start"], entry["line_end"]
+        ):
+            rank = i
+            break
+    return {
+        "mutant_id": entry["mutant_id"],
+        "operator": entry["operator"],
+        "class": entry["class"],
+        "detected": rank is not None,
+        "detect_rank": rank,
+        "no_new_hypothesis": {h["id"] for h in mut} == orig_ids,
+        "n_new": len(new),
+        "n_mutant": len(mut),
+        "new_generators": sorted(Counter(h["generator"] for h in new)),
+    }
+
+
+def summarize_planted(entries: list[dict], mapping: dict[str, str], k: int = 25) -> dict:
+    scored = [score_planted_entry(e, mapping, k) for e in entries]
+    n = len(scored)
+    out = {"n": n, "k": k, "per_operator": {}, "per_class": {}, "detections_by_generator": {}}
+    for field in ("operator", "class"):
+        groups: dict[str, list[dict]] = {}
+        for s in scored:
+            groups.setdefault(s[field], []).append(s)
+        for name in sorted(groups):
+            grp = groups[name]
+            c = sum(1 for s in grp if s["detected"])
+            out[f"per_{field}"][name] = {
+                "k": c,
+                "n": len(grp),
+                "rate": c / len(grp),
+                "wilson": wilson(c, len(grp)),
+            }
+    gens: Counter = Counter()
+    for s in scored:
+        if s["detected"]:
+            # attribute a detection to every new generator that produced it
+            for g in s["new_generators"]:
+                gens[g] += 1
+    out["detections_by_generator"] = dict(sorted(gens.items()))
+    out["no_new_hypothesis"] = {
+        "k": sum(1 for s in scored if s["no_new_hypothesis"]),
+        "n": n,
+        "rate": (sum(1 for s in scored if s["no_new_hypothesis"]) / n) if n else None,
+    }
+    specific = [s["n_new"] for s in scored]
+    out["mutant_specificity"] = {
+        "mean_new_hypotheses": (statistics.mean(specific) if specific else None),
+        "with_new_hypothesis": sum(1 for s in scored if s["n_new"] > 0),
+        "n": n,
+    }
+    return out
+
+
+def planted_from_manifest(manifest: dict, binary: str, k: int) -> list[dict]:
+    """Run the binary on each original/mutant pair. Paths are in the manifest;
+    it never contains sealed labels."""
+    entries = []
+    for m in manifest["mutants"]:
+        orig = run_binary(binary, Path(m["original"]))[0]
+        mut = run_binary(binary, Path(m["mutant"]))[0]
+        entries.append(
+            {
+                **m,
+                "original_hypotheses": orig.get("hypotheses", []) + orig.get("parked", []),
+                "mutant_hypotheses": mut.get("hypotheses", []) + mut.get("parked", []),
+            }
+        )
+    return entries
+
+
+# --------------------------------------------------------------------------
+# Scale reporting (prompt 3.5)
+# --------------------------------------------------------------------------
+def unknown_histogram(ir: dict) -> dict[str, int]:
+    hist: Counter = Counter()
+    for u in ir.get("unknowns", []):
+        hist[u.get("reason", "?")] += 1
+    for ep in ir.get("entry_points", []):
+        for u in ep.get("unknowns", []):
+            hist[u.get("reason", "?")] += 1
+    return dict(sorted(hist.items()))
+
+
+def run_measured(binary: str, target: Path, budget: int = 25) -> dict:
+    """One scan, timed, with peak RSS sampled while it runs (psutil optional)."""
+    exe = os.path.abspath(binary)
+    start = time.perf_counter()
+    proc = subprocess.Popen(
+        [exe, "scan", target.as_posix(), "--json", "--budget", str(budget)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    peak = 0
+    try:
+        import psutil  # type: ignore
+
+        p = psutil.Process(proc.pid)
+        while proc.poll() is None:
+            try:
+                peak = max(peak, p.memory_info().rss)
+            except psutil.Error:
+                break
+            time.sleep(0.05)
+    except Exception:
+        pass
+    out, _ = proc.communicate(timeout=600)
+    seconds = time.perf_counter() - start
+    if proc.returncode != 0:
+        raise RuntimeError(f"scan exited {proc.returncode}")
+    return {"json": out, "seconds": seconds, "peak_mb": peak / (1024 * 1024)}
+
+
+def measure_repo(binary: str, repo_id: str, path: Path) -> dict:
+    first = run_measured(binary, path)
+    second = run_measured(binary, path)
+    run = json.loads(first["json"])
+    ir = json.loads(
+        subprocess.check_output(
+            [os.path.abspath(binary), "scan", path.as_posix(), "--dump-ir"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    )
+    return {
+        "repo_id": repo_id,
+        "loc": run.get("loc", 0),
+        "hypotheses": run.get("hypotheses_total", 0),
+        "seconds": first["seconds"],
+        "peak_mb": max(first["peak_mb"], second["peak_mb"]),
+        "cells_total": run.get("coverage", {}).get("cells_total", 0),
+        "cells_not_examined": run.get("coverage", {}).get("cells_not_examined", 0),
+        "unknown_reasons": unknown_histogram(ir),
+        "deterministic": first["json"] == second["json"],
+        "panic": False,
+    }
+
+
+def summarize_scale(rows: list[dict], time_budget: float = SCALE_TIME_BUDGET_S, mem_budget: float = SCALE_MEM_BUDGET_MB) -> dict:
+    n = len(rows)
+    timed = [r["seconds"] for r in rows if r.get("seconds") is not None]
+    mems = [r["peak_mb"] for r in rows if r.get("peak_mb") is not None]
+    cells = sum(r.get("cells_total", 0) for r in rows)
+    not_examined = sum(r.get("cells_not_examined", 0) for r in rows)
+    unknown: Counter = Counter()
+    for r in rows:
+        unknown.update(r.get("unknown_reasons", {}))
+    return {
+        "n": n,
+        "loc_total": sum(r.get("loc", 0) for r in rows),
+        "hypotheses_total": sum(r.get("hypotheses", 0) for r in rows),
+        "hypotheses_per_kloc": (
+            (sum(r.get("hypotheses", 0) for r in rows) * 1000.0 / sum(r.get("loc", 0) for r in rows))
+            if sum(r.get("loc", 0) for r in rows)
+            else None
+        ),
+        "seconds": {"median": statistics.median(timed) if timed else None, "max": max(timed) if timed else None},
+        "peak_mb_max": max(mems) if mems else None,
+        "over_time_budget": [r["repo_id"] for r in rows if (r.get("seconds") or 0) > time_budget],
+        "over_mem_budget": [r["repo_id"] for r in rows if (r.get("peak_mb") or 0) > mem_budget],
+        "panics": [r["repo_id"] for r in rows if r.get("panic")],
+        "determinism_failures": [r["repo_id"] for r in rows if not r.get("deterministic", True)],
+        "not_examined": {
+            "cells": not_examined,
+            "of": cells,
+            "share": (not_examined / cells) if cells else None,
+        },
+        "unknown_reasons": dict(sorted(unknown.items())),
+        "budgets": {"seconds": time_budget, "peak_mb": mem_budget},
+    }
+
+
+# --------------------------------------------------------------------------
+# Self-tests
 # --------------------------------------------------------------------------
 def find_skim_lines() -> tuple[int, int]:
     src = Path("examples/vault-anchor/programs/vault/src/lib.rs").read_text(encoding="utf-8").splitlines()
@@ -283,7 +576,121 @@ def find_skim_lines() -> tuple[int, int]:
     return start, end
 
 
-def self_test() -> int:
+def _synthetic_recall_fixtures() -> None:
+    """Hand-computed checks for summarize(), the M1.3 miss rule and ranks."""
+    unit = {
+        "unit_id": "u-ok",
+        "cluster": "c1",
+        "mechanism": "account-relation-unchecked",
+        "gt_spans": [{"file": "src/lib.rs", "line_start": 10, "line_end": 20}],
+    }
+    where = [{"file": "src/lib.rs", "start": 12, "end": 14}]
+    hit = {"id": "SX01-1", "generator": "SX01", "mechanism": "account-relation-unchecked", "where": where, "entry_points": []}
+    miss = {"id": "SX01-2", "generator": "SX01", "mechanism": "rounding-precision", "where": where, "entry_points": []}
+    rows = [
+        {
+            "unit_id": "u-ok", "status": "ok", "cluster": "c1",
+            "suspect_hit": True, "b1_hit": False, "b2_hit": False, "b1_rank": None,
+        },
+        {
+            "unit_id": "u-unsupported", "status": "unsupported framework", "cluster": "c2",
+            "suspect_hit": False, "b1_hit": False, "b2_hit": False, "b1_rank": None,
+        },
+        {
+            "unit_id": "u-failed", "status": "scan failed: boom", "cluster": "c3",
+            "suspect_hit": False, "b1_hit": False, "b2_hit": False, "b1_rank": None,
+        },
+        {
+            "unit_id": "u-missing", "status": "not fetched", "cluster": "c4",
+        },
+    ]
+    s = summarize(rows, 25)
+    assert s["n"] == 3, s  # unsupported and scan-failed are misses; not-fetched is excluded
+    assert s["cells"]["suspect"] == {"k": 1, "n": 3, "rate": 1 / 3, "wilson": None}, s["cells"]["suspect"]
+    assert s["cells"]["unsupported framework"]["n"] == 1
+    assert s["cells"]["scan failed"]["n"] == 1
+    assert s["not_fetched"] == ["u-missing"]
+    assert s["by_status"]["ok"] == 1
+    # B1 rank is the 1-based first matching position, searched over the whole list.
+    assert first_hit_rank([miss, hit], unit, set(), None, {}) == 2
+    assert first_hit_rank([miss], unit, set(), None, {}) is None
+    # Entry-point intersection is a location hit.
+    unit_ep = dict(unit, gt_spans=[{"file": "other.rs", "line_start": 1, "line_end": 2}])
+    ep_hit = {"id": "x", "generator": "SX01", "mechanism": "account-relation-unchecked", "where": [], "entry_points": ["go"]}
+    assert is_hit(ep_hit, unit_ep, {"go"}, {})
+    assert not is_hit(ep_hit, unit_ep, set(), {})
+
+
+def _synthetic_planted_fixture(mapping: dict[str, str]) -> None:
+    def h(i, mech, gen="SX01", file="src/lib.rs", s=10, e=12):
+        return {"id": i, "generator": gen, "mechanism": mech, "where": [{"file": file, "start": s, "end": e}], "entry_points": []}
+
+    orig = [h("SX06-a", "accounting-desync", "SX06", s=1, e=2)]
+    # Specific detection: new SX01 hypothesis of the right class at the edit.
+    e1 = {
+        "mutant_id": "m1", "operator": "drop_has_one", "class": "account-relation-unchecked",
+        "file": "src/lib.rs", "line_start": 10, "line_end": 12,
+        "original_hypotheses": orig,
+        "mutant_hypotheses": orig + [h("SX01-new", "account-relation-unchecked")],
+    }
+    # No change: the mutant output is byte-identical to the original.
+    e2 = {
+        "mutant_id": "m2", "operator": "drop_require_keys_eq", "class": "account-relation-unchecked",
+        "file": "src/lib.rs", "line_start": 30, "line_end": 32,
+        "original_hypotheses": orig, "mutant_hypotheses": list(orig),
+    }
+    # A new hypothesis elsewhere is not a detection; a shared one is not either.
+    e3 = {
+        "mutant_id": "m3", "operator": "drop_require_keys_eq", "class": "account-relation-unchecked",
+        "file": "src/lib.rs", "line_start": 10, "line_end": 12,
+        "original_hypotheses": orig,
+        "mutant_hypotheses": orig + [h("SX01-far", "account-relation-unchecked", s=50, e=52)],
+    }
+    e4 = {
+        "mutant_id": "m4", "operator": "drop_has_one", "class": "account-relation-unchecked",
+        "file": "src/lib.rs", "line_start": 10, "line_end": 12,
+        "original_hypotheses": [h("SX01-shared", "account-relation-unchecked")],
+        "mutant_hypotheses": [h("SX01-shared", "account-relation-unchecked")],
+    }
+    scored = [score_planted_entry(e, mapping, 25) for e in (e1, e2, e3, e4)]
+    assert scored[0]["detected"] and scored[0]["detect_rank"] == 2, scored[0]
+    assert not scored[1]["detected"] and scored[1]["no_new_hypothesis"], scored[1]
+    assert not scored[2]["detected"] and scored[2]["n_new"] == 1, scored[2]
+    assert not scored[3]["detected"] and scored[3]["n_new"] == 0, scored[3]
+    agg = summarize_planted([e1, e2, e3, e4], mapping, 25)
+    assert agg["n"] == 4
+    assert agg["per_operator"]["drop_has_one"]["k"] == 1, agg
+    assert agg["no_new_hypothesis"]["k"] == 2, agg  # m2 identical and m4 shared have identical id sets
+    assert agg["mutant_specificity"]["with_new_hypothesis"] == 2, agg
+
+
+def _synthetic_scale_fixture() -> None:
+    rows = [
+        {"repo_id": "a", "loc": 1000, "hypotheses": 5, "seconds": 10.0, "peak_mb": 100.0,
+         "cells_total": 10, "cells_not_examined": 2,
+         "unknown_reasons": {"body not resolved": 1}, "deterministic": True, "panic": False},
+        {"repo_id": "b", "loc": 2000, "hypotheses": 3, "seconds": 70.0, "peak_mb": 1700.0,
+         "cells_total": 20, "cells_not_examined": 0,
+         "unknown_reasons": {"body not resolved": 2, "no accounts": 1}, "deterministic": False, "panic": False},
+    ]
+    s = summarize_scale(rows)
+    assert s["n"] == 2
+    assert s["loc_total"] == 3000 and s["hypotheses_total"] == 8
+    assert abs(s["hypotheses_per_kloc"] - 8 / 3) < 1e-9
+    assert s["over_time_budget"] == ["b"] and s["over_mem_budget"] == ["b"]
+    assert s["determinism_failures"] == ["b"]
+    assert s["not_examined"] == {"cells": 2, "of": 30, "share": 2 / 30}
+    assert s["unknown_reasons"] == {"body not resolved": 3, "no accounts": 1}
+
+
+def self_test(planted_only: bool = False, scale_only: bool = False) -> int:
+    mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
+    _synthetic_recall_fixtures()
+    _synthetic_planted_fixture(mapping)
+    _synthetic_scale_fixture()
+    if planted_only or scale_only:
+        print("planted/scale self-tests OK")
+        return 0
     exe = os.environ.get("SUSPECT_BIN", "target/debug/suspect.exe")
     if not Path(exe).exists():
         exe = "target/debug/suspect"
@@ -295,7 +702,6 @@ def self_test() -> int:
         "mechanism": "account-relation-unchecked",
         "gt_spans": [{"file": "programs/vault/src/lib.rs", "line_start": start, "line_end": end}],
     }
-    mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
     vuln = measure_unit(exe, unit, Path("examples"), mapping, mechanisms)
     fixed = measure_unit(
         exe, dict(unit, unit_id="vault-anchor-fixed"), Path("examples"), mapping, mechanisms
@@ -330,9 +736,14 @@ def self_test() -> int:
     return 0
 
 
+# --------------------------------------------------------------------------
+# CLI
+# --------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--planted-check", action="store_true")
+    ap.add_argument("--scale-check", action="store_true")
     ap.add_argument("--split", default="DEV")
     ap.add_argument("--inventory", default="eval/recall-sol-v1/inventory.json")
     ap.add_argument("--labels")
@@ -340,11 +751,53 @@ def main() -> int:
     ap.add_argument("--binary", default="target/debug/suspect")
     ap.add_argument("--k", type=int, default=25)
     ap.add_argument("--out")
+    ap.add_argument("--planted")
+    ap.add_argument("--scale")
     args = ap.parse_args()
     if args.check:
         return self_test()
+    if args.planted_check:
+        return self_test(planted_only=True)
+    if args.scale_check:
+        return self_test(scale_only=True)
 
     mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
+
+    if args.planted:
+        manifest = json.loads(Path(args.planted).read_text(encoding="utf-8"))
+        entries = planted_from_manifest(manifest, args.binary, args.k)
+        result = {
+            "schema": "suspect.planted/v1",
+            "seed": SEED,
+            "k": args.k,
+            "notes": [
+                "Planted-bug detection, never real-bug recall (prompt 3.4).",
+                "A hit is a mutant-specific new hypothesis of the operator's class at the edited span.",
+            ],
+            "summary": summarize_planted(entries, mapping, args.k),
+        }
+        _write(result, args.out)
+        return 0
+
+    if args.scale:
+        manifest = json.loads(Path(args.scale).read_text(encoding="utf-8"))
+        rows = []
+        for repo in manifest["repos"]:
+            try:
+                rows.append(measure_repo(args.binary, repo["repo_id"], Path(repo["path"])))
+            except Exception as exc:  # a panic or timeout is a result, not a crash
+                rows.append({"repo_id": repo["repo_id"], "panic": True, "error": str(exc),
+                             "deterministic": False, "unknown_reasons": {}})
+        result = {
+            "schema": "suspect.scale/v1",
+            "seed": SEED,
+            "notes": ["Unlabeled scale corpus; aggregates only, hypothesis text is private (prompt 4)."],
+            "rows": rows,
+            "summary": summarize_scale(rows),
+        }
+        _write(result, args.out)
+        return 0
+
     units = load_units(
         Path(args.inventory), Path(args.labels) if args.labels else None, args.split
     )
@@ -361,18 +814,23 @@ def main() -> int:
         "summary": summarize(rows, args.k),
         "notes": [
             "n<5 cells are counts only (no Wilson interval).",
-            "Unsupported-framework units count as misses in the primary number and are also listed separately.",
+            "Unsupported-framework and scan-failed units count as misses in the primary n and are also listed separately (Amendment 1 M1.3).",
+            "A not-fetched unit is excluded from n and reported separately: infrastructure, not a miss.",
             "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers.",
         ],
     }
+    _write(result, args.out)
+    return 0
+
+
+def _write(result: dict, out: str | None) -> None:
     text = json.dumps(result, indent=2)
-    if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text + "\n", encoding="utf-8")
-        print(f"wrote {args.out}")
+    if out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text(text + "\n", encoding="utf-8")
+        print(f"wrote {out}")
     else:
         print(text)
-    return 0
 
 
 if __name__ == "__main__":
