@@ -1,0 +1,14 @@
+/target
+**/target
+.corpus/
+eval/**/.corpus/
+*.rs.bk
+*.pdb
+*.profraw
+# fuzz
+fuzz/target
+fuzz/artifacts
+fuzz/corpus/**/crash-*
+# local scratch
+/tmp
+*.local.md

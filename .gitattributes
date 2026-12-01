@@ -1,0 +1,12 @@
+# Line endings are a measured quantity here: every corpus hash is over git
+# blob bytes or raw upstream bytes, never over a Windows working-tree file.
+# Source is normalised to LF; corpus data and fixtures are stored byte-for-byte
+# so a checked-out copy hashes identically on every OS.
+
+* text=auto eol=lf
+
+# Corpus data and fixtures: never converted. Hash these bytes, not the
+# working tree.
+eval/** -text
+tests/fixtures/** -text
+.corpus/** -text

@@ -1,0 +1,50 @@
+[package]
+name = "suspect"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/KhomDev/suspect"
+homepage = "https://khomdev.org/tools"
+description = "Which assumption can an attacker break? Ranked, falsifiable hypotheses for Solana (Anchor first) and Solidity programs, each with the experiment that kills it. Never a verdict. Offline and deterministic."
+readme = "README.md"
+keywords = ["solana", "anchor", "solidity", "security", "hypothesis"]
+categories = ["command-line-utilities", "development-tools::testing"]
+
+# One published crate, two binaries. Unpublished helpers (fuzz, eval tooling)
+# live under [workspace] members and are never packaged.
+[lib]
+name = "suspect"
+path = "src/lib.rs"
+
+[[bin]]
+name = "suspect"
+path = "src/bin/suspect.rs"
+
+[[bin]]
+name = "suspect-mcp"
+path = "src/bin/suspect-mcp.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4.6.7", features = ["derive"] }
+proc-macro2 = { version = "1.0.107", default-features = false, features = ["span-locations"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+syn = { version = "2.0.119", features = ["full", "parsing", "printing", "extra-traits", "visit", "visit-mut"] }
+toml = { version = "1.2.0", default-features = false, features = ["parse", "serde"] }
+walkdir = "2"
+
+[dev-dependencies]
+proptest = { version = "1.6.0", default-features = false, features = ["std"] }
+tempfile = "3.27.0"
+
+[workspace]
+resolver = "3"
+members = []
+
+[profile.release]
+opt-level = 3
+lto = false
+codegen-units = 1
+strip = true
