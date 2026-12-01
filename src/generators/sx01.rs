@@ -104,7 +104,7 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                 ];
                 for (sib, sp) in siblings.iter().take(5) {
                     evidence.push(Evidence {
-                        claim: format!("sibling `{}` enforces `{} == {}", sib, f, f),
+                        claim: format!("sibling `{sib}` enforces `has_one = {f}`"),
                         span: sp.clone(),
                     });
                 }
