@@ -10,6 +10,7 @@ prompt §11, frozen before any round) and amended by
 | Corpus | Language | Salt fixed | Units | Status |
 |---|---|---|---|---|
 | `eval/recall-sol-v1/` | Solana | yes | 15 (3 DEV, 3 V1, 5 V2, 4 FINAL) | 12 sealed as pins+hashes; 3 DEV readable |
+| `eval/recall-sol-v2/` | Solana | yes | 26 (8 DEV, 6 V1, 1 V2, 11 FINAL) | 18 sealed; 8 DEV readable; 6 clusters, max 26.9% |
 | `eval/recall-evm-v1/` | Solidity | yes | 0 | scaffold sealed |
 
 Splits are the fixed salted hash: `int(sha256((salt + '|' + unit_id))[:8],16) %
@@ -35,26 +36,22 @@ FINAL share yields ~50 units, meeting the §11 FINAL minimum.
 
 ## Results
 
-### M4 DEV dry run (in-sample; 2026-12-01)
+### M4 DEV dry run, corrected (in-sample; 2026-12-01, harness fix R2 E0)
 
-`eval/results/dev-dry-run.json`. DEV units only; n = 2 Anchor units (the third
-DEV unit is native Metaplex and is reported unsupported). n < 5, so these are
-counts only, no Wilson interval.
+`eval/results/dev-dry-run.json`. DEV units only; n = 3, because the unsupported
+native unit now counts as a miss in the primary number (Amendment 1 M1.3) and
+is also listed separately. n < 5, so these are counts only, no Wilson interval.
 
 | Metric @ K=25 | k/n | Rate |
 |---|---|---|
-| `suspect` mechanism recall | 0/2 | 0.0% |
-| B1 checklist | 1/2 | 50.0% |
-| B2 shuffled `suspect` | 0/2 | 0.0% |
+| `suspect` mechanism recall | 0/3 | 0.0% |
+| B1 checklist | 1/3 | 33.3% |
+| B2 shuffled `suspect` | 0/3 | 0.0% |
 
 `sol-sherlock-orderly-1` (missing `deposit_token` validation) and
-`sol-sherlock-orderly-4` (rate-limiter control) are both missed. The
-unsupported native unit counts as a miss in the primary number under Amendment
-1.3 and is listed separately, so the all-DEV count is 0/3.
-
-**This is below B1 in-sample.** Per the review's M4 stopping rule, no V1 slice
-is opened and no new generator (SX03-SX20) is started this round. The result is
-the headline, not a reason to tune against the DEV labels.
+`sol-sherlock-orderly-4` (rate-limiter control) are both missed; the native
+Metaplex unit is unsupported and counts as a miss. B1's single hit is at rank
+25. **This is below B1 in-sample.** No V1 slice is opened from this number.
 
 ### Panel (DEV only, construction, not recall)
 
@@ -71,6 +68,23 @@ the headline, not a reason to tune against the DEV labels.
 The panel carries no ground truth and is never a recall number. The
 construction-precision sample (up to 30 per generator, seed `20261201`, two
 blinded AI readers) is in `_orchestration/private/suspect/panel-precision/`.
+
+### Panel, R2 E4 (in-sample; 2026-12-02)
+
+Same eight Anchor programs (194k LOC), measured with the R2 E4 binary in
+`eval/panel/PANEL.md`. This is DEV/TUNE data, not a recall number.
+
+| generator | R1 | R2 E4 | note |
+|---|---|---|---|
+| SX01 | 13 | 6 | all 9 previously labelled false items gone; the 5 labelled real items are retained (one under a new id) |
+| SX02 | 1 | 1 | unchanged |
+| SX06 | 9 | 14 | counts corrected (a swap `update_fee` chain was lost before); five new unlabelled pairs |
+| total | 23 | 21 | 0.1 per kLOC |
+
+The new SX06 pairs and the two new marginfi SX01 items have **not** been
+labelled. The R1 gate numbers in `data/generator_gate.json` are therefore still
+the only gate decisions; a fresh GATE-set sample is required (Amendment 2
+A2.6). All three generators stay gated off by default.
 
 ### Rounds
 

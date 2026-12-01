@@ -16,9 +16,12 @@ Honest scope of this build (0.1.0, in development).
   `Accounts` fields (flattened with a path prefix), and `anchor_spl` token
   kinds. A scan reports the share of accounts it could not classify.
 - Constraints as a normalised relation lattice: `has_one` (with `@ Error`
-  stripped), `constraint = a.x == b.key()` and conjunctions, `address`,
-  `owner`, seeds that include a key, `token::*`/`associated_token::*`/`mint::*`,
-  and body guards (`require_keys_eq!`, `require!(..)`, `if` on a key).
+  stripped), `constraint = a.x == b.key()` and conjunctions, direction-dependent
+  `if/else` constraints (every branch is read, so an account bound in every
+  branch counts as bound), `address`, `owner`, seeds that include a key,
+  `token::*`/`associated_token::*`/`mint::*`, and body guards
+  (`require_keys_eq!`, `require!(..)`, `if` on a key, a rejecting
+  `if self.field != signer { Err }` in an `impl` method).
 - Sinks: token and system transfers, `CpiContext::new*`, `invoke*`, lamport
   methods and `try_borrow_mut_lamports`, and `close` (attribute or constraint).
 - Direct body facts: field read/write sets, division and `as` casts.
@@ -39,7 +42,12 @@ Honest scope of this build (0.1.0, in development).
   invent one), but it does not know which state field the helper checked.
 - Trait methods, generic dispatch, macros that generate instructions, and code
   in external crates are not followed; each produces an `Unknown` where it can
-  hide an effect.
+  hide an effect. Concretely: marginfi's `set_governance_admin` checks
+  `admin`/`risk_admin` through `require_*` methods defined in another crate, so
+  SX01 still reports those two items as false by construction (R2 E4 panel).
+- An `impl` method whose `self.*` writes run on a local of a known state type
+  are attributed to the one account of that type in the instruction; with zero
+  or several candidates the write stays `<self>` and SX06 ignores it.
 - `init` establishes relations and is not treated as a write that must re-check
   them.
 
@@ -54,8 +62,9 @@ Honest scope of this build (0.1.0, in development).
 
 ## Benchmark
 
-- The 15 sealed leads are pins and hashes only. No recall number is claimed:
-  the V1/V2/FINAL rounds are not run, and the FINAL minimums are not met. See
+- The recall corpora are pins and hashes only (`recall-sol-v1` 15 units,
+  `recall-sol-v2` 26 units). No recall number is claimed: the V1/V2/FINAL
+  rounds are not run, and the FINAL minimums are not met. See
   `docs/benchmark.md`.
 - The real-code panel (`eval/panel/PANEL.md`) measures whether the frontend
   reads real programs. It carries no ground truth and is never a recall number.
@@ -63,7 +72,7 @@ Honest scope of this build (0.1.0, in development).
 
 ## Not implemented
 
-SX03-SX20 (except 01, 02, 06), the MCP server, the kill ledger, dossier and
-upstream priors, mutation mode, the skeleton compile matrix and the three-tool
-integration against pinned binaries. Fuzz targets exist for the Anchor parser
+SX03-SX20 (except 01, 02, 06), the native/Pinocchio and Solidity frontends, the
+MCP server, the kill ledger, dossier and upstream priors, mutation mode, the
+skeleton compile matrix and the three-tool integration against pinned binaries. Fuzz targets exist for the Anchor parser
 and run weekly in CI; they are not run on this Windows host.

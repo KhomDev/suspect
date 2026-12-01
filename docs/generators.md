@@ -38,10 +38,17 @@ hypothesis, but only when the relation's target account is actually passed by
 that instruction. An account already bound by a seed that includes the target
 is treated as bound.
 
+A candidate must be an explicit `has_one` field or an authority-named field
+(`authority`, `owner`, `admin`, ...). A body-only equality on an unrelated field
+is not a relation every writer of the account must re-check (R2 E4).
+Direction-dependent constraints are normalised: if every branch of an `if/else`
+binds the account, it counts as bound.
+
 Failure modes: the relation may be enforced in a helper the frontend does not
-follow; two logical accounts can share a type; `init` accounts establish rather
-than check the relation (excluded); the role grouping is a heuristic over
-signer names and present relations.
+follow (a `require_*` method in another crate is the known case); two logical
+accounts can share a type; `init` accounts establish rather than check the
+relation (excluded); the role grouping is a heuristic over signer names and
+present relations.
 
 ### SX02 - missing-constraint baseline
 
@@ -67,9 +74,16 @@ participate, and one hypothesis is emitted per (state type, deviant entry point)
 the strongest rule names the deviation, so small write sets do not flood the
 list.
 
-Failure modes: the fields may be independent by design on that path; a write in
-an unfollowed helper is missed; a small program yields no rule; two fields can
-move together for an unrelated reason.
+Writes are followed through `&mut`/`RefMut` parameters, struct-literal
+arguments and `impl` methods (`self.*` writes attributed to the one account of
+that state type in the instruction), so a swap path that records fees in a
+helper counts as a writer (`update_after_swap` -> `update_fee`).
+
+Failure modes: the fields may be independent by design on that path (the known
+false class: `fund_fees_token_0` and `fee_growth_global_0_x64`); a write in an
+unfollowed helper or a write behind an ambiguous receiver is missed; a small
+program yields no rule; two unrelated numeric fields can move together often
+enough to look like a rule.
 
 ## Not yet implemented
 
