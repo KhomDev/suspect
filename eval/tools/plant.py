@@ -251,9 +251,21 @@ def enclosing_fn(text: str, offset: int) -> str:
     return ""
 
 
+def norm_repo(url: str) -> str:
+    return (
+        url.strip()
+        .rstrip("/")
+        .removesuffix(".git")
+        .lower()
+        .removeprefix("https://")
+        .removeprefix("http://")
+    )
+
+
 def role_split(roles: dict, repo_url: str) -> str:
+    want = norm_repo(repo_url)
     for r in roles.get("repos", []):
-        if r["repo"].lower() == repo_url.lower():
+        if norm_repo(r["repo"]) == want:
             if r["role"] == "TUNE":
                 return "PLANT-TUNE"
             if r["role"] == "PLANT-TEST":

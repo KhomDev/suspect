@@ -90,6 +90,16 @@
       "reason": "salted hash assignment (rule 3)"
     },
     {
+      "repo": "github.com/anza-xyz/pinocchio",
+      "commit": "b45dd2a98e3437a42140bafd98b49b78c9e76305",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-pinocchio",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
       "repo": "github.com/arcadia-finance/accounts-v2",
       "commit": "ad1c797455dc7afc53f186af531f8a6f22118179",
       "role": "PLANT-TEST",
@@ -308,6 +318,16 @@
       "commits": 2265,
       "audit_history": true,
       "reason": "salted hash assignment (rule 3)"
+    },
+    {
+      "repo": "github.com/drift-labs/protocol-v2",
+      "commit": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "unpinned panel clone with unknown exposure (A2.3)"
     },
     {
       "repo": "github.com/ember-protocol/ember-vaults",
@@ -590,6 +610,16 @@
       "reason": "salted hash assignment (rule 3)"
     },
     {
+      "repo": "github.com/kamino-finance/klend",
+      "commit": "686913ee421e0c5f3dc44c4c8344461ee0e4fb89",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
       "repo": "github.com/khomdev/aurora-declaredamount-poc-221022",
       "commit": "9651d3fb4278e6938a61bae488c047b1052f0539",
       "role": "GATE",
@@ -766,6 +796,46 @@
       "language": "solana",
       "framework": "solana-anchor",
       "commits": 333,
+      "audit_history": true,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
+      "repo": "github.com/marinade-finance/liquid-staking-program",
+      "commit": "6909edc329dbf3fefcb0e6605b852c2d5f9ca8fe",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": true,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
+      "repo": "github.com/meteoraag/damm-v2",
+      "commit": "ca5cc75a691520751e0942808a2ec02602ce5380",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-pinocchio",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
+      "repo": "github.com/meteoraag/dlmm-sdk",
+      "commit": "1532e540db41ac405dbf4c5bb2ddfceaa1f98ff1",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": true,
+      "reason": "unpinned panel clone with unknown exposure (A2.3)"
+    },
+    {
+      "repo": "github.com/mrgnlabs/marginfi-v2",
+      "commit": "8665b8d1afc4d39bf7e575a85c663580e35c6314",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
       "audit_history": true,
       "reason": "panel or exposed repo (decision 1c): free to tune on"
     },
@@ -1160,6 +1230,16 @@
       "reason": "Solana repo with audit-fix history (rule 2)"
     },
     {
+      "repo": "github.com/raydium-io/raydium-clmm",
+      "commit": "6d7a0f82d2f293c553c69aaf943377367c6c4cc6",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
       "repo": "github.com/raydium-io/raydium-cp-swap",
       "commit": "b3187ae53a1b95a201f855a59024a12ca8f5b51a",
       "role": "TUNE",
@@ -1260,6 +1340,26 @@
       "reason": "salted hash assignment (rule 3)"
     },
     {
+      "repo": "github.com/solana-labs/solana-program-library",
+      "commit": "264ca72de06b0c2b45c0b15d298000fe3f82db2e",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
+      "repo": "github.com/squads-protocol/v4",
+      "commit": "3a39735d0c56249bf2ce4b16b3229d7be87ad55f",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": true,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
+    },
+    {
       "repo": "github.com/starknet-io/starkgate-contracts",
       "commit": "2c2729d47b9b5c7421c16fd258b2fa7e3ad6ddfc",
       "role": "PLANT-TEST",
@@ -1310,6 +1410,16 @@
       "reason": "salted hash assignment (rule 3)"
     },
     {
+      "repo": "github.com/streamflow-finance/streamflow-program",
+      "commit": "673f9641041465bf2b8031f166b05e6f96b48ff5",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-native",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "unpinned panel clone with unknown exposure (A2.3)"
+    },
+    {
       "repo": "github.com/sui-volo/volo-smart-contracts",
       "commit": "bf034aad65cd7d4a0be66304bed5c7c442b07b8a",
       "role": "OUT",
@@ -1318,6 +1428,16 @@
       "commits": 11,
       "audit_history": true,
       "reason": "out of scope language: move"
+    },
+    {
+      "repo": "github.com/tensor-foundation/marketplace",
+      "commit": "8be7f2c3d60c18871e0913b5f837408eeb69047d",
+      "role": "TUNE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": 1,
+      "audit_history": false,
+      "reason": "panel or exposed repo (decision 1c): free to tune on"
     },
     {
       "repo": "github.com/transmissions11/solmate",

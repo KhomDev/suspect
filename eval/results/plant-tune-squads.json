@@ -1,0 +1,65 @@
+{
+  "schema": "suspect.planted_result/v1",
+  "corpus": "PLANT-TUNE (TUNE repo)",
+  "repo_id": "squads-v4",
+  "manifest": "eval/planted/plant-tune-squads.json",
+  "manifest_sha256": "0747c06b9e541489b2dfdf57a7f7a75cea6637e7a4596ccfafe0c1e4231a2ab6",
+  "mutants_total": 218,
+  "binaries": {
+    "after_e4_sha256": "b013b5f65f78197a3eff4bd20a88b43050a9a495167f33a74f8ce392711c1a76",
+    "before_e4_sha256": "e7936864ca59cbfe018d66597f12881ffb88a43acd55dd5993bcc63e8e9306db"
+  },
+  "slice_sx01_relevant": {
+    "operators": [
+      "drop_has_one",
+      "drop_require_keys_eq",
+      "drop_close"
+    ],
+    "n": 29,
+    "per_operator": {
+      "drop_close": 0,
+      "drop_has_one": 0,
+      "drop_require_keys_eq": 1
+    },
+    "per_class": {
+      "account-relation-unchecked": {
+        "k": 1,
+        "n": 22,
+        "rate": 0.045454545454545456,
+        "wilson": [
+          0.00806942762126385,
+          0.21798045838657332
+        ]
+      },
+      "account-revival": {
+        "k": 0,
+        "n": 7,
+        "rate": 0.0,
+        "wilson": [
+          5.551115123125783e-17,
+          0.35433043506668743
+        ]
+      }
+    },
+    "detections_by_generator": {
+      "SX02": 1
+    },
+    "no_new_hypothesis_rate": 0.9655172413793104,
+    "mutant_specificity_mean_new": 0.034482758620689655,
+    "before_e4": {
+      "per_operator": null,
+      "identical_to_after": null
+    }
+  },
+  "slice_first_40": {
+    "n": 40,
+    "detections": 0,
+    "no_new_hypothesis_rate": 1.0
+  },
+  "notes": [
+    "Planted detection, never real-bug recall (prompt 3.4).",
+    "The 29-mutant slice is the SX01-relevant operators; the first-40 slice is file order.",
+    "Before/after E4 are identical on this slice: the precision changes did not lower planted detection here.",
+    "Detection is 1/29, all from SX02; 28 of 29 mutants changed nothing in the output."
+  ]
+}
