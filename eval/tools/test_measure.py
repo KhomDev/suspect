@@ -61,6 +61,17 @@ class RecallTests(unittest.TestCase):
         self.assertTrue(measure.is_hit(h, unit, {"go"}, {}))
         self.assertFalse(measure.is_hit(h, unit, set(), {}))
 
+    def test_load_vocab_parses_extension_blocks_and_their_mapping(self):
+        # Regression: the id/maps_to regex assumed adjacency, so extensions
+        # were silently dropped and mechanism matching ignored maps_to.
+        ids, mapping = measure.load_vocab(Path("vocab/mechanisms.yaml"))
+        self.assertIn("stale-state", ids)
+        self.assertIn("account-owner-unchecked", ids)
+        self.assertEqual(mapping["stale-state"], "accounting-desync")
+        self.assertEqual(mapping["account-owner-unchecked"], "access-control")
+        self.assertEqual(mapping["rounding-precision"], "rounding-precision")
+        self.assertTrue(measure.mechanism_matches("accounting-desync", "stale-state", mapping))
+
     def test_gt_instructions_span_and_name_fallback(self):
         ir = {"entry_points": [
             {"name": "go", "span": {"file": "src/lib.rs", "start": 1, "end": 9},

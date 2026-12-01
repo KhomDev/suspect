@@ -86,6 +86,15 @@ labelled. The R1 gate numbers in `data/generator_gate.json` are therefore still
 the only gate decisions; a fresh GATE-set sample is required (Amendment 2
 A2.6). All three generators stay gated off by default.
 
+### Implemented-generator ceiling (DEV, in-sample)
+
+Share of DEV units whose mechanism equals, or maps one step to, a mechanism an
+implemented generator emits: **7/11 = 63.6%** (SX01 account-relation-unchecked,
+SX02 account-owner-unchecked and pda-noncanonical-bump, SX06 accounting-desync).
+This bounds mechanism-class coverage only; it is not recall. The four
+non-emittable DEV classes are rounding-precision, account-mutability,
+initialisation and the native signer-missing unit.
+
 ### Rounds
 
 | Round | Slice | Status |

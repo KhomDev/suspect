@@ -116,14 +116,26 @@ def paired_cluster_bootstrap(units: list[dict], metric_a, metric_b, seed: int = 
 # Vocabulary and hit rules
 # --------------------------------------------------------------------------
 def load_vocab(path: Path) -> tuple[list[str], dict[str, str]]:
+    """Return (all ids, id -> maps_to) from vocab/mechanisms.yaml.
+
+    An extension entry carries a `definition:` line between `id:` and
+    `maps_to:`, so match the two fields inside each `- id:` block rather than
+    assuming they are adjacent. The earlier regex silently returned no
+    extensions, so extension-to-priorart matching never worked.
+    """
     text = path.read_text(encoding="utf-8")
     prior = re.search(r"priorart_root_causes:\n((?:\s+- \S+\n)+)", text)
     priorart = re.findall(r"- (\S+)", prior.group(1)) if prior else []
-    ext = re.findall(r"- id: (\S+)\n\s+maps_to: (\S+)", text)
     mapping = {p: p for p in priorart}
-    for k, v in ext:
-        mapping[k] = v
-    return priorart + [k for k, _ in ext], mapping
+    ext: list[str] = []
+    for block in re.split(r"\n\s+- id: ", text)[1:]:
+        ident = block.split("\n", 1)[0].strip()
+        if not ident:
+            continue
+        ext.append(ident)
+        m = re.search(r"^\s*maps_to:\s*(\S+)", block, re.MULTILINE)
+        mapping[ident] = m.group(1) if m else ident
+    return priorart + ext, mapping
 
 
 def mechanism_matches(hyp: str, gt: str, mapping: dict[str, str]) -> bool:

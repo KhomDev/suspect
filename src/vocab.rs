@@ -31,7 +31,7 @@ pub const PRIORART: [&str; 20] = [
 ];
 
 /// Solana extensions, each mapping to one priorart root cause.
-pub const SOLANA_EXTENSIONS: [(&str, &str); 14] = [
+pub const SOLANA_EXTENSIONS: [(&str, &str); 16] = [
     ("account-owner-unchecked", "access-control"),
     ("account-type-confusion", "access-control"),
     ("signer-missing", "access-control"),
@@ -46,6 +46,8 @@ pub const SOLANA_EXTENSIONS: [(&str, &str); 14] = [
     ("token2022-extension", "fee-on-transfer"),
     ("cpi-signer-escalation", "access-control"),
     ("compute-dos", "dos-unbounded-loop"),
+    ("account-mutability", "access-control"),
+    ("stale-state", "accounting-desync"),
 ];
 
 /// Every mechanism id, priorart first then extensions.
@@ -124,10 +126,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn twenty_priorart_and_fourteen_extensions() {
+    fn twenty_priorart_and_sixteen_extensions() {
         assert_eq!(PRIORART.len(), 20);
-        assert_eq!(SOLANA_EXTENSIONS.len(), 14);
-        assert_eq!(all().count(), 34);
+        assert_eq!(SOLANA_EXTENSIONS.len(), 16);
+        assert_eq!(all().count(), 36);
     }
 
     #[test]

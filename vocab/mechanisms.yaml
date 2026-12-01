@@ -81,6 +81,12 @@ solana_extensions:
   - id: compute-dos
     definition: "User-growable collections, remaining_accounts or account growth drive unbounded work toward the compute or size limit."
     maps_to: dos-unbounded-loop
+  - id: account-mutability
+    definition: "An account a path must write is accepted without the writability (mut) its use requires, so the path fails or silently skips the write."
+    maps_to: access-control
+  - id: stale-state
+    definition: "A stored record or config value is used without checking it is current for the counterpart it is read against."
+    maps_to: accounting-desync
 
 # A hypothesis may name a priorart id directly (e.g. rounding-precision for a
 # truncating cast, accounting-desync for a co-update deviation). The mapping is

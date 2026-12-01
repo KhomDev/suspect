@@ -26,10 +26,10 @@
         "deposit"
       ],
       "suspect_hit": false,
-      "b1_hit": false,
+      "b1_hit": true,
       "b2_hit": false,
       "suspect_rank": null,
-      "b1_rank": null,
+      "b1_rank": 5,
       "b2_rank": null,
       "suspect_top": [],
       "b1_top": [
@@ -53,11 +53,11 @@
         "deposit/price-impact",
         "deposit/donation-inflation",
         "deposit/pause-freeze",
-        "lz_receive/reentrancy",
-        "lz_receive/rounding-precision",
-        "lz_receive/oracle-staleness",
-        "lz_receive/oracle-manipulation",
-        "lz_receive/access-control"
+        "deposit/account-owner-unchecked",
+        "deposit/account-type-confusion",
+        "deposit/signer-missing",
+        "deposit/pda-seed-collision",
+        "deposit/pda-noncanonical-bump"
       ]
     },
     {
@@ -72,10 +72,10 @@
         "set_rate_limit"
       ],
       "suspect_hit": false,
-      "b1_hit": true,
+      "b1_hit": false,
       "b2_hit": false,
       "suspect_rank": null,
-      "b1_rank": 25,
+      "b1_rank": 41,
       "b2_rank": null,
       "suspect_top": [],
       "b1_top": [
@@ -99,11 +99,11 @@
         "deposit/price-impact",
         "deposit/donation-inflation",
         "deposit/pause-freeze",
-        "lz_receive/reentrancy",
-        "lz_receive/rounding-precision",
-        "lz_receive/oracle-staleness",
-        "lz_receive/oracle-manipulation",
-        "lz_receive/access-control"
+        "deposit/account-owner-unchecked",
+        "deposit/account-type-confusion",
+        "deposit/signer-missing",
+        "deposit/pda-seed-collision",
+        "deposit/pda-noncanonical-bump"
       ]
     }
   ],
