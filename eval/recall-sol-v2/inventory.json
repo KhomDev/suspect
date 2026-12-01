@@ -395,6 +395,141 @@
       "split": "FINAL",
       "labels_sealed": true,
       "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+    },
+    {
+      "unit_id": "sol-sec3-helium-m51",
+      "tier": "A",
+      "cluster": "sec3-helium",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/helium/helium-program-library",
+      "vuln_commit": "522cc2a310e96702e229c1569acc166000c16cd9",
+      "fix_commit": "7e8b4faa4337271392e54e3fff4c08c51313a64a",
+      "gt_source": "fix",
+      "mechanism": "wrong-account-key",
+      "loc": 61,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "programs/voter-stake-registry/src/util.rs",
+          "function": "resolve_vote_weight",
+          "line_start": 9,
+          "line_end": 44
+        }
+      ],
+      "confirmation": "Nonfunctional unique NFT mint checker",
+      "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_helium_program_library_report.pdf",
+      "severity_at_source": "medium",
+      "notes": "Sec3 Helium, [M-5-1] Medium Resolved. The fix stores token_account_acc.mint in the duplicate-NFT set instead of the token account key; gt span is resolve_vote_weight at fix^.",
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+    },
+    {
+      "unit_id": "sol-sec3-helium-m61",
+      "tier": "A",
+      "cluster": "sec3-helium",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/helium/helium-program-library",
+      "vuln_commit": "522cc2a310e96702e229c1569acc166000c16cd9",
+      "fix_commit": "7e8b4faa4337271392e54e3fff4c08c51313a64a",
+      "gt_source": "fix",
+      "mechanism": "stale-state",
+      "loc": 93,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "programs/lazy-distributor/src/instructions/distribute/common.rs",
+          "function": "distribute_impl",
+          "line_start": 54,
+          "line_end": 93
+        }
+      ],
+      "confirmation": "Validate recipient current_config_version when distributing rewards",
+      "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_helium_program_library_report.pdf",
+      "severity_at_source": "low",
+      "notes": "Sec3 Helium, [M-6-1] Low Resolved. The fix clears current_rewards and resets the version when distributor and recipient versions differ; gt span is distribute_impl at fix^.",
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+    },
+    {
+      "unit_id": "sol-arena-franksol-150",
+      "tier": "J",
+      "cluster": "arena-franksol",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "vuln_commit": "81eaf902d971cc0a87c8107b23bf12c1d30525e0",
+      "gt_source": "writeup",
+      "mechanism": "account-squatting",
+      "loc": 141,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "FrankSol/programs/yield_generator/src/instructions/initialize.rs",
+          "function": "handler",
+          "line_start": 26,
+          "line_end": 52
+        },
+        {
+          "file": "FrankSol/programs/stake_v2/src/instructions/initialize.rs",
+          "function": "handler",
+          "line_start": 51,
+          "line_end": 89
+        }
+      ],
+      "confirmation": "Prefunding the vault PDA bricks program initialization",
+      "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/150",
+      "severity_at_source": "medium",
+      "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. Both initialize handlers create the vault PDA with CreateAccount after only a data_len check; both handlers are gt spans.",
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+    },
+    {
+      "unit_id": "sol-arena-franksol-162",
+      "tier": "J",
+      "cluster": "arena-franksol",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "vuln_commit": "81eaf902d971cc0a87c8107b23bf12c1d30525e0",
+      "gt_source": "writeup",
+      "mechanism": "missing-account-constraint",
+      "loc": 145,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "FrankSol/programs/yield_generator/src/instructions/withdraw.rs",
+          "function": "handler",
+          "line_start": 29,
+          "line_end": 114
+        }
+      ],
+      "confirmation": "yield_generator::withdraw Accepts Arbitrary destination_vault",
+      "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/162",
+      "severity_at_source": "medium",
+      "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. destination_vault is an UncheckedAccount; the withdraw handler is the gt span at the arena pin.",
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+    },
+    {
+      "unit_id": "sol-sherlock-woofi-m1",
+      "tier": "J",
+      "cluster": "sherlock-2024-08-woofi",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "vuln_commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
+      "gt_source": "writeup",
+      "loc": 60,
+      "split": "V1",
+      "labels_sealed": true,
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
     }
   ]
 }
