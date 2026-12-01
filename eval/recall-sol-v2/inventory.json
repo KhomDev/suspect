@@ -119,6 +119,115 @@
       "split": "FINAL",
       "labels_sealed": true,
       "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
+    },
+    {
+      "unit_id": "sol-sec3-helium-h53",
+      "tier": "A",
+      "cluster": "sec3-helium",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/helium/helium-program-library",
+      "vuln_commit": "7e8b4faa4337271392e54e3fff4c08c51313a64a",
+      "fix_commit": "3db7fa82fc6dae15a83664ebd319e7c4330ffa8e",
+      "gt_source": "fix",
+      "loc": 96,
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "3459c0b0eb3e1f58f27238ab91e66ab997f58476"
+    },
+    {
+      "unit_id": "sol-pashov-pumpscience-h03",
+      "tier": "A",
+      "cluster": "pashov-pumpscience",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/code-423n4/2025-01-pump-science",
+      "vuln_commit": "b778b718a8a0ec3100052a7a1636c19410c3ddf2",
+      "fix_commit": "8ec830c8439dd8c2a6030a0aac01aecb78ca2339",
+      "gt_source": "fix",
+      "mechanism": "missing-revocation",
+      "loc": 398,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "programs/pump-science/src/instructions/migration/create_pool.rs",
+          "function": "initialize_pool_with_config",
+          "line_start": 143,
+          "line_end": 381
+        }
+      ],
+      "confirmation": "Unused freeze authority revocation creates token cock risk",
+      "confirmation_url": "https://github.com/code-423n4/2025-01-pump-science/blob/main/audits/PumpScience%20-%20Pashov%20audit.pdf",
+      "severity_at_source": "high",
+      "notes": "Pashov audit, [H-03] High Resolved. Fix 8ec830c replaces the empty-ATA lock with a freeze-authority revocation in create_pool; gt span is the enclosing handler at fix^.",
+      "tree_sha1": "72cddaa6b6ea4c3de25c76620d3a2c94e6718859"
+    },
+    {
+      "unit_id": "sol-c4-pumpscience-h02",
+      "tier": "J",
+      "cluster": "c4-2025-01-pump-science",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/code-423n4/2025-01-pump-science",
+      "vuln_commit": "768ef58478724bf6b464c9f0952e3e5a3b2a2613",
+      "gt_source": "writeup",
+      "loc": 161,
+      "split": "FINAL",
+      "labels_sealed": true,
+      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2"
+    },
+    {
+      "unit_id": "sol-arena-franksol-141",
+      "tier": "J",
+      "cluster": "arena-franksol",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "vuln_commit": "81eaf902d971cc0a87c8107b23bf12c1d30525e0",
+      "gt_source": "writeup",
+      "mechanism": "account-mutability",
+      "loc": 125,
+      "split": "DEV",
+      "labels_sealed": false,
+      "gt_spans": [
+        {
+          "file": "FrankSol/programs/yield_generator/src/instructions/deposit.rs",
+          "function": "handler",
+          "line_start": 30,
+          "line_end": 57
+        },
+        {
+          "file": "FrankSol/programs/stake_v2/src/instructions/deploy_to_yield.rs",
+          "function": "handler",
+          "line_start": 45,
+          "line_end": 68
+        }
+      ],
+      "confirmation": "Yield deposits fail because the debited source vault is passed readonly",
+      "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/141",
+      "severity_at_source": "medium",
+      "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. Named functions deposit and deploy_to_yield; both enclosing handlers are gt spans.",
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+    },
+    {
+      "unit_id": "sol-c4-jupiterlend-m02",
+      "tier": "J",
+      "cluster": "c4-2026-02-jupiter-lend",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "repo": "https://github.com/Instadapp/fluid-solana-programs",
+      "vuln_commit": "626b177f235224bc5d074d39439cd2558f542886",
+      "gt_source": "writeup",
+      "loc": 661,
+      "split": "V1",
+      "labels_sealed": true,
+      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d"
     }
   ]
 }
