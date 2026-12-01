@@ -733,13 +733,13 @@ impl<'a> Expander<'a> {
                         let state_acct = match &ty {
                             t if accounts
                                 .values()
-                                .filter(|p| p.state_type().as_deref() == Some(t.as_str()))
+                                .filter(|p| p.state_type() == Some(t.as_str()))
                                 .count()
                                 == 1 =>
                             {
                                 accounts
                                     .values()
-                                    .find(|p| p.state_type().as_deref() == Some(t.as_str()))
+                                    .find(|p| p.state_type() == Some(t.as_str()))
                                     .map(|p| p.name.clone())
                             }
                             _ => None,
