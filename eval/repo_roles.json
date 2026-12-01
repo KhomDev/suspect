@@ -1,0 +1,8 @@
+{
+  "schema": "suspect.repo_roles/v1",
+  "created": "2026-12-01",
+  "salt": "9f53abd1a76d14efbd3314569330b5ce",
+  "assignment": "1) panel and exposed repos -> TUNE; 2) Solana repos with audit-fix history -> UNIT-SOURCE; 3) otherwise int(sha256(salt|url)[:8],16)%100: 0-29 GATE, 30-59 PLANT-TEST, 60-99 UNIT-SOURCE (Solidity) or PLANT-TEST (Solana without history). Move/Cairo, duplicates and <5-commit repos are OUT.",
+  "forced_dev": [],
+  "repos": []
+}
