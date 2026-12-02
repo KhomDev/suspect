@@ -3029,4 +3029,1399 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
         assert_eq!(key(&a), key(&b), "v1 and v2 must agree modulo spans");
         assert_eq!(a.framework, b.framework);
     }
+
+    // ------------------------------------------------------------------
+    // R3 B6: the survivors of run `46886848519` (shard 1, this file)
+    // ------------------------------------------------------------------
+
+    fn parse_src(src: &str) -> Program {
+        parse_files(&[("src/lib.rs".to_string(), src.to_string())], None)
+    }
+
+    fn program_with(body: &str, rest: &str, accounts: &str) -> Program {
+        let src = format!(
+            "use anchor_lang::prelude::*;\n#[program]\npub mod demo {{\n    use super::*;\n{body}\n}}\n{rest}\n{accounts}"
+        );
+        parse_src(&src)
+    }
+
+    fn entry<'a>(p: &'a Program, name: &str) -> &'a EntryPoint {
+        p.entry_points
+            .iter()
+            .find(|e| e.name == name)
+            .unwrap_or_else(|| panic!("no entry point {name}: {:?}", p.unknowns))
+    }
+
+    fn no_unknown_like(ep: &EntryPoint, needle: &str) {
+        assert!(
+            !ep.unknowns.iter().any(|u| u.reason.contains(needle)),
+            "unexpected `{needle}` in {:?}",
+            ep.unknowns
+        );
+    }
+
+    const RUN_ONE: &str = r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64, pub fee: u64 }
+"#;
+
+    const RUN_TWO: &str = r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub vault_a: Account<'info, Vault>,
+    #[account(mut)]
+    pub vault_b: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64, pub fee: u64 }
+"#;
+
+    #[test]
+    fn module_prefix_reads_the_module_path_out_of_a_file_path() {
+        assert_eq!(
+            module_prefix("programs/x/src/instructions/deposit.rs"),
+            vec!["instructions".to_string(), "deposit".to_string()]
+        );
+        assert_eq!(
+            module_prefix("src/instructions/deposit.rs"),
+            vec!["instructions".to_string(), "deposit".to_string()]
+        );
+        assert_eq!(
+            module_prefix("src//deposit.rs"),
+            vec!["deposit".to_string()]
+        );
+        assert!(module_prefix("src/lib.rs").is_empty());
+        assert!(module_prefix("src/main.rs").is_empty());
+        assert!(module_prefix("src/mod.rs").is_empty());
+        assert!(module_prefix("programs\\x\\src\\lib.rs").is_empty());
+        assert_eq!(
+            module_prefix("programs\\x\\src\\instructions\\deposit.rs"),
+            vec!["instructions".to_string(), "deposit".to_string()]
+        );
+    }
+
+    #[test]
+    fn module_ends_with_matches_only_a_real_suffix() {
+        let m = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        assert!(module_ends_with(&m(&["a", "b"]), &m(&["b"])));
+        assert!(module_ends_with(&m(&["a", "b"]), &m(&["a", "b"])));
+        assert!(!module_ends_with(&m(&["a"]), &m(&["b"])));
+        assert!(!module_ends_with(&m(&["a"]), &m(&["a", "b"])));
+        assert!(!module_ends_with(&m(&["a", "b"]), &m(&["a"])));
+    }
+
+    #[test]
+    fn fn_key_tells_two_definitions_apart() {
+        let a = fndef("first");
+        let b = fndef("second");
+        assert_eq!(fn_key(&a), fn_key(&a));
+        assert_ne!(fn_key(&a), fn_key(&b));
+    }
+
+    fn fndef(name: &str) -> FnDef {
+        FnDef {
+            file: "src/lib.rs".into(),
+            module: Vec::new(),
+            name: name.into(),
+            impl_ty: None,
+            impl_is_accounts: false,
+            is_instruction: false,
+            ctx_type: None,
+            params: Vec::new(),
+            attrs: Vec::new(),
+            span: Span::new("src/lib.rs", 1, 1),
+            block: syn::parse_quote!({}),
+        }
+    }
+
+    #[test]
+    fn merge_keeps_the_remaining_accounts_flag() {
+        let mut dst = Effects::default();
+        let src = Effects {
+            uses_remaining_accounts: true,
+            ..Effects::default()
+        };
+        merge(&mut dst, src);
+        assert!(dst.uses_remaining_accounts);
+    }
+
+    #[test]
+    fn has_derive_matches_only_a_derive_attribute() {
+        let derive: Vec<syn::Attribute> = vec![syn::parse_quote!(#[derive(Accounts)])];
+        assert!(has_derive(&derive, "Accounts"));
+        let doc: Vec<syn::Attribute> = vec![syn::parse_quote!(#[doc = "Accounts"])];
+        assert!(
+            !has_derive(&doc, "Accounts"),
+            "a doc string is not a derive"
+        );
+        assert!(has_attr_path(&[syn::parse_quote!(#[account])], "account"));
+    }
+
+    #[test]
+    fn param_kind_reads_numbers_and_identities_only() {
+        assert_eq!(param_kind("u64"), ParamKind::Numeric);
+        assert_eq!(param_kind("Pubkey"), ParamKind::Identity);
+        assert_eq!(param_kind("TokenAccount"), ParamKind::Other);
+    }
+
+    #[test]
+    fn type_name_unwraps_a_token_group() {
+        use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
+        let inner: TokenStream = "& mut PoolState".parse().unwrap();
+        let ts = TokenStream::from(TokenTree::Group(Group::new(Delimiter::None, inner)));
+        let ty: syn::Type = syn::parse2(ts).unwrap();
+        assert!(matches!(ty, syn::Type::Group(_)), "{ty:?}");
+        assert_eq!(type_name(&ty), "PoolState");
+    }
+
+    #[test]
+    fn resolve_ty_string_reduces_a_wrapper_type() {
+        assert_eq!(resolve_ty_string("&mutRefMut<PoolState>"), "PoolState");
+        assert_eq!(resolve_ty_string("&mut RefMut<PoolState>"), "PoolState");
+        assert_eq!(resolve_ty_string("Option<&mut PoolState>"), "PoolState");
+        assert_eq!(resolve_ty_string(" PoolState "), "PoolState");
+        assert_eq!(resolve_ty_string("u64"), "u64");
+    }
+
+    #[test]
+    fn receiver_and_argument_strings_drop_the_spaces() {
+        let e: syn::Expr = syn::parse_str("ctx.accounts.vault").unwrap();
+        assert_eq!(receiver_string(&e), "ctx.accounts.vault");
+        let Expr::Call(c) = syn::parse_quote!(go(amount)) else {
+            panic!("not a call");
+        };
+        assert_eq!(first_arg_string(&c), Some("amount".into()));
+        assert_eq!(find_arg_containing(&c, "authority"), None);
+        assert_eq!(find_arg_containing(&c, "mount"), Some("amount".into()));
+        let Expr::Call(c) = syn::parse_quote!(go(a, authority)) else {
+            panic!("not a call");
+        };
+        assert_eq!(
+            find_arg_containing(&c, "authority"),
+            Some("authority".into())
+        );
+        let Expr::MethodCall(m) = syn::parse_quote!(from.transfer(dest)) else {
+            panic!("not a method call");
+        };
+        assert_eq!(first_method_arg_string(&m), Some("dest".into()));
+        let Expr::Call(empty) = syn::parse_quote!(go()) else {
+            panic!("not a call");
+        };
+        assert_eq!(first_arg_string(&empty), None);
+    }
+
+    #[test]
+    fn cpi_constructors_and_sink_call_kinds() {
+        let segs = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        assert!(is_cpi_constructor(&segs(&["CpiContext", "new"])));
+        assert!(is_cpi_constructor(&segs(&[
+            "CpiContext",
+            "new_with_signer"
+        ])));
+        assert!(!is_cpi_constructor(&segs(&["foo", "new"])));
+        assert!(!is_cpi_constructor(&segs(&["CpiContext", "other"])));
+
+        assert_eq!(
+            sink_call_kind(&segs(&["token", "transfer_checked"])),
+            Some(SinkKind::TokenTransferChecked)
+        );
+        assert_eq!(
+            sink_call_kind(&segs(&["system_program", "transfer"])),
+            Some(SinkKind::SystemTransfer)
+        );
+        assert_eq!(
+            sink_call_kind(&segs(&["token", "transfer"])),
+            Some(SinkKind::TokenTransfer)
+        );
+        assert_eq!(
+            sink_call_kind(&segs(&["invoke_signed"])),
+            Some(SinkKind::InvokeSigned)
+        );
+        assert_eq!(sink_call_kind(&segs(&["invoke"])), Some(SinkKind::Invoke));
+        assert_eq!(
+            sink_call_kind(&segs(&["CpiContext", "new_with_signer"])),
+            Some(SinkKind::InvokeSigned)
+        );
+        assert_eq!(
+            sink_call_kind(&segs(&["CpiContext", "new"])),
+            Some(SinkKind::Invoke)
+        );
+        assert_eq!(sink_call_kind(&segs(&["foo", "new_with_signer"])), None);
+        assert_eq!(sink_call_kind(&segs(&["foo", "new"])), None);
+        assert_eq!(sink_call_kind(&[]), None);
+
+        assert_eq!(
+            sink_method_kind("transfer_checked"),
+            Some(SinkKind::TokenTransferChecked)
+        );
+        assert_eq!(sink_method_kind("transfer"), Some(SinkKind::TokenTransfer));
+        assert_eq!(
+            sink_method_kind("invoke_signed"),
+            Some(SinkKind::InvokeSigned)
+        );
+        assert_eq!(sink_method_kind("invoke"), Some(SinkKind::Invoke));
+        assert!(matches!(
+            sink_method_kind("sub_lamports"),
+            Some(SinkKind::Other { .. })
+        ));
+        assert_eq!(sink_method_kind("validate"), None);
+    }
+
+    #[test]
+    fn is_sink_method_names_the_value_moving_methods() {
+        assert!(is_sink_method("transfer"));
+        assert!(is_sink_method("transfer_checked"));
+        assert!(is_sink_method("invoke_signed"));
+        assert!(is_sink_method("invoke"));
+        assert!(is_sink_method("try_borrow_mut_lamports"));
+        assert!(!is_sink_method("validate"));
+    }
+
+    #[test]
+    fn is_external_path_knows_the_prelude_and_the_crates() {
+        let segs = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        assert!(is_external_path(&segs(&["anchor_lang", "x"])));
+        assert!(is_external_path(&segs(&["Ok"])));
+        assert!(is_external_path(&segs(&["Go", "assoc"])));
+        assert!(!is_external_path(&segs(&["go", "assoc"])));
+        assert!(!is_external_path(&segs(&["handler"])));
+        assert!(!is_external_path(&[]));
+    }
+
+    #[test]
+    fn method_is_safe_covers_the_stdlib_prefixes() {
+        assert!(method_is_safe("checked_add"));
+        assert!(method_is_safe("checked_thing"));
+        assert!(method_is_safe("saturating_thing"));
+        assert!(method_is_safe("wrapping_thing"));
+        assert!(method_is_safe("to_thing"));
+        assert!(method_is_safe("from_thing"));
+        assert!(method_is_safe("as_thing"));
+        assert!(method_is_safe("is_thing"));
+        assert!(method_is_safe("try_into_thing"));
+        assert!(method_is_safe("try_from_thing"));
+        assert!(method_is_safe("into_thing"));
+        assert!(method_is_safe("unwrap"));
+        assert!(!method_is_safe("validate"));
+        assert!(!method_is_safe("frobnicate"));
+    }
+
+    fn chain_of(src: &str) -> Option<Vec<String>> {
+        let e: syn::Expr = syn::parse_str(src).unwrap();
+        field_chain(&e)
+    }
+
+    #[test]
+    fn field_chain_unwraps_every_transparent_form() {
+        let v = |parts: &[&str]| Some(parts.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(chain_of("vault.history[0]"), v(&["vault", "history"]));
+        assert_eq!(chain_of("(vault.total)"), v(&["vault", "total"]));
+        assert_eq!(chain_of("&vault.total"), v(&["vault", "total"]));
+        assert_eq!(chain_of("vault.total?"), v(&["vault", "total"]));
+        assert_eq!(chain_of("vault.key()"), v(&["vault"]));
+        assert_eq!(chain_of("*vault"), v(&["vault"]));
+        assert_eq!(chain_of("-vault"), None);
+        assert_eq!(chain_of("1 + 2"), None);
+    }
+
+    #[test]
+    fn unwrap_expr_peels_parens_references_derefs_and_try() {
+        for src in ["(vault)", "&vault", "*vault", "vault?"] {
+            let e: syn::Expr = syn::parse_str(src).unwrap();
+            assert!(
+                matches!(unwrap_expr(&e), Expr::Path(_)),
+                "{src} was not unwrapped"
+            );
+        }
+        let e: syn::Expr = syn::parse_str("!vault").unwrap();
+        assert!(matches!(unwrap_expr(&e), Expr::Unary(_)));
+    }
+
+    #[test]
+    fn alias_of_path_reads_the_last_segment_from_the_table() {
+        let mut aliases: BTreeMap<String, Alias> = BTreeMap::new();
+        aliases.insert("pool".into(), Alias::Typed("PoolState".into()));
+        let e: syn::Expr = syn::parse_str("crate::ctx::pool").unwrap();
+        match alias_of_path(&e, &aliases) {
+            Some(Alias::Typed(t)) => assert_eq!(t, "PoolState"),
+            other => panic!("{other:?}"),
+        }
+        let e: syn::Expr = syn::parse_str("other").unwrap();
+        assert!(alias_of_path(&e, &aliases).is_none());
+    }
+
+    #[test]
+    fn has_one_and_token_constraints_are_told_apart() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> { Ok(()) }",
+            "",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(has_one = authority @ ErrorCode::Bad, owner = program_id)]
+    pub vault: Account<'info, Vault>,
+    #[account(token::mint = authority, token::authority = authority)]
+    pub token: Account<'info, TokenAccount>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let vault = ep.accounts.iter().find(|a| a.name == "vault").unwrap();
+        assert!(vault.has(|c| matches!(c, Constraint::HasOne { field } if field == "authority")));
+        assert!(
+            vault.has(|c| matches!(c, Constraint::Owner { .. })),
+            "owner = is an owner constraint, not a token one: {:?}",
+            vault.constraints
+        );
+        let token = ep.accounts.iter().find(|a| a.name == "token").unwrap();
+        assert!(
+            token.has(|c| matches!(c, Constraint::Token { key, .. } if key == "mint")),
+            "{:?}",
+            token.constraints
+        );
+    }
+
+    #[test]
+    fn first_ident_before_at_stops_at_the_try_operator() {
+        use quote::quote;
+        assert_eq!(
+            first_ident_before_at(quote!(x @ Error::Bad)),
+            Some("x".to_string())
+        );
+        assert_eq!(
+            first_ident_before_at(quote!(foo :: bar @ Error::Bad)),
+            Some("foo".to_string())
+        );
+        assert_eq!(first_ident_before_at(quote!(_x)), Some("_x".to_string()));
+        assert_eq!(first_ident_before_at(quote!(@x)), None);
+    }
+
+    #[test]
+    fn expr_last_ident_reads_a_path_only() {
+        let e: syn::Expr = syn::parse_str("a::b").unwrap();
+        assert_eq!(expr_last_ident(&e), Some("b".to_string()));
+        let e: syn::Expr = syn::parse_str("1u64").unwrap();
+        assert_eq!(expr_last_ident(&e), None);
+    }
+
+    #[test]
+    fn classify_account_type_reads_the_anchor_wrappers() {
+        let t = |s: &str| -> syn::Type { syn::parse_str(s).unwrap() };
+        assert!(
+            matches!(
+                classify_account_type(&t("InterfaceAccount<'info, Pool>")).0,
+                AccountKind::InterfaceAccount { .. }
+            ),
+            "a non-token InterfaceAccount is not a token account"
+        );
+        assert!(matches!(
+            classify_account_type(&t("Interface<'info, Foo>")).0,
+            AccountKind::Interface { .. }
+        ));
+        assert!(matches!(
+            classify_account_type(&t("Interface<'info, TokenInterface>")).0,
+            AccountKind::TokenAccount { ref ty, .. } if ty == "TokenInterface"
+        ));
+        let (kind, optional) = classify_account_type(&t("(Option<Account<'info, Vault>>)"));
+        assert!(matches!(kind, AccountKind::Typed { ref ty } if ty == "Vault"));
+        assert!(optional, "a parenthesised Option is still optional");
+        assert!(classify_account_type(&t("Option<Account<'info, Vault>>")).1);
+        let (kind, optional) = classify_account_type(&t("Option<Account<Vault>>"));
+        assert!(matches!(kind, AccountKind::Typed { ref ty } if ty == "Vault"));
+        assert!(optional, "a lifetime-less v2 Option is still optional");
+        assert!(!classify_account_type(&t("Account<'info, Vault>")).1);
+    }
+
+    #[test]
+    fn a_plain_struct_is_not_a_state_type() {
+        let p = parse_src(
+            r#"
+pub struct Helper { pub x: u64 }
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        assert_eq!(
+            p.state_types
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Vault"]
+        );
+    }
+
+    #[test]
+    fn parameters_before_the_context_are_kept_as_parameters() {
+        let p = program_with(
+            "    pub fn go(amount: u64, ctx: Context<Run>) -> Result<()> { Ok(()) }",
+            "",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert_eq!(
+            ep.params
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["amount", "ctx"],
+            "only the first parameter can be the context"
+        );
+        assert_eq!(ep.accounts_type, None);
+    }
+
+    #[test]
+    fn a_body_with_facts_is_not_reported_as_producing_none() {
+        let p = parse_files(
+            &[("programs/demo/src/lib.rs".to_string(), SRC.to_string())],
+            None,
+        );
+        let i = entry(&p, "initialize");
+        no_unknown_like(i, "produced no resolvable facts");
+    }
+
+    #[test]
+    fn an_empty_body_is_reported_as_producing_no_facts() {
+        let p = program_with(
+            "    pub fn noop(ctx: Context<Run>) -> Result<()> { Ok(()) }",
+            "",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "noop");
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("produced no resolvable facts")),
+            "{:?}",
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn the_handler_name_is_the_module_qualified_callee() {
+        let p = parse_files(
+            &[(
+                "programs/demo/src/lib.rs".to_string(),
+                r#"
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn run(ctx: Context<Run>) -> Result<()> {
+        instructions::call::handler(ctx)
+    }
+    pub fn solo(ctx: Context<Run>) -> Result<()> {
+        Ok(())
+    }
+}
+mod instructions {
+    pub mod call {
+        use super::super::*;
+        pub fn handler(_ctx: Context<Run>) -> Result<()> { Ok(()) }
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub total: u64 }
+"#
+                .to_string(),
+            )],
+            None,
+        );
+        assert_eq!(entry(&p, "run").handler, "instructions::call::handler");
+        assert_eq!(
+            entry(&p, "solo").handler,
+            "demo::solo",
+            "an instruction with no callee is its own handler"
+        );
+    }
+
+    #[test]
+    fn instructions_in_a_nested_module_are_qualified_by_the_module_path() {
+        let p = parse_src(
+            r#"
+#[program]
+pub mod outer {
+    pub mod inner {
+        pub fn go(ctx: Context<Run>) -> Result<()> { Ok(()) }
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        assert_eq!(entry(&p, "go").handler, "outer::inner::go");
+    }
+
+    fn depth_chain(levels: usize) -> String {
+        let mut s = String::from(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        step1(ctx)
+    }
+}
+"#,
+        );
+        for i in 1..=levels {
+            if i == levels {
+                // A leaf with no call at all: `Ok(())` would count as one.
+                s.push_str(&format!(
+                    "pub fn step{i}(ctx: Context<Run>) {{ ctx.accounts.vault.total = 1; }}\n"
+                ));
+            } else {
+                s.push_str(&format!(
+                    "pub fn step{i}(ctx: Context<Run>) -> Result<()> {{ step{}(ctx) }}\n",
+                    i + 1
+                ));
+            }
+        }
+        s.push_str(RUN_ONE);
+        s
+    }
+
+    #[test]
+    fn a_call_chain_of_exactly_the_depth_limit_is_expanded() {
+        let p = parse_src(&depth_chain(MAX_DEPTH));
+        let ep = entry(&p, "go");
+        no_unknown_like(ep, "call depth limit");
+        no_unknown_like(ep, "effect-affecting gap");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "vault" && w.field == "total"),
+            "{:?}",
+            ep.writes
+        );
+    }
+
+    #[test]
+    fn a_call_chain_past_the_depth_limit_is_reported() {
+        let p = parse_src(&depth_chain(MAX_DEPTH + 1));
+        let ep = entry(&p, "go");
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("call depth limit")),
+            "{:?}",
+            ep.unknowns
+        );
+        assert!(
+            !ep.writes.iter().any(|w| w.field == "total"),
+            "the past-the-limit frame must not be read: {:?}",
+            ep.writes
+        );
+    }
+
+    fn method_chain(levels: usize) -> String {
+        let mut s = String::from(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        let vault = &mut ctx.accounts.vault;
+        vault.m1()
+    }
+}
+impl Vault {
+"#,
+        );
+        for i in 1..=levels {
+            if i == levels {
+                s.push_str(&format!(
+                    "    pub fn m{i}(&mut self) -> Result<()> {{ self.total = 1; Ok(()) }}\n"
+                ));
+            } else {
+                s.push_str(&format!(
+                    "    pub fn m{i}(&mut self) -> Result<()> {{ self.m{}() }}\n",
+                    i + 1
+                ));
+            }
+        }
+        s.push_str("}\n");
+        s.push_str(RUN_ONE);
+        s
+    }
+
+    #[test]
+    fn a_self_method_chain_past_the_depth_limit_is_reported() {
+        let p = parse_src(&method_chain(MAX_DEPTH + 1));
+        let ep = entry(&p, "go");
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("call depth limit")),
+            "{:?}",
+            ep.unknowns
+        );
+        assert!(!ep.writes.iter().any(|w| w.field == "total"));
+    }
+
+    #[test]
+    fn the_accounts_associated_function_route_counts_towards_the_depth_limit() {
+        let mut s = String::from(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        Run::setup(ctx)
+    }
+}
+impl<'info> Run<'info> {
+    pub fn setup(ctx: &Context<Self>) -> Result<()> { a1(ctx) }
+}
+"#,
+        );
+        for i in 1..=MAX_DEPTH {
+            if i == MAX_DEPTH {
+                s.push_str(&format!(
+                    "pub fn a{i}(ctx: Context<Run>) -> Result<()> {{ ctx.accounts.vault.total = 1; Ok(()) }}\n"
+                ));
+            } else {
+                s.push_str(&format!(
+                    "pub fn a{i}(ctx: Context<Run>) -> Result<()> {{ a{}(ctx) }}\n",
+                    i + 1
+                ));
+            }
+        }
+        s.push_str(RUN_ONE);
+        let p = parse_src(&s);
+        let ep = entry(&p, "go");
+        no_unknown_like(ep, "ambiguous crate call");
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("call depth limit")),
+            "the associated-function hop is a hop: {:?}",
+            ep.unknowns
+        );
+        assert!(!ep.writes.iter().any(|w| w.field == "total"));
+    }
+
+    #[test]
+    fn a_state_method_self_read_lands_on_the_account() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        let vault = &ctx.accounts.vault;\n        vault.check()\n    }",
+            "impl Vault {\n    pub fn check(&self) -> Result<()> { let _a = self.authority; Ok(()) }\n}",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.reads
+                .iter()
+                .any(|r| r.account == "vault" && r.field == "authority"),
+            "reads={:?}",
+            ep.reads
+        );
+        assert!(!ep.reads.iter().any(|r| r.account.is_empty()));
+    }
+
+    #[test]
+    fn a_method_receiver_named_like_the_state_type_still_lands_on_the_one_account() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        ctx.accounts.vault_a.poke()\n    }",
+            "impl Vault {\n    pub fn poke(&mut self) -> Result<()> { self.total = 1; Ok(()) }\n}",
+            RUN_TWO,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "vault_a" && w.field == "total"),
+            "with two accounts of the type the receiver is still exact: {:?}",
+            ep.writes
+        );
+        assert!(!ep.writes.iter().any(|w| w.account == "<self>"));
+    }
+
+    #[test]
+    fn a_self_method_call_keeps_the_callers_account() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        let vault = &mut ctx.accounts.vault_a;\n        vault.outer()\n    }",
+            "impl Vault {\n    pub fn outer(&mut self) -> Result<()> { self.inner() }\n    pub fn inner(&mut self) -> Result<()> { self.total = 1; Ok(()) }\n}",
+            RUN_TWO,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "vault_a" && w.field == "total"),
+            "`self.inner()` writes the caller's account: {:?}",
+            ep.writes
+        );
+        assert!(!ep.writes.iter().any(|w| w.account == "<self>"));
+    }
+
+    #[test]
+    fn method_sinks_use_the_account_name_and_the_right_seed_flag() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>, amount: u64) -> Result<()> {
+        ctx.accounts.from.transfer(amount)?;
+        token::transfer(ctx.accounts.transfer_ctx(), amount)?;
+        spl_token::transfer(&amount, amount)?;
+        invoke_signed(&ix, &accounts, &[])?;
+        Ok(())
+    }"#,
+            "",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub from: Account<'info, TokenAccount>,
+}
+"#,
+        );
+        let ep = entry(&p, "go");
+        let transfer = ep
+            .sinks
+            .iter()
+            .find(|s| s.kind == SinkKind::TokenTransfer && s.target == "from")
+            .unwrap_or_else(|| panic!("no `from` transfer sink: {:?}", ep.sinks));
+        assert!(
+            !transfer.uses_signer_seeds,
+            "a plain transfer does not sign with seeds"
+        );
+        assert!(
+            ep.sinks
+                .iter()
+                .any(|s| s.kind == SinkKind::TokenTransfer && s.target == "token-program"),
+            "`token::transfer` targets the token program: {:?}",
+            ep.sinks
+        );
+        assert!(
+            ep.sinks
+                .iter()
+                .any(|s| s.kind == SinkKind::TokenTransfer && s.target == "&amount"),
+            "`spl_token::transfer` is not recognised as the token program: {:?}",
+            ep.sinks
+        );
+        let signed = ep
+            .sinks
+            .iter()
+            .find(|s| s.kind == SinkKind::InvokeSigned)
+            .unwrap_or_else(|| panic!("no invoke_signed sink: {:?}", ep.sinks));
+        assert!(signed.uses_signer_seeds);
+    }
+
+    #[test]
+    fn if_conditions_become_owner_and_signer_guards() {
+        let p = program_with(
+            r#"    pub fn owner_check(ctx: Context<Run>) -> Result<()> {
+        if ctx.accounts.vault.owner != program_id {
+            return Err(ErrorCode::Bad.into());
+        }
+        Ok(())
+    }
+    pub fn signer_check(ctx: Context<Run>) -> Result<()> {
+        if !ctx.accounts.authority.is_signer {
+            return Err(ErrorCode::Bad.into());
+        }
+        Ok(())
+    }"#,
+            "",
+            RUN_ONE,
+        );
+        assert!(
+            entry(&p, "owner_check")
+                .guards
+                .iter()
+                .any(|g| g.kind == GuardKind::OwnerEq),
+            "{:?}",
+            entry(&p, "owner_check").guards
+        );
+        assert!(
+            entry(&p, "signer_check")
+                .guards
+                .iter()
+                .any(|g| g.kind == GuardKind::Signer),
+            "{:?}",
+            entry(&p, "signer_check").guards
+        );
+    }
+
+    #[test]
+    fn a_rejecting_if_on_self_is_an_equality_guard() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        let vault = &ctx.accounts.vault;\n        vault.assert_admin(&ctx.accounts.authority)\n    }",
+            r#"impl Vault {
+    pub fn assert_admin(&self, admin: &Signer) -> Result<()> {
+        if self.authority != admin.key() {
+            return Err(ErrorCode::NotAdmin.into());
+        }
+        Ok(())
+    }
+}"#,
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.guards
+                .iter()
+                .any(|g| g.kind == GuardKind::KeyEq && g.detail.contains("self . authority ==")),
+            "the rejecting branch rewrites `!=` to `==`: {:?}",
+            ep.guards
+        );
+    }
+
+    #[test]
+    fn access_control_attributes_resolve_the_method_they_name() {
+        let p = program_with(
+            r#"    #[access_control(ctx.accounts.vault.refresh())]
+    pub fn go(ctx: Context<Run>) -> Result<()> { Ok(()) }
+    #[access_control(admin.check())]
+    pub fn other(ctx: Context<Run>) -> Result<()> { Ok(()) }"#,
+            "impl<'info> Run<'info> {\n    pub fn refresh(&mut self) -> Result<()> { self.vault.total = 1; Ok(()) }\n}",
+            RUN_ONE,
+        );
+        let go = entry(&p, "go");
+        assert!(
+            go.writes
+                .iter()
+                .any(|w| w.account == "vault" && w.field == "total"),
+            "the access_control method runs before the body: {:?}",
+            go.writes
+        );
+        let other = entry(&p, "other");
+        assert!(
+            other
+                .unknowns
+                .iter()
+                .any(|u| u.reason.contains("unresolved receiver")),
+            "a receiver that is not `ctx.accounts` stays unresolved: {:?}",
+            other.unknowns
+        );
+    }
+
+    #[test]
+    fn aliases_are_collected_through_every_statement_form() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>) -> Result<()> {
+        { let a = &mut ctx.accounts.vault; a.f_a = 1; }
+        if true { let b = &mut ctx.accounts.vault; b.f_b = 2; }
+        match 1 { _ => { let c = &mut ctx.accounts.vault; c.f_c = 3; } }
+        for _ in 0..1 { let d = &mut ctx.accounts.vault; d.f_d = 4; }
+        while false { let e = &mut ctx.accounts.vault; e.f_e = 5; }
+        unsafe { let f = &mut ctx.accounts.vault; f.f_f = 6; }
+        fn inner(ctx: &Context<Run>) { let g = &mut ctx.accounts.vault; g.f_g = 7; }
+        mod inner_mod { pub fn h(ctx: &Context<Run>) { let i = &mut ctx.accounts.vault; i.f_h = 8; } }
+        let j: &mut Account<Vault> = &mut ctx.accounts.vault;
+        j.f_i = 9;
+        Ok(())
+    }"#,
+            "",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        for field in [
+            "f_a", "f_b", "f_c", "f_d", "f_e", "f_f", "f_g", "f_h", "f_i",
+        ] {
+            assert!(
+                ep.writes.iter().any(|w| w.field == field),
+                "the alias in `{field}` was not resolved: {:?}",
+                ep.writes
+            );
+        }
+    }
+
+    #[test]
+    fn an_assigned_key_call_is_an_equality_guard() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>) -> Result<()> {
+        let dest = &mut ctx.accounts.market;
+        ctx.accounts.record.receiver = dest.key();
+        Ok(())
+    }"#,
+            "",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub market: Account<'info, Vault>,
+    #[account(mut)]
+    pub record: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub receiver: Pubkey, pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.guards
+                .iter()
+                .any(|g| g.kind == GuardKind::AssignBinding && g.detail.contains("market.key()")),
+            "guards={:?}",
+            ep.guards
+        );
+    }
+
+    const RESOLVE_SRC: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        instructions::skim::run(ctx)
+    }
+    pub fn gate(ctx: Context<Run>) -> Result<()> {
+        bridge::gate::route(ctx)
+    }
+    pub fn admin(ctx: Context<Run>) -> Result<()> {
+        admin::solo(ctx)
+    }
+    pub fn admin_pair(ctx: Context<Run>) -> Result<()> {
+        admin::pair(ctx)
+    }
+    pub fn admin_util(ctx: Context<Run>) -> Result<()> {
+        admin::utility(ctx)
+    }
+    pub fn pick(ctx: Context<Run>) -> Result<()> {
+        instructions::skim::helper(ctx)
+    }
+}
+mod other {
+    use super::*;
+    pub fn handler(ctx: Context<Run>) -> Result<()> {
+        ctx.accounts.vault.total_other = 1;
+        Ok(())
+    }
+    pub fn path(ctx: Context<Other>) -> Result<()> {
+        ctx.accounts.other_vault.fee = 1;
+        Ok(())
+    }
+    pub fn solo(ctx: Context<Other>) -> Result<()> {
+        ctx.accounts.other_vault.fee = 2;
+        Ok(())
+    }
+    pub fn pair(ctx: Context<Other>) -> Result<()> {
+        ctx.accounts.other_vault.fee = 3;
+        Ok(())
+    }
+    pub fn utility(_x: u64) -> Result<()> { Ok(()) }
+    pub fn run(ctx: Context<Other>) -> Result<()> {
+        ctx.accounts.other_vault.fee = 4;
+        Ok(())
+    }
+}
+mod instructions {
+    pub mod skim {
+        use super::super::*;
+        pub fn run(ctx: Context<Run>) -> Result<()> { handler(ctx) }
+        pub fn handler(ctx: Context<Run>) -> Result<()> {
+            let v = &mut ctx.accounts.vault;
+            v.total = 1;
+            Ok(())
+        }
+        pub fn other(ctx: Context<Run>) -> Result<()> { Ok(()) }
+        pub fn path(ctx: Context<Run>) -> Result<()> {
+            ctx.accounts.vault.fee = 5;
+            Ok(())
+        }
+        pub fn solo(ctx: Context<Run>) -> Result<()> {
+            ctx.accounts.vault.total = 6;
+            Ok(())
+        }
+        pub fn pair(ctx: Context<Run>) -> Result<()> {
+            ctx.accounts.vault.total = 7;
+            Ok(())
+        }
+        pub fn helper(ctx: Context<Other>) -> Result<()> {
+            ctx.accounts.other_vault.fee = 8;
+            Ok(())
+        }
+    }
+}
+mod bridge {
+    pub mod gate {
+        use super::super::super::*;
+        pub fn route(_ctx: Context<Run>) -> Result<()> { path(_ctx) }
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[derive(Accounts)]
+pub struct Other<'info> {
+    #[account(mut)]
+    pub other_vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64, pub total_other: u64, pub fee: u64 }
+"#;
+
+    #[test]
+    fn a_bare_call_prefers_the_callers_module_over_a_sibling() {
+        let p = parse_src(RESOLVE_SRC);
+        let go = entry(&p, "go");
+        assert!(
+            go.writes.iter().any(|w| w.field == "total"),
+            "the `handler` in the caller's module wins: {:?}",
+            go.writes
+        );
+        assert!(!go.writes.iter().any(|w| w.field == "total_other"));
+    }
+
+    #[test]
+    fn a_crate_call_resolves_by_the_module_suffix_of_its_path() {
+        let p = parse_src(RESOLVE_SRC);
+        let pick = entry(&p, "pick");
+        no_unknown_like(pick, "ambiguous crate call");
+        assert!(
+            pick.writes.iter().any(|w| w.field == "fee"),
+            "a three-segment path resolves by its module suffix: {:?}",
+            pick.writes
+        );
+    }
+
+    #[test]
+    fn a_single_crate_function_of_that_name_resolves_even_without_a_module() {
+        let p = parse_src(RESOLVE_SRC);
+        let admin = entry(&p, "admin");
+        no_unknown_like(admin, "ambiguous crate call");
+        assert!(admin.body_resolved, "{:?}", admin.unknowns);
+        let util = entry(&p, "admin_util");
+        no_unknown_like(util, "ambiguous crate call");
+    }
+
+    #[test]
+    fn two_same_named_functions_disambiguate_on_the_context_type() {
+        let p = parse_src(RESOLVE_SRC);
+        let pair = entry(&p, "admin_pair");
+        no_unknown_like(pair, "ambiguous crate call");
+        assert!(
+            pair.writes.iter().any(|w| w.field == "total"),
+            "the Context<Run> candidate wins: {:?}",
+            pair.writes
+        );
+        assert!(!pair.writes.iter().any(|w| w.field == "fee"));
+    }
+
+    #[test]
+    fn a_bare_handler_call_is_disambiguated_by_the_context_type() {
+        let p = parse_src(RESOLVE_SRC);
+        let gate = entry(&p, "gate");
+        assert!(
+            gate.writes
+                .iter()
+                .any(|w| w.account == "vault" && w.field == "fee"),
+            "`path` on Context<Run> wins over Context<Other>: {:?}",
+            gate.writes
+        );
+        assert!(!gate.writes.iter().any(|w| w.account == "other_vault"));
+    }
+
+    #[test]
+    fn two_methods_with_one_name_stay_ambiguous() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        ctx.accounts.vault.update()\n    }",
+            "impl Vault {\n    pub fn update(&mut self) -> Result<()> { self.total = 1; Ok(()) }\n}\nimpl Vault2 {\n    pub fn update(&mut self) -> Result<()> { self.total = 2; Ok(()) }\n}",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+#[account]
+pub struct Vault2 { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes.iter().any(|w| w.field == "total"),
+            "the method is on the account's own type: {:?}",
+            ep.writes
+        );
+    }
+
+    #[test]
+    fn an_unresolved_receiver_names_the_crate_method_it_shadows() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>) -> Result<()> {
+        let scratch = 1u64;
+        scratch.frobnicate();
+        scratch.zzz();
+        Ok(())
+    }"#,
+            "impl Vault {\n    pub fn frobnicate(&mut self) -> Result<()> { self.total = 1; Ok(()) }\n}",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("a crate method of that name exists")),
+            "{:?}",
+            ep.unknowns
+        );
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("external method `zzz`")),
+            "{:?}",
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn a_parameter_typed_as_a_wrapped_state_type_resolves_its_method() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>, pool: &mut RefMut<PoolState>) -> Result<()> {\n        pool.update_fee(1);\n        Ok(())\n    }",
+            "impl PoolState {\n    pub fn update_fee(&mut self, fee: u64) -> Result<()> { self.fee = fee; Ok(()) }\n}",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub pool: Account<'info, PoolState>,
+}
+#[account]
+pub struct PoolState { pub fee: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "pool" && w.field == "fee"),
+            "a named non-ctx parameter keeps its type: {:?}",
+            ep.writes
+        );
+        assert!(!ep.writes.iter().any(|w| w.account == "<self>"));
+    }
+
+    #[test]
+    fn a_typed_local_on_the_one_state_account_is_that_account() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>) -> Result<()> {
+        let data = ctx.accounts.pool_a.data.borrow();
+        let state: &mut RefMut<PoolState> = &mut PoolState::load_mut(&data)?;
+        state.update_fee(1);
+        Ok(())
+    }"#,
+            "impl PoolState {\n    pub fn update_fee(&mut self, fee: u64) -> Result<()> { self.fee = fee; Ok(()) }\n}",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub pool_a: Account<'info, PoolState>,
+}
+#[account]
+pub struct PoolState { pub fee: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "pool_a" && w.field == "fee"),
+            "{:?}",
+            ep.writes
+        );
+    }
+
+    #[test]
+    fn a_typed_local_with_two_candidates_stays_conservative() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>) -> Result<()> {
+        let data = ctx.accounts.pool_a.data.borrow();
+        let state: &mut RefMut<PoolState> = &mut PoolState::load_mut(&data)?;
+        state.update_fee(1);
+        Ok(())
+    }"#,
+            "impl PoolState {\n    pub fn update_fee(&mut self, fee: u64) -> Result<()> { self.fee = fee; Ok(()) }\n}",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub pool_a: Account<'info, PoolState>,
+    #[account(mut)]
+    pub pool_b: Account<'info, PoolState>,
+}
+#[account]
+pub struct PoolState { pub fee: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes.iter().any(|w| w.account == "<self>"),
+            "no unique candidate means the write is not attributed: {:?}",
+            ep.writes
+        );
+        assert!(
+            !ep.writes
+                .iter()
+                .any(|w| w.account == "pool_a" || w.account == "pool_b"),
+            "{:?}",
+            ep.writes
+        );
+    }
+
+    #[test]
+    fn a_trailing_self_method_on_a_non_self_receiver_is_reported() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        let vault = &ctx.accounts.vault;\n        vault.recompute()\n    }",
+            r#"impl Vault {
+    pub fn recompute(&self) -> Result<()> {
+        let total_copy = self.total;
+        total_copy.frobnicate();
+        Ok(())
+    }
+    pub fn frobnicate(&mut self) -> Result<()> { self.total = 0; Ok(()) }
+}"#,
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("unresolved receiver")),
+            "a local receiver is not `self`: {:?}",
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn composite_accounts_stop_at_the_composite_depth_limit() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<L0>) -> Result<()> { Ok(()) }",
+            "",
+            r#"
+#[derive(Accounts)]
+pub struct L0<'info> {
+    #[account(mut)]
+    pub leaf0: Account<'info, Vault>,
+    pub l1: L1<'info>,
+}
+#[derive(Accounts)]
+pub struct L1<'info> {
+    #[account(mut)]
+    pub leaf1: Account<'info, Vault>,
+    pub l2: L2<'info>,
+}
+#[derive(Accounts)]
+pub struct L2<'info> {
+    #[account(mut)]
+    pub leaf2: Account<'info, Vault>,
+    pub l3: L3<'info>,
+}
+#[derive(Accounts)]
+pub struct L3<'info> {
+    #[account(mut)]
+    pub leaf3: Account<'info, Vault>,
+    pub l4: L4<'info>,
+}
+#[derive(Accounts)]
+pub struct L4<'info> {
+    #[account(mut)]
+    pub leaf4: Account<'info, Vault>,
+    pub l5: L5<'info>,
+}
+#[derive(Accounts)]
+pub struct L5<'info> {
+    #[account(mut)]
+    pub leaf5: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let names: Vec<&str> = ep.accounts.iter().map(|a| a.name.as_str()).collect();
+        assert!(names.contains(&"leaf0"), "{names:?}");
+        assert!(names.contains(&"l1.leaf1"), "{names:?}");
+        assert!(names.contains(&"l1.l2.l3.leaf3"), "{names:?}");
+        assert!(
+            names.contains(&"l1.l2.l3.l4.leaf4"),
+            "depth 4 is still flattened: {names:?}"
+        );
+        assert!(
+            !names.iter().any(|n| n.ends_with("leaf5")),
+            "depth 5 is past the limit: {names:?}"
+        );
+    }
+
+    #[test]
+    fn a_called_function_keeps_its_account_argument_mapping() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        helper(&mut ctx.accounts.vault)\n    }",
+            "pub fn helper(vault: &mut Account<Vault>) -> Result<()> { vault.total = 1; Ok(()) }",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "vault" && w.field == "total"),
+            "the account argument is the callee's parameter: {:?}",
+            ep.writes
+        );
+    }
+
+    #[test]
+    fn remaining_accounts_and_casts_are_recorded() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>, amount: u64) -> Result<()> {
+        let scaled = amount as f64;
+        for _a in ctx.remaining_accounts.iter() {}
+        let _ = scaled;
+        Ok(())
+    }"#,
+            "",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(ep.uses_remaining_accounts);
+        assert!(
+            ep.arith.iter().any(|a| a.kind == ArithKind::Cast),
+            "{:?}",
+            ep.arith
+        );
+    }
+
+    #[test]
+    fn span_lines_are_the_real_source_lines() {
+        let p = parse_src(
+            "#[program]\npub mod demo {\n    pub fn go(ctx: Context<Run>) -> Result<()> { Ok(()) }\n}\n#[derive(Accounts)]\npub struct Run<'info> { pub vault: Account<'info, Vault> }\n#[account]\npub struct Vault { pub total: u64 }\n",
+        );
+        let ep = entry(&p, "go");
+        assert_eq!(ep.span.start, 3);
+        assert_eq!(ep.span.end, 3);
+    }
+
+    #[test]
+    fn a_self_method_inside_an_accounts_impl_is_reported() {
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        ctx.accounts.process(1)\n    }",
+            "impl<'info> Run<'info> {\n    pub fn process(&mut self, amount: u64) -> Result<()> { self.vault.total = amount; Ok(()) }\n}",
+            RUN_ONE,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "vault" && w.field == "total"),
+            "{:?}",
+            ep.writes
+        );
+    }
 }
