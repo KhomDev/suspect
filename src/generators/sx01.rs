@@ -415,6 +415,390 @@ mod tests {
         assert_eq!(role_group_size(&rels, 1), 1);
     }
 
+    // ------------------------------------------------------------------
+    // R3 B6: the survivors of run `46886848519` inside `generate` (10)
+    // ------------------------------------------------------------------
+    //
+    // Each fixture is a whole Anchor program: two same-role instructions that
+    // both write the same state type, where the second one enforces the
+    // relation and the first one is the deviant. The `has_one`/`constraint` on
+    // the second is the *relation* the deviant omits, so the assertion names
+    // the relation (`Vault.keeper == keeper.key()`) and not just the entry
+    // point: an entry-point-name assertion is satisfied by any other relation
+    // the same instruction happens to omit.
+
+    use crate::frontend::anchor::parse_files;
+
+    const HEADER: &str =
+        "use anchor_lang::prelude::*;\n#[program]\npub mod demo {\n    use super::*;\n";
+
+    fn run(src: &str) -> Vec<Hypothesis> {
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let f = Facts::build(&p);
+        generate(&p, &f)
+    }
+
+    /// True when some hypothesis names this exact relation.
+    fn reports(hs: &[Hypothesis], relation: &str) -> bool {
+        hs.iter()
+            .any(|h| h.evidence[0].claim.contains(&format!("`{relation}`")))
+    }
+
+    fn summary(hs: &[Hypothesis]) -> Vec<String> {
+        hs.iter()
+            .map(|h| format!("{}: {}", h.entry_points[0], h.evidence[0].claim))
+            .collect()
+    }
+
+    #[test]
+    fn a_candidate_needs_a_declared_relation_or_an_authority_field_name() {
+        // The checked writer enforces two relations on `Vault`: `keeper` through
+        // a declared `has_one` (not an authority name) and `authority` through a
+        // `constraint` (an authority name, never declared). The deviant omits
+        // both, so both are the omission SX01 exists to find.
+        const TAIL: &str = r#"
+    pub fn set_total(ctx: Context<SetTotal>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn set_total_checked(ctx: Context<SetTotalChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct SetTotal<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct SetTotalChecked<'info> {
+    #[account(mut, has_one = keeper, constraint = vault.authority == authority.key())]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub keeper: Pubkey, pub authority: Pubkey, pub total: u64 }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert_eq!(out.len(), 2, "{:?}", summary(&out));
+        for relation in [
+            "Vault.keeper == keeper.key()",
+            "Vault.authority == authority.key()",
+        ] {
+            assert!(
+                reports(&out, relation),
+                "{relation} missing: {:?}",
+                summary(&out)
+            );
+        }
+        assert!(
+            out.iter()
+                .all(|h| h.entry_points == vec!["set_total".to_string()]),
+            "{:?}",
+            summary(&out)
+        );
+    }
+
+    #[test]
+    fn a_relation_the_body_establishes_is_not_an_omission() {
+        // `set_total` writes `Vault` but establishes `vault.keeper` itself, so
+        // it is not a writer that forgot the relation. The same body without
+        // that line is the deviant.
+        const TAIL: &str = r#"
+    pub fn set_total(ctx: Context<SetTotal>, total: u64) -> Result<()> {
+        ctx.accounts.vault.keeper = ctx.accounts.keeper.key();
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn set_total_checked(ctx: Context<SetTotalChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct SetTotal<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[derive(Accounts)]
+pub struct SetTotalChecked<'info> {
+    #[account(mut, has_one = keeper)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[account]
+pub struct Vault { pub keeper: Pubkey, pub total: u64 }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert!(
+            out.is_empty(),
+            "an established relation is not an omission: {:?}",
+            summary(&out)
+        );
+        let without = TAIL.replace(
+            "        ctx.accounts.vault.keeper = ctx.accounts.keeper.key();\n",
+            "",
+        );
+        assert_ne!(without, TAIL, "the fixture line moved");
+        let live = run(&format!("{HEADER}{without}"));
+        assert_eq!(
+            live.len(),
+            1,
+            "the same body without the binding: {:?}",
+            summary(&live)
+        );
+        assert!(reports(&live, "Vault.keeper == keeper.key()"));
+    }
+
+    #[test]
+    fn a_relation_established_on_another_state_type_is_not_this_types_binding() {
+        // `set_total` establishes `record.keeper` (on `Record`) and writes
+        // `Vault` without binding `Vault.keeper`. A binding on a different state
+        // type does not make this instruction's omission go away — the vault it
+        // writes is still unbound. `Vault` lives in another crate here (the
+        // usual shared-state layout), which is why the frontend cannot attach
+        // that guard to the vault account and the account's own state type is
+        // the only thing that separates the two.
+        const TAIL: &str = r#"
+    pub fn set_total(ctx: Context<SetTotal>, total: u64) -> Result<()> {
+        ctx.accounts.record.keeper = ctx.accounts.keeper.key();
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn set_total_checked(ctx: Context<SetTotalChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct SetTotal<'info> {
+    #[account(mut)]
+    pub record: Account<'info, Record>,
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[derive(Accounts)]
+pub struct SetTotalChecked<'info> {
+    #[account(mut, has_one = keeper)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[account]
+pub struct Record { pub keeper: Pubkey }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert_eq!(out.len(), 1, "{:?}", summary(&out));
+        assert!(
+            reports(&out, "Vault.keeper == keeper.key()"),
+            "{:?}",
+            summary(&out)
+        );
+    }
+
+    #[test]
+    fn a_target_the_instruction_already_address_checks_is_not_a_missing_binding() {
+        // The deviant pins `authority` to a fixed address, so the account it
+        // passes is already bound: a `has_one`-enforcing sibling has nothing to
+        // add. The same instruction without the `address` constraint is the
+        // deviant SX01 reports.
+        const TAIL: &str = r#"
+    pub fn set_total(ctx: Context<SetTotal>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn set_total_checked(ctx: Context<SetTotalChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct SetTotal<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    #[account(address = crate::ADMIN)]
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct SetTotalChecked<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert!(
+            out.is_empty(),
+            "an address-checked target is bound: {:?}",
+            summary(&out)
+        );
+        let without = TAIL.replace("    #[account(address = crate::ADMIN)]\n", "");
+        assert_ne!(without, TAIL, "the fixture line moved");
+        let live = run(&format!("{HEADER}{without}"));
+        assert_eq!(
+            live.len(),
+            1,
+            "without the address constraint: {:?}",
+            summary(&live)
+        );
+        assert!(reports(&live, "Vault.authority == authority.key()"));
+    }
+
+    #[test]
+    fn the_state_account_of_a_write_is_the_writable_one_of_that_type() {
+        // `payer` comes first and is writable; the state account is `vault`.
+        // The relation binds `payer`, which is *not* the state account, so the
+        // omission the deviant makes is real; picking any writable account as
+        // "the state account" would silence it.
+        const TAIL: &str = r#"
+    pub fn pay(ctx: Context<Pay>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn pay_checked(ctx: Context<PayChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Pay<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[derive(Accounts)]
+pub struct PayChecked<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(mut, constraint = vault.authority == payer.key())]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert_eq!(out.len(), 1, "{:?}", summary(&out));
+        assert!(
+            reports(&out, "Vault.authority == payer.key()"),
+            "{:?}",
+            summary(&out)
+        );
+    }
+
+    #[test]
+    fn a_binding_written_from_the_record_side_is_not_an_omission() {
+        // `record.vault == vault.key()` binds the vault through the record, the
+        // symmetric-pair shape: one binding written from either side. The
+        // deviant that writes the vault therefore omits nothing. Without the
+        // record constraint the same body is reported.
+        const TAIL: &str = r#"
+    pub fn set_total(ctx: Context<SetTotal>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn set_total_checked(ctx: Context<SetTotalChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct SetTotal<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    #[account(constraint = record.vault == vault.key())]
+    pub record: Account<'info, Record>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[derive(Accounts)]
+pub struct SetTotalChecked<'info> {
+    #[account(mut, has_one = keeper)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[account]
+pub struct Vault { pub keeper: Pubkey, pub total: u64 }
+#[account]
+pub struct Record { pub vault: Pubkey }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert!(
+            out.is_empty(),
+            "the record binds the vault from the other side: {:?}",
+            summary(&out)
+        );
+        let without = TAIL.replace(
+            "    #[account(constraint = record.vault == vault.key())]\n    pub record: Account<'info, Record>,\n",
+            "",
+        );
+        assert_ne!(without, TAIL, "the fixture lines moved");
+        let live = run(&format!("{HEADER}{without}"));
+        assert_eq!(
+            live.len(),
+            1,
+            "without the record it is a deviant: {:?}",
+            summary(&live)
+        );
+        assert!(reports(&live, "Vault.keeper == keeper.key()"));
+    }
+
+    #[test]
+    fn the_sibling_share_is_the_ratio_of_enforcing_siblings_to_the_group() {
+        // Two same-role instructions write `Vault`, one of them enforces the
+        // relation: the share is 1/2. `%` gives 1.0 and `*` gives 2.0.
+        const TAIL: &str = r#"
+    pub fn set_total(ctx: Context<SetTotal>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+    pub fn set_total_checked(ctx: Context<SetTotalChecked>, total: u64) -> Result<()> {
+        ctx.accounts.vault.total = total;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct SetTotal<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[derive(Accounts)]
+pub struct SetTotalChecked<'info> {
+    #[account(mut, has_one = keeper)]
+    pub vault: Account<'info, Vault>,
+    /// CHECK: the has_one target
+    pub keeper: UncheckedAccount<'info>,
+}
+#[account]
+pub struct Vault { pub keeper: Pubkey, pub total: u64 }
+"#;
+        let out = run(&format!("{HEADER}{TAIL}"));
+        assert_eq!(out.len(), 1, "{:?}", summary(&out));
+        assert_eq!(out[0].rank_features.get("sibling_strength"), Some(&1.0));
+        assert_eq!(
+            out[0].rank_features.get("role_share"),
+            Some(&0.5),
+            "{:?}",
+            out[0].rank_features
+        );
+    }
+
     #[test]
     fn bound_another_way_only_binds_the_named_target() {
         let mut vault = ar("vault", Some("Vault"));
