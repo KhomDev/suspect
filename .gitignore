@@ -18,3 +18,8 @@ __pycache__/
 
 # cargo-mutants output
 /mutants.out
+
+# session scratch (never part of the crate or the repo)
+/.commandcode/
+gh-runs.txt
+/worktrees/
