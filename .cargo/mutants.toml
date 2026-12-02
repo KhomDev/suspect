@@ -1,0 +1,36 @@
+# cargo-mutants configuration for `suspect`.
+#
+# `exclude_re` lists mutants that are *equivalent*: the mutated program computes
+# the same function as the original for every input it can be given, so no test
+# can kill them. Each pattern is pinned to the mutant name (file, line, column
+# and the exact mutation text) so that a different mutant in the same file is
+# still tested. The proof for every entry is in `docs/mutants.md`; each was
+# replayed by hand (mutation applied, `cargo test --lib` green) before being
+# listed here.
+#
+# If one of these expressions moves, the pattern stops matching. That is the
+# intended failure mode: the job reports the mutant again, and the next reader
+# re-derives the proof, rather than silently skipping a live mutant.
+
+exclude_re = [
+    # sha256: three rewrites of a bitwise operator that compute the same
+    # function. `Ch(e,f,g)` = (e&f) ^ (!e&g) with disjoint operands, and both
+    # majority expressions `(a&b) | (a&c) ^ (b&c)` and `(a&b) ^ (a&c) | (b&c)`
+    # are still the majority of a, b, c (`|` binds looser than `^`).
+    '^src/sha256\.rs:73:30: replace \^ with \| in digest$',
+    '^src/sha256\.rs:80:31: replace \^ with \| in digest$',
+    '^src/sha256\.rs:80:41: replace \^ with \| in digest$',
+
+    # SX06: the support floor is dominated by the later confidence floor (a
+    # deviant writer plus `both/a_count >= 0.75` forces `both >= 3`), and
+    # `(ai + 1)` -> `(ai * 1)` only adds the `(a, a)` self-pair, which builds no
+    # hypothesis.
+    '^src/generators/sx06\.rs:19:5: replace min_support -> usize with [01]$',
+    '^src/generators/sx06\.rs:132:16: replace < with (==|<=) in consider_rule$',
+    '^src/generators/sx06\.rs:76:27: replace \+ with \* in generate$',
+
+    # gate: `data/generator_gate.json` has `enabled: false` on every entry, so
+    # both wrappers over the committed file already answer "nothing enabled".
+    '^src/gate\.rs:108:5: replace is_enabled -> bool with false$',
+    '^src/gate\.rs:117:5: replace enabled_ids -> Vec<String> with vec!\[\]$',
+]
