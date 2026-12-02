@@ -48,3 +48,32 @@ disjoint set.
   this stratum, so a reader can recompute the primary number without it.
 - If a later session reads a unit's write-up in a way that changes a generator,
   that unit is burned and moves to DEV (prompt 0.3); none has been.
+
+## Erratum 1 (R3 build, 2026-12-02) - the vocabulary sentence was false
+
+Review R2-D1, verified in R3: the sentence above, "No generator, fixture,
+ranking weight or vocabulary change was written after reading any of these
+units", is **false**. `vocab/mechanisms.yaml` changed in `cc7b391`
+(2026-12-02 00:42), after the late-sealed units were collected from 23:35
+onward, and it added `account-mutability` (maps to `access-control`) and
+`stale-state` (maps to `accounting-desync`). Two labels of late-sealed units are
+exactly those two ids. `maps_to` decides mechanism hits, so the change could
+have moved hit outcomes on V1, V2 and FINAL units.
+
+The declaration is not rewritten. The rule that repairs the measurement
+validity is `eval/PREREGISTRATION_AMENDMENT_3.md` A3.1: mechanism hits for every
+V1, V2 and FINAL unit are scored with the vocabulary **as of `b6a1cf9`**, the
+last commit before this collection began; a unit whose sealed label is not in
+that vocabulary is relabelled from its confirmation text by two blinded readers
+limited to that vocabulary, with kappa reported. `measure.py --vocab-at <commit>`
+implements it. DEV units may use the current vocabulary.
+
+## Erratum 2 (R3 build, 2026-12-02) - the declared count is 24
+
+Review R2-D2: `_orchestration/research/SUSPECT_R2_REPORT.md` said "Late-sealed 0
+(none collected under A2.2 yet)" while this file declares **24** units in five
+clusters (sec3-helium 6, pashov-pumpscience 4, c4-2025-01-pump-science 4,
+arena-franksol 7, c4-2026-02-jupiter-lend 3). The declared count, 24, is the
+correct one; the report and `_orchestration/SUSPECT_STATUS.md` carry an erratum
+line saying so. Nothing else in this file changes.
+

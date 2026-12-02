@@ -115,15 +115,14 @@ def paired_cluster_bootstrap(units: list[dict], metric_a, metric_b, seed: int = 
 # --------------------------------------------------------------------------
 # Vocabulary and hit rules
 # --------------------------------------------------------------------------
-def load_vocab(path: Path) -> tuple[list[str], dict[str, str]]:
-    """Return (all ids, id -> maps_to) from vocab/mechanisms.yaml.
+def parse_vocab(text: str) -> tuple[list[str], dict[str, str]]:
+    """Return (all ids, id -> maps_to) from the text of vocab/mechanisms.yaml.
 
     An extension entry carries a `definition:` line between `id:` and
     `maps_to:`, so match the two fields inside each `- id:` block rather than
     assuming they are adjacent. The earlier regex silently returned no
     extensions, so extension-to-priorart matching never worked.
     """
-    text = path.read_text(encoding="utf-8")
     prior = re.search(r"priorart_root_causes:\n((?:\s+- \S+\n)+)", text)
     priorart = re.findall(r"- (\S+)", prior.group(1)) if prior else []
     mapping = {p: p for p in priorart}
@@ -136,6 +135,26 @@ def load_vocab(path: Path) -> tuple[list[str], dict[str, str]]:
         m = re.search(r"^\s*maps_to:\s*(\S+)", block, re.MULTILINE)
         mapping[ident] = m.group(1) if m else ident
     return priorart + ext, mapping
+
+
+def load_vocab(path: Path) -> tuple[list[str], dict[str, str]]:
+    return parse_vocab(path.read_text(encoding="utf-8"))
+
+
+def load_vocab_at(commit: str, path: str = "vocab/mechanisms.yaml") -> tuple[list[str], dict[str, str]]:
+    """The vocabulary **as of a commit** (Amendment 3 A3.1, review R2-D1).
+
+    Mechanism hits for V1, V2 and FINAL units are scored with the vocabulary as
+    of the commit before collection, so a label-driven vocabulary change cannot
+    change how a sealed unit is scored. A unit whose sealed label is not in that
+    vocabulary is relabelled from its confirmation text (two blinded readers,
+    choices restricted to this vocabulary) and kappa is reported; the relabelled
+    value is what the labels file supplies.
+    """
+    out = subprocess.check_output(
+        ["git", "show", f"{commit}:{path}"], text=True, stderr=subprocess.PIPE
+    )
+    return parse_vocab(out)
 
 
 def mechanism_matches(hyp: str, gt: str, mapping: dict[str, str]) -> bool:
@@ -302,7 +321,7 @@ def measure_unit(
     instr = gt_instructions(ir, unit["gt_spans"])
     b1 = b1_items(ir, mechanisms)
     b2 = b2_items(hyps)
-    return {
+    row = {
         "unit_id": unit["unit_id"],
         "status": "ok",
         "cluster": unit["cluster"],
@@ -318,6 +337,19 @@ def measure_unit(
         "suspect_top": [h["id"] for h in hyps[:k]],
         "b1_top": [f"{i['entry_points'][0]}/{i['mechanism']}" for i in b1[:k]],
     }
+    if not instr:
+        # R2-D5, Amendment 3 A3.2: a GT that maps to no instruction cannot
+        # produce a location hit in any run. It is a miss (never silently
+        # excluded) and is listed as its own row so the frontend gap stays
+        # visible.
+        row["status"] = "gt-unmapped"
+        row["suspect_hit"] = False
+        row["b1_hit"] = False
+        row["b2_hit"] = False
+        row["suspect_rank"] = None
+        row["b1_rank"] = None
+        row["b2_rank"] = None
+    return row
 
 
 def status_class(status: str) -> str:
@@ -327,6 +359,8 @@ def status_class(status: str) -> str:
         return "unsupported framework"
     if status.startswith("scan failed"):
         return "scan failed"
+    if status.startswith("gt-unmapped"):
+        return "gt-unmapped"
     if status.startswith("not fetched"):
         return "not fetched"
     return status
@@ -358,15 +392,21 @@ def summarize(rows: list[dict], k: int) -> dict:
             "wilson": wilson(c, n),
         }
     # Non-ok units are reported as their own rows, with the same denominators.
-    for status in ("unsupported framework", "scan failed"):
+    for status in ("unsupported framework", "scan failed", "gt-unmapped"):
         sub = [r for r in considered if status_class(r.get("status", "")) == status]
         out["cells"][status] = {
             "k": sum(1 for r in sub if r.get("suspect_hit")),
             "n": len(sub),
             "rate": None,
             "wilson": None,
-            "note": "counts only; every row is a miss by Amendment 1 M1.3",
+            "note": (
+                "counts only; every row is a miss by Amendment 1 M1.3"
+                if status != "gt-unmapped"
+                else "counts only; the GT maps to no resolved instruction, so no run can hit it (Amendment 3 A3.2)"
+            ),
         }
+        if status == "gt-unmapped":
+            out["gt_unmapped"] = [r["unit_id"] for r in sub]
     if n:
         out["suspect_minus_b1"] = out["cells"]["suspect"]["rate"] - out["cells"]["b1"]["rate"]
         out["suspect_minus_b2"] = out["cells"]["suspect"]["rate"] - out["cells"]["b2"]["rate"]
@@ -613,14 +653,23 @@ def _synthetic_recall_fixtures() -> None:
             "suspect_hit": False, "b1_hit": False, "b2_hit": False, "b1_rank": None,
         },
         {
+            "unit_id": "u-unmapped", "status": "gt-unmapped", "cluster": "c5",
+            "suspect_hit": False, "b1_hit": False, "b2_hit": False, "b1_rank": None,
+        },
+        {
             "unit_id": "u-missing", "status": "not fetched", "cluster": "c4",
         },
     ]
     s = summarize(rows, 25)
-    assert s["n"] == 3, s  # unsupported and scan-failed are misses; not-fetched is excluded
-    assert s["cells"]["suspect"] == {"k": 1, "n": 3, "rate": 1 / 3, "wilson": None}, s["cells"]["suspect"]
+    assert s["n"] == 4, s  # unsupported, scan-failed and gt-unmapped are misses; not-fetched is excluded
+    assert s["cells"]["suspect"] == {"k": 1, "n": 4, "rate": 1 / 4, "wilson": None}, s["cells"]["suspect"]
     assert s["cells"]["unsupported framework"]["n"] == 1
     assert s["cells"]["scan failed"]["n"] == 1
+    assert s["cells"]["gt-unmapped"] == {
+        "k": 0, "n": 1, "rate": None, "wilson": None,
+        "note": "counts only; the GT maps to no resolved instruction, so no run can hit it (Amendment 3 A3.2)",
+    }, s["cells"]["gt-unmapped"]
+    assert s["gt_unmapped"] == ["u-unmapped"]
     assert s["not_fetched"] == ["u-missing"]
     assert s["by_status"]["ok"] == 1
     # B1 rank is the 1-based first matching position, searched over the whole list.
@@ -695,11 +744,44 @@ def _synthetic_scale_fixture() -> None:
     assert s["unknown_reasons"] == {"body not resolved": 3, "no accounts": 1}
 
 
+def _synthetic_vocab_fixtures() -> None:
+    """Amendment 3 A3.1: parse_vocab and the vocabulary-at-a-commit loader."""
+    text = (
+        "priorart_root_causes:\n"
+        "  - reentrancy\n"
+        "  - access-control\n"
+        "solana_extensions:\n"
+        "  - id: signer-missing\n"
+        '    definition: "A signer is the authority and is not checked."\n'
+        "    maps_to: access-control\n"
+        "  - id: pda-noncanonical-bump\n"
+        '    definition: "A stored bump is accepted."\n'
+        "    maps_to: pda-seed-collision\n"
+    )
+    ids, mapping = parse_vocab(text)
+    assert ids == ["reentrancy", "access-control", "signer-missing", "pda-noncanonical-bump"], ids
+    assert mapping["signer-missing"] == "access-control", mapping
+    assert mapping["pda-noncanonical-bump"] == "pda-seed-collision", mapping
+    assert mechanism_matches("signer-missing", "access-control", mapping)
+    # A vocabulary as of an earlier commit does not know a later extension.
+    try:
+        old_ids, old_map = load_vocab_at("b6a1cf9")
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:  # not a git checkout
+        print(f"vocabulary-at-commit self-test skipped: {exc}", file=sys.stderr)
+        return
+    assert "account-mutability" in load_vocab(Path("vocab/mechanisms.yaml"))[0]
+    assert "account-mutability" not in old_ids, "b6a1cf9 predates the extension"
+    assert not mechanism_matches("access-control", "account-mutability", old_map)
+    assert mechanism_matches("access-control", "account-mutability", load_vocab(Path("vocab/mechanisms.yaml"))[1])
+
+
 def self_test(planted_only: bool = False, scale_only: bool = False) -> int:
     mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
     _synthetic_recall_fixtures()
     _synthetic_planted_fixture(mapping)
     _synthetic_scale_fixture()
+    _synthetic_vocab_fixtures()
+
     if planted_only or scale_only:
         print("planted/scale self-tests OK")
         return 0
@@ -757,9 +839,17 @@ def main() -> int:
     ap.add_argument("--planted-check", action="store_true")
     ap.add_argument("--scale-check", action="store_true")
     ap.add_argument("--split", default="DEV")
-    ap.add_argument("--inventory", default="eval/recall-sol-v1/inventory.json")
-    ap.add_argument("--labels")
-    ap.add_argument("--corpus", default="eval/recall-sol-v1/.corpus")
+    ap.add_argument(
+        "--inventory",
+        action="append",
+        help="repeatable; every inventory is measured and reported per corpus and pooled (review R2-D6)",
+    )
+    ap.add_argument("--labels", action="append", help="repeatable; paired with --inventory order")
+    ap.add_argument("--corpus", action="append", help="repeatable; paired with --inventory order")
+    ap.add_argument(
+        "--vocab-at",
+        help="score mechanism hits with vocab/mechanisms.yaml as of this commit (Amendment 3 A3.1)",
+    )
     ap.add_argument("--binary", default="target/debug/suspect")
     ap.add_argument("--k", type=int, default=25)
     ap.add_argument("--out")
@@ -773,7 +863,10 @@ def main() -> int:
     if args.scale_check:
         return self_test(scale_only=True)
 
-    mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
+    if args.vocab_at:
+        mechanisms, mapping = load_vocab_at(args.vocab_at)
+    else:
+        mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
 
     if args.planted:
         manifest = json.loads(Path(args.planted).read_text(encoding="utf-8"))
@@ -810,26 +903,41 @@ def main() -> int:
         _write(result, args.out)
         return 0
 
-    units = load_units(
-        Path(args.inventory), Path(args.labels) if args.labels else None, args.split
-    )
-    rows = [
-        measure_unit(args.binary, u, Path(args.corpus), mapping, mechanisms, args.k)
-        for u in units
-    ]
+    invs = args.inventory or ["eval/recall-sol-v1/inventory.json"]
+    labels = args.labels or []
+    if labels and len(labels) != len(invs):
+        raise SystemExit("--labels must be given once per --inventory")
+    corpora = args.corpus or ["eval/recall-sol-v1/.corpus"]
+    if len(corpora) == 1 and len(invs) > 1:
+        corpora = corpora * len(invs)
+    if len(corpora) != len(invs):
+        raise SystemExit("--corpus must be given once per --inventory (or once for all)")
+    per_corpus: dict[str, dict] = {}
+    pooled_rows: list[dict] = []
+    for i, inv_path in enumerate(invs):
+        inv = json.loads(Path(inv_path).read_text(encoding="utf-8"))
+        corpus_id = inv.get("corpus_id") or Path(inv_path).parent.name
+        units = load_units(Path(inv_path), Path(labels[i]) if i < len(labels) else None, args.split)
+        rows = [measure_unit(args.binary, u, Path(corpora[i]), mapping, mechanisms, args.k) for u in units]
+        per_corpus[corpus_id] = {"inventory": inv_path, "unit_rows": rows, "summary": summarize(rows, args.k)}
+        pooled_rows.extend(rows)
     result = {
         "schema": "suspect.measurement/v1",
         "seed": SEED,
         "split": args.split,
         "k": args.k,
-        "unit_rows": rows,
-        "summary": summarize(rows, args.k),
+        "vocab": ({"at": args.vocab_at} if args.vocab_at else "current"),
+        "per_corpus": per_corpus,
+        "unit_rows": pooled_rows,
+        "summary": summarize(pooled_rows, args.k),
         "notes": [
             "n<5 cells are counts only (no Wilson interval).",
             "Unsupported-framework and scan-failed units count as misses in the primary n and are also listed separately (Amendment 1 M1.3).",
+            "A unit whose GT maps to no resolved instruction is status gt-unmapped: a miss, listed separately (Amendment 3 A3.2).",
             "A not-fetched unit is excluded from n and reported separately: infrastructure, not a miss.",
             "Every number is in-sample for a DEV or already-opened split; never pool with fresh numbers.",
             "All runs use --experimental (Amendment 2 A2.1): the verdict measures every implemented generator.",
+            "Per-corpus and pooled rows are both reported; per-corpus rows are never merged with another corpus' numbers in a claim (review R2-D6).",
         ],
     }
     _write(result, args.out)
