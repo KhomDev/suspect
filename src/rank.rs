@@ -23,6 +23,12 @@ pub struct Weights {
     pub test_demote: f64,
     pub dossier_demote: f64,
     pub unknown_penalty: f64,
+    /// R4 E4: a path with more bound checks is more likely deliberate. Negative,
+    /// and small: it must not reorder across generators, only within one.
+    pub guard_count: f64,
+    /// R4 E4: a shape that fires once in a program is sharper than one that fires
+    /// on every instruction.
+    pub input_variance: f64,
 }
 
 pub const DEFAULT: Weights = Weights {
@@ -34,6 +40,8 @@ pub const DEFAULT: Weights = Weights {
     test_demote: -1.0,
     dossier_demote: -0.8,
     unknown_penalty: -0.7,
+    guard_count: -0.25,
+    input_variance: -0.05,
 };
 
 impl Weights {
@@ -46,9 +54,63 @@ impl Weights {
             + self.fork_prior * get("fork_prior")
             + self.test_demote * get("test_demote")
             + self.dossier_demote * get("dossier_demote")
-            + self.unknown_penalty * get("unknown_penalty");
+            + self.unknown_penalty * get("unknown_penalty")
+            + self.guard_count * get("guard_count")
+            + self.input_variance * get("input_variance");
         // Round to 6 decimals so the score is byte-stable in JSON across hosts.
         (raw * 1_000_000.0).round() / 1_000_000.0
+    }
+}
+
+/// Features with variance (R4 redesign memo §3.2), computed from the IR so that
+/// hypotheses from the *same* generator can differ in score. Without this every
+/// reached hypothesis scores `sink_reach * 2.0` and the order is the id
+/// tie-break: R3 measured 48 of the top 50 tied (R3 review §1).
+///
+/// - `guard_count`: the mean number of checks bound to the accounts on the
+///   hypothesis' path. A path with many checks is more likely deliberate, so it
+///   *lowers* the score — this is a demotion, never a deletion.
+/// - `input_variance`: how many hypotheses in this program share the same
+///   generator and mechanism. A shape that fires once is a sharper signal than
+///   one that fires on every instruction.
+pub fn enrich(program: &crate::ir::Program, hyps: &mut [Hypothesis]) {
+    use std::collections::BTreeMap;
+    let rels = crate::relations::build(program);
+    let mut per_shape: BTreeMap<(String, String), f64> = BTreeMap::new();
+    for h in hyps.iter() {
+        *per_shape
+            .entry((h.generator.clone(), h.mechanism.clone()))
+            .or_insert(0.0) += 1.0;
+    }
+    for h in hyps.iter_mut() {
+        let mut guards = 0usize;
+        let mut eps = 0usize;
+        for name in &h.entry_points {
+            let Some(i) = program.entry_points.iter().position(|e| &e.name == name) else {
+                continue;
+            };
+            eps += 1;
+            guards += program.entry_points[i].guards.len();
+            if let Some(ir) = rels.get(i) {
+                guards += ir
+                    .accounts
+                    .iter()
+                    .filter(|a| !a.relations.is_empty() || !a.established.is_empty())
+                    .count();
+            }
+        }
+        let mean_guards = if eps == 0 {
+            0.0
+        } else {
+            guards as f64 / eps as f64
+        };
+        h.rank_features
+            .insert("guard_count".to_string(), mean_guards);
+        let shape = per_shape
+            .get(&(h.generator.clone(), h.mechanism.clone()))
+            .copied()
+            .unwrap_or(1.0);
+        h.rank_features.insert("input_variance".to_string(), shape);
     }
 }
 
@@ -194,9 +256,25 @@ mod tests {
             ("test_demote", 1.0),
             ("dossier_demote", 1.0),
             ("unknown_penalty", 1.0),
+            ("guard_count", 2.0),
+            ("input_variance", 2.0),
         ]);
-        // 2 + 0.5*3 + 1.5*2 + 0.3 + 0.3 - 1 - 0.8 - 0.7
-        assert_eq!(DEFAULT.score(&all), 4.6);
+        // 2 + 0.5*3 + 1.5*2 + 0.3 + 0.3 - 1 - 0.8 - 0.7 - 0.25*2 - 0.05*2
+        assert_eq!(DEFAULT.score(&all), 4.0);
+    }
+
+    #[test]
+    fn the_r4_features_move_the_score_within_one_generator() {
+        // Two hypotheses from the same generator, same sink reach: the one on a
+        // path with more bound checks scores lower, and the one whose shape is
+        // rare scores higher. That is the tie-break R3 review section 1 found
+        // missing (48 of the top 50 tied).
+        let sparse = DEFAULT.score(&feats(&[("sink_reach", 1.0), ("guard_count", 0.0)]));
+        let guarded = DEFAULT.score(&feats(&[("sink_reach", 1.0), ("guard_count", 4.0)]));
+        assert!(guarded < sparse, "{guarded} !< {sparse}");
+        let common = DEFAULT.score(&feats(&[("sink_reach", 1.0), ("input_variance", 9.0)]));
+        let rare = DEFAULT.score(&feats(&[("sink_reach", 1.0), ("input_variance", 1.0)]));
+        assert!(rare > common, "{rare} !> {common}");
     }
 
     #[test]

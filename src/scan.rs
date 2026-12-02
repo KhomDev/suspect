@@ -331,6 +331,7 @@ pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Ru
     } else {
         all.retain(|h| crate::gate::is_enabled(&h.generator));
     }
+    rank::enrich(&program, &mut all);
     rank::apply(&rank::DEFAULT, &mut all);
     let (mut reached, mut parked): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|h| h.sink.is_reached());

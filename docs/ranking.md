@@ -23,10 +23,46 @@ and 50 in the benchmark harness.
 Demotion never deletes a hypothesis: it lowers the score and moves the item down
 or into the parked list (which is still printed).
 
-## Caps (review R1-8)
+# Caps (review R1-8)
 
 After sorting, the ranker applies a per-generator cap of `max(2, K/3)` and a
 per-(generator, entry point) cap of 2. Capped hypotheses stay in the output with
 `within_budget=false` and a `rank_position`; nothing is silently dropped. This
 stops one generator (SX06 on a program with small write sets) from flooding the
 top-K. The parked list is separate from `hypotheses` in `suspect.run/v1`.
+
+## R4: features with variance, and the measured tie share
+
+R3 measured the ranking as flat: **48 of the top 50** hypotheses on the arena
+tree scored `2.0`, so the order was the id tie-break (R3 review §1). The cause is
+that every generator set `sink_reach = 1.0` and almost nothing else.
+
+`rank::enrich` now computes two features from the IR, for every hypothesis, so
+hypotheses from the same generator can differ:
+
+| feature | weight | definition |
+|---|---|---|
+| `guard_count` | -0.25 | mean number of checks and bound relations on the accounts of the hypothesis' path. More checks ⇒ more likely deliberate ⇒ lower |
+| `input_variance` | -0.05 | how many hypotheses in this program share the generator and mechanism. A shape that fires once is sharper |
+
+Both are **demotions**: they reorder, and never delete or park a hypothesis.
+
+Measured, in-sample, on `eval/recall-sol-v2/.corpus/sol-arena-franksol-140`
+(`--experimental --budget 50`, same target for both binaries):
+
+| statistic | before | after |
+|---|---|---|
+| top-25 largest single-score share | **23/25 = 92%** | **4/25 = 16%** |
+| top-50 largest single-score share | 48/50 = 96% | 5/50 = 10% |
+| distinct scores in the top 25 | 3 | **14** |
+
+Other targets, after: squads-v4 3/21 (14.3%), raydium-clmm 4/25 (16%), panel
+pooled 9/25 (36% → see `eval/results/panel-counts-r4-after.json`). Files:
+`eval/results/rank-tie-r4.json`.
+
+**What this does not show.** The weights are hand-set, not fitted. The redesign
+memo's §3.3 fit (logistic regression on DEV + PLANT-TUNE with a committed seed
+and script) is **not implemented**; with 16 DEV units it would be a 6-parameter
+fit on 16 events. A lower tie share means the ranker *orders* by evidence rather
+than by hash; it does not by itself mean the order is right — the DEV recall
+number is the test of that, and it is 3/16 against B1 2/16.

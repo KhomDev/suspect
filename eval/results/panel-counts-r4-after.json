@@ -1,0 +1,219 @@
+{
+  "schema": "suspect.panel-counts/v1",
+  "note": "In-sample TUNE panel. Counts and rank-score distributions only; no hypothesis text is recorded.",
+  "binary": "target/debug/suspect.exe",
+  "budget": 50,
+  "repos": [
+    {
+      "repo": "kamino-klend",
+      "loc": 40314,
+      "hypotheses": 45,
+      "per_generator": {
+        "SX01": 1,
+        "SX02": 32,
+        "SX08": 12
+      },
+      "tie": {
+        "k": 25,
+        "n": 25,
+        "largest": 24,
+        "share": 0.96,
+        "modal_score": 2.0,
+        "distinct": 2
+      },
+      "coverage": "35 of 476 cells not examined"
+    },
+    {
+      "repo": "marginfi-v2",
+      "loc": 148919,
+      "hypotheses": 93,
+      "per_generator": {
+        "SX01": 1,
+        "SX02": 57,
+        "SX06": 3,
+        "SX08": 32
+      },
+      "tie": {
+        "k": 25,
+        "n": 25,
+        "largest": 21,
+        "share": 0.84,
+        "modal_score": 2.0,
+        "distinct": 4
+      },
+      "coverage": "154 of 938 cells not examined"
+    },
+    {
+      "repo": "marinade-liquid-staking",
+      "loc": 7977,
+      "hypotheses": 11,
+      "per_generator": {
+        "SX02": 9,
+        "SX08": 2
+      },
+      "tie": {
+        "k": 25,
+        "n": 11,
+        "largest": 11,
+        "share": 1.0,
+        "modal_score": 2.0,
+        "distinct": 1
+      },
+      "coverage": "0 of 203 cells not examined"
+    },
+    {
+      "repo": "meteora-damm-v2",
+      "loc": 16379,
+      "hypotheses": 32,
+      "per_generator": {
+        "SX02": 4,
+        "SX06": 1,
+        "SX08": 27
+      },
+      "tie": {
+        "k": 25,
+        "n": 25,
+        "largest": 24,
+        "share": 0.96,
+        "modal_score": 2.0,
+        "distinct": 2
+      },
+      "coverage": "35 of 280 cells not examined"
+    },
+    {
+      "repo": "orca-whirlpools",
+      "loc": 111072,
+      "hypotheses": 61,
+      "per_generator": {
+        "SX02": 27,
+        "SX06": 3,
+        "SX07": 10,
+        "SX08": 20,
+        "SX21": 1
+      },
+      "tie": {
+        "k": 25,
+        "n": 25,
+        "largest": 22,
+        "share": 0.88,
+        "modal_score": 2.0,
+        "distinct": 3
+      },
+      "coverage": "70 of 455 cells not examined"
+    },
+    {
+      "repo": "pinocchio",
+      "loc": 29825,
+      "hypotheses": 0,
+      "per_generator": {},
+      "tie": {
+        "k": 25,
+        "n": 0,
+        "largest": 0,
+        "share": null,
+        "distinct": 0
+      },
+      "coverage": "0 of 0 cells not examined"
+    },
+    {
+      "repo": "raydium-clmm",
+      "loc": 32457,
+      "hypotheses": 42,
+      "per_generator": {
+        "SX01": 2,
+        "SX02": 4,
+        "SX06": 9,
+        "SX07": 7,
+        "SX08": 19,
+        "SX21": 1
+      },
+      "tie": {
+        "k": 25,
+        "n": 25,
+        "largest": 14,
+        "share": 0.56,
+        "modal_score": 2.0,
+        "distinct": 4
+      },
+      "coverage": "7 of 259 cells not examined"
+    },
+    {
+      "repo": "spl",
+      "loc": 79880,
+      "hypotheses": 24,
+      "per_generator": {
+        "SX02": 8,
+        "SX22": 16
+      },
+      "tie": {
+        "k": 25,
+        "n": 24,
+        "largest": 24,
+        "share": 1.0,
+        "modal_score": 2.0,
+        "distinct": 1
+      },
+      "coverage": "322 of 875 cells not examined"
+    },
+    {
+      "repo": "squads-v4",
+      "loc": 11725,
+      "hypotheses": 21,
+      "per_generator": {
+        "SX02": 3,
+        "SX08": 17,
+        "SX21": 1
+      },
+      "tie": {
+        "k": 25,
+        "n": 21,
+        "largest": 21,
+        "share": 1.0,
+        "modal_score": 2.0,
+        "distinct": 1
+      },
+      "coverage": "7 of 252 cells not examined"
+    },
+    {
+      "repo": "tensor-marketplace",
+      "loc": 47351,
+      "hypotheses": 169,
+      "per_generator": {
+        "SX02": 107,
+        "SX06": 1,
+        "SX08": 61
+      },
+      "tie": {
+        "k": 25,
+        "n": 25,
+        "largest": 24,
+        "share": 0.96,
+        "modal_score": 2.0,
+        "distinct": 2
+      },
+      "coverage": "7 of 259 cells not examined"
+    }
+  ],
+  "totals": {
+    "loc": 525899,
+    "hypotheses": 498,
+    "per_generator": {
+      "SX01": 4,
+      "SX02": 251,
+      "SX06": 17,
+      "SX07": 17,
+      "SX08": 190,
+      "SX21": 3,
+      "SX22": 16
+    },
+    "hypotheses_per_kloc": 0.947
+  },
+  "tie_pooled": {
+    "k": 25,
+    "n": 25,
+    "largest": 9,
+    "share": 0.36,
+    "modal_score": 3.125,
+    "distinct": 7
+  }
+}
