@@ -278,6 +278,65 @@ mod tests {
     }
 
     #[test]
+    fn enrich_counts_shapes_and_means_the_guards_over_entry_points() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { ctx.accounts.vault.total = 1; Ok(()) }
+    pub fn other(ctx: Context<Go>) -> Result<()> { ctx.accounts.vault.total = 2; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub total: u64, pub authority: Pubkey }
+"#;
+        let program = crate::frontend::anchor::parse_files(
+            &[("src/lib.rs".to_string(), src.to_string())],
+            None,
+        );
+        let rels = crate::relations::build(&program);
+        // The independent expectation: guards on the entry point plus accounts
+        // that carry a relation or an established fact, summed and divided by
+        // the number of entry points that resolved.
+        let mut total = 0usize;
+        for (i, ep) in program.entry_points.iter().enumerate() {
+            total += ep.guards.len();
+            total += rels[i]
+                .accounts
+                .iter()
+                .filter(|a| !a.relations.is_empty() || !a.established.is_empty())
+                .count();
+        }
+        assert!(total > 0, "the fixture must carry at least one bound check");
+        assert_eq!(program.entry_points.len(), 2);
+
+        let mut two = hyp("SX02", "go", "SX02-a", 0.0);
+        two.entry_points = vec!["go".into(), "other".into()];
+        let mut same_shape = hyp("SX02", "go", "SX02-b", 0.0);
+        same_shape.entry_points = vec!["go".into()];
+        let mut other_shape = hyp("SX06", "go", "SX06-a", 0.0);
+        other_shape.entry_points = vec!["missing".into()];
+        let mut hyps = vec![two, same_shape, other_shape];
+        enrich(&program, &mut hyps);
+
+        // Two hypotheses share (SX02, m); one is alone as (SX06, m).
+        assert_eq!(hyps[0].rank_features["input_variance"], 2.0);
+        assert_eq!(hyps[1].rank_features["input_variance"], 2.0);
+        assert_eq!(hyps[2].rank_features["input_variance"], 1.0);
+        // The mean over two entry points is the sum over two, not the product.
+        assert_eq!(hyps[0].rank_features["guard_count"], total as f64 / 2.0);
+        // An entry point that does not resolve contributes nothing, and a
+        // hypothesis with none resolved has a mean of exactly zero.
+        assert_eq!(hyps[2].rank_features["guard_count"], 0.0);
+    }
+
+    #[test]
     fn sort_ranked_orders_by_score_then_id() {
         let mut hyps = vec![
             hyp("SX01", "a", "SX01-a", 1.0),

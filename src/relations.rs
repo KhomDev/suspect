@@ -775,6 +775,39 @@ pub fn by_state_type(rels: &InstructionRelations) -> BTreeMap<String, Vec<(Strin
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reads_own_field_needs_that_account_and_that_field() {
+        for expr in [
+            "vault.authority==signer.key()",
+            "vault.load()?.authority==signer.key()",
+            "vault.load().authority==signer.key()",
+            "vault.get()?.authority==signer.key()",
+            "vault.as_ref().authority==signer.key()",
+            "vault.as_ref()?.authority==signer.key()",
+            "ctx.accounts.vault.authority==signer.key()",
+        ] {
+            assert!(reads_own_field(expr, "vault", "authority"), "{expr}");
+        }
+        // The account and the field merely share a name, or another account
+        // holds the field, or another field of the account is read.
+        assert!(!reads_own_field(
+            "owner.key()==amm_config.owner",
+            "owner",
+            "owner"
+        ));
+        assert!(!reads_own_field(
+            "other.authority==signer.key()",
+            "vault",
+            "authority"
+        ));
+        assert!(!reads_own_field(
+            "vault.owner==signer.key()",
+            "vault",
+            "authority"
+        ));
+        assert!(!reads_own_field("", "vault", "authority"));
+    }
+
     use super::*;
     use crate::frontend::anchor::parse_files;
 

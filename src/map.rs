@@ -738,3 +738,119 @@ pub fn json(map: &Map) -> anyhow::Result<String> {
     s.push('\n');
     Ok(s)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::SinkKind;
+
+    fn entry_point() -> EntryPoint {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> { pub payer: Signer<'info> }
+"#;
+        let p = crate::frontend::anchor::parse_files(
+            &[("src/lib.rs".to_string(), src.to_string())],
+            None,
+        );
+        p.entry_points.into_iter().next().expect("one entry point")
+    }
+
+    #[test]
+    fn a_guard_is_attributed_by_file_and_range() {
+        let mut ep = entry_point();
+        ep.span = Span::new("src/a.rs", 100, 200);
+        ep.handler_spans = vec![
+            Span::new("src/b.rs", 10, 50),
+            Span::new("src/a.rs", 300, 400),
+        ];
+        let at = |file: &str, s: u32, e: u32| enforced_at(&ep, &Span::new(file, s, e));
+        // Inside the entry point's own body.
+        assert_eq!(at("src/a.rs", 120, 130), EnforcedAt::Handler);
+        assert_eq!(at("src/a.rs", 100, 200), EnforcedAt::Handler);
+        // Inside a helper, in a file other than the entry point's, and in the same file.
+        assert_eq!(at("src/b.rs", 20, 30), EnforcedAt::Helper);
+        assert_eq!(at("src/a.rs", 320, 330), EnforcedAt::Helper);
+        // Offsets inside the entry point's range, but in the helper's file: the file decides.
+        assert_eq!(at("src/b.rs", 120, 130), EnforcedAt::Handler);
+        // Offsets that fall in the handler's range but in a file that is neither: not the handler.
+        assert_eq!(at("src/c.rs", 120, 130), EnforcedAt::Handler);
+        // Straddling the helper's start or end is not inside it; a helper range in
+        // another file does not claim the same offsets here.
+        assert_eq!(at("src/b.rs", 5, 30), EnforcedAt::Handler);
+        assert_eq!(at("src/b.rs", 20, 60), EnforcedAt::Handler);
+        assert_eq!(at("src/a.rs", 20, 30), EnforcedAt::Handler);
+        assert_eq!(at("src/a.rs", 90, 130), EnforcedAt::Handler);
+        assert_eq!(at("src/a.rs", 120, 210), EnforcedAt::Handler);
+    }
+
+    #[test]
+    fn a_helper_range_in_another_file_does_not_claim_this_file() {
+        let mut ep = entry_point();
+        ep.span = Span::new("src/a.rs", 100, 200);
+        ep.handler_spans = vec![Span::new("src/b.rs", 10, 50)];
+        // Same offsets as the helper, different file: the `file ==` conjunct is
+        // the only thing separating this from a helper.
+        assert_eq!(
+            enforced_at(&ep, &Span::new("src/z.rs", 20, 30)),
+            EnforcedAt::Handler
+        );
+        // Starts inside the helper range but ends after it, same file.
+        assert_eq!(
+            enforced_at(&ep, &Span::new("src/b.rs", 20, 99)),
+            EnforcedAt::Handler
+        );
+        // Starts before the helper range but ends inside it, same file.
+        assert_eq!(
+            enforced_at(&ep, &Span::new("src/b.rs", 1, 20)),
+            EnforcedAt::Handler
+        );
+    }
+
+    #[test]
+    fn mention_is_a_word_boundary_match() {
+        assert!(mention("vault", "vault"));
+        assert!(mention("ctx.accounts.vault.total", "vault"));
+        assert!(mention("a vault", "vault"));
+        assert!(mention("vault b", "vault"));
+        assert!(mention("x(vault)", "vault"));
+        // Longer identifiers that merely contain the name do not count.
+        assert!(!mention("vault_authority", "vault"));
+        assert!(!mention("my_vault", "vault"));
+        assert!(!mention("vaults", "vault"));
+        assert!(!mention("xvault", "vault"));
+        // A later whole-word occurrence is found after an earlier partial one.
+        assert!(mention("vault_x vault", "vault"));
+        assert!(mention("vault_x    vault", "vault"));
+        // Degenerate inputs.
+        assert!(!mention("vaul", "vault"));
+        assert!(!mention("", "vault"));
+        assert!(!mention("", ""));
+        assert!(!mention(" ", ""));
+        assert!(!mention("  ", ""));
+        assert!(!mention("vault", ""));
+    }
+
+    #[test]
+    fn every_sink_has_its_own_stable_name() {
+        let names = [
+            (SinkKind::TokenTransfer, "token-transfer"),
+            (SinkKind::TokenTransferChecked, "token-transfer-checked"),
+            (SinkKind::SystemTransfer, "system-transfer"),
+            (SinkKind::Invoke, "invoke"),
+            (SinkKind::InvokeSigned, "invoke-signed"),
+            (SinkKind::CallValue, "call-value"),
+            (SinkKind::Erc20Transfer, "erc20-transfer"),
+            (SinkKind::Other { name: "x".into() }, "other"),
+        ];
+        for (k, want) in names {
+            assert_eq!(sink_name(&k), want);
+        }
+    }
+}
