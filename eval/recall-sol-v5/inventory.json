@@ -1,0 +1,47 @@
+{
+  "schema": "suspect.corpus/v1",
+  "corpus_id": "recall-sol-v5",
+  "language": "solana",
+  "created": "2026-12-02",
+  "salt": "8aae3d73664a7b29ed5fc9ebce5a7065",
+  "split_rule": "int(sha256((salt + '|' + unit_id).encode()).hexdigest()[:8], 16) % 100: 0-39 DEV, 40-59 V1, 60-74 V2, 75-99 FINAL",
+  "tiers": {
+    "J": "judged in a contest or bounty, published platform/sponsor outcome (H/M valid)",
+    "A": "auditor finding with sponsor status fixed/resolved and a findable fix commit",
+    "ADV": "public security advisory (GHSA/RustSec/OSV) with a patch commit",
+    "X": "real incident with a public post-mortem and a locatable vulnerable commit",
+    "S": "synthetic insecure/secure pairs (DEV only)",
+    "N": "negative control (same codebase at fix_commit; clean audited program)"
+  },
+  "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split, cluster and the public fields only. mechanism/gt_spans/confirmation/severity for non-DEV units live in the private labels file (_orchestration/private/suspect-labels/recall-sol-v5.json) and are published only when that slice opens. DEV labels are readable by rule. Labels for V and FINAL units in this corpus were written privately before anyone ran suspect on them.",
+  "strata": {
+    "below-threshold": {
+      "count": 0,
+      "rule": "source severity below Medium (or the source's equivalent); excluded from the primary set",
+      "units": []
+    },
+    "judged-unconfirmed": {
+      "count": 0,
+      "rule": "tier J unit whose finding the platform's final report does not list; no published judged outcome; excluded from the primary set",
+      "units": []
+    },
+    "gt-shared-helper": {
+      "count": 0,
+      "rule": "R4 addition: a unit whose GT lives in a library helper reached from a broad set of entry points (proposal R4-R2). Counted as a miss, listed separately; used only if the build session adopts the stratum.",
+      "units": []
+    }
+  },
+  "framework_variants": [
+    "anchor-v1",
+    "anchor-v2",
+    "native",
+    "pinocchio"
+  ],
+  "program_kinds": [
+    "production",
+    "training",
+    "ctf"
+  ],
+  "extra_fields": "R5 adds per unit: runnable_tests (yes|no|unknown), toolchain_hint, instruction_level (bool, recorded before any run). R4 fields kept: program_kind (production|training|ctf), severity_at_source (verbatim), framework_variant, canonical_repo, late_sealed, gt_source (fix|writeup-permalink|writeup), reader_kappa_ref, exposure.",
+  "units": []
+}
