@@ -1,0 +1,37 @@
+{
+  "schema": "suspect.corpus/v1",
+  "corpus_id": "recall-sol-v3",
+  "language": "solana",
+  "created": "2026-12-02",
+  "salt": "17c49af886d998fa4a8e4d86ea331417",
+  "split_rule": "int(sha256((salt + '|' + unit_id).encode()).hexdigest()[:8], 16) % 100: 0-39 DEV, 40-59 V1, 60-74 V2, 75-99 FINAL",
+  "tiers": {
+    "J": "judged in a contest or bounty, published platform/sponsor outcome (H/M valid)",
+    "A": "auditor finding with sponsor status fixed/resolved and a findable fix commit",
+    "ADV": "public security advisory (GHSA/RustSec/OSV) with a patch commit",
+    "X": "real incident with a public post-mortem and a locatable vulnerable commit",
+    "S": "synthetic insecure/secure pairs (DEV only)",
+    "N": "negative control (same codebase at fix_commit; clean audited program)"
+  },
+  "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split and cluster only (prompt 3.4 step 6). mechanism/gt_spans/confirmation/severity for non-DEV units live in the private labels file and are published only when that slice opens. DEV labels are readable by rule (prompt 0.3). Labels for V and FINAL units in this corpus were written privately before anyone ran suspect on them.",
+  "strata": {
+    "below-threshold": {
+      "count": 0,
+      "rule": "source severity below Medium (or the source's equivalent); excluded from the primary set",
+      "units": []
+    },
+    "judged-unconfirmed": {
+      "count": 0,
+      "rule": "tier J unit whose finding the platform's final report does not list; no published judged outcome; excluded from the primary set",
+      "units": []
+    }
+  },
+  "framework_variants": [
+    "anchor-v1",
+    "anchor-v2",
+    "native",
+    "pinocchio"
+  ],
+  "extra_fields": "R3 adds per unit: severity_at_source (verbatim), framework_variant, canonical_repo, late_sealed (bool), gt_source (fix|writeup-permalink|writeup), reader_kappa_ref, exposure (none or the exposure reason).",
+  "units": []
+}
