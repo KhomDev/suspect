@@ -507,6 +507,11 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
         return None;
     }
     if let Some((base, field)) = s.rsplit_once('.') {
+        // `state.load()?`, `list.get_x()`: an accessor result is not a state
+        // field. Rejecting it stops a pseudo-field relation (review E4).
+        if field.contains('(') || field.contains('?') {
+            return None;
+        }
         let base = base_account(base);
         let field = last_ident(field);
         if base.is_empty() || field.is_empty() {
@@ -1293,6 +1298,9 @@ pub struct Data { pub authority: Pubkey }
         assert_eq!(side("a."), None);
         assert_eq!(side(".field"), None);
         assert_eq!(side(""), None);
+        // An accessor result is not a state field.
+        assert_eq!(side("state.load()?"), None);
+        assert_eq!(side("list.get_rent_payer()"), None);
     }
 
     #[test]
@@ -1452,6 +1460,48 @@ pub struct Settle<'info> {
             }),
             "{:?}",
             record.relations
+        );
+    }
+
+    #[test]
+    fn a_rejecting_if_in_an_impl_method_binds_the_authority() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.group.require_admin(*ctx.accounts.signer.key)?;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub group: Account<'info, Group>,
+    pub signer: Signer<'info>,
+}
+#[account]
+pub struct Group { pub admin: Pubkey }
+impl Group {
+    pub fn require_admin(&self, signer: Pubkey) -> Result<()> {
+        if self.admin != signer {
+            return err!(ErrorCode::Unauthorized);
+        }
+        Ok(())
+    }
+}
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let group = rels[0].account("group").unwrap();
+        assert!(
+            group.relations.contains(&Relation::FieldEq {
+                field: "admin".into(),
+                target: "signer".into()
+            }),
+            "{:?}",
+            group.relations
         );
     }
 

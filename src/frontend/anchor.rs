@@ -1525,13 +1525,13 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         // a helper method (`require_admin`). Record it as a KeyEq guard with
         // `!=` rewritten to `==`; only when the branch rejects, so an ordinary
         // `if a != b { do_work() }` is not mistaken for a guard (review E4).
+        let then_text = node.then_branch.to_token_stream().to_string();
         if compact.contains("!=")
             && compact.contains("self.")
-            && node
-                .then_branch
-                .to_token_stream()
-                .to_string()
-                .contains("Err")
+            && (then_text.contains("Err")
+                || then_text.contains("err!")
+                || then_text.contains("error!")
+                || then_text.contains("bail!"))
             && let Some(pos) = cond.find("!=")
         {
             let mut detail = cond.clone();
