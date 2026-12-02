@@ -506,3 +506,84 @@ appended to `_orchestration/SUSPECT_R3_REQUESTS.md` (R-B8). The earlier failure
 on the same check (local absolute paths in `SEARCH_LOG.md:47` and
 `eval/recall-evm-v1/LEADS.md:11-13`) was fixed by the research session in
 `da792b3`.
+
+---
+
+# R4 correction: the R3 "0 open" claim is not supported by the complete CI run
+
+**Uncomfortable result.** The complete mutants run on `17afb7e` (the R3 head, run
+`46916483164`) is **red on all four shards**, with **32 MISSED mutants**:
+
+| shard | tested | missed | caught | unviable |
+|---|---|---|---|---|
+| 0 | 207 | **3** | 191 | 13 |
+| 1 | 688 | **20** | 584 | 84 |
+| 2 | 245 | **3** | 222 | 20 |
+| 3 | 707 | **6** | 609 | 92 |
+
+R3's report said "389 killed by a test + 13 excluded with a written proof, 0
+open" (`7927472`). That commit's run had shards 1 and 2 failing, and the HEAD run
+above contradicts the claim. **No blanket equivalence proof is asserted here.**
+The 32 are recorded as **open** until each is killed by a test or has a written
+argument that no input distinguishes it.
+
+## The 32, as reported by the runner
+
+| # | file:line:col | mutant | function |
+|---|---|---|---|
+| 1 | `src/frontend/syntax.rs:43:9` | delete match arm `Expr::Group(g)` | `is_quotient` |
+| 2 | `src/frontend/syntax.rs:46:9` | delete match arm `Expr::Unary(u)` | `is_quotient` |
+| 3 | `src/generators/sx21.rs:205:44` | `&&` â†’ `||` | `authority_bound` |
+| 4 | `src/frontend/anchor.rs:101:13` | `&&` â†’ `||` | `parse_files` |
+| 5 | `src/frontend/anchor.rs:468:42` | `&&` â†’ `||` | `Expander::expand` |
+| 6 | `src/frontend/anchor.rs:803:32` | `\|\|` â†’ `&&` | `Expander::resolve_free` |
+| 7 | `src/frontend/anchor.rs:1016:47` | `&&` â†’ `\|\|` | `collect_access_control` |
+| 8 | `src/frontend/anchor.rs:1178:46` | `&&` â†’ `\|\|` | `explicit_account_path` |
+| 9 | `src/frontend/anchor.rs:1178:25` | `&&` â†’ `\|\|` | `explicit_account_path` |
+| 10 | `src/frontend/anchor.rs:1475:69` | `\|\|` â†’ `&&` | `Scan::visit_expr_call` |
+| 11 | `src/frontend/anchor.rs:1486:50` | `==` â†’ `!=` | `Scan::visit_expr_call` |
+| 12 | `src/frontend/anchor.rs:1569:17` | `\|\|` â†’ `&&` | `Scan::visit_expr_if` |
+| 13 | `src/frontend/anchor.rs:1568:17` | `\|\|` â†’ `&&` | `Scan::visit_expr_if` |
+| 14 | `src/frontend/anchor.rs:1613:50` | `==` â†’ `!=` | `Scan::record_write` |
+| 15 | `src/frontend/anchor.rs:1818:26` | guard `k.contains("::")` â†’ `true` | `parse_account_constraints` |
+| 16 | `src/frontend/anchor.rs:2008:49` | `==` â†’ `!=` | `unwrap_option_box` |
+| 17 | `src/frontend/anchor.rs:2052:5` | `line -> u32` â†’ `0` | (line map) |
+| 18 | `src/frontend/anchor.rs:2052:5` | `line -> u32` â†’ `1` | (line map) |
+| 19 | `src/generators/sx22.rs:104:25` | `&&` â†’ `\|\|` | `cpi_handle_mismatch` |
+| 20 | `src/generators/sx22.rs:104:8` | delete `!` | `cpi_handle_mismatch` |
+| 21 | `src/generators/sx22.rs:104:28` | delete `!` | `cpi_handle_mismatch` |
+| 22 | `src/generators/sx22.rs:211:5` | `is_zero_constraint -> bool` â†’ `true` | `is_zero_constraint` |
+| 23 | `src/generators/sx22.rs:295:8` | delete `!` | `make` |
+| 24 | `src/generators/sx07.rs:72:74` | `&&` â†’ `\|\|` | `narrowing_cast` |
+| 25 | `src/generators/sx07.rs:239:5` | `compact -> String` â†’ `String::new()` | (cast source) |
+| 26 | `src/generators/sx07.rs:239:5` | `compact -> String` â†’ `"xyzzy"` | (cast source) |
+| 27 | `src/frontend/native.rs:873:16` | delete `!` | `apply_constraints` |
+| 28 | `src/frontend/native.rs:1117:48` | `&&` â†’ `\|\|` | `FxScan::visit_expr_method_call` |
+| 29 | `src/frontend/native.rs:1269:20` | guard â†’ `true` | `FxScan::visit_expr_binary` |
+| 30 | `src/frontend/native.rs:1269:20` | guard â†’ `false` | `FxScan::visit_expr_binary` |
+| 31 | `src/frontend/native.rs:1270:21` | `\|\|` â†’ `&&` | `FxScan::visit_expr_binary` |
+| 32 | `src/frontend/native.rs:1458:61` | `==` â†’ `!=` | `dedup_sinks` |
+
+## What each class means (and why a blanket proof is not offered)
+
+- **`&&`/`||` on a text predicate (most of them):** the two look different but
+  the fixtures only ever exercise the both-true conjunct, so no committed input
+  separates them. The fix is a negative fixture per predicate (the same shape as
+  the must-not-fire twins), not an equivalence claim.
+- **`delete !` / guard â†’ constant:** a test exists for the positive direction
+  only. These are the same class.
+- **`line -> u32` â†’ `0`/`1`:** no test asserts a line number on the input that
+  reaches that function. A span assertion on an include/`mod` file would kill it.
+- **`is_zero_constraint -> true` / `narrowing_cast`:** the SX22/SX07 negative
+  fixtures do not reach the branch.
+
+Two of them (`sx21.rs:205 authority_bound`, `sx22.rs:104 cpi_handle_mismatch`)
+are rules this session's report said were covered by "new tests target every
+rule". The complete run says they are not.
+
+## Consequence
+
+The engineering condition "zero unexplained mutants" (Â§11, base prompt) is **not
+met** at `17afb7e`, and this document no longer claims otherwise. The R4 head
+adds `src/map.rs`, `tests/map.rs` and the two rank features, which carry their own
+new mutants; the next mutants run must be read at the same granularity.
