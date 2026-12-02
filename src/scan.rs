@@ -823,4 +823,147 @@ pub struct State { pub authority: Pubkey, pub dest: Pubkey, pub total: u64 }
         assert_eq!(ep.accounts_type.as_deref(), Some("Go"));
         assert_eq!(ep.accounts.len(), 2);
     }
+
+    // ------------------------------------------------------------------
+    // R3 B6: the survivors of run `46886848519` (shard 3, this file)
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn tree_has_native_entrypoint_reads_each_marker() {
+        let files = |s: &str| vec![("a.rs".to_string(), s.to_string())];
+        assert!(tree_has_native_entrypoint(&files(
+            "entrypoint!(process_instruction);"
+        )));
+        assert!(tree_has_native_entrypoint(&files("entrypoint!(run);")));
+        assert!(tree_has_native_entrypoint(&files(
+            "program_entrypoint!(run);"
+        )));
+        assert!(!tree_has_native_entrypoint(&files("fn main() {}")));
+        assert!(!tree_has_native_entrypoint(&[]));
+    }
+
+    const ANCHOR_HALF: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let vault = &mut ctx.accounts.vault;
+        vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#;
+
+    const NATIVE_HALF: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, pubkey::Pubkey, entrypoint::ProgramResult};
+entrypoint!(process_instruction);
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault = next_account_info(iter)?;
+    **vault.try_borrow_mut_lamports()? -= 1;
+    Ok(())
+}
+#[repr(C)]
+pub struct NativeState { pub total: u64 }
+"#;
+
+    #[test]
+    fn a_mixed_tree_merges_the_native_entry_point_and_state() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("anchor.rs"), ANCHOR_HALF).unwrap();
+        fs::write(dir.path().join("native.rs"), NATIVE_HALF).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Anchor);
+        let names: Vec<&str> = program
+            .entry_points
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert!(names.contains(&"go"), "{names:?}");
+        assert!(
+            names.contains(&"process_instruction"),
+            "the native entry point is merged in: {names:?}"
+        );
+        assert_eq!(names.len(), 2, "no duplicates: {names:?}");
+        assert_eq!(
+            program
+                .state_types
+                .iter()
+                .filter(|s| s.name == "NativeState")
+                .count(),
+            1,
+            "{:?}",
+            program.state_types
+        );
+    }
+
+    #[test]
+    fn a_pinocchio_marker_alone_selects_the_pinocchio_framework() {
+        let view = tempdir().unwrap();
+        fs::write(
+            view.path().join("lib.rs"),
+            "pub fn f(a: &AccountView) { let _ = a; }",
+        )
+        .unwrap();
+        let (_run, program, _w) = scan(view.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(
+            program.framework,
+            Framework::Pinocchio,
+            "`AccountView` alone is a Pinocchio marker"
+        );
+
+        let entry = tempdir().unwrap();
+        fs::write(
+            entry.path().join("lib.rs"),
+            "program_entrypoint!(process_instruction);",
+        )
+        .unwrap();
+        let (_run, program, _w) = scan(entry.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(
+            program.framework,
+            Framework::Pinocchio,
+            "`program_entrypoint!` alone is a Pinocchio marker"
+        );
+    }
+
+    #[test]
+    fn an_unexamined_cell_is_named_in_the_blind_spots() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("lib.rs"),
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        mystery_helper(ctx.accounts.vault.to_account_info())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        )
+        .unwrap();
+        let (run, _program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert!(
+            run.blind_spots
+                .iter()
+                .any(|s| s.contains("cells not examined")),
+            "{:?}",
+            run.blind_spots
+        );
+    }
 }

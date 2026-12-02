@@ -486,4 +486,224 @@ mod tests {
         let payer = ep.accounts.iter().find(|a| a.name == "payer").unwrap();
         assert!(established_authority(payer).is_none());
     }
+
+    // ------------------------------------------------------------------
+    // R3 B6: the survivors of run `46886848519` (shard 2, this file)
+    // ------------------------------------------------------------------
+
+    fn state_of(fields: &[(&str, &str)]) -> StateType {
+        StateType {
+            name: "Vault".into(),
+            span: crate::span::Span::new("src/lib.rs", 1, 1),
+            fields: fields
+                .iter()
+                .map(|(n, t)| crate::ir::StateField {
+                    name: n.to_string(),
+                    ty: t.to_string(),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn is_privileged_field_needs_a_key_type_and_an_authority_name() {
+        let state = state_of(&[
+            ("authority", "Pubkey"),
+            ("updater_key", "Pubkey"),
+            ("manager_key", "Pubkey"),
+            ("nested_authority", "Option<Pubkey>"),
+            ("authority_num", "u64"),
+            ("fee", "u64"),
+        ]);
+        assert!(is_privileged_field(&state, "authority"));
+        assert!(
+            is_privileged_field(&state, "updater_key"),
+            "an updater-named key is privileged"
+        );
+        assert!(
+            is_privileged_field(&state, "manager_key"),
+            "a manager-named key is privileged"
+        );
+        assert!(
+            is_privileged_field(&state, "nested_authority"),
+            "a type that contains Pubkey is still a key"
+        );
+        assert!(
+            !is_privileged_field(&state, "authority_num"),
+            "a numeric authority field is not identity-typed"
+        );
+        assert!(!is_privileged_field(&state, "fee"));
+        assert!(!is_privileged_field(&state, "absent"));
+    }
+
+    #[test]
+    fn written_fields_covers_only_the_named_account() {
+        let p = prog(&format!(
+            "{HEADER} pub fn go(ctx: Context<Go>) -> Result<()> {{ let a = &mut ctx.accounts.vault; a.authority = admin.key(); let b = &mut ctx.accounts.other; b.fee = 1; Ok(()) }} }}\n\
+             #[derive(Accounts)]\npub struct Go<'info> {{ #[account(mut)] pub vault: Account<'info, S>, #[account(mut)] pub other: Account<'info, T>, pub admin: Signer<'info> }}\n\
+             #[account]\npub struct S {{ pub authority: Pubkey }}\n#[account]\npub struct T {{ pub fee: u64 }}\n"
+        ));
+        let ep = &p.entry_points[0];
+        assert_eq!(written_fields(ep, "vault"), vec!["authority".to_string()]);
+        assert_eq!(written_fields(ep, "other"), vec!["fee".to_string()]);
+    }
+
+    fn rel(name: &str) -> crate::relations::AccountRelations {
+        crate::relations::AccountRelations {
+            name: name.into(),
+            ..crate::relations::AccountRelations::default()
+        }
+    }
+
+    fn signer(name: &str) -> crate::relations::AccountRelations {
+        let mut a = rel(name);
+        a.signer = true;
+        a
+    }
+
+    fn vault_with(
+        relations: Vec<Relation>,
+        has_one: &[&str],
+    ) -> crate::relations::AccountRelations {
+        let mut a = rel("vault");
+        a.state_type = Some("Vault".into());
+        a.relations.extend(relations);
+        a.has_one.extend(has_one.iter().map(|s| s.to_string()));
+        a
+    }
+
+    fn bound(accounts: Vec<crate::relations::AccountRelations>, field: &str) -> bool {
+        let ir = InstructionRelations {
+            accounts,
+            role: crate::relations::Role::User,
+        };
+        authority_bound(&ir, "vault", field)
+    }
+
+    #[test]
+    fn authority_bound_reads_every_binding_form() {
+        // `has_one = authority` binds only when that account is a signer.
+        assert!(bound(
+            vec![vault_with(Vec::new(), &["authority"]), signer("authority")],
+            "authority"
+        ));
+        assert!(
+            !bound(
+                vec![vault_with(Vec::new(), &[]), signer("authority")],
+                "authority"
+            ),
+            "a signer of that name without has_one is not a binding"
+        );
+        // A field equality to a signer.
+        assert!(bound(
+            vec![
+                vault_with(
+                    vec![Relation::FieldEq {
+                        field: "authority".into(),
+                        target: "authority".into(),
+                    }],
+                    &[]
+                ),
+                signer("authority"),
+            ],
+            "authority"
+        ));
+        assert!(
+            !bound(
+                vec![
+                    vault_with(
+                        vec![Relation::FieldEq {
+                            field: "other".into(),
+                            target: "authority".into(),
+                        }],
+                        &[]
+                    ),
+                    signer("authority"),
+                ],
+                "authority"
+            ),
+            "an equality on another field is not this field's binding"
+        );
+        // Key equalities, from either side and from the account side.
+        let keyeq = |a: &str, b: &str| Relation::KeyEq {
+            a: a.into(),
+            b: b.into(),
+        };
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq("authority", "other")], &[]),
+                signer("authority"),
+            ],
+            "authority"
+        ));
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq("authority", "other")], &[]),
+                signer("authority"),
+            ],
+            "authority"
+        ));
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq("signer_x", "authority")], &[]),
+                signer("signer_x"),
+            ],
+            "authority"
+        ));
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq("signer_x", "vault")], &[]),
+                signer("signer_x"),
+            ],
+            "authority"
+        ));
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq("vault", "signer_x")], &[]),
+                signer("signer_x"),
+            ],
+            "authority"
+        ));
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq("x", "authority")], &[]),
+                signer("authority"),
+            ],
+            "authority"
+        ));
+        assert!(
+            !bound(
+                vec![
+                    vault_with(vec![keyeq("vault", "not_signer")], &[]),
+                    rel("not_signer"),
+                ],
+                "authority"
+            ),
+            "a key equality to a non-signer does not bind"
+        );
+        assert!(
+            !bound(
+                vec![
+                    vault_with(vec![keyeq("not_signer", "vault")], &[]),
+                    rel("not_signer"),
+                ],
+                "authority"
+            ),
+            "a key equality from a non-signer does not bind"
+        );
+        // An authorised-by helper names the signer directly.
+        assert!(bound(
+            vec![
+                vault_with(
+                    vec![Relation::AuthorizedBy {
+                        target: "authority".into(),
+                    }],
+                    &[]
+                ),
+                signer("authority"),
+            ],
+            "authority"
+        ));
+        assert!(!bound(vec![vault_with(Vec::new(), &[])], "authority"));
+    }
 }

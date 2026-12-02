@@ -344,3 +344,101 @@ pub(crate) fn hypothesis_spans(ep: &crate::ir::EntryPoint) -> Vec<crate::span::S
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::relations::{AccountRelations, Role};
+
+    fn ar(name: &str, ty: Option<&str>) -> AccountRelations {
+        AccountRelations {
+            name: name.into(),
+            state_type: ty.map(str::to_string),
+            ..AccountRelations::default()
+        }
+    }
+
+    fn irs(role: Role, accounts: Vec<AccountRelations>) -> InstructionRelations {
+        InstructionRelations { accounts, role }
+    }
+
+    #[test]
+    fn target_bound_elsewhere_sees_every_relation_kind() {
+        let mut market = ar("market", Some("Market"));
+        market.relations.insert(Relation::FieldEq {
+            field: "authority".into(),
+            target: "auth_a".into(),
+        });
+        let mut record = ar("record", Some("Record"));
+        record.relations.insert(Relation::KeyEq {
+            a: "key_a".into(),
+            b: "key_b".into(),
+        });
+        let mut seed = ar("seed", Some("Seed"));
+        seed.relations.insert(Relation::SeedsInclude {
+            target: "seed_t".into(),
+        });
+        let mut authz = ar("authz", Some("Authz"));
+        authz.relations.insert(Relation::AuthorizedBy {
+            target: "authz_t".into(),
+        });
+        let ir = irs(Role::User, vec![market, record, seed, authz]);
+        for target in ["auth_a", "key_a", "key_b", "seed_t", "authz_t"] {
+            assert!(target_bound_elsewhere(&ir, target), "{target} is bound");
+        }
+        assert!(!target_bound_elsewhere(&ir, "unrelated"));
+        assert!(
+            !target_bound_elsewhere(&ir, "market"),
+            "an account does not bind itself"
+        );
+    }
+
+    #[test]
+    fn same_role_compares_the_role() {
+        let rels = vec![
+            irs(Role::User, Vec::new()),
+            irs(Role::Admin, Vec::new()),
+            irs(Role::User, Vec::new()),
+        ];
+        assert!(same_role(&rels, 0, 2));
+        assert!(!same_role(&rels, 0, 1));
+    }
+
+    #[test]
+    fn role_group_size_counts_the_same_role() {
+        let rels = vec![
+            irs(Role::User, Vec::new()),
+            irs(Role::Admin, Vec::new()),
+            irs(Role::User, Vec::new()),
+        ];
+        assert_eq!(role_group_size(&rels, 0), 2);
+        assert_eq!(role_group_size(&rels, 1), 1);
+    }
+
+    #[test]
+    fn bound_another_way_only_binds_the_named_target() {
+        let mut vault = ar("vault", Some("Vault"));
+        vault.relations.insert(Relation::SeedsInclude {
+            target: "seed_t".into(),
+        });
+        let mut config = ar("config", Some("Config"));
+        config.relations.insert(Relation::AuthorizedBy {
+            target: "authz_t".into(),
+        });
+        let mut record = ar("record", Some("Vault"));
+        record.relations.insert(Relation::KeyEq {
+            a: "key_a".into(),
+            b: "key_b".into(),
+        });
+        let ir = irs(Role::User, vec![vault, config, record]);
+        assert!(bound_another_way(&ir, "Vault", "seed_t"));
+        assert!(bound_another_way(&ir, "Vault", "key_b"));
+        assert!(bound_another_way(&ir, "Config", "authz_t"));
+        assert!(
+            !bound_another_way(&ir, "Vault", "authz_t"),
+            "a relation on another state type is not this type's binding"
+        );
+        assert!(!bound_another_way(&ir, "Vault", "unrelated"));
+        assert!(!bound_another_way(&ir, "Other", "seed_t"));
+    }
+}
