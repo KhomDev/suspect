@@ -1112,6 +1112,34 @@
       "fork": false,
       "default_branch": "master",
       "status": "ok"
+    },
+    "github.com/openbook-dex/openbook-v2": {
+      "canonical": "github.com/openbook-dex/openbook-v2",
+      "archived": false,
+      "fork": false,
+      "default_branch": "master",
+      "status": "ok"
+    },
+    "github.com/clockwork-xyz/clockwork": {
+      "canonical": "github.com/clockwork-xyz/clockwork",
+      "archived": false,
+      "fork": false,
+      "default_branch": "main",
+      "status": "ok"
+    },
+    "github.com/saber-hq/stable-swap": {
+      "canonical": "github.com/saber-hq/stable-swap",
+      "archived": false,
+      "fork": false,
+      "default_branch": "master",
+      "status": "ok"
+    },
+    "github.com/lightprotocol/light-protocol": {
+      "canonical": "github.com/Lightprotocol/light-protocol",
+      "archived": false,
+      "fork": false,
+      "default_branch": "main",
+      "status": "ok"
     }
   }
 }

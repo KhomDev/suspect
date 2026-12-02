@@ -1938,6 +1938,54 @@
       "reason": "online unit source, imported by roles_check.py in R3 (units: sol-sec3-keelpsm-m01, sol-sec3-keelpsm-m02)",
       "canonical": "github.com/ElodinLTD/solana-psm",
       "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/openbook-dex/openbook-v2",
+      "commit": "f3e17421e675b083b584867594bf3cf4f675d156",
+      "role": "GATE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": null,
+      "reason": "R-B1 fresh Anchor v1 gate set (R3 research, 2026-12-02): anchor-lang 0.29.0 in the root Cargo.toml at the pin; no suspect artefact and no _orchestration file names the repo; not a unit source; not a panel or exposed repo",
+      "canonical": "github.com/openbook-dex/openbook-v2",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/clockwork-xyz/clockwork",
+      "commit": "44d2038931da60ba3e192a833096fabee0422d44",
+      "role": "GATE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": null,
+      "reason": "R-B1 fresh Anchor v1 gate set (R3 research, 2026-12-02): anchor-lang 0.29.0 in programs/{network,thread,thread/v1,webhook}/Cargo.toml at the pin; no suspect artefact and no _orchestration file names the repo; not a unit source; not a panel or exposed repo",
+      "canonical": "github.com/clockwork-xyz/clockwork",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/saber-hq/stable-swap",
+      "commit": "39d5d4e0e844a009c83d37a3ce63d219fdba0bff",
+      "role": "GATE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": null,
+      "reason": "R-B1 fresh Anchor v1 gate set (R3 research, 2026-12-02): Cargo.lock at the pin resolves anchor-lang 0.24.2 (stable-swap-anchor manifest declares >=0.22.0); no suspect artefact and no _orchestration file names the repo; not a unit source; not a panel or exposed repo",
+      "canonical": "github.com/saber-hq/stable-swap",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/lightprotocol/light-protocol",
+      "commit": "bec7b830250126e1f6a2993872599f45af6e0aa0",
+      "role": "GATE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": null,
+      "reason": "R-B1 fresh Anchor v1 gate set (R3 research, 2026-12-02): anchor-lang 0.31.1 in the root Cargo.toml at the pin; no suspect artefact and no _orchestration file names the repo; not a unit source; not a panel or exposed repo",
+      "canonical": "github.com/Lightprotocol/light-protocol",
+      "canonical_status": "ok"
     }
   ],
   "canonicalised": {

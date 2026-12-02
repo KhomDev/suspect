@@ -40,3 +40,45 @@ own evidence is in `SEARCH_LOG.md` row `late-sealed grep`.
 | `KAPPA_R3.md` | both kappa reports (R2-D1 relabel; R2-D10 finding-to-commit), labels private |
 | `SEVERITY_AND_STRATA.md` | cluster shares, framework variants, stratum and split counts |
 | `roles_check.py` | offline canonical-name check for `eval/repo_roles.json` (see KAPPA_R3.md note on placement) |
+
+## Collection record (R3 continuation session)
+
+16 units: 2 `sec3-keel-psm` (native, from the first R3 session) and 14 `gmx-zenith` (Anchor; the
+2025-03-07, 2025-06-19 and 2025-07-28 Zenith engagements on `gmsol-labs/gmx-solana`, all read from
+the `gmsol-labs/gmx-solana-audits` archive pinned at `89d79a13`).
+
+### Two-reader check on the 14 `gmx-zenith` matches
+
+Each unit is a finding whose report block cites exactly one fixing commit. Two mechanical readers
+were run over the same 14 matches:
+
+- **Reader A** — does the fixing commit's own subject line share a content token with the finding
+  title, or describe the same change?
+- **Reader B** — does the fixing commit's diff touch a file named in the report's `Target` list?
+
+Raw agreement 11/14 = 78.6%, p_e 0.704, **kappa 0.276**. The three disagreements were adjudicated
+from the diff and all three were accepted with a written reason recorded in the private labels
+file: `sol-zenith-gmx-2503-h3` (commit subject says "timelock", finding title says "Time-locked
+instructions"; diff touches the reported `instruction_buffer.rs`), `sol-zenith-gmx-2503-m15`
+(report targets `lib.rs#L46`, the diff lands in the executor `Accounts` struct and instruction, so
+reader B's file test misses it), and `sol-zenith-gmx-2507-m2` (the missing `ref_count` decrement
+is added in `Market::leave`, not in the counter implementation the report names). 0 unresolved.
+Kappa is low because both readers are crude keyword/file tests, not semantic ones; the adjudication
+is the operative step and it is recorded per unit.
+
+### What is deliberately not here
+
+- Ten further Resolved C/H/M findings in the same archive are mapped and held because
+  `gmx-zenith` is at 24.6% of the corpus, just under the 25% round cap. They are listed in
+  `SEARCH_LOG.md`.
+- Ten Mar-2025 findings cite one unrelated commit and are rejected rather than guessed.
+- `fetch.py --check` reports one error on this corpus: the 30% **per-corpus** cluster cap. See
+  `SEVERITY_AND_STRATA.md` for the arithmetic that clears it.
+
+### `loc` definition for these rows
+
+`loc` is the number of Rust lines, at `vuln_commit`, in the files the fix commit touches
+(`git show <vuln>:<path>` line count, summed). It is not the program's total size; the v1/v2 rows
+do not state their definition, so hypotheses-per-kLOC pooled across corpora should be read with
+that caveat.
+
