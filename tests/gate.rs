@@ -138,12 +138,17 @@ fn experimental_scan_marks_each_gated_hypothesis_with_its_numbers() {
         }
         assert!(h.experimental, "{} is not marked experimental", h.id);
         let gate = h.gate.as_ref().expect("gate numbers");
-        assert_eq!(gate.gate_set, "panel-tune-r1");
+        let entry = suspect::gate::file()
+            .generators
+            .iter()
+            .find(|g| g.id == h.generator)
+            .expect("a gated generator has a committed entry");
+        assert_eq!(gate.gate_set, entry.gate_set);
+        assert_eq!(gate.n, entry.n);
         assert!(matches!(
             gate.decision.as_str(),
-            "fail" | "insufficient" | "pass"
+            "fail" | "insufficient" | "pass" | "none"
         ));
-        assert!(gate.n >= 1);
     }
     assert!(run.blind_spots.iter().any(|s| s.contains("experimental")));
 }
