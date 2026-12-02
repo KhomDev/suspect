@@ -14,6 +14,18 @@
     "N": "negative control (same codebase at fix_commit; clean audited program)"
   },
   "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split and cluster only (prompt 3.4 step 6). mechanism/gt_spans/confirmation for non-DEV units live in the private labels file and are published only when that slice opens. DEV labels are readable by rule (prompt 0.3).",
+  "strata": {
+    "below-threshold": {
+      "count": 0,
+      "rule": "source severity below Medium; excluded from the primary set. Rechecked in R3 for all 26 units: none qualifies (see ERRATA.md)",
+      "units": []
+    },
+    "judged-unconfirmed": {
+      "count": 0,
+      "rule": "as in recall-sol-v1",
+      "units": []
+    }
+  },
   "units": [
     {
       "unit_id": "sol-sec3-helium-h51",
@@ -320,7 +332,9 @@
       "loc": 28,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f",
+      "severity_at_source": "critical",
+      "severity_erratum": "R3 D4: recorded medium from the R2 private record; the source rates it critical"
     },
     {
       "unit_id": "sol-pashov-pumpscience-c01",
@@ -450,9 +464,10 @@
       ],
       "confirmation": "Validate recipient current_config_version when distributing rewards",
       "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_helium_program_library_report.pdf",
-      "severity_at_source": "low",
+      "severity_at_source": "medium",
       "notes": "Sec3 Helium, [M-6-1] Low Resolved. The fix clears current_rewards and resets the version when distributor and recipient versions differ; gt span is distribute_impl at fix^.",
-      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f",
+      "severity_erratum": "R3 D4: recorded low from the R2 private record; the source rates it medium"
     },
     {
       "unit_id": "sol-arena-franksol-150",
