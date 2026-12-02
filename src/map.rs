@@ -31,8 +31,8 @@ use crate::run::{Input, Tool};
 use crate::span::Span;
 
 /// Where a check was enforced. `CpiCallee` is produced only by the committed
-/// callee table; this build has no table yet, so nothing emits it and
-/// `docs/map.md` says so.
+/// callee table (`data/cpi_contracts.json`), for the CPI forms the frontend
+/// models (`token::transfer`, `token::transfer_checked`, system transfer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum EnforcedAt {
@@ -166,7 +166,7 @@ pub fn build(program: &Program) -> Map {
                     enforced_at: EnforcedAt::Attribute,
                 })
                 .collect();
-            let guards: Vec<GuardFact> = ep
+            let mut guards: Vec<GuardFact> = ep
                 .guards
                 .iter()
                 .filter(|g| mention(&g.detail, &a.name))
@@ -177,6 +177,20 @@ pub fn build(program: &Program) -> Map {
                     enforced_at: enforced_at(ep, &g.span),
                 })
                 .collect();
+            // E2: a relation the CPI callee enforces is a guard fact, enforced in
+            // the callee, with the call site as its span.
+            if let Some(r) = rel {
+                for relation in &r.relations {
+                    if let Relation::CalleeBinds { callee, text, at, .. } = relation {
+                        guards.push(GuardFact {
+                            kind: "cpi-callee".to_string(),
+                            detail: format!("{callee}: {text}"),
+                            span: at.clone(),
+                            enforced_at: EnforcedAt::CpiCallee,
+                        });
+                    }
+                }
+            }
             let mut bound: BTreeSet<Binding> = BTreeSet::new();
             if let Some(r) = rel {
                 for rel in &r.relations {
@@ -343,6 +357,9 @@ fn bindings_of(r: &Relation) -> Vec<(String, String)> {
         Relation::TokenAuthority { target } => vec![(target.clone(), "token authority".into())],
         Relation::TokenMint { target } => vec![(target.clone(), "token mint".into())],
         Relation::AuthorizedBy { target } => vec![(target.clone(), "helper authorisation".into())],
+        Relation::CalleeBinds { other, callee, .. } => {
+            vec![(other.clone(), format!("cpi-callee {callee}"))]
+        }
     }
 }
 
@@ -568,6 +585,7 @@ fn relation_text(r: &Relation) -> String {
         Relation::TokenAuthority { target } => format!("token::authority = {target}"),
         Relation::TokenMint { target } => format!("token::mint = {target}"),
         Relation::AuthorizedBy { target } => format!("authorised by {target}"),
+        Relation::CalleeBinds { other, callee, .. } => format!("{callee} binds it to {other}"),
     }
 }
 

@@ -436,6 +436,49 @@ mod tests {
         );
     }
 
+    // R5 §3.2: only `zero` exempts a read-only account; any other constraint
+    // (a seeds check here) leaves the write a hypothesis.
+    #[test]
+    fn a_non_zero_constraint_does_not_make_a_readonly_write_writable() {
+        let src = format!(
+            "{HEADER} pub fn set_limit(ctx: Context<SetLimit>, limit: u64) -> Result<()> {{\n\
+                 ctx.accounts.config.limit = limit;\n\
+                 token::transfer(ctx.accounts.cpi(), limit)?;\n\
+                 Ok(())\n\
+             }} }}\n\
+             #[derive(Accounts)]\npub struct SetLimit<'info> {{ #[account(seeds = [b\"cfg\"], bump)] pub config: Account<'info, Config> }}\n\
+             #[account]\npub struct Config {{ pub limit: u64 }}\n"
+        );
+        assert_eq!(
+            shapes(&run(&src)),
+            vec![("set_limit".into(), "body_write_without_mut".into())]
+        );
+    }
+
+    // R5 §3.2: the evidence names the written fields only when there are some.
+    #[test]
+    fn the_write_evidence_is_present_for_a_write_and_absent_for_a_cpi_handle() {
+        let claims = |out: &[Hypothesis]| -> Vec<String> {
+            out.iter()
+                .flat_map(|h| h.evidence.iter().map(|e| e.claim.clone()))
+                .collect()
+        };
+        let write = format!(
+            "{HEADER} pub fn set_limit(ctx: Context<SetLimit>, limit: u64) -> Result<()> {{\n\
+                 ctx.accounts.config.limit = limit;\n\
+                 token::transfer(ctx.accounts.cpi(), limit)?;\n\
+                 Ok(())\n\
+             }} }}\n\
+             #[derive(Accounts)]\npub struct SetLimit<'info> {{ pub config: Account<'info, Config> }}\n\
+             #[account]\npub struct Config {{ pub limit: u64 }}\n"
+        );
+        let c = claims(&run(&write));
+        assert!(c.iter().any(|x| x.contains("the body writes `limit` field(s) of it")), "{c:?}");
+        let cpi = claims(&run(&readonly_vault()));
+        assert!(!cpi.is_empty());
+        assert!(!cpi.iter().any(|x| x.contains("the body writes")), "{cpi:?}");
+    }
+
     #[test]
     fn a_body_write_without_mut_fires() {
         let src = format!(

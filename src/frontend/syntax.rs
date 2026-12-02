@@ -68,6 +68,26 @@ mod tests {
         syn::parse_str(s).unwrap()
     }
 
+    // R5 §3.2: the Group and Unary arms were deletable without a failing test.
+    #[test]
+    fn a_quotient_behind_a_negation_or_a_group_is_still_a_quotient() {
+        assert!(is_quotient(&e("-(a / b)")), "unary negation is transparent");
+        assert!(is_quotient(&e("!(a % b)")), "unary not is transparent");
+        assert!(!is_quotient(&e("-a")), "no quotient inside");
+        let group = syn::Expr::Group(syn::ExprGroup {
+            attrs: Vec::new(),
+            group_token: syn::token::Group::default(),
+            expr: Box::new(e("a / b")),
+        });
+        assert!(is_quotient(&group), "an invisible group (macro substitution) is transparent");
+        let plain = syn::Expr::Group(syn::ExprGroup {
+            attrs: Vec::new(),
+            group_token: syn::token::Group::default(),
+            expr: Box::new(e("a + b")),
+        });
+        assert!(!is_quotient(&plain));
+    }
+
     #[test]
     fn a_top_level_division_is_a_quotient() {
         assert!(is_quotient(&e("a / b")));

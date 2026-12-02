@@ -597,6 +597,35 @@ mod tests {
         authority_bound(&ir, "vault", field)
     }
 
+    // R5 §3.2: a key equality that names the field but involves no signer is
+    // not an authority binding (`(a == field || b == field) && (signer ..)`).
+    #[test]
+    fn a_key_equality_without_a_signer_is_not_an_authority_binding() {
+        let keyeq = Relation::KeyEq {
+            a: "authority".into(),
+            b: "other".into(),
+        };
+        assert!(
+            !bound(
+                vec![
+                    vault_with(vec![keyeq.clone()], &[]),
+                    rel("authority"),
+                    rel("other"),
+                ],
+                "authority"
+            ),
+            "neither side is a signer"
+        );
+        assert!(bound(
+            vec![
+                vault_with(vec![keyeq], &[]),
+                rel("authority"),
+                signer("other"),
+            ],
+            "authority"
+        ));
+    }
+
     #[test]
     fn authority_bound_reads_every_binding_form() {
         // `has_one = authority` binds only when that account is a signer.

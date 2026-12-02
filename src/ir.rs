@@ -317,6 +317,18 @@ pub struct Sink {
     pub authority_signer: Option<String>,
     pub uses_signer_seeds: bool,
     pub span: Span,
+    /// Positional CPI accounts by callee role (`from`, `to`, `authority`), each
+    /// resolved to a caller account name. Empty when the call form is not one
+    /// the frontend models. Consumed with `data/cpi_contracts.json`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<SinkArg>,
+}
+
+/// One account passed to a CPI, by the callee's role name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SinkArg {
+    pub role: String,
+    pub account: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

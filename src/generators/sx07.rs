@@ -292,6 +292,45 @@ mod tests {
         )
     }
 
+    // R5 §3.2: `compact` collapses whitespace in the evidence text; the claim
+    // must carry the expression exactly once, with single spaces.
+    #[test]
+    fn the_evidence_quotes_the_expression_with_collapsed_whitespace() {
+        let out = run(&vulnerable());
+        let claims: Vec<&str> = out
+            .iter()
+            .flat_map(|h| h.evidence.iter())
+            .map(|e| e.claim.as_str())
+            .filter(|c| c.contains("computes"))
+            .collect();
+        assert_eq!(claims.len(), 1, "{claims:?}");
+        assert!(claims[0].starts_with("`stake` computes `"), "{}", claims[0]);
+        assert!(!claims[0].contains("  "), "{}", claims[0]);
+        assert!(!claims[0].contains("xyzzy"), "{}", claims[0]);
+        assert_eq!(compact("a   b\n c"), "a b c");
+        assert!(!compact("x").is_empty());
+    }
+
+    // R5 §3.2: a narrow cast whose source is not a quotient is not the shape;
+    // `narrow && quotient` must stay a conjunction.
+    #[test]
+    fn a_narrow_cast_of_a_non_quotient_does_not_fire() {
+        let src = format!(
+            "{HEADER} pub fn stake(ctx: Context<Stake>, amount: u64) -> Result<()> {{\n\
+                 let out = (amount + 7) as u32;\n\
+                 ctx.accounts.pool.minted = out as u64;\n\
+                 token::transfer(ctx.accounts.cpi(), amount)?;\n\
+                 Ok(())\n\
+             }} }}\n\
+             #[derive(Accounts)]\npub struct Stake<'info> {{ #[account(mut)] pub pool: Account<'info, Pool> }}\n\
+             #[account]\npub struct Pool {{ pub minted: u64 }}\n"
+        );
+        assert!(run(&src).is_empty(), "{:?}", run(&src));
+        let quotient = src.replace("(amount + 7) as u32", "(amount / 7) as u32");
+        assert_ne!(quotient, src);
+        assert_eq!(run(&quotient).len(), 1, "the quotient source is the shape");
+    }
+
     #[test]
     fn a_divide_then_multiply_on_a_value_path_fires() {
         assert_eq!(

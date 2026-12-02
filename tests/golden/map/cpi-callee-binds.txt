@@ -1,0 +1,27 @@
+suspect map - account-constraint map (suspect 0.1.0)
+framework: anchor; 1 instructions; 4 accounts; 1 unbound; 30 LOC
+
+instruction pay_out
+  pool                     TokenAccount (owner spl_token|spl_token_2022) writable  [programs/vault/src/lib.rs:24]
+      constraint: mut                                      [programs/vault/src/lib.rs:24] at attribute
+      guard:      spl_token::transfer: authority.key ==... [programs/vault/src/lib.rs:18] at cpi-callee
+      guard:      spl_token::transfer: destination.mint... [programs/vault/src/lib.rs:18] at cpi-callee
+      bound to:   pool_authority (cpi-callee spl_token::transfer); recipient (cpi-callee spl_token::transfer)
+  recipient                TokenAccount (owner spl_token|spl_token_2022) writable  [programs/vault/src/lib.rs:26]
+      constraint: mut                                      [programs/vault/src/lib.rs:26] at attribute
+      guard:      spl_token::transfer: destination.mint... [programs/vault/src/lib.rs:18] at cpi-callee
+      bound to:   pool (cpi-callee spl_token::transfer)
+  pool_authority           Signer                       read-only, signer  [programs/vault/src/lib.rs:28]
+      guard:      spl_token::transfer: authority.key ==... [programs/vault/src/lib.rs:18] at cpi-callee
+      bound to:   pool (cpi-callee spl_token::transfer)
+  token_program            Program<Token>               read-only  [programs/vault/src/lib.rs:29]
+      bound to:   nothing
+  accounts with no binding to anything: token_program
+
+cross-instruction disagreements
+  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+
+coverage: 7 of 7 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field

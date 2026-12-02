@@ -81,6 +81,7 @@ pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -
 
         // A close constraint is a lamport sink on the closing account.
         let mut sinks = expanded.effects.sinks;
+        attach_cpi_args(&mut sinks, &expanded.effects.cpi_structs);
         for a in &accounts {
             if a.has(|c| matches!(c, Constraint::Close)) {
                 sinks.push(Sink {
@@ -91,7 +92,8 @@ pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -
                     authority_signer: None,
                     uses_signer_seeds: false,
                     span: a.span.clone(),
-                });
+                    args: Vec::new(),
+});
             }
         }
 
@@ -389,8 +391,31 @@ fn make_fn(
 // Expansion: entry point -> call graph
 // ---------------------------------------------------------------------------
 
+/// A struct literal that names the accounts of an Anchor CPI helper
+/// (`Transfer { from, to, authority }`), kept until it is matched to its sink.
+#[derive(Clone)]
+struct CpiStruct {
+    name: String,
+    line: u32,
+    args: Vec<SinkArg>,
+}
+
+/// The Anchor CPI account structs whose roles `data/cpi_contracts.json` knows.
+const CPI_STRUCTS: [&str; 9] = [
+    "Transfer",
+    "TransferChecked",
+    "MintTo",
+    "MintToChecked",
+    "Burn",
+    "CloseAccount",
+    "SetAuthority",
+    "Approve",
+    "Revoke",
+];
+
 #[derive(Default)]
 struct Effects {
+    cpi_structs: Vec<CpiStruct>,
     writes: Vec<StateRef>,
     reads: Vec<StateRef>,
     sinks: Vec<Sink>,
@@ -900,6 +925,7 @@ fn merge(dst: &mut Effects, src: Effects) {
     dst.writes.extend(src.writes);
     dst.reads.extend(src.reads);
     dst.sinks.extend(src.sinks);
+    dst.cpi_structs.extend(src.cpi_structs);
     dst.arith.extend(src.arith);
     dst.guards.extend(src.guards);
     dst.uses_remaining_accounts |= src.uses_remaining_accounts;
@@ -1419,7 +1445,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 authority_signer: authority,
                 uses_signer_seeds: name == "invoke_signed",
                 span: span.clone(),
-            });
+                args: Vec::new(),
+});
         }
 
         if name == "try_borrow_mut_lamports" {
@@ -1431,7 +1458,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 authority_signer: None,
                 uses_signer_seeds: false,
                 span: span.clone(),
-            });
+                args: Vec::new(),
+});
         }
 
         // SX07, the method-chain form of divide-before-multiply:
@@ -1456,6 +1484,40 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             criteria,
         });
         syn::visit::visit_expr_method_call(self, node);
+    }
+
+    fn visit_expr_struct(&mut self, node: &'ast syn::ExprStruct) {
+        let name = node
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .unwrap_or_default();
+        if CPI_STRUCTS.contains(&name.as_str()) {
+            let args: Vec<SinkArg> = node
+                .fields
+                .iter()
+                .filter_map(|f| {
+                    let (account, rest) = account_and_fields(
+                        &f.expr,
+                        &self.aliases,
+                        self.accounts,
+                        self.def.impl_is_accounts,
+                        self.param_accounts,
+                    )?;
+                    rest.is_empty().then(|| SinkArg {
+                        role: member_name(&f.member),
+                        account,
+                    })
+                })
+                .collect();
+            self.out.base.cpi_structs.push(CpiStruct {
+                name,
+                line: line(node.span()),
+                args,
+            });
+        }
+        syn::visit::visit_expr_struct(self, node);
     }
 
     fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
@@ -1485,7 +1547,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                     uses_signer_seeds: segs.iter().any(|s| s == "invoke_signed")
                         || segs.iter().any(|s| s == "new_with_signer"),
                     span: span.clone(),
-                });
+                    args: Vec::new(),
+});
             }
             // CpiContext::new* builds the CPI; the sink is recorded above.
             if !is_cpi_constructor(&segs) {
@@ -2463,6 +2526,38 @@ fn dedup_state(v: Vec<StateRef>) -> Vec<StateRef> {
         }
     }
     out
+}
+
+/// Give each token/system transfer sink the accounts of the nearest preceding
+/// CPI struct literal of the matching helper (`Transfer` for a transfer sink,
+/// by line, so a handler with two transfers pairs each with its own struct).
+fn attach_cpi_args(sinks: &mut [Sink], structs: &[CpiStruct]) {
+    for s in sinks.iter_mut() {
+        let want: &[&str] = match s.kind {
+            SinkKind::TokenTransfer | SinkKind::SystemTransfer => &["Transfer"],
+            SinkKind::TokenTransferChecked => &["TransferChecked"],
+            _ => continue,
+        };
+        let named = |c: &&CpiStruct| want.contains(&c.name.as_str());
+        // An inline `token::transfer(CpiContext::new(p, Transfer { .. }), n)`
+        // puts the struct on the call's own lines; otherwise the struct was
+        // built earlier into a local.
+        let inline = structs
+            .iter()
+            .filter(named)
+            .filter(|c| c.line >= s.span.start && c.line <= s.span.start + 8)
+            .min_by_key(|c| c.line);
+        let best = inline.or_else(|| {
+            structs
+                .iter()
+                .filter(named)
+                .filter(|c| c.line < s.span.start)
+                .max_by_key(|c| c.line)
+        });
+        if let Some(c) = best {
+            s.args = c.args.clone();
+        }
+    }
 }
 
 fn dedup_sinks(v: Vec<Sink>) -> Vec<Sink> {

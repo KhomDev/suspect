@@ -306,6 +306,7 @@ fn target_bound_elsewhere(ir: &InstructionRelations, target: &str) -> bool {
                 | Relation::TokenAuthority { target: t }
                 | Relation::TokenMint { target: t }
                 | Relation::AuthorizedBy { target: t } => t == target,
+                Relation::CalleeBinds { other, .. } => other == target,
             })
     })
 }

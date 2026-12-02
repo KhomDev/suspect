@@ -17,6 +17,7 @@
 
 pub mod cli;
 pub mod coverage;
+pub mod cpi_contracts;
 pub mod facts;
 pub mod falsify;
 pub mod frontend;

@@ -1054,7 +1054,8 @@ impl<'a> FxScan<'a> {
                     authority_signer: None,
                     uses_signer_seeds: false,
                     span: sp,
-                });
+                    args: Vec::new(),
+});
             }
             return;
         }
@@ -1165,7 +1166,8 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                         authority_signer: None,
                         uses_signer_seeds: false,
                         span: sp,
-                    });
+                        args: Vec::new(),
+});
                 }
             }
             _ => {}
@@ -1203,7 +1205,8 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                         authority_signer: authority,
                         uses_signer_seeds: last != "invoke",
                         span: self.span(node.span()),
-                    });
+                        args: Vec::new(),
+});
                 }
                 "pack" | "pack_into_slice" | "serialize" | "try_serialize" => {
                     // `X::pack(state, &mut acct.data.borrow_mut())`: a whole-
@@ -2114,7 +2117,8 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
             authority_signer: None,
             uses_signer_seeds: false,
             span: Span::new("src/lib.rs", 1, 1),
-        };
+            args: Vec::new(),
+};
         let out = dedup_sinks(vec![s("a"), s("a"), s("b")]);
         assert_eq!(out.len(), 2, "{out:?}");
         assert_eq!(out[0].target, "a");

@@ -1,0 +1,920 @@
+{
+  "schema": "suspect.cpi_contracts/v1",
+  "note": "What each callee validates about the accounts it is passed, and what it does not. Facts about the callee's source at a pinned commit, never a verdict about a caller. Roles are positional names; `between` lists the roles a validation relates.",
+  "sources": {
+    "spl_token": {
+      "url": "https://github.com/solana-program/token",
+      "commit": "4b648c592f08d080c42dacad765ce6f8e39c8bee"
+    },
+    "spl_token_2022": {
+      "url": "https://github.com/solana-program/token-2022",
+      "commit": "82b27f08934328081b742da93fc132b0372a3465"
+    },
+    "system": {
+      "url": "https://github.com/anza-xyz/agave",
+      "commit": "8fe92e1e425c8cde384e7894424af1ff910cfc03"
+    },
+    "associated_token": {
+      "url": "https://github.com/solana-program/associated-token-account",
+      "commit": "6df5f27a328ef4c433c006ccbd9a824585a991ad"
+    },
+    "token_metadata": {
+      "url": "https://github.com/metaplex-foundation/mpl-token-metadata",
+      "commit": "7ce760f9e010cb9819ffd7dd86986a44691bd1f8"
+    }
+  },
+  "contracts": [
+    {
+      "callee": "spl_token::transfer",
+      "also": [
+        "spl_token::transfer_checked"
+      ],
+      "accounts": [
+        "source",
+        "destination",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "source"
+          ],
+          "text": "authority.key == source.owner (or its delegate), and authority signed or a multisig quorum signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 275,
+            "fn": "pub fn process_transfer",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "destination",
+            "source"
+          ],
+          "text": "destination.mint == source.mint",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 256,
+            "fn": "pub fn process_transfer",
+            "needle": "MintMismatch"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "source"
+          ],
+          "text": "source and destination unpack as initialised token accounts and are not frozen",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 249,
+            "fn": "pub fn process_transfer",
+            "needle": "is_frozen()"
+          }
+        },
+        {
+          "kind": "amount",
+          "between": [
+            "source"
+          ],
+          "text": "source.amount >= amount",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 253,
+            "fn": "pub fn process_transfer",
+            "needle": "InsufficientFunds"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that source or destination is the account the caller meant (no relation to any caller state)",
+        "who owns destination (any token account of the same mint is accepted)",
+        "the caller's own business rule on amount or direction"
+      ]
+    },
+    {
+      "callee": "spl_token::mint_to",
+      "also": [
+        "spl_token::mint_to_checked"
+      ],
+      "accounts": [
+        "mint",
+        "destination",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "mint"
+          ],
+          "text": "authority.key == mint.mint_authority, and it signed or a multisig quorum signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 552,
+            "fn": "pub fn process_mint_to",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "destination",
+            "mint"
+          ],
+          "text": "destination.mint == mint.key",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 541,
+            "fn": "pub fn process_mint_to",
+            "needle": "MintMismatch"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that mint is the mint the caller meant",
+        "who owns destination"
+      ]
+    },
+    {
+      "callee": "spl_token::burn",
+      "also": [
+        "spl_token::burn_checked"
+      ],
+      "accounts": [
+        "source",
+        "mint",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "source"
+          ],
+          "text": "authority.key == source.owner (or its delegate), and it signed or a multisig quorum signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 623,
+            "fn": "pub fn process_burn",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "source",
+            "mint"
+          ],
+          "text": "source.mint == mint.key",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 611,
+            "fn": "pub fn process_burn",
+            "needle": "MintMismatch"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that source is the account the caller meant"
+      ]
+    },
+    {
+      "callee": "spl_token::close_account",
+      "accounts": [
+        "source",
+        "destination",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "source"
+          ],
+          "text": "authority.key == source.close_authority, or source.owner when none is set, and it signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 690,
+            "fn": "pub fn process_close_account",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "source"
+          ],
+          "text": "a non-native source must have amount == 0",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 682,
+            "fn": "pub fn process_close_account",
+            "needle": "is_native()"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "who destination is: the lamports go to whichever account the caller passes"
+      ]
+    },
+    {
+      "callee": "spl_token::set_authority",
+      "accounts": [
+        "account_or_mint",
+        "current_authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "current_authority",
+            "account_or_mint"
+          ],
+          "text": "current_authority.key == the current authority of the selected authority type, and it signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 442,
+            "fn": "pub fn process_set_authority",
+            "needle": "Self::validate_owner("
+          }
+        }
+      ],
+      "does_not_validate": [
+        "the new authority (any key, or none, is accepted)"
+      ]
+    },
+    {
+      "callee": "spl_token::approve",
+      "also": [
+        "spl_token::approve_checked"
+      ],
+      "accounts": [
+        "source",
+        "delegate",
+        "owner"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "owner",
+            "source"
+          ],
+          "text": "owner.key == source.owner, and it signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 379,
+            "fn": "pub fn process_approve",
+            "needle": "Self::validate_owner("
+          }
+        }
+      ],
+      "does_not_validate": [
+        "who the delegate is (any key is accepted)"
+      ]
+    },
+    {
+      "callee": "spl_token::revoke",
+      "accounts": [
+        "source",
+        "owner"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "owner",
+            "source"
+          ],
+          "text": "owner.key == source.owner, and it signed",
+          "cite": {
+            "source": "spl_token",
+            "file": "program/src/processor.rs",
+            "line": 407,
+            "fn": "pub fn process_revoke",
+            "needle": "Self::validate_owner("
+          }
+        }
+      ],
+      "does_not_validate": []
+    },
+    {
+      "callee": "spl_token_2022::transfer",
+      "also": [
+        "spl_token_2022::transfer_checked"
+      ],
+      "accounts": [
+        "source",
+        "destination",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "source"
+          ],
+          "text": "authority.key == source.owner (or its delegate), and authority signed or a multisig quorum signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 488,
+            "fn": "fn process_transfer",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "destination",
+            "source"
+          ],
+          "text": "destination.mint == source.mint",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 406,
+            "fn": "fn process_transfer",
+            "needle": "MintMismatch"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "source"
+          ],
+          "text": "source and destination unpack as initialised token accounts and are not frozen",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 387,
+            "fn": "fn process_transfer",
+            "needle": "is_frozen()"
+          }
+        },
+        {
+          "kind": "amount",
+          "between": [
+            "source"
+          ],
+          "text": "source.amount >= amount",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 392,
+            "fn": "fn process_transfer",
+            "needle": "InsufficientFunds"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that source or destination is the account the caller meant (no relation to any caller state)",
+        "who owns destination (any token account of the same mint is accepted)",
+        "the caller's own business rule on amount or direction"
+      ]
+    },
+    {
+      "callee": "spl_token_2022::mint_to",
+      "also": [
+        "spl_token_2022::mint_to_checked"
+      ],
+      "accounts": [
+        "mint",
+        "destination",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "mint"
+          ],
+          "text": "authority.key == mint.mint_authority, and it signed or a multisig quorum signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 1132,
+            "fn": "fn process_mint_to",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "destination",
+            "mint"
+          ],
+          "text": "destination.mint == mint.key",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 1089,
+            "fn": "fn process_mint_to",
+            "needle": "MintMismatch"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that mint is the mint the caller meant",
+        "who owns destination"
+      ]
+    },
+    {
+      "callee": "spl_token_2022::burn",
+      "also": [
+        "spl_token_2022::burn_checked"
+      ],
+      "accounts": [
+        "source",
+        "mint",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "source"
+          ],
+          "text": "authority.key == source.owner (or its delegate), and it signed or a multisig quorum signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 1279,
+            "fn": "fn process_burn",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "source",
+            "mint"
+          ],
+          "text": "source.mint == mint.key",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 1240,
+            "fn": "fn process_burn",
+            "needle": "MintMismatch"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that source is the account the caller meant"
+      ]
+    },
+    {
+      "callee": "spl_token_2022::close_account",
+      "accounts": [
+        "source",
+        "destination",
+        "authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "authority",
+            "source"
+          ],
+          "text": "authority.key == source.close_authority, or source.owner when none is set, and it signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 1381,
+            "fn": "fn process_close_account",
+            "needle": "Self::validate_owner("
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "source"
+          ],
+          "text": "a non-native source must have amount == 0",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 1359,
+            "fn": "fn process_close_account",
+            "needle": "is_native()"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "who destination is: the lamports go to whichever account the caller passes"
+      ]
+    },
+    {
+      "callee": "spl_token_2022::set_authority",
+      "accounts": [
+        "account_or_mint",
+        "current_authority"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "current_authority",
+            "account_or_mint"
+          ],
+          "text": "current_authority.key == the current authority of the selected authority type, and it signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 766,
+            "fn": "fn process_set_authority",
+            "needle": "Self::validate_owner("
+          }
+        }
+      ],
+      "does_not_validate": [
+        "the new authority (any key, or none, is accepted)"
+      ]
+    },
+    {
+      "callee": "spl_token_2022::approve",
+      "also": [
+        "spl_token_2022::approve_checked"
+      ],
+      "accounts": [
+        "source",
+        "delegate",
+        "owner"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "owner",
+            "source"
+          ],
+          "text": "owner.key == source.owner, and it signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 687,
+            "fn": "fn process_approve",
+            "needle": "Self::validate_owner("
+          }
+        }
+      ],
+      "does_not_validate": [
+        "who the delegate is (any key is accepted)"
+      ]
+    },
+    {
+      "callee": "spl_token_2022::revoke",
+      "accounts": [
+        "source",
+        "owner"
+      ],
+      "validates": [
+        {
+          "kind": "relation",
+          "between": [
+            "owner",
+            "source"
+          ],
+          "text": "owner.key == source.owner, and it signed",
+          "cite": {
+            "source": "spl_token_2022",
+            "file": "program/src/processor.rs",
+            "line": 723,
+            "fn": "fn process_revoke",
+            "needle": "Self::validate_owner("
+          }
+        }
+      ],
+      "does_not_validate": []
+    },
+    {
+      "callee": "system::transfer",
+      "accounts": [
+        "from",
+        "to"
+      ],
+      "validates": [
+        {
+          "kind": "signer",
+          "between": [
+            "from"
+          ],
+          "text": "from must have signed",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 252,
+            "fn": "fn transfer(",
+            "needle": "is_instruction_account_signer(from_account_index)"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "from"
+          ],
+          "text": "from must carry no data",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 224,
+            "fn": "fn transfer_verified(",
+            "needle": "from.get_data().is_empty()"
+          }
+        },
+        {
+          "kind": "amount",
+          "between": [
+            "from"
+          ],
+          "text": "from.lamports >= amount",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 228,
+            "fn": "fn transfer_verified(",
+            "needle": "lamports > from.get_lamports()"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that to is the account the caller meant",
+        "any relation between from and the caller's state"
+      ]
+    },
+    {
+      "callee": "system::create_account",
+      "accounts": [
+        "from",
+        "to"
+      ],
+      "validates": [
+        {
+          "kind": "state",
+          "between": [
+            "to"
+          ],
+          "text": "to must hold no lamports yet",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 164,
+            "fn": "fn create_account(",
+            "needle": "to.get_lamports() > 0"
+          }
+        },
+        {
+          "kind": "signer",
+          "between": [
+            "to"
+          ],
+          "text": "to must have signed (a PDA signs through invoke_signed)",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 82,
+            "fn": "fn allocate(",
+            "needle": "address.is_signer(signers)"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "to"
+          ],
+          "text": "to must be empty and owned by the system program",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 93,
+            "fn": "fn allocate(",
+            "needle": "system_program::check_id(account.get_owner())"
+          }
+        },
+        {
+          "kind": "signer",
+          "between": [
+            "from"
+          ],
+          "text": "from must have signed (through its transfer)",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 252,
+            "fn": "fn transfer(",
+            "needle": "is_instruction_account_signer(from_account_index)"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that the new owner program is the one the caller meant",
+        "any derivation of to's address"
+      ]
+    },
+    {
+      "callee": "system::assign",
+      "accounts": [
+        "account"
+      ],
+      "validates": [
+        {
+          "kind": "signer",
+          "between": [
+            "account"
+          ],
+          "text": "account must have signed (unless it is already owned by the new owner)",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 129,
+            "fn": "fn assign(",
+            "needle": "address.is_signer(signers)"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "the new owner"
+      ]
+    },
+    {
+      "callee": "system::allocate",
+      "accounts": [
+        "account"
+      ],
+      "validates": [
+        {
+          "kind": "signer",
+          "between": [
+            "account"
+          ],
+          "text": "account must have signed",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 82,
+            "fn": "fn allocate(",
+            "needle": "address.is_signer(signers)"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "account"
+          ],
+          "text": "account must be empty and system-owned",
+          "cite": {
+            "source": "system",
+            "file": "programs/system/src/system_processor.rs",
+            "line": 99,
+            "fn": "fn allocate(",
+            "needle": "AccountAlreadyInUse"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that space is the size the caller's type needs"
+      ]
+    },
+    {
+      "callee": "associated_token::create",
+      "accounts": [
+        "funder",
+        "associated_token_account",
+        "wallet",
+        "mint",
+        "system_program",
+        "token_program"
+      ],
+      "validates": [
+        {
+          "kind": "derivation",
+          "between": [
+            "associated_token_account",
+            "wallet",
+            "mint",
+            "token_program"
+          ],
+          "text": "associated_token_account == the address derived from [wallet, token_program, mint]",
+          "cite": {
+            "source": "associated_token",
+            "file": "program/src/processor.rs",
+            "line": 85,
+            "fn": "fn process_create_associated_token_account",
+            "needle": "InvalidSeeds"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "associated_token_account"
+          ],
+          "text": "a new account must be system-owned",
+          "cite": {
+            "source": "associated_token",
+            "file": "program/src/processor.rs",
+            "line": 105,
+            "fn": "fn process_create_associated_token_account",
+            "needle": "IllegalOwner"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that token_program is the real Token or Token-2022 program: the id is only used in the derivation and invoked",
+        "that wallet or mint are the accounts the caller meant",
+        "that funder is a signer the caller controls (the system program checks the signature)"
+      ]
+    },
+    {
+      "callee": "associated_token::create_idempotent",
+      "accounts": [
+        "funder",
+        "associated_token_account",
+        "wallet",
+        "mint",
+        "system_program",
+        "token_program"
+      ],
+      "validates": [
+        {
+          "kind": "derivation",
+          "between": [
+            "associated_token_account",
+            "wallet",
+            "mint",
+            "token_program"
+          ],
+          "text": "associated_token_account == the address derived from [wallet, token_program, mint]",
+          "cite": {
+            "source": "associated_token",
+            "file": "program/src/processor.rs",
+            "line": 85,
+            "fn": "fn process_create_associated_token_account",
+            "needle": "InvalidSeeds"
+          }
+        },
+        {
+          "kind": "state",
+          "between": [
+            "associated_token_account"
+          ],
+          "text": "a new account must be system-owned",
+          "cite": {
+            "source": "associated_token",
+            "file": "program/src/processor.rs",
+            "line": 105,
+            "fn": "fn process_create_associated_token_account",
+            "needle": "IllegalOwner"
+          }
+        },
+        {
+          "kind": "relation",
+          "between": [
+            "associated_token_account",
+            "wallet"
+          ],
+          "text": "an existing token account must have owner == wallet and mint == mint",
+          "cite": {
+            "source": "associated_token",
+            "file": "program/src/processor.rs",
+            "line": 94,
+            "fn": "fn process_create_associated_token_account",
+            "needle": "InvalidOwner"
+          }
+        }
+      ],
+      "does_not_validate": [
+        "that token_program is the real Token or Token-2022 program: the id is only used in the derivation and invoked",
+        "that wallet or mint are the accounts the caller meant",
+        "that funder is a signer the caller controls (the system program checks the signature)"
+      ]
+    }
+  ],
+  "not_modelled": [
+    "token_metadata (Metaplex) instructions: see data/cpi_contracts.md (not yet tabulated; no claim is made for them)"
+  ]
+}

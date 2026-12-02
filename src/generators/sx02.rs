@@ -302,6 +302,7 @@ fn relation_binds(ir: &InstructionRelations, ty: &str, field: &str, signer: &str
                 Relation::SeedsInclude { target } => target == signer,
                 Relation::TokenAuthority { target } => target == signer,
                 Relation::AuthorizedBy { target } => target == signer,
+                Relation::CalleeBinds { other, .. } => other == signer,
                 Relation::TokenMint { .. } => false,
             })
     })

@@ -31,6 +31,15 @@ pub enum Relation {
     /// state field is inside the helper; treating it as a binding is the
     /// conservative direction (it suppresses a hypothesis, never invents one).
     AuthorizedBy { target: String },
+    /// The callee of a CPI this instruction makes validates a relation between
+    /// this account and `other` (`data/cpi_contracts.json`). `text` is the
+    /// table's sentence, `at` the CPI call site.
+    CalleeBinds {
+        other: String,
+        callee: String,
+        text: String,
+        at: crate::span::Span,
+    },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -108,12 +117,49 @@ pub fn build(program: &Program) -> Vec<InstructionRelations> {
         .collect()
 }
 
+/// E2: a relation the callee of a modelled CPI enforces binds both accounts.
+fn apply_callee_contracts(ep: &EntryPoint, accounts: &mut [AccountRelations]) {
+    for sink in &ep.sinks {
+        let Some(contract) = crate::cpi_contracts::contract_for(&sink.kind, &sink.target) else {
+            continue;
+        };
+        let account_of = |role: &str| {
+            sink.args
+                .iter()
+                .find(|a| crate::cpi_contracts::role_of(contract, &a.role) == role)
+                .map(|a| a.account.clone())
+        };
+        for v in contract.validates.iter().filter(|v| v.kind == "relation") {
+            let [r1, r2] = v.between.as_slice() else {
+                continue;
+            };
+            let (Some(a), Some(b)) = (account_of(r1), account_of(r2)) else {
+                continue;
+            };
+            if a == b {
+                continue;
+            }
+            for (this, other) in [(&a, &b), (&b, &a)] {
+                if let Some(ar) = accounts.iter_mut().find(|x| &x.name == this) {
+                    ar.relations.insert(Relation::CalleeBinds {
+                        other: other.clone(),
+                        callee: contract.callee.clone(),
+                        text: v.text.clone(),
+                        at: sink.span.clone(),
+                    });
+                }
+            }
+        }
+    }
+}
+
 fn build_one(program: &Program, ep: &EntryPoint) -> InstructionRelations {
     let names: BTreeSet<String> = ep.accounts.iter().map(|a| a.name.clone()).collect();
     let mut accounts = Vec::new();
     for a in &ep.accounts {
         accounts.push(build_account(a, &names));
     }
+    apply_callee_contracts(ep, &mut accounts);
     // A constraint written on the target account (`executor.key() ==
     // record.load()?.executor`) binds the state account's field too. Attach
     // field relations to any state account in this instruction that owns the
@@ -375,6 +421,7 @@ fn relation_mentions(r: &Relation, account: &str) -> bool {
         | Relation::TokenAuthority { target }
         | Relation::TokenMint { target }
         | Relation::AuthorizedBy { target } => target == account,
+        Relation::CalleeBinds { other, .. } => other == account,
     }
 }
 
