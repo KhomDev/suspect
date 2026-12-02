@@ -68,3 +68,12 @@ pub struct Big<'info> {
 }
 #[account]
 pub struct Rec { pub authority: Pubkey }
+
+#[derive(Accounts)]
+pub struct Create16<'info> {
+    #[account(init, payer = payer16, space = 40)]
+    pub a16: Account<'info, Rec>,
+    #[account(mut)]
+    pub payer16: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}

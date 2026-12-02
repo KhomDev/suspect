@@ -42,6 +42,7 @@ OPERATORS = {
     "drop_seeds": "pda-seed-collision",
     "bump_from_literal": "pda-noncanonical-bump",
     "drop_close": "account-revival",
+    "init_to_init_if_needed": "account-revival",
 }
 
 
@@ -213,6 +214,18 @@ def edits_for(text: str) -> list[Edit]:
         new = _drop_clause(body, r"\bclose\s*=\s*[^,\])]+")
         if new is not None:
             out.append(Edit(start, end, new, "drop_close", "removed a close constraint"))
+        # init -> init_if_needed (the account can be re-initialised later)
+        m = re.search(r"(?<![A-Za-z0-9_])init(?![A-Za-z0-9_])", body)
+        if m:
+            out.append(
+                Edit(
+                    start + m.start(),
+                    start + m.end(),
+                    "init_if_needed",
+                    "init_to_init_if_needed",
+                    "made an initialisation idempotent (a second call re-initialises live state)",
+                )
+            )
     # require_keys_eq!(..);
     for m in re.finditer(r"require_keys_eq!\s*\(", text):
         open_at = m.end() - 1
@@ -389,6 +402,8 @@ pub struct Go<'info> {
     pub other: Account<'info, Vault>,
     #[account(close = authority)]
     pub closed: Account<'info, Vault>,
+    #[account(init, payer = authority, space = 40)]
+    pub fresh: Account<'info, Vault>,
     pub authority: Signer<'info>,
     pub owner: Signer<'info>,
     pub mint: Account<'info, Mint>,
