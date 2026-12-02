@@ -133,10 +133,62 @@ def main() -> int:
     ap.add_argument("--sample", type=int, default=SAMPLE)
     ap.add_argument("--workdir", default=".corpus/plant-scale")
     ap.add_argument("--out", required=True)
+    ap.add_argument(
+        "--reclassify",
+        help="Rewrite an existing result file's coverage and miss reasons from a fresh "
+        "baseline scan of each repo, without re-running the mutants (the baseline scan is "
+        "cheap and reproduces the coverage map the classifier reads).",
+    )
     args = ap.parse_args()
 
     roles = json.loads(Path(args.roles).read_text(encoding="utf-8"))
     pins = {r["repo"]: r.get("commit") for r in roles["repos"]}
+
+    if args.reclassify:
+        # Recompute only what the coverage map decides. The per-mutant verdicts
+        # (detected / no new hypothesis) are already in the file and are not
+        # touched; a repo whose cells are mostly unexamined re-labels its misses
+        # from rule-too-strict to frontend-coverage.
+        out = json.loads(Path(args.reclassify).read_text(encoding="utf-8"))
+        coverage = {}
+        for repo_id, url, path in REPOS:
+            root = Path(path)
+            if not root.is_dir():
+                continue
+            run = scan(args.binary, root)
+            cov = run.get("coverage", {})
+            total = cov.get("cells_total") or 0
+            coverage[repo_id] = {
+                "cells_total": total,
+                "cells_not_examined": cov.get("cells_not_examined"),
+                "examined_share": ((total - (cov.get("cells_not_examined") or 0)) / total if total else None),
+                "hypotheses_total": run.get("hypotheses_total"),
+                "loc": run.get("loc"),
+            }
+        reasons: Counter = Counter()
+        per_repo = {}
+        for repo_id, counts in (out.get("per_repo") or {}).items():
+            share = (coverage.get(repo_id) or {}).get("examined_share")
+            mapped = Counter()
+            for reason, n in counts.items():
+                if reason != "detected" and share is not None and share < 0.5:
+                    mapped["frontend-coverage"] += n
+                else:
+                    mapped[reason] += n
+            per_repo[repo_id] = dict(sorted(mapped.items()))
+            reasons.update(mapped)
+        out["coverage"] = coverage
+        out["miss_reasons"] = dict(sorted(reasons.items()))
+        out["per_repo"] = per_repo
+        out["notes"].append(
+            "coverage and miss reasons were recomputed from a baseline scan by --reclassify; "
+            "a repo whose examined share is below 50% labels its misses frontend-coverage"
+        )
+        Path(args.out).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"coverage": coverage, "miss_reasons": out["miss_reasons"]}, indent=2))
+        print(f"wrote {args.out}")
+        return 0
+
     _, mapping = measure.load_vocab(Path("vocab/mechanisms.yaml"))
 
     all_mutants: list[dict] = []

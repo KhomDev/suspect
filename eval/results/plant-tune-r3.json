@@ -162,18 +162,40 @@
     }
   },
   "miss_reasons": {
-    "no-generator": 2,
-    "rule-too-strict": 10
+    "frontend-coverage": 12
   },
   "per_repo": {
     "drift-labs/protocol-v2": {
-      "no-generator": 2,
-      "rule-too-strict": 10
+      "frontend-coverage": 12
     }
   },
   "notes": [
     "PLANT-TUNE detection, never real-bug recall (Amendment 2 A2.4).",
     "The sample is operator-and-repo stratified; the seed and size were fixed before the run.",
-    "A 'detected' mutant needs a new hypothesis of the operator's class overlapping the edit."
-  ]
+    "A 'detected' mutant needs a new hypothesis of the operator's class overlapping the edit.",
+    "coverage and miss reasons were recomputed from a baseline scan by --reclassify; a repo whose examined share is below 50% labels its misses frontend-coverage"
+  ],
+  "coverage": {
+    "drift-labs/protocol-v2": {
+      "cells_total": 39,
+      "cells_not_examined": 30,
+      "examined_share": 0.23076923076923078,
+      "hypotheses_total": 0,
+      "loc": 152968
+    },
+    "meteora-dlmm": {
+      "cells_total": 0,
+      "cells_not_examined": 0,
+      "examined_share": null,
+      "hypotheses_total": 0,
+      "loc": 14429
+    },
+    "streamflow-program": {
+      "cells_total": 0,
+      "cells_not_examined": 0,
+      "examined_share": null,
+      "hypotheses_total": 0,
+      "loc": 1359
+    }
+  }
 }
