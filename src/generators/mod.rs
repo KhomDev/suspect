@@ -45,6 +45,24 @@ pub fn implemented_ids() -> &'static [&'static str] {
     &["SX01", "SX02", "SX06", "SX08", "SX21"]
 }
 
+/// `where` for a hypothesis whose evidence includes an account-level site (an
+/// `#[account(...)]` attribute line) as well as the instruction. A planted
+/// mutant on the attribute line matches only when the account span is in
+/// `where`, so account-grounded generators include it (R3 B3).
+pub(crate) fn spans_with(
+    ep: &crate::ir::EntryPoint,
+    extra: &[crate::span::Span],
+) -> Vec<crate::span::Span> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for s in sx01::hypothesis_spans(ep).iter().chain(extra.iter()) {
+        if seen.insert(s.clone()) {
+            out.push(s.clone());
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

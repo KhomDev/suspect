@@ -50,10 +50,29 @@
           "SX01.require_sink": 0.0,
           "SX01.max_per_group": 0
         },
-        "plant_tune_detection": {"k": 0, "n": 10, "rate": 0.0, "slice": "plant-tune-squads-v4-stratified"},
-        "no_new_hypothesis": {"k": 8, "n": 10, "rate": 0.8},
+        "plant_tune_detection": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0,
+          "slice": "plant-tune-squads-v4-stratified"
+        },
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
         "hypotheses_per_kloc": 0.014,
-        "tune_precision": {"k": 0, "n": 6, "rate": 0.0, "wilson": [0.0, 0.39], "readers": 1, "kappa": null},
+        "tune_precision": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0,
+          "wilson": [
+            0.0,
+            0.39
+          ],
+          "readers": 1,
+          "kappa": null
+        },
         "dev_recall_at_25": "2/11 (unchanged from the default setting)",
         "constraint_met": false,
         "why": "no setting of the SX01 parameters changes detection (0/10 at 0.0 and at 0.5 sibling share, and with require_sink on) and none changes the hypothesis count beyond 4 of 260"
@@ -80,10 +99,29 @@
           "SX02.exclude_seed_bound": 1.0,
           "SX02.exclude_address_bound": 1.0
         },
-        "plant_tune_detection": {"k": 0, "n": 10, "rate": 0.0, "slice": "plant-tune-squads-v4-stratified"},
-        "no_new_hypothesis": {"k": 8, "n": 10, "rate": 0.8},
+        "plant_tune_detection": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0,
+          "slice": "plant-tune-squads-v4-stratified"
+        },
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
         "hypotheses_per_kloc": 0.583,
-        "tune_precision": {"k": 0, "n": 6, "rate": 0.0, "wilson": [0.0, 0.39], "readers": 1, "kappa": null},
+        "tune_precision": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0,
+          "wilson": [
+            0.0,
+            0.39
+          ],
+          "readers": 1,
+          "kappa": null
+        },
         "dev_recall_at_25": "2/11",
         "constraint_met": false,
         "why": "A3.5 requires precision >= 30% for the experimental point; 0/6 (upper bound 39%) cannot support it. It is nevertheless the only setting with any DEV recall: with SX02.untyped_value_path=0 DEV falls to 0/11 and volume from 0.62 to 0.04 hypotheses/kLOC"
@@ -104,20 +142,162 @@
       "id": "SX06",
       "enabled": false,
       "experimental": {
-        "params": {"SX06.min_support": 3.0, "SX06.min_confidence": 0.75},
-        "plant_tune_detection": {"k": 0, "n": 10, "rate": 0.0, "slice": "plant-tune-squads-v4-stratified"},
-        "no_new_hypothesis": {"k": 8, "n": 10, "rate": 0.8},
+        "params": {
+          "SX06.min_support": 3.0,
+          "SX06.min_confidence": 0.75
+        },
+        "plant_tune_detection": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0,
+          "slice": "plant-tune-squads-v4-stratified"
+        },
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
         "hypotheses_per_kloc": 0.034,
-        "tune_precision": {"k": 0, "n": 6, "rate": 0.0, "wilson": [0.0, 0.39], "readers": 1, "kappa": null},
+        "tune_precision": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0,
+          "wilson": [
+            0.0,
+            0.39
+          ],
+          "readers": 1,
+          "kappa": null
+        },
         "dev_recall_at_25": "2/11 (unchanged)",
         "constraint_met": false,
         "why": "min_support=5 removes 5 of 260 hypotheses and changes nothing else; the six sampled SX06 items are spurious co-update pairs (unrelated counters) or unverifiable"
       },
       "default": {
-        "params": {"SX06.min_support": 5.0, "SX06.min_confidence": 0.9},
+        "params": {
+          "SX06.min_support": 5.0,
+          "SX06.min_confidence": 0.9
+        },
         "gate_decision": "none",
         "why": "as SX01: no GATE set, no two-reader labels, single-reader precision 0/6"
       }
+    },
+    {
+      "id": "SX08",
+      "enabled": false,
+      "experimental": {
+        "params": {
+          "SX08.init_if_needed": 1.0,
+          "SX08.prefunded_init": 1.0,
+          "SX08.close_reinit": 1.0,
+          "SX08.realloc": 1.0
+        },
+        "plant_tune_detection": {
+          "k": 0,
+          "n": 3,
+          "rate": 0.0,
+          "slice": "plant-tune-squads-v4-r3b-operators",
+          "per_operator": {
+            "init_to_init_if_needed": "0/3"
+          }
+        },
+        "no_new_hypothesis": {
+          "k": 15,
+          "n": 24,
+          "rate": 0.625
+        },
+        "hypotheses_per_kloc": 1.1,
+        "tune_precision": {
+          "k": 0,
+          "n": 0,
+          "rate": null,
+          "wilson": null,
+          "readers": 0,
+          "kappa": null,
+          "status": "NOT MEASURED: no seeded precision sample was drawn for this generator; the 2026-12-02 sample covers SX01/SX02/SX06 only"
+        },
+        "dev_recall_at_25": "2/11 pooled after adding both R3 generators (B1 2/11, B2 1/11); no DEV unit is hit by SX08 or SX21",
+        "constraint_met": false,
+        "why": "every rule on: 217 of the 485 panel hypotheses (44.7%), 2.5 hypotheses/kLOC pooled on the eight-program panel. The prefunded-init rule is the volume driver; no setting was swept because no single rule has a measured precision number yet."
+      },
+      "default": {
+        "params": {
+          "SX08.init_if_needed": 1.0,
+          "SX08.prefunded_init": 1.0,
+          "SX08.close_reinit": 1.0,
+          "SX08.realloc": 1.0
+        },
+        "gate_decision": "none",
+        "why": "no fresh GATE sample has been labelled by two blinded readers, so the default point cannot be measured. The generator is gated off (data/generator_gate.json decision: none)."
+      }
+    },
+    {
+      "id": "SX21",
+      "enabled": false,
+      "experimental": {
+        "params": {
+          "SX21.authority_write": 1.0,
+          "SX21.identity_only": 1.0,
+          "SX21.mint_lifecycle": 1.0
+        },
+        "plant_tune_detection": {
+          "k": 0,
+          "n": 9,
+          "rate": 0.0,
+          "slice": "plant-tune-squads-v4-r3b-operators",
+          "per_operator": {
+            "signer_to_unchecked": "0/9"
+          }
+        },
+        "no_new_hypothesis": {
+          "k": 15,
+          "n": 24,
+          "rate": 0.625
+        },
+        "hypotheses_per_kloc": 0.07,
+        "tune_precision": {
+          "k": 0,
+          "n": 0,
+          "rate": null,
+          "wilson": null,
+          "readers": 0,
+          "kappa": null,
+          "status": "NOT MEASURED: no seeded precision sample was drawn for this generator; the 2026-12-02 sample covers SX01/SX02/SX06 only"
+        },
+        "dev_recall_at_25": "2/11 pooled after adding both R3 generators (B1 2/11, B2 1/11); no DEV unit is hit by SX08 or SX21",
+        "constraint_met": false,
+        "why": "both rules on: 14 of the 485 panel hypotheses (2.9%). Rule 2 is text-based and only fires on programs that also revoke somewhere, which is rare on the panel."
+      },
+      "default": {
+        "params": {
+          "SX21.authority_write": 1.0,
+          "SX21.identity_only": 1.0,
+          "SX21.mint_lifecycle": 1.0
+        },
+        "gate_decision": "none",
+        "why": "no fresh GATE sample has been labelled by two blinded readers, so the default point cannot be measured. The generator is gated off (data/generator_gate.json decision: none)."
+      }
     }
-  ]
+  ],
+  "r3b": {
+    "panel": "eight Anchor programs, 194,203 LOC, 485 hypotheses (2.5/kLOC), not examined 195/2170 (9.0%)",
+    "per_generator": {
+      "SX01": 6,
+      "SX02": 234,
+      "SX06": 14,
+      "SX08": 217,
+      "SX21": 14
+    },
+    "dev": {
+      "suspect": "2/11",
+      "b1": "2/11",
+      "b2": "1/11",
+      "result_file": "eval/results/dev-dry-run-r3b.json",
+      "note": "B2 is 1/11 in this run; the R3 B2 report recorded 2/11. The difference is in the v2 corpus's B2 rows and is recorded here rather than reconciled away."
+    },
+    "planted": {
+      "slice": "Squads v4 (TUNE), operators init_to_init_if_needed / signer_to_unchecked / account_to_unchecked, 24 mutants scored",
+      "result": "0/3, 0/9 and 0/12; 15/24 produced no new hypothesis; 7 produced a new hypothesis outside the operator class or the edited region"
+    }
+  }
 }

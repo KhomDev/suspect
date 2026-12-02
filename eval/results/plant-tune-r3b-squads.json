@@ -1,0 +1,67 @@
+﻿{
+  "n": 24,
+  "k": 25,
+  "per_operator": {
+    "account_to_unchecked": {
+      "k": 0,
+      "n": 12,
+      "rate": 0.0,
+      "wilson": [
+        2.7755575615628914e-17,
+        0.24249400665524085
+      ]
+    },
+    "init_to_init_if_needed": {
+      "k": 0,
+      "n": 3,
+      "rate": 0.0,
+      "wilson": null
+    },
+    "signer_to_unchecked": {
+      "k": 0,
+      "n": 9,
+      "rate": 0.0,
+      "wilson": [
+        0.0,
+        0.2991450484195441
+      ]
+    }
+  },
+  "per_class": {
+    "account-owner-unchecked": {
+      "k": 0,
+      "n": 12,
+      "rate": 0.0,
+      "wilson": [
+        2.7755575615628914e-17,
+        0.24249400665524085
+      ]
+    },
+    "account-revival": {
+      "k": 0,
+      "n": 3,
+      "rate": 0.0,
+      "wilson": null
+    },
+    "signer-missing": {
+      "k": 0,
+      "n": 9,
+      "rate": 0.0,
+      "wilson": [
+        0.0,
+        0.2991450484195441
+      ]
+    }
+  },
+  "detections_by_generator": {},
+  "no_new_hypothesis": {
+    "k": 15,
+    "n": 24,
+    "rate": 0.625
+  },
+  "mutant_specificity": {
+    "mean_new_hypotheses": 0.2916666666666667,
+    "with_new_hypothesis": 7,
+    "n": 24
+  }
+}

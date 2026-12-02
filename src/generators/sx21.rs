@@ -97,7 +97,7 @@ fn authority_writes(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                             "A caller who supplies the writable `{}` account calls `{}` and replaces `{}` without presenting the stored authority; the new holder is whoever the call names.",
                             a.name, ep.name, field
                         ),
-                        where_: super::sx01::hypothesis_spans(ep),
+                        where_: super::spans_with(ep, std::slice::from_ref(&a.span)),
                         entry_points: vec![ep.name.clone()],
                         attacker_capability: format!(
                             "a writable `{}` account they can pass to `{}`{}",

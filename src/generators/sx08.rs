@@ -301,7 +301,7 @@ fn make(
         mechanism: mechanism.into(),
         assumption: format!("{assumption}; {assumption2}"),
         inversion,
-        where_: super::sx01::hypothesis_spans(ep),
+        where_: super::spans_with(ep, std::slice::from_ref(&a.span)),
         entry_points: vec![ep.name.clone()],
         attacker_capability: format!(
             "a caller able to reach `{}` with the `{}` account in the required state",
