@@ -47,7 +47,12 @@
       "split": "V1",
       "labels_sealed": true,
       "tree_sha1": "fdc617c8fcba4fed13da3efa61acf104cea50131",
-      "severity_at_source": "high"
+      "severity_at_source": "high",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/solana-foundation/anchor",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-ghsa-anchor-2",
@@ -64,7 +69,12 @@
       "split": "FINAL",
       "labels_sealed": true,
       "tree_sha1": "980a8dd1a605afd94410147f0af6b745eaf73a8b",
-      "severity_at_source": "critical"
+      "severity_at_source": "critical",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/solana-foundation/anchor",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-ghsa-metaplex-1",
@@ -81,7 +91,12 @@
       "split": "FINAL",
       "labels_sealed": true,
       "tree_sha1": "78842a73b95fb8d31afe3505722b4b5c791a41ca",
-      "severity_at_source": "high"
+      "severity_at_source": "high",
+      "framework_variant": "native",
+      "canonical_repo": "github.com/metaplex-foundation/metaplex-program-library",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-ghsa-metaplex-2",
@@ -98,7 +113,12 @@
       "split": "V2",
       "labels_sealed": true,
       "tree_sha1": "0483c8ab3216362fa19fde110eb001f21a998807",
-      "severity_at_source": "medium"
+      "severity_at_source": "medium",
+      "framework_variant": "native",
+      "canonical_repo": "github.com/metaplex-foundation/metaplex-program-library",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-ghsa-metaplex-3",
@@ -193,7 +213,12 @@
       "notes": "GHSA-8r76-fr72-j32w, mpl-bubblegum <0.6.0 and mpl-token-metadata <1.6.3. A creator could be marked verified without signing, via the compressed-NFT decompress/activate path. vuln_commit is the parent of the GHSA-labelled fix commit; gt_from_fix output includes test-file spans because the squashed fix commit also updates tests (kept as emitted). loc is the sum of distinct non-test source files in gt_spans.",
       "split": "DEV",
       "labels_sealed": false,
-      "tree_sha1": "646ec264ca4f3db39ca8f59d837973e9ad3d7fe4"
+      "tree_sha1": "646ec264ca4f3db39ca8f59d837973e9ad3d7fe4",
+      "framework_variant": "native",
+      "canonical_repo": "github.com/metaplex-foundation/metaplex-program-library",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sec3-uxd-1",
@@ -210,7 +235,12 @@
       "split": "V2",
       "labels_sealed": true,
       "tree_sha1": "4e40e220f707e624153d094459f17358788ba13c",
-      "severity_at_source": "critical"
+      "severity_at_source": "critical",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/UXDProtocol/uxd-program",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sec3-uxd-2",
@@ -227,7 +257,12 @@
       "split": "V2",
       "labels_sealed": true,
       "tree_sha1": "4905f074b85e5d3cc6dede58d29e71ef34066b07",
-      "severity_at_source": "medium"
+      "severity_at_source": "medium",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/UXDProtocol/uxd-program",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-orderly-1",
@@ -255,7 +290,12 @@
       "notes": "Sherlock 2024-09 Orderly, judge-validated High. Verified at snapshot: deposit.rs declares `deposit_token: Account<Mint>` with no constraint against oapp_config.usdc_mint or the mint recorded in allowed_token; the transfer moves the caller-supplied mint while the cross-chain message credits deposit_params.token_hash. Transfer helper plus handler at deposit.rs:107-166.",
       "split": "DEV",
       "labels_sealed": false,
-      "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357"
+      "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-orderly-2",
@@ -271,7 +311,12 @@
       "split": "V2",
       "labels_sealed": true,
       "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357",
-      "severity_at_source": "high"
+      "severity_at_source": "high",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-orderly-3",
@@ -288,7 +333,12 @@
       "labels_sealed": true,
       "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357",
       "severity_at_source": "medium",
-      "stratum": "judged-unconfirmed"
+      "stratum": "judged-unconfirmed",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-orderly-4",
@@ -323,7 +373,12 @@
       "split": "DEV",
       "labels_sealed": false,
       "tree_sha1": "212348b85cfbf23380db05b3813bc09d704e4357",
-      "stratum": "judged-unconfirmed"
+      "stratum": "judged-unconfirmed",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-woofi-1",
@@ -340,7 +395,12 @@
       "labels_sealed": true,
       "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9",
       "severity_at_source": "high",
-      "stratum": "judged-unconfirmed"
+      "stratum": "judged-unconfirmed",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-woofi-2",
@@ -356,7 +416,12 @@
       "split": "V1",
       "labels_sealed": true,
       "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9",
-      "severity_at_source": "medium"
+      "severity_at_source": "medium",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-woofi-3",
@@ -373,7 +438,12 @@
       "labels_sealed": true,
       "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9",
       "severity_at_source": "high",
-      "stratum": "judged-unconfirmed"
+      "stratum": "judged-unconfirmed",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-woofi-4",
@@ -389,7 +459,12 @@
       "split": "V2",
       "labels_sealed": true,
       "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9",
-      "severity_at_source": "medium"
+      "severity_at_source": "medium",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     }
   ]
 }
