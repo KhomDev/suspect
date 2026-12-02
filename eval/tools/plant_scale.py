@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""PLANT-TUNE at scale (R3 B2.1): all operators on all `TUNE` Solana repos.
+
+The R2 slice was one Squads slice (`drop_has_one`/`drop_require_keys_eq`/
+`drop_close`, n=29). This runs every operator over every TUNE Solana repo that
+has a local clone, on a seeded, operator-and-repo-stratified sample, and
+classifies each miss by the shape of the failing check:
+
+  * `frontend`        - the IR has no entry point / body for the edited file;
+  * `no-generator`    - the mutant's mechanism class has no implemented rule;
+  * `rule-too-strict` - the class has a rule but the mutant produced no new
+                        hypothesis at all and the rule fired nowhere in the tree;
+  * `rank`            - a new hypothesis of the right class and region exists but
+                        beyond K.
+
+The sample seed and the sample size are fixed before the run and recorded in
+the output. Manifest paths never leave `.corpus/`; the committed file carries
+hashes, repo ids, operator counts and pins.
+
+    plant_scale.py --out eval/results/plant-tune-r3.json [--sample 12]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import shutil
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import measure
+import plant
+
+SLICE_SEED = 20261205
+SLICE_ID = "plant-tune-all-tune-stratified"
+SAMPLE = 12
+
+# TUNE Solana repos with a local clone under .corpus/tune.
+REPOS = [
+    ("drift-labs/protocol-v2", "github.com/drift-labs/protocol-v2", ".corpus/tune/drift-protocol-v2"),
+    ("meteora-dlmm", "github.com/meteoraag/dlmm-sdk", ".corpus/tune/meteora-dlmm"),
+    ("streamflow-program", "github.com/streamflow-finance/streamflow-program", ".corpus/tune/streamflow-program"),
+]
+
+GENERATOR_CLASSES = {
+    "SX01": {"account-relation-unchecked"},
+    "SX02": {
+        "account-relation-unchecked",
+        "signer-missing",
+        "account-owner-unchecked",
+        "pda-seed-collision",
+        "pda-noncanonical-bump",
+    },
+    "SX06": {"accounting-desync"},
+}
+
+
+def sha256_json(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def sample_mutants(mutants: list[dict], n: int, seed: int) -> list[dict]:
+    """Stratify by (repo, operator) and round-robin, so one big repo cannot
+    dominate and every operator with a site is represented when n allows."""
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for m in mutants:
+        groups[(m["repo_id"], m["operator"])].append(m)
+    rng = random.Random(seed)
+    for g in groups.values():
+        g.sort(key=lambda m: m["mutant_id"])
+        rng.shuffle(g)
+    keys = sorted(groups)
+    out: list[dict] = []
+    while len(out) < n and any(groups[k] for k in keys):
+        for k in keys:
+            if groups[k] and len(out) < n:
+                out.append(groups[k].pop())
+    return out
+
+
+def scan(binary: str, target: Path) -> dict:
+    return json.loads(
+        subprocess.check_output(
+            [binary, "scan", str(target), "--json", "--budget", "50", "--experimental"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    )
+
+
+def classify(entry: dict, scored: dict, mapping: dict[str, str], examined_share: float) -> str:
+    """A miss gets `frontend-coverage`, `no-generator` or `rule-too-strict`.
+
+    `frontend-coverage` is the honest label when the program's own coverage map
+    says most entry points were never examined: a mutant there cannot be
+    detected by any rule, and calling it `rule-too-strict` would blame the
+    generator for a frontend gap. Drift is exactly this case (30 of 39 cells
+    not examined, zero hypotheses on the whole tree).
+    """
+    if scored["detected"]:
+        return "detected"
+    if examined_share < 0.5:
+        return "frontend-coverage"
+    claimed = {g for g, classes in GENERATOR_CLASSES.items() if entry["class"] in classes}
+    if not claimed:
+        return "no-generator"
+    new = [h for h in entry["mutant_hypotheses"] if h["id"] not in {o["id"] for o in entry["original_hypotheses"]}]
+    return "rank" if new else "rule-too-strict"
+
+
+def force_rmtree(path: Path) -> None:
+    import os
+    import stat
+
+    def _w(func, p, _e):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError:
+            pass
+
+    if path.exists():
+        shutil.rmtree(path, onexc=_w)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--roles", default="eval/repo_roles.json")
+    ap.add_argument("--binary", default="target/debug/suspect.exe")
+    ap.add_argument("--sample", type=int, default=SAMPLE)
+    ap.add_argument("--workdir", default=".corpus/plant-scale")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    roles = json.loads(Path(args.roles).read_text(encoding="utf-8"))
+    pins = {r["repo"]: r.get("commit") for r in roles["repos"]}
+    _, mapping = measure.load_vocab(Path("vocab/mechanisms.yaml"))
+
+    all_mutants: list[dict] = []
+    provenance = []
+    for repo_id, url, path in REPOS:
+        root = Path(path)
+        if not root.is_dir():
+            provenance.append({"repo_id": repo_id, "repo": url, "status": "not cloned"})
+            continue
+        if not any(root.glob("**/*.rs")):
+            # some clones keep the program in a subdirectory
+            pass
+        out_dir = Path(".corpus") / f"plant-{repo_id}"
+        private, public = plant.plant_repo(root, repo_id, url, roles, out_dir)
+        all_mutants.extend(private)
+        provenance.append(
+            {
+                "repo_id": repo_id,
+                "repo": url,
+                "role": "TUNE",
+                "pin": pins.get(url),
+                "mutants": len(private),
+                "manifest_sha256": sha256_json(public),
+                "per_operator": dict(sorted(Counter(m["operator"] for m in private).items())),
+            }
+        )
+
+    sample = sample_mutants(all_mutants, args.sample, SLICE_SEED)
+    work = Path(args.workdir)
+    force_rmtree(work)
+    work.mkdir(parents=True)
+
+    baselines: dict[str, dict] = {}
+    coverage: dict[str, dict] = {}
+    entries = []
+    for m in sample:
+        tree = work / "tree"
+        force_rmtree(tree)
+        plant.materialize({"mutants": [m]}, m["mutant_id"], tree)
+        if m["repo_id"] not in baselines:
+            # baseline: the original tree without the edit
+            base = work / "base"
+            force_rmtree(base)
+            shutil.copytree(
+                Path(m["original"]), base, ignore=shutil.ignore_patterns(".git", "target", "node_modules", "vendor")
+            )
+            baselines[m["repo_id"]] = scan(args.binary, base)
+            cov = baselines[m["repo_id"]].get("coverage", {})
+            total = cov.get("cells_total") or 0
+            coverage[m["repo_id"]] = {
+                "cells_total": total,
+                "cells_not_examined": cov.get("cells_not_examined"),
+                "examined_share": (
+                    (total - (cov.get("cells_not_examined") or 0)) / total if total else None
+                ),
+                "hypotheses_total": baselines[m["repo_id"]].get("hypotheses_total"),
+                "loc": baselines[m["repo_id"]].get("loc"),
+            }
+            force_rmtree(base)
+        mutant_run = scan(args.binary, tree)
+        entries.append(
+            {
+                **{k: m[k] for k in ("mutant_id", "operator", "class", "file", "line_start", "line_end", "repo_id")},
+                "original_hypotheses": baselines[m["repo_id"]].get("hypotheses", [])
+                + baselines[m["repo_id"]].get("parked", []),
+                "mutant_hypotheses": mutant_run.get("hypotheses", []) + mutant_run.get("parked", []),
+            }
+        )
+        force_rmtree(tree)
+
+    planted = measure.summarize_planted(entries, mapping, 25)
+    scored = {s["mutant_id"]: s for s in (measure.score_planted_entry(e, mapping, 25) for e in entries)}
+    reasons = Counter()
+    per_repo_reasons: dict[str, Counter] = defaultdict(Counter)
+    for e in entries:
+        s = scored[e["mutant_id"]]
+        share = (coverage.get(e["repo_id"]) or {}).get("examined_share")
+        r = classify(e, s, mapping, 1.0 if share is None else share)
+        reasons[r] += 1
+        per_repo_reasons[e["repo_id"]][r] += 1
+
+    out = {
+        "schema": "suspect.planted_at_scale/v1",
+        "slice": {"id": SLICE_ID, "seed": SLICE_SEED, "sample": len(sample), "roles": "TUNE only"},
+        "provenance": provenance,
+        "sample_ids": sorted(e["mutant_id"] for e in entries),
+        "planted": planted,
+        "coverage": coverage,
+        "miss_reasons": dict(sorted(reasons.items())),
+        "per_repo": {k: dict(sorted(v.items())) for k, v in sorted(per_repo_reasons.items())},
+        "notes": [
+            "PLANT-TUNE detection, never real-bug recall (Amendment 2 A2.4).",
+            "The sample is operator-and-repo stratified; the seed and size were fixed before the run.",
+            "A 'detected' mutant needs a new hypothesis of the operator's class overlapping the edit.",
+        ],
+    }
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    for k, v in planted["per_operator"].items():
+        print(f"{k}: {v['k']}/{v['n']}")
+    print("miss reasons:", dict(reasons))
+    print("no_new:", planted["no_new_hypothesis"])
+    print(f"wrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,123 @@
+{
+  "schema": "suspect.operating_points/v1",
+  "updated": "2026-12-02",
+  "round": "R3",
+  "amendment": "eval/PREREGISTRATION_AMENDMENT_3.md A3.5",
+  "parameters_file": "data/generator_params.json",
+  "sweep_result": "eval/results/operating-point-sweep.json",
+  "plant_at_scale_result": "eval/results/plant-tune-r3.json",
+  "precision_result": "eval/results/tune-precision-r3.md",
+  "slice": {
+    "plant_tune_id": "plant-tune-squads-v4-stratified",
+    "plant_tune_seed": 20261203,
+    "plant_tune_sample": 10,
+    "plant_scale_id": "plant-tune-all-tune-stratified",
+    "plant_scale_seed": 20261205,
+    "plant_scale_sample": 12,
+    "tune_precision_seed": 20261203,
+    "tune_precision_sample": 18,
+    "dev_seed": 20261201,
+    "budget_per_program": 25
+  },
+  "provenance": {
+    "file_commit": "pending: filled in by the follow-up commit that records this file's own commit hash",
+    "note": "file_commit is the commit that first added this file; a later edit records its own new commit here, per A3.5. Every number below names the result file and the setting that produced it.",
+    "runs": {
+      "sweep": "eval/tools/sweep_operating_points.py at eval/results/operating-point-sweep.json (5 settings, slice plant-tune-squads-v4-stratified, sample 10)",
+      "plant_at_scale": "eval/tools/plant_scale.py at eval/results/plant-tune-r3.json (8 operators, 3 TUNE repos, sample 12)",
+      "precision": "eval/tools/precision_sample.py seed 20261203 -> 18-item sample; one reader; kappa NOT MEASURED; eval/results/tune-precision-r3.md",
+      "dev": "eval/tools/measure.py over recall-sol-v1 + recall-sol-v2 DEV, in-sample, n=11"
+    }
+  },
+  "headline": {
+    "plant_tune_detection_any_setting": 0.0,
+    "plant_tune_detection_n": 10,
+    "plant_tune_no_new_hypothesis_rate_best": 0.8,
+    "tune_precision_real": 0,
+    "tune_precision_n": 18,
+    "tune_precision_reader": "one reader, kappa NOT MEASURED",
+    "dev_recall_at_25_best": "2/11",
+    "verdict": "No setting satisfies A3.5. PLANT-TUNE detection is 0 at every setting; TUNE construction precision is 0/18 on the seeded sample. The only parameter that moves anything is SX02.untyped_value_path, which adds 92% of all emission and both DEV hits."
+  },
+  "generators": [
+    {
+      "id": "SX01",
+      "enabled": false,
+      "experimental": {
+        "params": {
+          "SX01.sibling_share_min": 0.0,
+          "SX01.require_target_present": 1.0,
+          "SX01.require_sink": 0.0,
+          "SX01.max_per_group": 0
+        },
+        "plant_tune_detection": {"k": 0, "n": 10, "rate": 0.0, "slice": "plant-tune-squads-v4-stratified"},
+        "no_new_hypothesis": {"k": 8, "n": 10, "rate": 0.8},
+        "hypotheses_per_kloc": 0.014,
+        "tune_precision": {"k": 0, "n": 6, "rate": 0.0, "wilson": [0.0, 0.39], "readers": 1, "kappa": null},
+        "dev_recall_at_25": "2/11 (unchanged from the default setting)",
+        "constraint_met": false,
+        "why": "no setting of the SX01 parameters changes detection (0/10 at 0.0 and at 0.5 sibling share, and with require_sink on) and none changes the hypothesis count beyond 4 of 260"
+      },
+      "default": {
+        "params": {
+          "SX01.sibling_share_min": 0.5,
+          "SX01.require_target_present": 1.0,
+          "SX01.require_sink": 1.0,
+          "SX01.max_per_group": 25
+        },
+        "gate_decision": "none",
+        "why": "the 50% Wilson-lower-bound gate needs two readers and a GATE set; neither exists (R-B1 outstanding), and the single-reader precision is 0/6. The generator stays gated off and `scan` emits nothing from it without --experimental"
+      }
+    },
+    {
+      "id": "SX02",
+      "enabled": false,
+      "experimental": {
+        "params": {
+          "SX02.untyped_value_path": 1.0,
+          "SX02.caller_bump": 1.0,
+          "SX02.authority_field_binding": 1.0,
+          "SX02.exclude_seed_bound": 1.0,
+          "SX02.exclude_address_bound": 1.0
+        },
+        "plant_tune_detection": {"k": 0, "n": 10, "rate": 0.0, "slice": "plant-tune-squads-v4-stratified"},
+        "no_new_hypothesis": {"k": 8, "n": 10, "rate": 0.8},
+        "hypotheses_per_kloc": 0.583,
+        "tune_precision": {"k": 0, "n": 6, "rate": 0.0, "wilson": [0.0, 0.39], "readers": 1, "kappa": null},
+        "dev_recall_at_25": "2/11",
+        "constraint_met": false,
+        "why": "A3.5 requires precision >= 30% for the experimental point; 0/6 (upper bound 39%) cannot support it. It is nevertheless the only setting with any DEV recall: with SX02.untyped_value_path=0 DEV falls to 0/11 and volume from 0.62 to 0.04 hypotheses/kLOC"
+      },
+      "default": {
+        "params": {
+          "SX02.untyped_value_path": 0.0,
+          "SX02.caller_bump": 1.0,
+          "SX02.authority_field_binding": 1.0,
+          "SX02.exclude_seed_bound": 1.0,
+          "SX02.exclude_address_bound": 1.0
+        },
+        "gate_decision": "none",
+        "why": "the conservative setting the next GATE sample should test first: it removes the rule that produced 0/6 real on the seeded sample and 92% of all emission. It is a proposal, not a decision: no GATE set and no two-reader labels exist"
+      }
+    },
+    {
+      "id": "SX06",
+      "enabled": false,
+      "experimental": {
+        "params": {"SX06.min_support": 3.0, "SX06.min_confidence": 0.75},
+        "plant_tune_detection": {"k": 0, "n": 10, "rate": 0.0, "slice": "plant-tune-squads-v4-stratified"},
+        "no_new_hypothesis": {"k": 8, "n": 10, "rate": 0.8},
+        "hypotheses_per_kloc": 0.034,
+        "tune_precision": {"k": 0, "n": 6, "rate": 0.0, "wilson": [0.0, 0.39], "readers": 1, "kappa": null},
+        "dev_recall_at_25": "2/11 (unchanged)",
+        "constraint_met": false,
+        "why": "min_support=5 removes 5 of 260 hypotheses and changes nothing else; the six sampled SX06 items are spurious co-update pairs (unrelated counters) or unverifiable"
+      },
+      "default": {
+        "params": {"SX06.min_support": 5.0, "SX06.min_confidence": 0.9},
+        "gate_decision": "none",
+        "why": "as SX01: no GATE set, no two-reader labels, single-reader precision 0/6"
+      }
+    }
+  ]
+}

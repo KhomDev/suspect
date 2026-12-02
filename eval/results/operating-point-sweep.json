@@ -1,0 +1,1041 @@
+{
+  "schema": "suspect.param_sweep/v1",
+  "slice": {
+    "id": "plant-tune-squads-v4-stratified",
+    "seed": 20261203,
+    "sample": 10,
+    "repo": "Squads Protocol v4",
+    "role": "TUNE"
+  },
+  "panel": [
+    "orca-whirlpools",
+    "raydium-clmm",
+    "marginfi-v2",
+    "squads-v4",
+    "marinade-liquid-staking",
+    "kamino-klend",
+    "tensor-marketplace",
+    "meteora-damm-v2"
+  ],
+  "settings": [
+    {
+      "setting": "r3-default",
+      "params": [],
+      "planted": {
+        "n": 10,
+        "k": 25,
+        "per_operator": {
+          "account_to_unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "bump_from_literal": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_close": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_has_one": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_require_keys_eq": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_seeds": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer_to_unchecked": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "per_class": {
+          "account-owner-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-relation-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-revival": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-noncanonical-bump": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-seed-collision": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer-missing": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "detections_by_generator": {},
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
+        "mutant_specificity": {
+          "mean_new_hypotheses": 0.1,
+          "with_new_hypothesis": 1,
+          "n": 10
+        }
+      },
+      "volume": {
+        "hypotheses": 260,
+        "loc": 416194,
+        "per_kloc": 0.6247086695146975
+      },
+      "precision": {
+        "status": "NOT MEASURED",
+        "reason": "no blinded labels were produced for this setting"
+      },
+      "dev": {
+        "n": 11,
+        "suspect": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b1": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b2": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "paired_suspect_b1": [
+          -0.4444444444444444,
+          0.3333333333333333
+        ],
+        "gt_unmapped": [
+          "sol-arena-franksol-150"
+        ],
+        "per_corpus": {
+          "recall-sol-v1": {
+            "n": 3,
+            "suspect": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            },
+            "b1": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "wilson": null
+            },
+            "b2": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            }
+          },
+          "recall-sol-v2": {
+            "n": 8,
+            "suspect": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            },
+            "b1": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "wilson": [
+                0.02241749145005667,
+                0.4708881822128535
+              ]
+            },
+            "b2": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            }
+          }
+        }
+      },
+      "seconds": 43.1
+    },
+    {
+      "setting": "sx02-no-untyped-value-path",
+      "params": [
+        "SX02.untyped_value_path=0"
+      ],
+      "planted": {
+        "n": 10,
+        "k": 25,
+        "per_operator": {
+          "account_to_unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "bump_from_literal": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_close": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_has_one": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_require_keys_eq": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_seeds": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer_to_unchecked": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "per_class": {
+          "account-owner-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-relation-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-revival": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-noncanonical-bump": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-seed-collision": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer-missing": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "detections_by_generator": {},
+        "no_new_hypothesis": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "mutant_specificity": {
+          "mean_new_hypotheses": 0,
+          "with_new_hypothesis": 0,
+          "n": 10
+        }
+      },
+      "volume": {
+        "hypotheses": 18,
+        "loc": 416194,
+        "per_kloc": 0.0432490617356329
+      },
+      "precision": {
+        "status": "NOT MEASURED",
+        "reason": "no blinded labels were produced for this setting"
+      },
+      "dev": {
+        "n": 11,
+        "suspect": {
+          "k": 0,
+          "n": 11,
+          "rate": 0.0,
+          "wilson": [
+            0.0,
+            0.2588329669680317
+          ]
+        },
+        "b1": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b2": {
+          "k": 0,
+          "n": 11,
+          "rate": 0.0,
+          "wilson": [
+            0.0,
+            0.2588329669680317
+          ]
+        },
+        "paired_suspect_b1": [
+          -0.5,
+          0.0
+        ],
+        "gt_unmapped": [
+          "sol-arena-franksol-150"
+        ],
+        "per_corpus": {
+          "recall-sol-v1": {
+            "n": 3,
+            "suspect": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            },
+            "b1": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "wilson": null
+            },
+            "b2": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            }
+          },
+          "recall-sol-v2": {
+            "n": 8,
+            "suspect": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "wilson": [
+                0.0,
+                0.32440756488388023
+              ]
+            },
+            "b1": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "wilson": [
+                0.02241749145005667,
+                0.4708881822128535
+              ]
+            },
+            "b2": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "wilson": [
+                0.0,
+                0.32440756488388023
+              ]
+            }
+          }
+        }
+      },
+      "seconds": 27.9
+    },
+    {
+      "setting": "sx01-majority",
+      "params": [
+        "SX01.sibling_share_min=0.5"
+      ],
+      "planted": {
+        "n": 10,
+        "k": 25,
+        "per_operator": {
+          "account_to_unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "bump_from_literal": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_close": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_has_one": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_require_keys_eq": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_seeds": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer_to_unchecked": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "per_class": {
+          "account-owner-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-relation-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-revival": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-noncanonical-bump": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-seed-collision": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer-missing": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "detections_by_generator": {},
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
+        "mutant_specificity": {
+          "mean_new_hypotheses": 0.1,
+          "with_new_hypothesis": 1,
+          "n": 10
+        }
+      },
+      "volume": {
+        "hypotheses": 256,
+        "loc": 416194,
+        "per_kloc": 0.6150977669067791
+      },
+      "precision": {
+        "status": "NOT MEASURED",
+        "reason": "no blinded labels were produced for this setting"
+      },
+      "dev": {
+        "n": 11,
+        "suspect": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b1": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b2": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "paired_suspect_b1": [
+          -0.4444444444444444,
+          0.3333333333333333
+        ],
+        "gt_unmapped": [
+          "sol-arena-franksol-150"
+        ],
+        "per_corpus": {
+          "recall-sol-v1": {
+            "n": 3,
+            "suspect": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            },
+            "b1": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "wilson": null
+            },
+            "b2": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            }
+          },
+          "recall-sol-v2": {
+            "n": 8,
+            "suspect": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            },
+            "b1": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "wilson": [
+                0.02241749145005667,
+                0.4708881822128535
+              ]
+            },
+            "b2": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            }
+          }
+        }
+      },
+      "seconds": 33.9
+    },
+    {
+      "setting": "sx01-require-sink",
+      "params": [
+        "SX01.require_sink=1"
+      ],
+      "planted": {
+        "n": 10,
+        "k": 25,
+        "per_operator": {
+          "account_to_unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "bump_from_literal": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_close": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_has_one": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_require_keys_eq": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_seeds": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer_to_unchecked": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "per_class": {
+          "account-owner-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-relation-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-revival": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-noncanonical-bump": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-seed-collision": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer-missing": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "detections_by_generator": {},
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
+        "mutant_specificity": {
+          "mean_new_hypotheses": 0.1,
+          "with_new_hypothesis": 1,
+          "n": 10
+        }
+      },
+      "volume": {
+        "hypotheses": 260,
+        "loc": 416194,
+        "per_kloc": 0.6247086695146975
+      },
+      "precision": {
+        "status": "NOT MEASURED",
+        "reason": "no blinded labels were produced for this setting"
+      },
+      "dev": {
+        "n": 11,
+        "suspect": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b1": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b2": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "paired_suspect_b1": [
+          -0.4444444444444444,
+          0.3333333333333333
+        ],
+        "gt_unmapped": [
+          "sol-arena-franksol-150"
+        ],
+        "per_corpus": {
+          "recall-sol-v1": {
+            "n": 3,
+            "suspect": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            },
+            "b1": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "wilson": null
+            },
+            "b2": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            }
+          },
+          "recall-sol-v2": {
+            "n": 8,
+            "suspect": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            },
+            "b1": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "wilson": [
+                0.02241749145005667,
+                0.4708881822128535
+              ]
+            },
+            "b2": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            }
+          }
+        }
+      },
+      "seconds": 39.4
+    },
+    {
+      "setting": "sx06-support5",
+      "params": [
+        "SX06.min_support=5"
+      ],
+      "planted": {
+        "n": 10,
+        "k": 25,
+        "per_operator": {
+          "account_to_unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "bump_from_literal": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_close": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_has_one": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_require_keys_eq": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "drop_seeds": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer_to_unchecked": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "per_class": {
+          "account-owner-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-relation-unchecked": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "account-revival": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-noncanonical-bump": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "pda-seed-collision": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          },
+          "signer-missing": {
+            "k": 0,
+            "n": 1,
+            "rate": 0.0,
+            "wilson": null
+          }
+        },
+        "detections_by_generator": {},
+        "no_new_hypothesis": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8
+        },
+        "mutant_specificity": {
+          "mean_new_hypotheses": 0.1,
+          "with_new_hypothesis": 1,
+          "n": 10
+        }
+      },
+      "volume": {
+        "hypotheses": 255,
+        "loc": 416194,
+        "per_kloc": 0.6126950412547995
+      },
+      "precision": {
+        "status": "NOT MEASURED",
+        "reason": "no blinded labels were produced for this setting"
+      },
+      "dev": {
+        "n": 11,
+        "suspect": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b1": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "b2": {
+          "k": 2,
+          "n": 11,
+          "rate": 0.18181818181818182,
+          "wilson": [
+            0.05136768974608513,
+            0.4769805619608442
+          ]
+        },
+        "paired_suspect_b1": [
+          -0.4444444444444444,
+          0.3333333333333333
+        ],
+        "gt_unmapped": [
+          "sol-arena-franksol-150"
+        ],
+        "per_corpus": {
+          "recall-sol-v1": {
+            "n": 3,
+            "suspect": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            },
+            "b1": {
+              "k": 1,
+              "n": 3,
+              "rate": 0.3333333333333333,
+              "wilson": null
+            },
+            "b2": {
+              "k": 0,
+              "n": 3,
+              "rate": 0.0,
+              "wilson": null
+            }
+          },
+          "recall-sol-v2": {
+            "n": 8,
+            "suspect": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            },
+            "b1": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "wilson": [
+                0.02241749145005667,
+                0.4708881822128535
+              ]
+            },
+            "b2": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "wilson": [
+                0.071479212752109,
+                0.5907245696898311
+              ]
+            }
+          }
+        }
+      },
+      "seconds": 31.7
+    }
+  ],
+  "notes": [
+    "PLANT-TUNE detection, never real-bug recall (Amendment 2 A2.4).",
+    "The slice and the seed were fixed before the sweep; the sample is operator-stratified.",
+    "DEV recall is in-sample and DEV-only; it never enters the verdict.",
+    "precision.status is NOT MEASURED for any setting that has no blinded labelled sample; volume is a volume figure, never a precision figure."
+  ]
+}

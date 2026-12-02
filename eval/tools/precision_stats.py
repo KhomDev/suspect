@@ -44,14 +44,14 @@ def kappa(a: list[str], b: list[str]) -> tuple[float, float]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reader-a", required=True)
-    ap.add_argument("--reader-b", required=True)
+    ap.add_argument("--reader-b")
     ap.add_argument("--mapping", required=True)
     ap.add_argument("--adjudication")
     ap.add_argument("--out", default="eval/panel/PRECISION_RESULT.md")
     args = ap.parse_args()
 
     ra = json.loads(Path(args.reader_a).read_text(encoding="utf-8"))
-    rb = json.loads(Path(args.reader_b).read_text(encoding="utf-8"))
+    rb = json.loads(Path(args.reader_b).read_text(encoding="utf-8")) if args.reader_b else None
     mapping = json.loads(Path(args.mapping).read_text(encoding="utf-8"))
     adj = (
         json.loads(Path(args.adjudication).read_text(encoding="utf-8"))
@@ -60,14 +60,18 @@ def main() -> int:
     )
     ids = sorted(mapping["items"])
     a = [ra[i]["verdict"] for i in ids]
-    b = [rb[i]["verdict"] for i in ids]
-    po, kp = kappa(a, b)
+    b = [rb[i]["verdict"] for i in ids] if rb else None
+    po, kp = kappa(a, b) if b else (None, None)
 
     adjudicated: dict[str, str] = {}
     disagreements = []
-    for i, va, vb in zip(ids, a, b):
+    for idx, i in enumerate(ids):
+        va = a[idx]
+        vb = b[idx] if b else None
         if i in adj:
             adjudicated[i] = adj[i]["verdict"]
+        elif vb is None:
+            adjudicated[i] = va
         elif va == vb:
             adjudicated[i] = va
         else:
@@ -82,13 +86,26 @@ def main() -> int:
     lines = [
         "# Panel construction precision - result",
         "",
-        f"Seed `{mapping['seed']}`; n = {len(ids)} (all available). Two blinded AI",
-        "readers; these are AI labels, not human labels.",
+        f"Seed `{mapping['seed']}`; n = {len(ids)}.",
         "",
-        f"- raw agreement: {sum(1 for x, y in zip(a, b) if x == y)}/{len(ids)}",
-        f"- Cohen's kappa (3 categories): {kp:.3f}",
-        f"- disagreements counted as not-real unless adjudicated: {len(disagreements)}",
-        "",
+    ]
+    if b is None:
+        lines += [
+            "**One reader only.** No second independent reader was available for this",
+            "sample, so Cohen's kappa is NOT MEASURED and this number is weaker than",
+            "the two-reader number the gate rule requires. A generator with a PASS here",
+            "is not thereby gate-eligible.",
+            "",
+        ]
+    else:
+        lines += [
+            "Two blinded AI readers; these are AI labels, not human labels.",
+            "",
+            f"- raw agreement: {sum(1 for x, y in zip(a, b) if x == y)}/{len(ids)}",
+            f"- Cohen's kappa (3 categories): {kp:.3f}",
+            f"- disagreements counted as not-real unless adjudicated: {len(disagreements)}",
+        ]
+    lines += [
         "| generator | n | real | rate | Wilson 95% | gate (lower >= 50%) |",
         "|---|---|---|---|---|---|",
     ]

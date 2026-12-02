@@ -25,6 +25,31 @@ Wilson lower 12.7%; SX06 7/9, 45.3%; SX02 n=1). A default scan emits no
 hypotheses from them; `--experimental` is how their output is measured for the
 §11 verdict, per Amendment 2 A2.1.
 
+## Operating points (R3, Amendment 3 A3.5)
+
+Every generator has two named settings in `data/operating_points.json`, over the
+named parameters in `data/generator_params.json`:
+
+- `experimental` — the setting the §11 verdict measures: maximise PLANT-TUNE
+  detection subject to TUNE construction precision ≥ 30% and ≤ 25 ranked
+  hypotheses per program;
+- `default` — the setting a fresh GATE sample must pass (Wilson lower bound of
+  construction precision ≥ 50%).
+
+The R3 sweep (`eval/results/operating-point-sweep.json`) found **no setting whose
+PLANT-TUNE detection is above zero** (0/10 on the fixed Squads slice; 0/12 across
+the TUNE repos), and the seeded 18-item precision sample is **0/18 real**
+(0/6 per generator, Wilson [0%, 39%], one reader, kappa NOT MEASURED). The
+"no setting satisfies the experimental constraint" state is recorded explicitly
+in `data/operating_points.json` (`constraint_met: false`) rather than papered
+over with a passing-looking point. Neither point is enabled; the gate decision
+for `default` is still `none` because no fresh GATE set exists.
+
+What the sweep does establish: the SX01 and SX06 parameters are inert on this
+data (0.5 sibling share removes 4 of 260 hypotheses; `min_support` 5 removes 5),
+while `SX02.untyped_value_path` is the whole of the emission — off, volume falls
+from 0.62 to 0.04 hypotheses/kLOC and DEV recall@25 from 2/11 to 0/11.
+
 ## Implemented
 
 ### SX01 - constraint lattice, cross-instruction consistency diff
