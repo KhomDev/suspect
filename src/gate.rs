@@ -94,18 +94,31 @@ pub fn file() -> &'static GateFile {
 }
 
 pub fn entry(id: &str) -> Option<&'static GeneratorGate> {
-    file().generators.iter().find(|g| g.id == id)
+    entry_in(file(), id)
 }
 
-/// A generator is enabled only when the committed file says so.
+/// The gate logic over an explicit file, so tests can exercise an enabled
+/// generator (today every committed generator is disabled).
+pub fn entry_in<'a>(f: &'a GateFile, id: &str) -> Option<&'a GeneratorGate> {
+    f.generators.iter().find(|g| g.id == id)
+}
+
+/// A generator is enabled only when the file says so.
 pub fn is_enabled(id: &str) -> bool {
-    entry(id).map(|g| g.enabled).unwrap_or(false)
+    is_enabled_in(file(), id)
+}
+
+pub fn is_enabled_in(f: &GateFile, id: &str) -> bool {
+    entry_in(f, id).map(|g| g.enabled).unwrap_or(false)
 }
 
 /// Ids a default (non-experimental) scan may emit.
 pub fn enabled_ids() -> Vec<String> {
-    file()
-        .generators
+    enabled_ids_in(file())
+}
+
+pub fn enabled_ids_in(f: &GateFile) -> Vec<String> {
+    f.generators
         .iter()
         .filter(|g| g.enabled)
         .map(|g| g.id.clone())
@@ -116,7 +129,11 @@ pub fn enabled_ids() -> Vec<String> {
 /// `experimental` and the gate numbers; an enabled generator's hypothesis is
 /// ordinary output.
 pub fn annotate(h: &mut Hypothesis) {
-    match entry(&h.generator) {
+    annotate_with(file(), h)
+}
+
+pub fn annotate_with(f: &GateFile, h: &mut Hypothesis) {
+    match entry_in(f, &h.generator) {
         Some(g) if !g.enabled => {
             h.experimental = true;
             h.gate = Some(GateNumbers {
@@ -169,6 +186,61 @@ mod tests {
                 "{id} has no gate entry; it is gated off"
             );
         }
+    }
+
+    fn fake_file(enabled_id: &str) -> GateFile {
+        let mut f = file().clone();
+        for g in &mut f.generators {
+            g.enabled = g.id == enabled_id;
+        }
+        if !f.generators.iter().any(|g| g.id == enabled_id) {
+            let mut g = f.generators[0].clone();
+            g.id = enabled_id.to_string();
+            g.enabled = true;
+            f.generators.push(g);
+        }
+        f
+    }
+
+    #[test]
+    fn the_enabled_case_is_exercised() {
+        let f = fake_file("SX01");
+        assert!(is_enabled_in(&f, "SX01"));
+        assert!(!is_enabled_in(&f, "SX06"));
+        assert!(!is_enabled_in(&f, "SX99"));
+        assert_eq!(enabled_ids_in(&f), vec!["SX01".to_string()]);
+        let mut h = Hypothesis {
+            id: "SX06-x".into(),
+            generator: "SX06".into(),
+            mechanism: "accounting-desync".into(),
+            assumption: String::new(),
+            inversion: String::new(),
+            where_: Vec::new(),
+            entry_points: Vec::new(),
+            attacker_capability: String::new(),
+            sink: crate::hypothesis::SinkRef::Parked {
+                reason: "test".into(),
+            },
+            evidence: Vec::new(),
+            falsifier: String::new(),
+            kill_conditions: Vec::new(),
+            priors: Vec::new(),
+            rank_score: 0.0,
+            rank_features: Default::default(),
+            rank_position: 0,
+            within_budget: true,
+            experimental: false,
+            gate: None,
+            filters: Vec::new(),
+            status: crate::hypothesis::Status::Open,
+        };
+        annotate_with(&f, &mut h);
+        assert!(h.experimental && h.gate.is_some());
+        h.generator = "SX01".into();
+        h.experimental = false;
+        h.gate = None;
+        annotate_with(&f, &mut h);
+        assert!(!h.experimental && h.gate.is_none());
     }
 
     #[test]

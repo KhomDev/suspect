@@ -262,8 +262,16 @@ mod tests {
         let p = program_with(&[
             ("total", "u64"),
             ("shares", "u128"),
+            ("w32", "u32"),
+            ("w16", "u16"),
+            ("w8", "u8"),
             ("wide", "Uint128"),
-            ("signed", "i64"),
+            ("i128b", "i128"),
+            ("i64b", "i64"),
+            ("i32b", "i32"),
+            ("i16b", "i16"),
+            ("i8b", "i8"),
+            ("iwide", "Int128"),
             ("owner", "Pubkey"),
             ("padding_0", "u64"),
             ("uses_padding_later", "u64"),
@@ -274,7 +282,11 @@ mod tests {
         assert!(is_accounting_field(&p, "S", "total"));
         assert!(is_accounting_field(&p, "S", "shares"));
         assert!(is_accounting_field(&p, "S", "wide"));
-        assert!(is_accounting_field(&p, "S", "signed"));
+        for f in [
+            "w32", "w16", "w8", "i128b", "i64b", "i32b", "i16b", "i8b", "iwide",
+        ] {
+            assert!(is_accounting_field(&p, "S", f), "{f}");
+        }
         assert!(!is_accounting_field(&p, "S", "owner"));
         assert!(!is_accounting_field(&p, "S", "padding_0"));
         assert!(!is_accounting_field(&p, "S", "uses_padding_later"));

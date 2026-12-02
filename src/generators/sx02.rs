@@ -324,7 +324,7 @@ fn kind_name(k: &AccountKind) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{Framework, Program};
+    use crate::ir::{AccountKind, Framework, Program};
     use crate::relations::{AccountRelations, InstructionRelations, Relation, Role};
 
     fn state_acct(name: &str, ty: &str, relations: &[Relation]) -> AccountRelations {
@@ -469,5 +469,16 @@ pub struct Go<'info> {
         let empty = ir(Vec::new());
         assert!(!relation_binds(&empty, "Vault", "owner", "auth"));
         let _ = Program::empty(Framework::Anchor);
+    }
+
+    #[test]
+    fn kind_names_are_stable() {
+        assert_eq!(
+            kind_name(&AccountKind::UncheckedAccount),
+            "UncheckedAccount"
+        );
+        assert_eq!(kind_name(&AccountKind::AccountInfo), "AccountInfo");
+        assert_eq!(kind_name(&AccountKind::Other { ty: "X".into() }), "Other");
+        assert_eq!(kind_name(&AccountKind::Typed { ty: "S".into() }), "account");
     }
 }

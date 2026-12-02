@@ -125,13 +125,7 @@ fn touched_types(ep: &EntryPoint) -> BTreeSet<String> {
             out.insert(t.to_string());
         }
     }
-    for w in &ep.writes {
-        if let Some(a) = ep.accounts.iter().find(|a| a.name == w.account)
-            && let Some(t) = a.state_type()
-        {
-            out.insert(t.to_string());
-        }
-    }
+    // Writes cannot add a type the account loop did not already cover.
     out
 }
 
@@ -232,6 +226,7 @@ pub struct Vault { pub total: u64 }
         let r = f.sink_ref(ep, Some("Vault"), "no sink");
         assert!(r.is_reached());
         assert!(f.is_sink_type("Vault"));
+        assert!(first_sink(ep).is_some());
     }
 
     #[test]

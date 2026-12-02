@@ -217,7 +217,8 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
     }
     for c in &a.constraints {
         match c {
-            Constraint::Signer => out.signer = true,
+            // `Constraint::Signer` is already covered by `a.is_signer()` in the
+            // initialiser; the arm was redundant and untestable.
             Constraint::Owner { .. } => out.owner_checked = true,
             Constraint::Address { expr } => {
                 out.address_checked = true;
@@ -881,6 +882,8 @@ pub struct Vault { pub authority: Pubkey }
         assert_eq!(seed_target("authority"), Some("authority".into()));
         assert_eq!(seed_target(" b\"vault\" "), None);
         assert_eq!(seed_target("\"vault\""), None);
+        assert_eq!(seed_target("b\"v\".key()"), None);
+        assert_eq!(seed_target("\"v\".key()"), None);
         assert_eq!(seed_target(""), None);
     }
 
@@ -1064,6 +1067,8 @@ pub struct Go<'info> {
     pub tok2: Account<'info, TokenAccount>,
     #[account(mint::decimals = authority)]
     pub tok3: Account<'info, Mint>,
+    #[account(mint::authority = authority)]
+    pub tok4: Account<'info, Mint>,
     pub authority: Signer<'info>,
 }
 #[account]
@@ -1083,6 +1088,15 @@ pub struct Vault { pub authority: Pubkey }
             target: "authority".into()
         }));
         // token::decimals / mint::decimals are not authority/mint relations.
+        assert!(
+            rels[0]
+                .account("tok4")
+                .unwrap()
+                .relations
+                .contains(&Relation::TokenAuthority {
+                    target: "authority".into()
+                })
+        );
         for name in ["tok2", "tok3"] {
             let a = rels[0].account(name).unwrap();
             assert!(!a.relations.iter().any(|r| matches!(
@@ -1128,6 +1142,14 @@ pub struct Data { pub authority: Pubkey }
             target: "authority".into(),
         };
         assert!(guard_attaches(&p, &owning, &r));
+        assert!(guard_attaches(
+            &p,
+            &owning,
+            &Relation::FieldEq {
+                field: "authority".into(),
+                target: "vault".into()
+            }
+        ));
         assert!(!guard_attaches(
             &p,
             &owning,
@@ -1220,6 +1242,26 @@ pub struct Data { pub authority: Pubkey }
             target: "someone".into(),
         });
         assert_eq!(role_of(&p, ep, &[vault]), Role::User);
+        // The signer-name lookup must match the same account, not any account
+        // that happens to be a token account.
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    pub tok: Account<'info, TokenAccount>,
+    pub other: Signer<'info>,
+}
+"#;
+        let tok_prog = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let tok_ep = &tok_prog.entry_points[0];
+        let mut viewer = acct("viewer");
+        viewer.signer = true;
+        assert_eq!(role_of(&tok_prog, tok_ep, &[viewer]), Role::User);
     }
 
     #[test]
@@ -1304,6 +1346,7 @@ pub struct Data { pub authority: Pubkey }
         assert_eq!(side(""), None);
         // An accessor result is not a state field.
         assert_eq!(side("state.load()?"), None);
+        assert_eq!(side("state.load()"), None);
         assert_eq!(side("list.get_rent_payer()"), None);
     }
 

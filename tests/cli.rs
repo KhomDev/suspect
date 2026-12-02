@@ -121,6 +121,23 @@ fn card_and_falsify_accept_an_experimental_id() {
 }
 
 #[test]
+fn accepted_but_unapplied_flags_print_a_note() {
+    for flag in ["--dossier", "--upstream", "--ledger"] {
+        let out = run(&["scan", fixture().to_str().unwrap(), flag, "x"]);
+        assert!(
+            out.status.success(),
+            "{flag}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("accepted but not applied"),
+            "{flag}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+#[test]
 fn errors_exit_2_with_a_message() {
     let bad_fw = run(&["scan", fixture().to_str().unwrap(), "--framework", "cobol"]);
     assert_eq!(bad_fw.status.code(), Some(2));

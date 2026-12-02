@@ -166,3 +166,92 @@ fn finding_stub(h: &Hypothesis) -> String {
         falsifier = h.falsifier,
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hypothesis::{Evidence, SinkRef, Status};
+    use crate::span::Span;
+    use std::collections::BTreeMap;
+
+    fn hyp(id: &str, generator: &str, mech: &str) -> Hypothesis {
+        Hypothesis {
+            id: id.into(),
+            generator: generator.into(),
+            mechanism: mech.into(),
+            assumption: "the assumption".into(),
+            inversion: "the inversion".into(),
+            where_: vec![Span::new("src/lib.rs", 1, 2)],
+            entry_points: vec!["go".into()],
+            attacker_capability: "a writable account".into(),
+            sink: SinkRef::Reached {
+                entry_point: "go".into(),
+                kind: "token-transfer".into(),
+                target: "token-program".into(),
+                span: None,
+            },
+            evidence: vec![Evidence {
+                claim: "evidence".into(),
+                span: Span::new("src/lib.rs", 1, 1),
+            }],
+            falsifier: "call go and assert the write".into(),
+            kill_conditions: vec!["enforced in a helper".into()],
+            priors: Vec::new(),
+            rank_score: 1.0,
+            rank_features: BTreeMap::new(),
+            rank_position: 1,
+            within_budget: true,
+            experimental: false,
+            gate: None,
+            filters: Vec::new(),
+            status: Status::Open,
+        }
+    }
+
+    #[test]
+    fn slug_and_impact_cover_their_branches() {
+        assert_eq!(
+            slug(&hyp("SX01-1", "SX01", "account-relation-unchecked")),
+            "sx01_account_relation_unchecked"
+        );
+        assert_eq!(
+            impact(&hyp("x", "SX06", "accounting-desync")),
+            "mis-accounting"
+        );
+        assert_eq!(
+            impact(&hyp("x", "SX06", "rounding-precision")),
+            "mis-accounting"
+        );
+        assert_eq!(impact(&hyp("x", "SX19", "compute-dos")), "dos");
+        assert_eq!(impact(&hyp("x", "SX08", "pause-freeze")), "freeze");
+        assert_eq!(
+            impact(&hyp("x", "SX01", "access-control")),
+            "other:access-control"
+        );
+    }
+
+    #[test]
+    fn yaml_escape_quotes_and_normalises() {
+        assert_eq!(yaml_escape("plain"), "\"plain\"");
+        assert_eq!(yaml_escape("a \"b\""), "\"a 'b'\"");
+    }
+
+    #[test]
+    fn every_artifact_carries_the_hypothesis() {
+        let h = hyp("SX01-abc", "SX01", "account-relation-unchecked");
+        let md = falsify_md(&h);
+        assert!(md.contains("SX01-abc"));
+        assert!(md.contains("account-relation-unchecked"));
+        let claims = claims_yaml(&h);
+        assert!(claims.contains("schema: realism-gate.claims/v1"));
+        assert!(claims.contains("attacker:"));
+        let stub = finding_stub(&h);
+        assert!(stub.starts_with("# DRAFT - NOT FOR SUBMISSION"));
+        assert!(stub.contains("SX01"));
+        let skel = skeleton_rust(&h);
+        assert!(skel.contains("SX01-abc"));
+        assert!(skel.contains("attacker"));
+        let sol = skeleton_sol(&h);
+        assert!(sol.contains("contract"));
+    }
+}

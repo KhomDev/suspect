@@ -40,3 +40,17 @@ pub(crate) fn is_authority_field(name: &str) -> bool {
 pub fn implemented_ids() -> &'static [&'static str] {
     &["SX01", "SX02", "SX06"]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authority_fields_are_a_closed_list() {
+        assert!(is_authority_field("authority"));
+        assert!(is_authority_field("owner"));
+        assert!(is_authority_field("admin"));
+        assert!(!is_authority_field("amount"));
+        assert!(!is_authority_field("risk_admin"));
+    }
+}

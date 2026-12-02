@@ -247,6 +247,12 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
             experimental
                 .rows
                 .iter()
+                .all(|r| r.not_examined_reason.is_none())
+        );
+        assert!(
+            experimental
+                .rows
+                .iter()
                 .flat_map(|r| &r.mechanisms)
                 .all(|c| c.enabled && c.examined)
         );
