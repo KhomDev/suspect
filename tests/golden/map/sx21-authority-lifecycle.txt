@@ -7,7 +7,7 @@ instruction create_pool
       constraint: payer = payer                            [programs/pool/src/lib.rs:46] at attribute
       constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:46] at attribute
       constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:46] at attribute
-      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:13] at handler
+      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:13] at handler
       bound to:   authority (guard `assign-binding`)
   mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:48]
       constraint: init                                     [programs/pool/src/lib.rs:48] at attribute
@@ -19,7 +19,7 @@ instruction create_pool
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:50]
       constraint: mut                                      [programs/pool/src/lib.rs:50] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:52]
-      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:13] at handler
+      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:13] at handler
       bound to:   pool (guard `assign-binding`)
   token_program            Program<Token>               read-only  [programs/pool/src/lib.rs:53]
       bound to:   nothing
@@ -57,7 +57,7 @@ cross-instruction disagreements
     missing in:  set_authority
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
 
-coverage: 0 of 28 cells not examined
+coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: deterministic and offline: no network, no LLM, no wall-clock field

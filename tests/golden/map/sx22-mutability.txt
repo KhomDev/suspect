@@ -38,7 +38,7 @@ instruction set_limit
 cross-instruction disagreements
   none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
 
-coverage: 0 of 21 cells not examined
+coverage: 21 of 21 cells read; the map runs no generator, so none is hypothesised over
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: deterministic and offline: no network, no LLM, no wall-clock field

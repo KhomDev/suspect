@@ -26,6 +26,7 @@ pub mod hypothesis;
 pub mod ir;
 pub mod map;
 pub mod params;
+pub mod pretty;
 pub mod rank;
 pub mod relations;
 pub mod render;

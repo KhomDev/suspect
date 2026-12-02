@@ -960,9 +960,7 @@ pub struct Vault { pub total: u64 }
         .unwrap();
         let (run, _program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
         assert!(
-            run.blind_spots
-                .iter()
-                .any(|s| s.contains("cells not examined")),
+            run.blind_spots.iter().any(|s| s.contains("cells read")),
             "{:?}",
             run.blind_spots
         );

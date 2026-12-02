@@ -64,7 +64,11 @@ pub fn text(run: &Run) -> String {
     s.push_str(&format!("  {}\n", run.coverage.summary));
     for row in &run.coverage.rows {
         let state = if let Some(r) = &row.not_examined_reason {
-            format!("not examined: {r}")
+            if row.mechanisms.iter().all(|m| !m.enabled) && r.starts_with("read by the map") {
+                r.clone()
+            } else {
+                format!("not read: {r}")
+            }
         } else if row.parked {
             "parked".to_string()
         } else {
@@ -73,6 +77,36 @@ pub fn text(run: &Run) -> String {
         s.push_str(&format!("  {:<24} {}\n", row.entry_point, state));
     }
 
+    s.push_str("\nBLIND SPOTS\n");
+    for b in &run.blind_spots {
+        s.push_str(&format!("  - {b}\n"));
+    }
+    s
+}
+
+/// The default text view when every implemented generator is gated off: the
+/// map summary and a pointer, not an empty hypothesis list. `scan` and `map`
+/// then use one vocabulary ("read" against "hypothesised over").
+pub fn text_map_first(run: &Run, map: &crate::map::Map) -> String {
+    let mut s = String::new();
+    s.push_str(&format!(
+        "suspect {} - hypotheses, not findings\n\n",
+        run.tool.version
+    ));
+    s.push_str("MAP SUMMARY (every generator is gated off by default; the map is what this build measures)\n");
+    s.push_str(&format!(
+        "  framework: {}; {} instruction(s); {} account(s); {} with no binding; {} cross-instruction disagreement(s); {} LOC\n",
+        map.framework,
+        map.summary.instructions,
+        map.summary.accounts,
+        map.summary.unbound_accounts,
+        map.summary.disagreements,
+        map.loc
+    ));
+    s.push_str(&format!("  coverage: {}\n", run.coverage.summary));
+    s.push_str("\nNEXT\n");
+    s.push_str("  suspect map <target>                   what every instruction checks, and what it does not\n");
+    s.push_str("  suspect scan <target> --experimental   ranked hypotheses from the gated-off generators, with their measured numbers\n");
     s.push_str("\nBLIND SPOTS\n");
     for b in &run.blind_spots {
         s.push_str(&format!("  - {b}\n"));

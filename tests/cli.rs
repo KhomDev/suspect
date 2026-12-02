@@ -54,7 +54,8 @@ fn coverage_prints_the_summary_and_each_entry_point() {
     let out = run(&["coverage", fixture().to_str().unwrap()]);
     assert!(out.status.success());
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(text.contains("cells not examined"));
+    assert!(text.contains("cells read"));
+    assert!(text.contains("hypothesised over"));
     assert!(text.contains("skim"));
 }
 
@@ -149,4 +150,40 @@ fn errors_exit_2_with_a_message() {
 
     let card = run(&["card", "SX01-nope", "--target", fixture().to_str().unwrap()]);
     assert_eq!(card.status.code(), Some(2));
+}
+
+/// R4-D5: with every generator gated off, the default `scan` prints the map
+/// summary and a pointer, and agrees with `map` on the words ("read" against
+/// "hypothesised over"), never "28 of 28 cells not examined".
+#[test]
+fn default_scan_points_to_the_map_and_uses_the_same_words() {
+    let target = fixture();
+    let out = run(&["scan", target.to_str().unwrap()]);
+    assert!(out.status.success());
+    let scan = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(scan.contains("MAP SUMMARY"));
+    assert!(scan.contains("suspect map <target>"));
+    assert!(scan.contains("--experimental"));
+    assert!(!scan.contains("cells not examined"), "{scan}");
+    assert!(scan.contains("35 of 35 cells read; 0 of 35 hypothesised over"));
+
+    let out = run(&["map", target.to_str().unwrap()]);
+    let map = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(!map.contains("cells not examined"), "{map}");
+    assert!(map.contains("35 of 35 cells read"));
+    // The same number of cells read in both views.
+    assert!(map.contains("cells read; the map runs no generator"));
+}
+
+/// R4-D5: guards render with ordinary Rust spacing, in text and in JSON.
+#[test]
+fn map_guards_render_with_rust_spacing() {
+    let out = run(&["map", fixture().to_str().unwrap()]);
+    let map = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(
+        map.contains("guard:      vault.authority, authority.key()"),
+        "{map}"
+    );
+    assert!(!map.contains(" . "), "{map}");
+    assert!(!map.contains(" ()"), "{map}");
 }

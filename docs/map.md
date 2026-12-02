@@ -25,7 +25,7 @@ the IR resolved, and nothing beyond it.
    which instructions enforce it and which writers of the same state type do
    not. The sentence is fixed — *"your code disagrees with itself here"* — and
    both sides are named. It is not a finding, and it carries no grade.
-5. **The coverage map**: "N of M cells not examined", with the reason per row.
+5. **The coverage map**: "N of M cells read; H of M hypothesised over" ("read" means the instruction body was resolved and the map states what it checks; "hypothesised over" means a generator ran on that cell; the map runs no generator), with the reason per row.
 
 ## Output contract
 

@@ -277,7 +277,7 @@ mod tests {
                 cells_total: 0,
                 cells_not_examined: 0,
                 rows: Vec::new(),
-                summary: "0 of 0 cells not examined".into(),
+                summary: "0 of 0 cells read; 0 of 0 hypothesised over".into(),
             },
             blind_spots: Vec::new(),
         }

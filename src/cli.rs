@@ -222,7 +222,11 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
         println!("{}", run.coverage.summary);
         for row in &run.coverage.rows {
             let state = if let Some(r) = &row.not_examined_reason {
-                format!("not examined: {r}")
+                if r.starts_with("read by the map") {
+                    r.clone()
+                } else {
+                    format!("not read: {r}")
+                }
             } else if row.parked {
                 "parked".to_string()
             } else {
@@ -237,6 +241,8 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
         render::json(&run)?
     } else if args.sarif {
         render::sarif(&run)?
+    } else if !args.experimental && crate::gate::enabled_ids().is_empty() {
+        render::text_map_first(&run, &crate::map::build(&program))
     } else {
         render::text(&run)
     };

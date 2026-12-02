@@ -6,11 +6,11 @@ instruction initialize
       constraint: init                                     [programs/vault/src/lib.rs:55] at attribute
       constraint: payer = authority                        [programs/vault/src/lib.rs:55] at attribute
       constraint: space = 8 + 64                           [programs/vault/src/lib.rs:55] at attribute
-      guard:      vault.authority , authority.key()        [programs/vault/src/lib.rs:16] at handler
+      guard:      vault.authority, authority.key()         [programs/vault/src/lib.rs:16] at handler
       bound to:   authority (guard `assign-binding`)
   authority                Signer                       writable, signer  [programs/vault/src/lib.rs:57]
       constraint: mut                                      [programs/vault/src/lib.rs:57] at attribute
-      guard:      vault.authority , authority.key()        [programs/vault/src/lib.rs:16] at handler
+      guard:      vault.authority, authority.key()         [programs/vault/src/lib.rs:16] at handler
       bound to:   vault (guard `assign-binding`)
   system_program           Program<System>              read-only  [programs/vault/src/lib.rs:59]
       bound to:   nothing
@@ -47,7 +47,7 @@ instruction skim
 cross-instruction disagreements
   none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
 
-coverage: 0 of 35 cells not examined
+coverage: 35 of 35 cells read; the map runs no generator, so none is hypothesised over
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: deterministic and offline: no network, no LLM, no wall-clock field

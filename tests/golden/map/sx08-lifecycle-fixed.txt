@@ -21,12 +21,12 @@ instruction create_pool
       constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:43] at attribute
       constraint: constraint = pool . lamports == 0        [programs/pool/src/lib.rs:43] at attribute
       constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:43] at attribute
-      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:15] at handler
+      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:15] at handler
       bound to:   authority (guard `assign-binding`)
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:45]
       constraint: mut                                      [programs/pool/src/lib.rs:45] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:47]
-      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:15] at handler
+      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:15] at handler
       bound to:   pool (guard `assign-binding`)
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:48]
       bound to:   nothing
@@ -48,11 +48,11 @@ instruction grow
       constraint: realloc = 8 + Pool :: LEN + 64           [programs/pool/src/lib.rs:62] at attribute
       constraint: realloc::payer = payer                   [programs/pool/src/lib.rs:62] at attribute
       constraint: realloc::zero = true                     [programs/pool/src/lib.rs:62] at attribute
-      guard:      pool.authority , payer.key()             [programs/pool/src/lib.rs:27] at handler
+      guard:      pool.authority, payer.key()              [programs/pool/src/lib.rs:27] at handler
       bound to:   payer (guard `assign-binding`)
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:64]
       constraint: mut                                      [programs/pool/src/lib.rs:64] at attribute
-      guard:      pool.authority , payer.key()             [programs/pool/src/lib.rs:27] at handler
+      guard:      pool.authority, payer.key()              [programs/pool/src/lib.rs:27] at handler
       bound to:   pool (guard `assign-binding`)
 
 cross-instruction disagreements
@@ -61,7 +61,7 @@ cross-instruction disagreements
     missing in:  grow
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
 
-coverage: 0 of 28 cells not examined
+coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: deterministic and offline: no network, no LLM, no wall-clock field

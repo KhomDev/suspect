@@ -133,7 +133,7 @@ pub struct MapSummary {
     pub accounts: usize,
     pub unbound_accounts: usize,
     pub disagreements: usize,
-    /// "N of M cells not examined", the same honest phrasing as a run.
+    /// "N of M cells read; ...", the same honest phrasing as a run.
     pub coverage: String,
 }
 
@@ -146,7 +146,7 @@ pub const DISAGREEMENT_NOTE: &str = "your code disagrees with itself here: at le
 pub fn build(program: &Program) -> Map {
     let rels = relations::build(program);
     let facts = Facts::build(program);
-    let cov = coverage::build_with(program, &facts, true);
+    let cov = coverage::build_map(program, &facts);
 
     let mut instructions = Vec::new();
     let mut unbound = 0usize;
@@ -172,7 +172,7 @@ pub fn build(program: &Program) -> Map {
                 .filter(|g| mention(&g.detail, &a.name))
                 .map(|g| GuardFact {
                     kind: guard_kind(g.kind).to_string(),
-                    detail: g.detail.clone(),
+                    detail: crate::pretty::rust_spacing(&g.detail),
                     span: g.span.clone(),
                     enforced_at: enforced_at(ep, &g.span),
                 })

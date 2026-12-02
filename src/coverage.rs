@@ -2,8 +2,15 @@
 //!
 //! A matrix of entry point x mechanism class with three states: examined
 //! (hypotheses, or a clean pass), parked (examined, no sink), or not examined
-//! (with the reason). The summary is "N of M cells not examined" — never
-//! "no issues found".
+//! (with the reason). Two different words, never mixed:
+//!
+//! - **read**: the instruction's body was resolved, so the map states what it
+//!   checks and does not check (`suspect map`);
+//! - **hypothesised over**: a generator ran on that cell in this mode.
+//!
+//! The summary says both ("N of M cells read; H of M hypothesised over"), and
+//! never "no issues found". `cells_not_examined` keeps its meaning (a cell no
+//! generator examined in this mode) for machine consumers.
 
 use serde::{Deserialize, Serialize};
 
@@ -44,11 +51,30 @@ pub fn build(program: &Program, facts: &Facts) -> Coverage {
     build_with(program, facts, true)
 }
 
+/// The coverage the account-constraint map reports: the same cells, but the
+/// map runs no generator, so it says "read" and nothing about hypotheses.
+pub fn build_map(program: &Program, facts: &Facts) -> Coverage {
+    let mut cov = build_with(program, facts, true);
+    let read = cov
+        .rows
+        .iter()
+        .flat_map(|r| r.mechanisms.iter())
+        .filter(|m| m.examined)
+        .count();
+    cov.summary = format!(
+        "{read} of {} cells read; the map runs no generator, so none is hypothesised over",
+        cov.cells_total
+    );
+    cov
+}
+
 pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Coverage {
     let mechanisms = implemented_ids();
     let mut rows = Vec::new();
     let mut cells_total = 0usize;
     let mut cells_not_examined = 0usize;
+    let mut cells_read = 0usize;
+    let mut cells_hypothesised = 0usize;
 
     for ep in &program.entry_points {
         // Review R1-5: a cell is examined only when the handler body was
@@ -85,6 +111,12 @@ pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Cover
             if !examined || !enabled {
                 cells_not_examined += 1;
             }
+            if examined {
+                cells_read += 1;
+            }
+            if examined && enabled {
+                cells_hypothesised += 1;
+            }
             cells.push(MechanismCell {
                 mechanism: (*m).to_string(),
                 examined: examined && enabled,
@@ -93,7 +125,8 @@ pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Cover
         }
         let reason = reason.or_else(|| {
             (!any_enabled).then(|| {
-                "all implemented generators are gated off in a default scan; use --experimental"
+                "read by the map, not hypothesised over: all implemented generators are gated off \
+                 in a default scan; use --experimental"
                     .to_string()
             })
         });
@@ -112,7 +145,9 @@ pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Cover
         });
     }
 
-    let summary = format!("{cells_not_examined} of {cells_total} cells not examined");
+    let summary = format!(
+        "{cells_read} of {cells_total} cells read; {cells_hypothesised} of {cells_total} hypothesised over"
+    );
     Coverage {
         cells_total,
         cells_not_examined,
@@ -155,7 +190,7 @@ pub mod demo {
         let facts = Facts::build(&p);
         let cov = build(&p, &facts);
         assert_eq!(cov.cells_not_examined, cov.cells_total);
-        assert!(cov.summary.contains("not examined"));
+        assert!(cov.summary.contains("0 of 7 cells read"), "{}", cov.summary);
     }
 
     #[test]
@@ -163,7 +198,7 @@ pub mod demo {
         let p = Program::empty(Framework::Anchor);
         let cov = build(&p, &Facts::build(&p));
         assert_eq!(cov.cells_total, 0);
-        assert_eq!(cov.summary, "0 of 0 cells not examined");
+        assert_eq!(cov.summary, "0 of 0 cells read; 0 of 0 hypothesised over");
     }
 
     fn resolved_src() -> &'static str {

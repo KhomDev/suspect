@@ -111,7 +111,7 @@ PARKED (1)
 BUDGET: 2 reached hypothesis(es), 24.691 per kLOC over 81 LOC; 0 beyond K
 
 COVERAGE
-  0 of 35 cells not examined
+  35 of 35 cells read; 35 of 35 hypothesised over
   initialize               examined
   deposit                  examined
   withdraw                 examined
