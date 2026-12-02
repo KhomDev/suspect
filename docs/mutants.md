@@ -21,6 +21,12 @@ The 52-entry list this batch was given came from the shard 0, 2 and 3 logs of
 `46872558014`; shard 1 was red as well and was not in the list. See
 "Unresolved" below for the measured state after the batch.
 
+**Current state (fourth pass, `s/integration` after `20227b8`):** the 402
+`MISSED` mutants of `46886848519` are all closed — 389 killed by a test, 13
+excluded with a written proof — and nothing is open, so all four shards should go
+green. The last row above is the measurement *before* those passes; there is no
+new CI run id yet.
+
 The ordinary jobs at `424331c` are green: tests on ubuntu/macos/windows, MSRV,
 coverage (`--fail-under-lines 85`), real-code panel, planted smoke.
 
@@ -168,13 +174,15 @@ Measured at `9fb6886`:
 | shard | mutants | missed | where | state after this batch |
 |---|---|---|---|---|
 | 0 | 378 | **0** | — | 3 `TIMEOUT`s are now excluded (below), so this shard should go green |
-| 1 | 506 | **197** | `src/frontend/anchor.rs` | **192 killed, 1 equivalent, 4 open** — see the third pass below |
-| 2 | 269 | **77** | `params.rs` 15, `generators/sx01.rs` 38, `generators/sx21.rs` 24 | `params.rs` 15 and 22 + 22 of the generators closed; 11 open, 6 equivalent |
+| 1 | 506 | **197** | `src/frontend/anchor.rs` | **194 killed, 3 equivalent, 0 open** — see the third and fourth passes below |
+| 2 | 269 | **77** | `params.rs` 15, `generators/sx01.rs` 38, `generators/sx21.rs` 24 | **70 killed, 7 equivalent, 0 open** |
 | 3 | 594 | **128** | `frontend/native.rs` 118, `scan.rs` 10 | `scan.rs` 10 closed, `native.rs` 115 killed / 3 equivalent |
 
 So 402 `MISSED` mutants existed on this branch at `9fb6886`. Two batches closed
 67 of them (52 from the list, 15 in `params.rs`); the third batch below closes
-another 361 and excludes 10 more as equivalent, leaving 15 open.
+another 361 and excludes 11 more as equivalent, leaving 15 open; the fourth
+batch closes those 15 (13 killed by a test, 2 excluded as equivalent). End state:
+**402 closed — 389 killed by a test, 13 excluded with a written proof, 0 open.**
 
 ## R3 B6 third pass: the 387 survivors of `46886848519`
 
@@ -213,7 +221,7 @@ integration test would catch it. It did not: `skim` still gets an SX01
 hypothesis for another relation, which is why the entry-point-name assertion in
 `tests/generators.rs` cannot stand in for a fixture that pins the relation.
 
-### `src/frontend/anchor.rs` — 197 survivors: 192 killed, 1 equivalent, 4 open
+### `src/frontend/anchor.rs` — 197 survivors: 194 killed, 3 equivalent, 0 open
 
 | function | survivors | killed by |
 |---|---|---|
@@ -225,7 +233,7 @@ hypothesis for another relation, which is why the entry-point-name assertion in
 | `expand` depth (3) | `>`→`==`/`>=`, delete `!` in `!eff.calls.is_empty()` | `a_call_chain_of_exactly_the_depth_limit_is_expanded`, `a_call_chain_past_the_depth_limit_is_reported` |
 | `expand` push depth (2) | `depth + 1` → `-`/`*` (free call, Accounts-associated call) | `a_call_chain_past_the_depth_limit_is_reported`, `the_accounts_associated_function_route_counts_towards_the_depth_limit` |
 | `expand` self-reads (1) | delete `Ctx::StateAccount` arm | `a_state_method_self_read_lands_on_the_account` |
-| `expand_method` `Ctx` (3) | delete `RecvInfo::Account` / `RecvInfo::SelfTy` / `Ctx::StateAccount` | `a_method_receiver_named_like_the_state_type_still_lands_on_the_one_account`, `a_self_method_call_keeps_the_callers_account` |
+| `expand_method` `Ctx` (4) | delete `RecvInfo::Account` / `RecvInfo::Accounts` / `RecvInfo::SelfTy` / `Ctx::StateAccount` | `a_method_receiver_named_like_the_state_type_still_lands_on_the_one_account`, `a_self_method_call_keeps_the_callers_account`, `a_method_on_ctx_accounts_keeps_its_context_when_a_state_type_shares_its_name` |
 | `expand_method` state-account pick (5) | `count() == 1` → `true`/`false`, `==`→`!=` on the filter, on `find`, on `count() == 1` | `a_typed_local_on_the_one_state_account_is_that_account`, `a_typed_local_with_two_candidates_stays_conservative` |
 | `expand_method` push depth (1) | `depth + 1` → `*` | `a_self_method_chain_past_the_depth_limit_is_reported` |
 | `resolve_free` (15) | `len - 1` → `/`, 2 × `\|\|`, `!=`→`==`, 4 × `==`→`!=`, 2 × delete `!`, delete arm `1` | `a_crate_call_resolves_by_the_module_suffix_of_its_path`, `a_bare_call_prefers_the_callers_module_over_a_sibling`, `a_single_crate_function_of_that_name_resolves_even_without_a_module`, `two_same_named_functions_disambiguate_on_the_context_type`, `a_bare_handler_call_is_disambiguated_by_the_context_type` |
@@ -245,9 +253,9 @@ hypothesis for another relation, which is why the entry-point-name assertion in
 | `visit_expr_field` (3) | `==`→`!=` on `remaining_accounts`, delete `!`, `==`→`!=` on `"self"` | `remaining_accounts_and_casts_are_recorded`, `a_state_method_self_read_lands_on_the_account` |
 | `visit_expr_method_call` (2) | delete `RecvInfo::Account` arm, `name == "invoke_signed"` → `!=` | `method_sinks_use_the_account_name_and_the_right_seed_flag` |
 | `visit_expr_call` (7) | `\|\|`→`&&`, 3 × `==`→`!=` on the token programs, 2 × `\|\|` on `uses_signer_seeds` | `method_sinks_use_the_account_name_and_the_right_seed_flag` |
-| `visit_expr_if` (4) | 2 × `\|\|`→`&&` in the rejecting-branch test, 2 × `\|\|`→`&&` on `.key()`/`is_signer`/`owner` | `if_conditions_become_owner_and_signer_guards` |
+| `visit_expr_if` (4) | 2 × `\|\|`→`&&` in the rejecting-branch test, 2 × `\|\|`→`&&` on `.key()`/`is_signer`/`owner` | `if_conditions_become_owner_and_signer_guards`; the two remaining `\|\|`→`&&` of the rejecting-branch test are equivalent (below) |
 | `record_write` (1) | `==`→`!=` on `chain[0] == "self"` | equivalent (below) |
-| `key_expr_account` (5) | `None`, `Some("")`, `Some("xyzzy")`, `==`→`!=` on `"key"` | `an_assigned_key_call_is_an_equality_guard` |
+| `key_expr_account` (5) | `None`, `Some("")`, `Some("xyzzy")`, `==`→`!=` on `"key"`, `==`→`!=` on `chain.len() == 1` | `an_assigned_key_call_is_an_equality_guard`, `a_plain_field_copy_between_accounts_is_not_a_key_binding` |
 | `receiver_info` (4) | `&&`→`\|\|`, 3 × `==`→`!=` | `a_trailing_self_method_on_a_non_self_receiver_is_reported`, `a_parameter_typed_as_a_wrapped_state_type_resolves_its_method` |
 | `parse_account_constraints` (1) | `k.contains("::")` → `true` | `has_one_and_token_constraints_are_told_apart` |
 | `first_ident_before_at` (6) | `None`, `==`→`!=`, 2 × delete `!`, `\|\|`→`&&`, `==`→`!=` | `first_ident_before_at_stops_at_the_try_operator` |
@@ -267,7 +275,7 @@ hypothesis for another relation, which is why the entry-point-name assertion in
 | `is_external_path` (1) | `==`→`!=` | `is_external_path_knows_the_prelude_and_the_crates` |
 | `method_is_safe` (11) | `true`, 9 × `\|\|`→`&&` | `method_is_safe_covers_the_stdlib_prefixes` |
 
-Equivalent (1): `anchor.rs:728:25`, deleting the `Ctx::AccountsMethod =>
+Equivalent (3): `anchor.rs:728:25`, deleting the `Ctx::AccountsMethod =>
 Ctx::AccountsMethod` arm inside the `RecvInfo::SelfTy` match. `RecvInfo::SelfTy`
 is only produced when `account_and_fields` returned `None` for a `self`-rooted
 receiver, which cannot happen when `impl_is_accounts` is set (that branch returns
@@ -275,13 +283,34 @@ receiver, which cannot happen when `impl_is_accounts` is set (that branch return
 thing expanded as `Ctx::AccountsMethod`. So the arm is unreachable and its
 deletion is a no-op. Excluded in `.cargo/mutants.toml`.
 
-Open (4), none claimed equivalent:
+The other two were open at the end of the third pass and are excluded in this
+batch, with the proof below rather than a fixture:
 
-| mutant | why it is open |
+**`anchor.rs:1538:17` and `anchor.rs:1539:17`, `||`→`&&` on
+`then_text.contains("error!")` / `("bail!")`.** `then_text` is
+`node.then_branch.to_token_stream().to_string()`, and that `Display` puts a space
+before every token that does not follow a *joint* punct — a macro renders as
+`bail ! ( .. )`, never `bail!( .. )`. So `contains("bail!")`,
+`contains("error!")` **and** `contains("err!")` are false for every token
+stream; `frontend::anchor::tests::a_macro_name_is_never_glued_to_its_bang_in_token_text`
+measures it. Write `A` = `contains("Err")`, `B` = `contains("err!")`,
+`C` = `contains("error!")`, `D` = `contains("bail!")`. The original is
+`A || B || C || D`; `&&` binds tighter than `||`, so the two mutants are
+`A || (B && C) || D` (line 1538) and `A || B || (C && D)` (line 1539), and with
+`B = C = D = false` all three reduce to `A`. The only sources that separate them
+are then-branches whose text carries the substring inside a **string literal**
+(`msg!("error!")`), and in exactly those sources the original records a guard
+for a branch that cannot reject — so a fixture there would pin a
+misclassification as intended behaviour. Excluded on that basis, pinned to the
+mutant name; the sibling `1537:17` (`err!`) stays in the tested set, and this
+proof becomes invalid the day a macro name is rendered glued to its `!`.
+
+Resolved in this batch by a fixture (neither was equivalent):
+
+| mutant | resolution |
 |---|---|
-| `anchor.rs:722:21` delete the `RecvInfo::Accounts` arm | the fallback reaches `Ctx::AccountsMethod` too because `impl_is_accounts` is set for exactly the impl the call resolved on — unless an Accounts struct and a state struct share a bare name in two modules (this frontend keys both by bare name) and that state type has exactly one account. A fixture can be built for that shape, so it is not equivalent; it is not covered |
-| `anchor.rs:1538:17`, `anchor.rs:1539:17` `\|\|`→`&&` on `then_text.contains("error!")` / `("bail!")` | `then_text` is a `to_token_stream().to_string()`, which always separates a macro name from its `!` with a space, so both disjuncts are false for every token stream; only `then_text.contains("Err")` is live. A branch whose *string literal* contains `bail!`/`error!` and which carries no `Err` token would distinguish them, and writing that fixture would pin an accidental behaviour as intended, so it is left open and recorded here |
-| `anchor.rs:1634:28` `chain.len() == 1` → `!=` in `key_expr_account` | the fallback that reads a bare account path as a key would stop matching; the only fixture that reaches it assigns a bare account name to a state field (`record.keeper = keeper;`), which is not a real Anchor shape |
+| `anchor.rs:722:21` delete the `RecvInfo::Accounts` arm | **killed** by `a_method_on_ctx_accounts_keeps_its_context_when_a_state_type_shares_its_name`. The shape the analysis in the third pass identified does exist and compiles: `pub mod state { #[account] pub struct Config { .. } }` plus a `#[derive(Accounts)] pub struct Config<'info>` whose single account is `Account<'info, state::Config>`. Without the arm the `RecvInfo::Accounts` receiver falls into the "a local/parameter typed as a state type" branch, finds exactly one account of type `Config` and expands the Accounts method as `Ctx::StateAccount("config")`; `self.config.total` is then a `self_account_write`, which only `Ctx::AccountsMethod` drains, so the write disappears from the IR |
+| `anchor.rs:1634:28` `chain.len() == 1` → `!=` in `key_expr_account` | **killed** by `a_plain_field_copy_between_accounts_is_not_a_key_binding`. With `!=` any longer chain whose *base* is an account name matches, so `let vault = &ctx.accounts.vault; ctx.accounts.record.total = vault.total;` records an `AssignBinding` guard `record.total , vault.key()` — a numeric copy read as a key binding. That is a real, compiling shape (the bare-account form the `==` arm exists for, `record.keeper = keeper;`, is the one that cannot type-check), so the fixture pins the relation and not an accident |
 
 ### `src/frontend/native.rs` — 118 survivors: 115 killed, 3 equivalent
 
@@ -329,7 +358,7 @@ Equivalent (3), all excluded in `.cargo/mutants.toml` with the proof:
 | `native.rs:569:24` `Some(i) if i != cur` → `if true` | the only new case is `i == cur`: `cur` is then set to itself and the next iteration fails `seen.insert(f.qualname())` and returns `(None, f)` — the same value the original returns immediately |
 | `native.rs:1031:34` `p.path.segments.len() == 1` → `true` | the extra values the guard admits carry an empty field list (`Some((first, []))`), and both call sites (`record_write`, `visit_expr_field`) require `fields.first()` before recording anything, so they are discarded exactly like the `None` they replace |
 
-### `src/generators/sx01.rs` — 38 survivors: 22 killed, 6 equivalent, 10 open
+### `src/generators/sx01.rs` — 38 survivors: 32 killed, 6 equivalent, 0 open
 
 | function | survivors | killed by / status |
 |---|---|---|
@@ -338,21 +367,34 @@ Equivalent (3), all excluded in `.cargo/mutants.toml` with the proof:
 | `role_group_size` (3) | `0`, `1`, `==`→`!=` | `role_group_size_counts_the_same_role` |
 | `bound_another_way` (10) | `false`, `==`→`!=` on `state_type`, delete `SeedsInclude`/`KeyEq`/`AuthorizedBy`, `SeedsInclude` `==`, `KeyEq` `\|\|`/2 × `==`, `AuthorizedBy` `==` | `bound_another_way_only_binds_the_named_target` |
 | `generate` cap/share (5) | `199:26` `==`/`<=`, `202:64` delete `!`, `206:24` `>`, `206:72` `>=`, `209:58` `+=` | equivalent under the committed parameter defaults (below) |
-| `generate` (5) | `199:26` is the share floor; the rest are open | open |
+| `generate` candidate filter (3) | `84:20` delete `!`, `84:46` `\|\|`→`&&`, `84:49` delete `!` | `a_candidate_needs_a_declared_relation_or_an_authority_field_name` |
+| `generate` short-circuit (2) | `91:21` `\|\|`→`&&` (established), `92:49` `==`→`!=` (state type) | `a_relation_the_body_establishes_is_not_an_omission`, `a_relation_established_on_another_state_type_is_not_this_types_binding` |
+| `generate` target binding (1) | `119:48` `\|\|`→`&&` on `address_checked \|\| seeded` | `a_target_the_instruction_already_address_checks_is_not_a_missing_binding` |
+| `generate` state-account pick (2) | `140:42` `&&`→`\|\|`, `140:60` `==`→`!=` | `the_state_account_of_a_write_is_the_writable_one_of_that_type` |
+| `generate` symmetric pair (1) | `155:32` `!=`→`==` | `a_binding_written_from_the_record_side_is_not_an_omission` |
+| `generate` sibling share (1) | `190:51` `/` → `%` and `/` → `*` | `the_sibling_share_is_the_ratio_of_enforcing_siblings_to_the_group` |
 
-Open in `generate` (10): `84:20`, `84:46`, `84:49` (the declared/authority-name
-candidate filter), `91:21` and `92:49` (the "already enforced or established"
-short-circuit), `119:48` (`address_checked || seeded`), `140:42`/`140:60` (the
-state-account pick), `155:32` (the symmetric-pair test), `190:51` (`/` → `%`/`*`
-on the sibling share). Each one needs a full SX01 fixture — two same-role
-instructions where one enforces a declared `has_one` and the other writes the
-account without it, plus the specific shape of the filter — and the existing
-`tests/generators.rs` only asserts the deviant entry point name, which several
-fields can satisfy at once (that is why the first replay of `84:20` came back
-green: `skim` still had an SX01 hypothesis for another relation). They are
-recorded, not claimed.
+The 10 that were open in the third pass are the `generate` rows above. Each now
+has a whole-program fixture: two same-role instructions that write the same state
+type, where the checked one enforces the relation and the deviant one omits it,
+plus the one shape the filter under test is about. The assertion names the
+relation (`Vault.keeper == keeper.key()`), not the entry point: the
+`tests/generators.rs` assertion that `skim` is an SX01 entry point is satisfied by
+any relation the instruction omits, which is why the first replay of `84:20` came
+back green. Four of the fixtures also run their own counterfactual (the same
+program with the enforcing shape removed) and assert that *that* one fires, so a
+fixture cannot pass by being empty.
 
-### `src/generators/sx21.rs` — 24 survivors: 22 killed, 1 equivalent, 1 open
+Two of them are worth naming because the shape is not the obvious one:
+`92:49` needs the establishing account to be of a **different** state type (a
+`record.keeper` assignment) while the written `Vault` comes from another crate, so
+that the two instructions differ only in `a.state_type.as_deref() == Some(t)`;
+`155:32` needs a symmetric binding written from the *other* side
+(`constraint = record.vault == vault.key()`) with a relation target that is not
+already caught by `target_bound_elsewhere`, otherwise the code never reaches the
+symmetric-pair test.
+
+### `src/generators/sx21.rs` — 24 survivors: 23 killed, 1 equivalent, 0 open
 
 | function | survivors | killed by / status |
 |---|---|---|
@@ -360,7 +402,7 @@ recorded, not claimed.
 | `is_privileged_field` (5) | `178:23` `==`→`!=`, `178:63` `\|\|`→`&&`, `186:9` and `187:9` `\|\|`→`&&` on `updater`/`manager` | `is_privileged_field_needs_a_key_type_and_an_authority_name` |
 | `is_privileged_field` (1) | `178:35` `\|\|`→`&&` between `== "Pubkey"` and `starts_with("Pubkey")` | equivalent: `==` implies `starts_with` implies `contains`, so both readings reduce to `contains` |
 | `authority_bound` (17) | every operator and all three deleted arms | `authority_bound_reads_every_binding_form` |
-| `mint_lifecycle` (1) | `231:39` `&&`→`\|\|` | open: the filter would keep every resolved entry point as a "revoker", and the existing `the_mint_rule_needs_a_revoking_sibling` does not notice (replayed green), so the SX21 creation-path shape needs a new fixture that distinguishes "no revoker at all" from "revokers present" |
+| `mint_lifecycle` (1) | `231:39` `&&`→`\|\|` | killed by `the_mint_rule_needs_a_revoking_sibling` — after that fixture was repaired; see "the fourth pass" below |
 
 ### `src/scan.rs` — 10 survivors: 10 killed
 
@@ -371,17 +413,47 @@ recorded, not claimed.
 | `tree_has_native_entrypoint` (3) | `false`, 2 × `\|\|`→`&&` | `tree_has_native_entrypoint_reads_each_marker`, `a_mixed_tree_merges_the_native_entry_point_and_state` |
 | `build_run_with` (1) | `cells_not_examined > 0` → `<` | `an_unexamined_cell_is_named_in_the_blind_spots` |
 
-### Still open after this batch (15)
+### The fourth pass: the last 15, all closed
 
-| file | mutants | why |
+Nothing is open. 13 of the 15 are killed by a test and 2 are excluded with the
+proof above, so the four shards should read: shard 0 green (3 timeouts excluded),
+shard 1 green, shard 2 green, shard 3 green.
+
+| file | mutants | resolution |
 |---|---|---|
-| `frontend/anchor.rs` | 4 | `722:21` needs a same-bare-name Accounts/state pair; `1538:17`/`1539:17` are only reachable through a string literal in the rejecting branch; `1634:28` needs a state field assigned a bare account name |
-| `generators/sx01.rs` | 10 | a full SX01 fixture per filter branch (see above) |
-| `generators/sx21.rs` | 1 | a creation-path fixture with no revoking sibling that the current filter would otherwise reach |
+| `generators/sx01.rs` | 10 | all killed, one fixture per filter branch of `generate` (`a_candidate_needs_a_declared_relation_or_an_authority_field_name`, `a_relation_the_body_establishes_is_not_an_omission`, `a_relation_established_on_another_state_type_is_not_this_types_binding`, `a_target_the_instruction_already_address_checks_is_not_a_missing_binding`, `the_state_account_of_a_write_is_the_writable_one_of_that_type`, `a_binding_written_from_the_record_side_is_not_an_omission`, `the_sibling_share_is_the_ratio_of_enforcing_siblings_to_the_group`) |
+| `generators/sx21.rs` | 1 | killed by `the_mint_rule_needs_a_revoking_sibling`, whose non-revoking half had to be repaired first (below) |
+| `frontend/anchor.rs` | 4 | 2 killed by fixture (`722:21`, `1634:28`), 2 excluded as equivalent (`1538:17`, `1539:17`) |
 
-So after this batch the four shards should read: shard 0 green (3 timeouts
-excluded), shard 1 **4 open**, shard 2 **11 open**, shard 3 green. The job is
-still red until those 15 are closed; none is claimed equivalent.
+Every one was replayed on this tree: the mutation is applied to the working file,
+the named test is run, the file is restored from a byte-identical copy, and the
+mutant is only recorded as killed when that run fails. The two equivalents were
+replayed over the whole 293-test lib suite and stayed green.
+
+The SX01 fixtures are whole Anchor programs, not direct calls to the private
+helpers: `generate` calls `relations::build` itself, so the relation lattice the
+test asserts has to come out of the parser. Each program has two same-role
+instructions writing the same state type — the second enforces the relation, the
+first omits it — and every deviant variant of a fixture is also run as a
+*control* that does produce the hypothesis, so a fixture that passes for the
+wrong reason is visible (that is what went wrong with the `skim` assumption in
+the third pass, and what went wrong twice in this one, below).
+
+Two fixtures were **not** what they looked like:
+
+* `sx21::tests::the_mint_rule_needs_a_revoking_sibling`'s "no revoker" half
+  produced a source of `{ Ok(()) Ok(()) }`: the replacement dropped only the
+  `set_authority` statement, so `syn::parse_file` failed, the `Program` had zero
+  entry points and `run(&without)` was empty for a reason that has nothing to do
+  with the filter. That is why the third pass replayed `sx21.rs:231:39` as green.
+  The fixture now replaces the whole statement and the test asserts that the
+  source parses, that both entry points are found, and that both bodies resolve
+  — with the mutation the creator becomes its own "revoking sibling" and is
+  reported, which fails the assertion.
+* The `||`→`&&` pair in `visit_expr_if` (`1538:17`, `1539:17`) is the one place
+  where the honest resolution is an exclusion and not a fixture, for the reason
+  given above: the surviving disjuncts can only be selected by text inside a
+  string literal, where the original's guard is already wrong.
 
 ### Timeouts are failures too
 

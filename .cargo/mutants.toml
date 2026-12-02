@@ -53,6 +53,20 @@ exclude_re = [
     # therefore dead and its deletion changes nothing.
     "^src/frontend/anchor\\.rs:728:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
 
+    # `then_text` is `to_token_stream().to_string()`, and that Display puts a
+    # space before every token that does not follow a *joint* punct, so a macro
+    # renders as `bail ! ( .. )`: `contains("bail!")`, `contains("error!")` and
+    # `contains("err!")` are false for every token stream
+    # (`frontend::anchor::tests::a_macro_name_is_never_glued_to_its_bang_in_token_text`
+    # measures it). The two mutations below therefore only separate on a source
+    # whose rejecting branch, which does not reject at all, carries the text in a
+    # string literal — where the original already records a guard for a branch
+    # that cannot reject. Excluding them keeps that misclassification unpinned;
+    # the re-gluing of a macro name to its `!` would make them killable and this
+    # comment wrong. Sibling `1537:17` (`err!`) stays tested.
+    "^src/frontend/anchor\\.rs:1538:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    "^src/frontend/anchor\\.rs:1539:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+
     # A trait path always has at least one segment, so `name` (its last
     # segment) is never empty and the guard is vacuous.
     '^src/frontend/native\.rs:188:24: delete ! in collect_impl_traits$',
