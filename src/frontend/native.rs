@@ -1899,4 +1899,920 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
         assert_eq!(a.files, back.files);
         assert_eq!(a.loc, back.loc);
     }
+
+    // ------------------------------------------------------------------
+    // R3 B6: the survivors of run `46886848519` (shard 3, this file)
+    // ------------------------------------------------------------------
+
+    fn nfn(name: &str, impl_ty: Option<&str>, module: &[&str], params: &[(&str, &str)]) -> FnDef {
+        FnDef {
+            file: "src/lib.rs".into(),
+            module: module.iter().map(|s| s.to_string()).collect(),
+            name: name.into(),
+            impl_ty: impl_ty.map(str::to_string),
+            params: params
+                .iter()
+                .map(|(n, t)| (n.to_string(), t.to_string()))
+                .collect(),
+            block: syn::parse_quote!({}),
+            span: Span::new("src/lib.rs", 1, 1),
+        }
+    }
+
+    fn model_of(fns: Vec<FnDef>) -> Model {
+        Model {
+            fns,
+            ..Model::default()
+        }
+    }
+
+    fn call_to(segs: &[&str]) -> CallPath {
+        CallPath {
+            segments: segs.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn acct(name: &str) -> AccountParam {
+        AccountParam {
+            name: name.into(),
+            kind: AccountKind::AccountInfo,
+            writable: false,
+            optional: false,
+            constraints: Vec::new(),
+            span: Span::new("src/lib.rs", 1, 1),
+        }
+    }
+
+    fn guard(kind: GuardKind, detail: &str) -> Guard {
+        Guard {
+            kind,
+            detail: detail.into(),
+            span: Span::new("src/lib.rs", 1, 1),
+        }
+    }
+
+    fn pat(s: &str) -> Pat {
+        let e: syn::Expr = syn::parse_str(&format!("match 0 {{ {s} => {{}} }}")).unwrap();
+        let Expr::Match(m) = e else {
+            panic!("not a match");
+        };
+        m.arms.into_iter().next().unwrap().pat
+    }
+
+    #[test]
+    fn module_prefix_reads_the_module_path_out_of_a_file_path() {
+        assert_eq!(
+            module_prefix("programs/x/src/instructions/transfer.rs"),
+            vec!["instructions".to_string(), "transfer".to_string()]
+        );
+        assert_eq!(module_prefix("src/state/mod.rs"), vec!["state".to_string()]);
+        assert!(module_prefix("src/lib.rs").is_empty());
+        assert_eq!(
+            module_prefix("src//transfer.rs"),
+            vec!["transfer".to_string()]
+        );
+        assert!(module_prefix("programs\\x\\src\\lib.rs").is_empty());
+    }
+
+    #[test]
+    fn module_ends_with_matches_only_a_real_suffix() {
+        let m = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        assert!(module_ends_with(&m(&["a", "b"]), &m(&["b"])));
+        assert!(module_ends_with(&m(&["a", "b"]), &m(&["a", "b"])));
+        assert!(!module_ends_with(&m(&["a"]), &m(&["b"])));
+        assert!(!module_ends_with(&m(&["a"]), &m(&["a", "b"])));
+        assert!(!module_ends_with(&m(&["a", "b"]), &m(&["a"])));
+    }
+
+    #[test]
+    fn has_repr_c_needs_a_repr_attribute_mentioning_c() {
+        let repr_c: Vec<syn::Attribute> = vec![syn::parse_quote!(#[repr(C)])];
+        assert!(has_repr_c(&repr_c));
+        let copy: Vec<syn::Attribute> = vec![syn::parse_quote!(#[derive(Copy)])];
+        assert!(!has_repr_c(&copy), "a derive is not a repr");
+        let repr_u8: Vec<syn::Attribute> = vec![syn::parse_quote!(#[repr(u8)])];
+        assert!(!has_repr_c(&repr_u8));
+    }
+
+    #[test]
+    fn pat_label_reads_every_arm_shape() {
+        assert_eq!(pat_label(&pat("Tag::Init")), Some("Init".to_string()));
+        assert_eq!(
+            pat_label(&pat("Tag::Init(x)")),
+            Some("Init".to_string()),
+            "a tuple-struct arm is labelled by its variant"
+        );
+        assert_eq!(pat_label(&pat("0")), Some("0".to_string()));
+        assert_eq!(pat_label(&pat("Tag::A | Tag::B")), Some("A".to_string()));
+        assert_eq!(pat_label(&pat("other")), Some("other".to_string()));
+        assert_eq!(pat_label(&pat("_")), Some("_".to_string()));
+    }
+
+    #[test]
+    fn pat_name_reads_the_binding() {
+        assert_eq!(pat_name(&pat("x")), "x");
+        assert_eq!(pat_name(&pat("_")), "_");
+    }
+
+    #[test]
+    fn binding_name_looks_through_a_tuple_struct_pattern() {
+        assert_eq!(binding_name(&pat("Some(x)")), Some("x".to_string()));
+        assert_eq!(binding_name(&pat("(a, b)")), Some("a".to_string()));
+        assert_eq!(binding_name(&pat("a")), Some("a".to_string()));
+        assert_eq!(binding_name(&pat("_")), None);
+    }
+
+    #[test]
+    fn param_kind_reads_each_identity_spelling() {
+        assert_eq!(param_kind("u64"), ParamKind::Numeric);
+        assert_eq!(param_kind("&u128"), ParamKind::Numeric);
+        assert_eq!(param_kind("Pubkey"), ParamKind::Identity);
+        assert_eq!(param_kind("Address"), ParamKind::Identity);
+        assert_eq!(param_kind("&Key"), ParamKind::Identity);
+        assert_eq!(param_kind("Vec<u8>"), ParamKind::Other);
+    }
+
+    #[test]
+    fn short_truncates_only_past_the_detail_limit() {
+        assert_eq!(short("a"), "a");
+        assert_eq!(short("  a   b "), "a b");
+        let at_limit = "a".repeat(MAX_DETAIL);
+        assert_eq!(short(&at_limit), at_limit, "the limit itself is not cut");
+        let over = "a".repeat(MAX_DETAIL + 1);
+        let cut = short(&over);
+        assert!(cut.ends_with('…'), "{cut}");
+        assert_eq!(cut.chars().count(), MAX_DETAIL + 1);
+    }
+
+    #[test]
+    fn contains_mul_walks_both_sides_of_a_binary_expression() {
+        let e = |s: &str| -> Expr { syn::parse_str(s).unwrap() };
+        assert!(contains_mul(&e("a * b")));
+        assert!(contains_mul(&e("(a * b)")));
+        assert!(contains_mul(&e("x * y / z")));
+        assert!(contains_mul(&e("x / (y * z)")));
+        assert!(!contains_mul(&e("a / b")));
+        assert!(!contains_mul(&e("a")));
+    }
+
+    #[test]
+    fn dedup_state_keeps_one_entry_per_account_and_field() {
+        let s = |account: &str, field: &str| StateRef {
+            account: account.into(),
+            field: field.into(),
+            span: Span::new("src/lib.rs", 1, 1),
+        };
+        let out = dedup_state(vec![
+            s("vault", "total"),
+            s("vault", "total"),
+            s("vault", "fee"),
+        ]);
+        assert_eq!(out.len(), 2, "{out:?}");
+    }
+
+    #[test]
+    fn dedup_sinks_keeps_one_entry_per_kind_and_target() {
+        let s = |target: &str| Sink {
+            kind: SinkKind::Invoke,
+            target: target.into(),
+            authority_signer: None,
+            uses_signer_seeds: false,
+            span: Span::new("src/lib.rs", 1, 1),
+        };
+        let out = dedup_sinks(vec![s("a"), s("a"), s("b")]);
+        assert_eq!(out.len(), 2, "{out:?}");
+        assert_eq!(out[0].target, "a");
+    }
+
+    #[test]
+    fn dedup_spans_keeps_each_span_once() {
+        let a = Span::new("src/lib.rs", 3, 3);
+        let b = Span::new("src/lib.rs", 4, 4);
+        let out = dedup_spans(vec![a.clone(), a.clone(), b.clone()]);
+        assert_eq!(out, vec![a, b]);
+    }
+
+    #[test]
+    fn collect_impl_traits_sees_through_modules() {
+        let ast = syn::parse_file(
+            "mod inner { impl Pack for Reserve {} }\nimpl Zone for Config {}\nimpl Other {}\n",
+        )
+        .unwrap();
+        let mut model = Model::default();
+        collect_impl_traits(&ast.items, &mut model);
+        assert!(
+            model.impl_traits["Reserve"].contains("Pack"),
+            "a nested module is walked: {:?}",
+            model.impl_traits
+        );
+        assert!(model.impl_traits["Config"].contains("Zone"));
+        assert!(
+            !model.impl_traits.contains_key("Other"),
+            "an inherent impl is not a trait impl"
+        );
+    }
+
+    #[test]
+    fn collect_items_sees_a_program_inside_modules() {
+        let src = r#"
+mod program {
+    use super::*;
+    pub fn run(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+        let iter = &mut accounts.iter();
+        let vault = next_account_info(iter)?;
+        **vault.try_borrow_mut_lamports()? -= 1;
+        Ok(())
+    }
+}
+mod ebpf {
+    use super::*;
+    entrypoint!(run);
+}
+"#;
+        let p = parse(src);
+        assert_eq!(p.entry_points.len(), 1, "{:?}", p.unknowns);
+        assert_eq!(p.entry_points[0].name, "run");
+    }
+
+    #[test]
+    fn a_state_module_makes_its_structs_state() {
+        let p = parse_files(
+            &[(
+                "src/state/mod.rs".to_string(),
+                "pub struct Reserve { pub liquidity: u64 }".to_string(),
+            )],
+            Framework::Native,
+            None,
+        );
+        assert!(
+            p.state_types.iter().any(|s| s.name == "Reserve"),
+            "a struct in a `state` module is program state: {:?}",
+            p.state_types
+        );
+    }
+
+    #[test]
+    fn an_impl_pack_alone_makes_a_struct_state() {
+        let src = r#"
+pub struct Reserve { pub liquidity: u64 }
+impl Pack for Reserve {}
+"#;
+        let p = parse(src);
+        assert!(
+            p.state_types.iter().any(|s| s.name == "Reserve"),
+            "`impl Pack` is state: {:?}",
+            p.state_types
+        );
+    }
+
+    #[test]
+    fn only_the_named_entry_function_is_an_entry_point() {
+        let src = r#"
+entrypoint!(run);
+pub fn run(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault = next_account_info(iter)?;
+    **vault.try_borrow_mut_lamports()? -= 1;
+    Ok(())
+}
+pub fn helper(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult { Ok(()) }
+"#;
+        let p = parse(src);
+        let names: Vec<&str> = p.entry_points.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["run"],
+            "only the macro target is the entry point"
+        );
+    }
+
+    #[test]
+    fn a_crate_without_an_entrypoint_has_none() {
+        let p = parse("pub fn helper(x: u64) -> u64 { x }");
+        assert!(
+            p.entry_points.is_empty(),
+            "a one-parameter helper is not an entry point: {:?}",
+            p.entry_points
+        );
+    }
+
+    #[test]
+    fn is_raw_entry_needs_the_runtime_signature() {
+        assert!(is_raw_entry(&nfn(
+            "entrypoint",
+            None,
+            &[],
+            &[("input", "*mut u8")]
+        )));
+        assert!(!is_raw_entry(&nfn(
+            "entrypoint",
+            None,
+            &[],
+            &[("program_id", "&Pubkey"), ("accounts", "&[AccountInfo]"),]
+        )));
+        assert!(!is_raw_entry(&nfn("other", None, &[], &[("input", "u64")])));
+        assert!(is_raw_entry(&nfn(
+            "handle",
+            None,
+            &[],
+            &[("input", "*mut u8")]
+        )));
+        assert!(
+            is_raw_entry(&nfn("entrypoint", None, &[], &[])),
+            "a parameterless `entrypoint` reads the raw input buffer"
+        );
+    }
+
+    #[test]
+    fn is_entry_signature_needs_two_arguments_and_both_shapes() {
+        let ok = nfn(
+            "f",
+            None,
+            &[],
+            &[("accounts", "&[AccountInfo]"), ("data", "&[u8]")],
+        );
+        assert!(is_entry_signature(&ok));
+        assert!(!is_entry_signature(&nfn(
+            "f",
+            None,
+            &[],
+            &[("data", "&[u8]")]
+        )));
+        assert!(!is_entry_signature(&nfn("f", None, &[], &[])));
+        let no_bytes = nfn(
+            "f",
+            None,
+            &[],
+            &[("accounts", "&[AccountInfo]"), ("data", "u64")],
+        );
+        assert!(!is_entry_signature(&no_bytes));
+        let no_accounts = nfn("f", None, &[], &[("data", "&[u8]"), ("x", "u64")]);
+        assert!(!is_entry_signature(&no_accounts));
+        let view = nfn(
+            "f",
+            None,
+            &[],
+            &[("accounts", "&mut [AccountView]"), ("data", "&[u8]")],
+        );
+        assert!(is_entry_signature(&view));
+    }
+
+    #[test]
+    fn params_of_drops_the_runtime_arguments() {
+        let f = nfn(
+            "f",
+            None,
+            &[],
+            &[
+                ("program_id", "&Pubkey"),
+                ("accounts", "&[AccountInfo]"),
+                ("data", "&[u8]"),
+                ("_input", "&[u8]"),
+                ("blob", "&[u8]"),
+                ("acct", "&AccountInfo"),
+                ("view", "&AccountView"),
+                ("amount", "u64"),
+            ],
+        );
+        let params = params_of(&f);
+        let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, vec!["amount"]);
+    }
+
+    #[test]
+    fn a_typed_account_binding_is_still_an_account() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info: &AccountInfo = next_account_info(iter)?;
+    **vault_info.try_borrow_mut_lamports()? -= 1;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        assert_eq!(
+            p.entry_points[0]
+                .accounts
+                .iter()
+                .map(|a| a.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["vault_info"],
+            "a `let x: T` binding is an account binding"
+        );
+    }
+
+    #[test]
+    fn resolve_call_prefers_the_named_impl_and_the_module_suffix() {
+        let m = model_of(vec![
+            nfn("update", Some("A"), &[], &[("amount", "u64")]),
+            nfn("update", Some("B"), &[], &[("amount", "u64")]),
+            nfn("run", None, &["utils"], &[]),
+            nfn("run", None, &["other"], &[]),
+            nfn("only", None, &["utils"], &[]),
+        ]);
+        assert_eq!(
+            resolve_call(&m, &call_to(&["Self", "update"]), Some("A")),
+            Some(0),
+            "Self::update is the caller's impl"
+        );
+        assert_eq!(
+            resolve_call(&m, &call_to(&["B", "update"]), Some("A")),
+            Some(1),
+            "Ty::update is that type's method, not the caller's"
+        );
+        assert_eq!(
+            resolve_call(&m, &call_to(&["utils", "run"]), None),
+            Some(2),
+            "a module path resolves by its suffix"
+        );
+        assert_eq!(
+            resolve_call(&m, &call_to(&["bogus", "only"]), None),
+            Some(4),
+            "a unique free function resolves even from a wrong module prefix"
+        );
+    }
+
+    #[test]
+    fn unique_method_refuses_to_guess() {
+        let m = model_of(vec![
+            nfn("other", Some("A"), &[], &[]),
+            nfn("m", None, &[], &[]),
+            nfn("m", Some("C"), &[], &[]),
+        ]);
+        assert_eq!(
+            unique_method(&m, "m"),
+            Some(2),
+            "a free function of that name is not a method"
+        );
+        assert_eq!(unique_method(&m, "absent"), None);
+        let two = model_of(vec![
+            nfn("m", Some("A"), &[], &[]),
+            nfn("m", Some("B"), &[], &[]),
+        ]);
+        assert_eq!(unique_method(&two, "m"), None, "two methods stay ambiguous");
+    }
+
+    #[test]
+    fn merge_keeps_the_sticky_flags() {
+        let mut dst = Effects::default();
+        let src = Effects {
+            uses_remaining_accounts: true,
+            body_missing: true,
+            ..Effects::default()
+        };
+        merge(&mut dst, src);
+        assert!(dst.uses_remaining_accounts);
+        assert!(dst.body_missing);
+    }
+
+    #[test]
+    fn apply_constraints_turns_guards_into_constraints() {
+        let mut accounts = vec![acct("vault"), acct("other"), acct("third")];
+        let mut writable = BTreeSet::new();
+        writable.insert("other".to_string());
+        let effects = Effects {
+            guards: vec![
+                guard(GuardKind::Other, "vault.writable"),
+                guard(GuardKind::Signer, "vault.is_signer()"),
+                guard(GuardKind::KeyEq, "vault.key == expected"),
+                guard(GuardKind::Signer, "third.writable"),
+            ],
+            writable,
+            ..Effects::default()
+        };
+        apply_constraints(&effects, &mut accounts);
+        assert!(
+            accounts[0].writable,
+            "a `.writable` guard marks the account"
+        );
+        assert_eq!(
+            accounts[0]
+                .constraints
+                .iter()
+                .filter(|c| matches!(c, Constraint::Mut))
+                .count(),
+            1,
+            "`mut` is not added twice: {:?}",
+            accounts[0].constraints
+        );
+        assert!(accounts[0].is_signer());
+        assert!(
+            accounts[0].has(|c| matches!(c, Constraint::Address { .. })),
+            "{:?}",
+            accounts[0].constraints
+        );
+        assert!(
+            accounts[1].writable,
+            "the writable set marks its own account"
+        );
+        assert!(
+            accounts[2].is_signer() && !accounts[2].writable,
+            "only an `Other` guard with a `.writable` detail marks the account: {:?}",
+            accounts[2]
+        );
+    }
+
+    fn accounts_and_write_src() -> &'static str {
+        r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let mut vault = Vault::unpack(&vault_info.data.borrow())?;
+    vault.total = 1;
+    Vault::pack(vault, &mut vault_info.data.borrow_mut())?;
+    Ok(())
+}
+#[repr(C)]
+pub struct Vault { pub total: u64 }
+"#
+    }
+
+    #[test]
+    fn a_handler_with_accounts_and_writes_is_not_reported_as_factless() {
+        let p = parse(accounts_and_write_src());
+        let ep = &p.entry_points[0];
+        assert!(
+            !ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("produces no facts")),
+            "{:?}",
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn an_entry_point_that_reads_accounts_and_does_nothing_is_not_factless() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let _vault = next_account_info(iter)?;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        let ep = &p.entry_points[0];
+        assert_eq!(ep.accounts.len(), 1);
+        assert!(
+            !ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("produces no facts")),
+            "the account list alone is a fact: {:?}",
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn a_lamport_move_through_a_call_is_a_write() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    **lamports_of(vault_info).borrow_mut_lamports() -= 1;
+    Ok(())
+}
+fn lamports_of<'a>(a: &'a AccountInfo) -> &'a AccountInfo { a }
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0]
+                .writes
+                .iter()
+                .any(|w| w.account == "vault_info" && w.field == "lamports"),
+            "the left-hand text carries the account: {:?}",
+            p.entry_points[0].writes
+        );
+    }
+
+    fn deep_chain(levels: usize) -> String {
+        let mut s = String::from(
+            r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    a1(accounts)
+}
+"#,
+        );
+        for i in 1..=levels {
+            let body = if i == 2 {
+                "let iter = &mut accounts.iter(); let v = next_account_info(iter)?; let mut st = Vault::unpack(&v.data.borrow())?; st.near = 1; a3(accounts)".to_string()
+            } else if i == levels {
+                "let iter = &mut accounts.iter(); let v = next_account_info(iter)?; let mut st = Vault::unpack(&v.data.borrow())?; st.deep = 1; Ok(())".to_string()
+            } else {
+                format!("a{}(accounts)", i + 1)
+            };
+            s.push_str(&format!(
+                "fn a{i}(accounts: &[AccountInfo]) -> ProgramResult {{ {body} }}\n"
+            ));
+        }
+        s.push_str("#[repr(C)]\npub struct Vault { pub near: u64, pub deep: u64 }\n");
+        s
+    }
+
+    #[test]
+    fn callee_depth_stops_the_walk_at_the_limit() {
+        let p = parse(&deep_chain(6));
+        let ep = &p.entry_points[0];
+        assert!(
+            ep.writes.iter().any(|w| w.field == "near"),
+            "a write two frames down is found: {:?}",
+            ep.writes
+        );
+        assert!(
+            !ep.writes.iter().any(|w| w.field == "deep"),
+            "the sixth frame is past the callee depth: {:?}",
+            ep.writes
+        );
+    }
+
+    #[test]
+    fn field_chain_unwraps_the_parenthesised_forms() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault = next_account_info(iter)?;
+    (*vault).total_deref = 1;
+    (&vault).total_ref = 1;
+    ((vault)).total_paren = 1;
+    (-vault).total_neg = 1;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        let ep = &p.entry_points[0];
+        let fields: Vec<&str> = ep.writes.iter().map(|w| w.field.as_str()).collect();
+        assert!(fields.contains(&"total_deref"), "{fields:?}");
+        assert!(fields.contains(&"total_ref"), "{fields:?}");
+        assert!(fields.contains(&"total_paren"), "{fields:?}");
+        assert!(!fields.contains(&"total_neg"), "a negation is not a deref");
+    }
+
+    #[test]
+    fn a_plain_assignment_is_a_write() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let mut vault = Vault::unpack(&vault_info.data.borrow())?;
+    vault.total = 1;
+    Ok(())
+}
+#[repr(C)]
+pub struct Vault { pub total: u64 }
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0]
+                .writes
+                .iter()
+                .any(|w| w.account == "vault_info" && w.field == "total"),
+            "{:?}",
+            p.entry_points[0].writes
+        );
+    }
+
+    #[test]
+    fn borrow_mut_lamports_without_try_is_still_a_lamport_move() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    **vault_info.borrow_mut_lamports() -= 1;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0]
+                .writes
+                .iter()
+                .any(|w| w.field == "lamports"),
+            "{:?}",
+            p.entry_points[0].writes
+        );
+    }
+
+    #[test]
+    fn a_borrow_mut_data_call_marks_the_account_writable() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let data = vault_info.try_borrow_mut_data()?;
+    let _ = data;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0].accounts[0].writable,
+            "a mutable borrow of the data needs a writable account"
+        );
+    }
+
+    #[test]
+    fn a_lamports_method_call_is_a_sink_on_its_own() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    vault_info.try_borrow_mut_lamports()?;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        let ep = &p.entry_points[0];
+        assert!(
+            ep.writes.iter().any(|w| w.field == "lamports"),
+            "{:?}",
+            ep.writes
+        );
+        assert!(
+            ep.sinks
+                .iter()
+                .any(|s| matches!(s.kind, SinkKind::SystemTransfer)),
+            "{:?}",
+            ep.sinks
+        );
+    }
+
+    #[test]
+    fn invoke_signed_is_signed_and_invoke_is_not() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    invoke_signed(&ix, accounts, &[])?;
+    invoke(&ix2, accounts)?;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        let ep = &p.entry_points[0];
+        let signed = ep
+            .sinks
+            .iter()
+            .find(|s| s.kind == SinkKind::InvokeSigned)
+            .expect("invoke_signed sink");
+        assert!(signed.uses_signer_seeds);
+        let plain = ep
+            .sinks
+            .iter()
+            .find(|s| s.kind == SinkKind::Invoke)
+            .expect("invoke sink");
+        assert!(!plain.uses_signer_seeds);
+    }
+
+    #[test]
+    fn division_and_multiplication_sites_are_classified() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let mut vault = Vault::unpack(&vault_info.data.borrow())?;
+    let rate = vault.total / 2;
+    let scaled = vault.total * 2 / 3;
+    let _ = (rate, scaled);
+    Ok(())
+}
+#[repr(C)]
+pub struct Vault { pub total: u64 }
+"#;
+        let p = parse(src);
+        let arith = &p.entry_points[0].arith;
+        let plain = arith
+            .iter()
+            .find(|a| a.kind == ArithKind::Div)
+            .expect("a plain division site");
+        assert_eq!(
+            plain.lhs,
+            Some("total".to_string()),
+            "the left field of the division is recorded"
+        );
+        assert!(
+            arith.iter().any(|a| a.kind == ArithKind::MulDiv),
+            "a multiplication inside a division is a mul-div: {arith:?}"
+        );
+    }
+
+    #[test]
+    fn a_cast_is_an_arith_site() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let mut vault = Vault::unpack(&vault_info.data.borrow())?;
+    let widened = vault.total as u128;
+    let _ = widened;
+    Ok(())
+}
+#[repr(C)]
+pub struct Vault { pub total: u64 }
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0]
+                .arith
+                .iter()
+                .any(|a| a.kind == ArithKind::Cast),
+            "{:?}",
+            p.entry_points[0].arith
+        );
+    }
+
+    #[test]
+    fn key_and_owner_comparisons_become_guards_on_either_side() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let expected = Pubkey::default();
+    if vault_info.key != expected {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if vault_info.owner != program_id {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    if vault_info.total != 0 {
+        return Err(ProgramError::InvalidArgument);
+    }
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        let guards = &p.entry_points[0].guards;
+        assert!(
+            guards
+                .iter()
+                .any(|g| g.kind == GuardKind::KeyEq && g.detail.contains("key")),
+            "a key comparison is a key guard: {guards:?}"
+        );
+        assert!(
+            guards
+                .iter()
+                .any(|g| g.kind == GuardKind::OwnerEq && g.detail.contains("owner")),
+            "an owner comparison is an owner guard: {guards:?}"
+        );
+        assert!(
+            !guards.iter().any(|g| g.detail.contains("total")),
+            "a comparison on an ordinary field is not a guard: {guards:?}"
+        );
+    }
+
+    #[test]
+    fn a_require_on_a_key_is_a_key_guard() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    require!(vault_info.key == expected, ErrorCode::Bad);
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0]
+                .guards
+                .iter()
+                .any(|g| g.kind == GuardKind::KeyEq && g.detail.contains("key")),
+            "{:?}",
+            p.entry_points[0].guards
+        );
+    }
+
+    #[test]
+    fn a_field_read_through_an_alias_is_a_read() {
+        let src = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let state = &vault_info;
+    let total = state.total;
+    let _ = total;
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        assert!(
+            p.entry_points[0]
+                .reads
+                .iter()
+                .any(|r| r.account == "vault_info" && r.field == "total"),
+            "{:?}",
+            p.entry_points[0].reads
+        );
+    }
+
+    #[test]
+    fn remaining_accounts_is_only_flagged_when_it_is_used() {
+        let used = r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let extra = remaining_accounts;
+    let _ = extra;
+    Ok(())
+}
+"#;
+        assert!(parse(used).entry_points[0].uses_remaining_accounts);
+        let plain = parse(SPL_LIKE);
+        assert!(
+            !plain.entry_points[0].uses_remaining_accounts,
+            "an ordinary path is not `remaining_accounts`"
+        );
+    }
 }
