@@ -445,12 +445,29 @@ mod tests {
         assert_eq!(out.len(), 1, "one creation path leaves the authority set");
         assert_eq!(out[0].entry_points, vec!["create".to_string()]);
 
+        // A program that never revokes has no deviant sibling. Both bodies are
+        // resolved here, so `body_resolved` cannot be what gates the rule: the
+        // creator would become its own "revoking sibling" and be reported
+        // against itself.
         let without = with_revoke.replace(
-            "token::set_authority(cpi, AuthorityType::FreezeAccount, None)?;",
+            "token::set_authority(cpi, AuthorityType::FreezeAccount, None)?; Ok(())",
             "Ok(())",
         );
+        assert_ne!(without, with_revoke, "the fixture line moved");
+        let p = prog(&without);
+        assert_eq!(
+            p.entry_points.len(),
+            2,
+            "the non-revoking fixture must still parse: {:?}",
+            p.unknowns
+        );
         assert!(
-            run(&without).is_empty(),
+            p.entry_points.iter().all(|e| e.body_resolved),
+            "both bodies resolve: {:?}",
+            p.unknowns
+        );
+        assert!(
+            generate(&p, &Facts::build(&p)).is_empty(),
             "a program that never revokes has no deviant sibling"
         );
     }

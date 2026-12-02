@@ -4424,4 +4424,119 @@ pub struct Vault { pub total: u64 }
             ep.writes
         );
     }
+
+    // ------------------------------------------------------------------
+    // R3 B6: the last four survivors of `46886848519` (shard 1, this file)
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn a_plain_field_copy_between_accounts_is_not_a_key_binding() {
+        // `record.total = vault.total` copies a number; it does not bind
+        // `record.total` to the vault's key. Only a `.key()` call (or a bare
+        // account) on the right is a binding, and a longer field chain whose
+        // base happens to be an account is not one either.
+        const ACCOUNTS: &str = r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub record: Account<'info, Record>,
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Record { pub total: u64, pub keeper: Pubkey }
+#[account]
+pub struct Vault { pub total: u64 }
+"#;
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        let vault = &ctx.accounts.vault;\n        ctx.accounts.record.total = vault.total;\n        Ok(())\n    }",
+            "",
+            ACCOUNTS,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            !ep.guards.iter().any(|g| g.kind == GuardKind::AssignBinding),
+            "a field copy is not a key binding: {:?}",
+            ep.guards
+        );
+        // The binding form is recognised from the same assignment position, so
+        // the assertion above is not vacuous.
+        let p = program_with(
+            "    pub fn go(ctx: Context<Run>) -> Result<()> {\n        ctx.accounts.record.keeper = ctx.accounts.vault.key();\n        Ok(())\n    }",
+            "",
+            ACCOUNTS,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.guards.iter().any(|g| g.kind == GuardKind::AssignBinding),
+            "a `.key()` assignment is a key binding: {:?}",
+            ep.guards
+        );
+    }
+
+    #[test]
+    fn a_method_on_ctx_accounts_keeps_its_context_when_a_state_type_shares_its_name() {
+        // This frontend keys Accounts structs and state types by bare name, so a
+        // program with `state::Config` and a `#[derive(Accounts)] Config` has two
+        // types called `Config`. `ctx.accounts.run()` still runs on the Accounts
+        // struct: its `self.config.total` write lands on the `config` account and
+        // is not re-attributed to whatever single account is of the unrelated
+        // `Config` state type.
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+pub mod state {
+    #[account]
+    pub struct Config { pub total: u64 }
+}
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Config>) -> Result<()> {
+        ctx.accounts.run()
+    }
+}
+#[derive(Accounts)]
+pub struct Config<'info> {
+    #[account(mut)]
+    pub config: Account<'info, state::Config>,
+}
+impl<'info> Config<'info> {
+    pub fn run(&mut self) -> Result<()> {
+        self.config.total = 1;
+        Ok(())
+    }
+}
+"#,
+        );
+        let ep = entry(&p, "go");
+        assert!(
+            ep.writes
+                .iter()
+                .any(|w| w.account == "config" && w.field == "total"),
+            "writes={:?} unknowns={:?}",
+            ep.writes,
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn a_macro_name_is_never_glued_to_its_bang_in_token_text() {
+        // `TokenStream::to_string()` inserts a space before every token except
+        // one that follows a *joint* punctuation, so the `!` of a macro never
+        // touches its name. `visit_expr_if` matches on that text, which is why
+        // its `contains("err!")` / `contains("error!")` / `contains("bail!")`
+        // disjuncts cannot be selected by a macro invocation (the `Err` token of
+        // the error type is what makes a rejecting branch match). This test is
+        // the measurement behind the two equivalent mutants recorded in
+        // `docs/mutants.md`; if a dependency ever changes the rendering, this
+        // fails and those exclusions must be re-derived.
+        let block: syn::Block =
+            syn::parse_str("{ bail!(ErrorCode::Bad); error!(\"boom\"); }").unwrap();
+        let text = block.to_token_stream().to_string();
+        assert!(text.contains("bail !"), "{text}");
+        assert!(text.contains("error !"), "{text}");
+        for glued in ["bail!", "error!", "err!"] {
+            assert!(!text.contains(glued), "{glued:?} is reachable in {text:?}");
+        }
+    }
 }
