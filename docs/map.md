@@ -1,0 +1,60 @@
+# `suspect map`: the account-constraint map
+
+`suspect map <target> [--json] [--framework auto|anchor|native|pinocchio|solidity]`
+
+The map is the part of `suspect` that is **measured to work** (see the README's
+"what is measured" table). It is not the hypothesis generator: it reports what
+the IR resolved, and nothing beyond it.
+
+## What it prints, per instruction
+
+1. **Every account**, its kind and writability (`Account<Vault>`, `Signer`,
+   `UncheckedAccount`, `TokenAccount`, `Program<Token>`, `Sysvar<Clock>`, ...).
+2. **The constraints and guards bound to it**, each with its span and where it
+   was enforced:
+   - `attribute` — an `#[account(...)]` constraint;
+   - `handler` — a check in the instruction function body;
+   - `helper` — a check in a resolved callee body;
+   - `cpi-callee` — reserved for the committed CPI callee table, which this
+     build does not have (see `docs/limitations.md`). Nothing emits it today.
+3. **The accounts with no binding to anything**: no own check, no relation, and
+   no implicit framework check (a typed account's owner + discriminator, a
+   signer, a token account or a sysvar are implicit checks and are not listed as
+   "unbound").
+4. **The cross-instruction disagreements**: for each state type and relation,
+   which instructions enforce it and which writers of the same state type do
+   not. The sentence is fixed — *"your code disagrees with itself here"* — and
+   both sides are named. It is not a finding, and it carries no grade.
+5. **The coverage map**: "N of M cells not examined", with the reason per row.
+
+## Output contract
+
+- JSON conforms to `schemas/suspect.map.v1.schema.json` (`suspect.map/v1`).
+- Text is the default; `--json` is the machine form.
+- **Deterministic**: two runs on the same tree are byte-identical. Every
+  collection is in source order or explicitly sorted; there is no hash-map
+  iteration order in the output.
+- **No verdict**: the output contains no severity, no exploitability score and
+  no "vulnerable" wording. `tests/map.rs` enforces that as a substring test over
+  every committed fixture, in both renderers, so the guarantee cannot regress
+  silently.
+
+## What the map is not
+
+- It is not a hypothesis list. For ranked, falsifiable hypotheses (every one
+  gated off and labelled experimental in 0.1.0) use `suspect scan
+  --experimental`.
+- It does not see deployed state: an admin-set config, a live oracle account, an
+  upgrade authority or a deployed program hash is invisible offline, and the
+  footer says so.
+- An account the frontend could not resolve is reported as an IR `Unknown`, never
+  omitted; the footer counts them.
+
+## Range, honestly
+
+On the eight-program Anchor panel the IR resolves 100% of handler bodies and 0%
+of accounts are `Other`. On a repository with zero-copy `AccountLoader` entry
+points and no `#[account(...)]` clause (Meteora DLMM, Drift) the map is short
+because the frontend is short: it reports what it resolved and the coverage line
+says how much it did not. A short map on such a tree is **silence, not a clean
+result** — the same rule the run output follows.

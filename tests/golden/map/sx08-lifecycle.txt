@@ -1,0 +1,62 @@
+suspect map - account-constraint map (suspect 0.1.0)
+framework: anchor; 4 instructions; 12 accounts; 2 unbound; 84 LOC
+
+instruction deposit
+  vault                    Account<Vault>               writable  [programs/pool/src/lib.rs:34]
+      constraint: init_if_needed                           [programs/pool/src/lib.rs:34] at attribute
+      constraint: payer = payer                            [programs/pool/src/lib.rs:34] at attribute
+      constraint: space = 8 + Vault :: LEN                 [programs/pool/src/lib.rs:34] at attribute
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:36]
+      constraint: mut                                      [programs/pool/src/lib.rs:36] at attribute
+  system_program           Program<System>              read-only  [programs/pool/src/lib.rs:38]
+      bound to:   nothing
+  accounts with no binding to anything: system_program
+
+instruction create_pool
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:43]
+      constraint: init                                     [programs/pool/src/lib.rs:43] at attribute
+      constraint: payer = payer                            [programs/pool/src/lib.rs:43] at attribute
+      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:43] at attribute
+      constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:43] at attribute
+      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:17] at handler
+      bound to:   authority (guard `assign-binding`)
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:45]
+      constraint: mut                                      [programs/pool/src/lib.rs:45] at attribute
+  authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:47]
+      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:17] at handler
+      bound to:   pool (guard `assign-binding`)
+  system_program           Program<System>              read-only  [programs/pool/src/lib.rs:48]
+      bound to:   nothing
+  accounts with no binding to anything: system_program
+
+instruction close_pool
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:53]
+      constraint: mut                                      [programs/pool/src/lib.rs:53] at attribute
+      constraint: close                                    [programs/pool/src/lib.rs:53] at attribute
+      constraint: has_one = authority                      [programs/pool/src/lib.rs:53] at attribute
+      bound to:   authority (field equality)
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:55]
+      constraint: mut                                      [programs/pool/src/lib.rs:55] at attribute
+  authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:57]
+
+instruction grow
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:62]
+      constraint: mut                                      [programs/pool/src/lib.rs:62] at attribute
+      constraint: realloc = 8 + Pool :: LEN + 64           [programs/pool/src/lib.rs:62] at attribute
+      constraint: realloc::payer = payer                   [programs/pool/src/lib.rs:62] at attribute
+      constraint: realloc::zero = true                     [programs/pool/src/lib.rs:62] at attribute
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:64]
+      constraint: mut                                      [programs/pool/src/lib.rs:64] at attribute
+
+cross-instruction disagreements
+  Pool: authority == authority.key()
+    enforced in: close_pool
+    missing in:  grow
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 7 of 28 cells not examined
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: 7 of 28 cells not examined
+blind spot: 1 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted

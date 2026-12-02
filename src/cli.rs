@@ -37,6 +37,24 @@ pub enum Cmd {
     },
     /// Print only the coverage map.
     Coverage(ScanArgs),
+    /// Print the account-constraint map: every account, the constraints and
+    /// guards bound to it and where each was enforced, the accounts with no
+    /// binding, and the cross-instruction disagreements. Never a verdict.
+    Map(MapArgs),
+}
+
+#[derive(Args)]
+pub struct MapArgs {
+    /// Target directory or file.
+    #[arg(default_value = ".")]
+    pub target: PathBuf,
+    /// Framework: auto|anchor|native|pinocchio|solidity.
+    #[arg(long, default_value = "auto")]
+    pub framework: String,
+    #[arg(long, group = "format")]
+    pub json: bool,
+    #[arg(long, group = "format")]
+    pub text: bool,
 }
 
 #[derive(Args, Clone)]
@@ -146,8 +164,24 @@ fn run(cli: Cli) -> Result<()> {
         }
         Cmd::Falsify(args) => cmd_falsify(args),
         Cmd::Card(args) => cmd_card(args),
+        Cmd::Map(args) => cmd_map(args),
         Cmd::Ledger { cmd } => cmd_ledger(cmd),
     }
+}
+
+fn cmd_map(args: MapArgs) -> Result<()> {
+    let fw = framework(&args.framework)?;
+    let (program, warnings) = scan::load_program(&args.target, fw)?;
+    for (path, msg) in &warnings {
+        eprintln!("warning: {path}: {msg}");
+    }
+    let map = crate::map::build(&program);
+    if args.json {
+        print!("{}", crate::map::json(&map)?);
+    } else {
+        print!("{}", crate::map::text(&map));
+    }
+    Ok(())
 }
 
 fn framework(s: &str) -> Result<FrameworkChoice> {

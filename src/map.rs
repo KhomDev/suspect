@@ -1,0 +1,700 @@
+//! `suspect map`: the account-constraint map (0.1.0's measured product).
+//!
+//! This is not a hypothesis list. It prints, per instruction:
+//!
+//! - every account, its kind and writability;
+//! - the constraints and guards bound to it, with their spans and where each was
+//!   enforced (attribute, handler, helper, CPI callee);
+//! - the accounts with no binding to anything;
+//! - the cross-instruction disagreements (the SX01 lattice diff), labelled as
+//!   "your code disagrees with itself here" and never as a finding;
+//! - the coverage map.
+//!
+//! It carries **no severity and no "vulnerable"** wording, by construction: the
+//! `MapNote` enum is the only free text and its variants are fixed sentences.
+//! Output is deterministic: every collection is a `Vec` in source order or
+//! explicitly sorted, and the JSON is serialised with sorted keys where a map is
+//! unavoidable.
+//!
+//! The range of the map is the IR's, and the summary says so: an account the
+//! frontend did not resolve is listed as `Unknown`, never omitted.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::coverage::{self, Coverage};
+use crate::facts::Facts;
+use crate::ir::{AccountKind, Constraint, EntryPoint, Framework, GuardKind, Program};
+use crate::relations::{self, Relation};
+use crate::run::{Input, Tool};
+use crate::span::Span;
+
+/// Where a check was enforced. `CpiCallee` is produced only by the committed
+/// callee table; this build has no table yet, so nothing emits it and
+/// `docs/map.md` says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EnforcedAt {
+    Attribute,
+    Handler,
+    Helper,
+    CpiCallee,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConstraintFact {
+    /// The constraint kind as the frontend recorded it (`has-one`, `signer`,
+    /// `mut`, `seeds`, `constraint`, `owner`, `address`, `init`, ...).
+    pub kind: String,
+    /// Human-readable one-line detail (`has_one = authority`).
+    pub detail: String,
+    pub span: Span,
+    pub enforced_at: EnforcedAt,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuardFact {
+    pub kind: String,
+    pub detail: String,
+    pub span: Span,
+    pub enforced_at: EnforcedAt,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountMap {
+    pub name: String,
+    pub kind: String,
+    pub writable: bool,
+    pub signer: bool,
+    pub optional: bool,
+    pub span: Span,
+    pub constraints: Vec<ConstraintFact>,
+    pub guards: Vec<GuardFact>,
+    /// Accounts this account is bound to, by name, and through which check.
+    pub bound_to: Vec<Binding>,
+    /// True when nothing binds this account: no own check, no relation, and no
+    /// implicit framework check (typed, signer, token, sysvar).
+    pub unbound: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Binding {
+    pub account: String,
+    pub via: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstructionMap {
+    pub name: String,
+    pub handler: String,
+    pub span: Span,
+    pub body_resolved: bool,
+    pub accounts: Vec<AccountMap>,
+    /// Accounts with no binding to anything, by name, in source order.
+    pub unbound_accounts: Vec<String>,
+    /// Value sinks this instruction reaches (count by kind), for the reader who
+    /// wants to know which constraints sit on a path that moves value.
+    pub sinks: Vec<String>,
+}
+
+/// One cross-instruction disagreement. Never a finding: the sentence says the
+/// code disagrees with itself and names both sides.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Disagreement {
+    /// The state type whose relation is treated differently.
+    pub state_type: String,
+    pub relation: String,
+    /// Entry points that enforce the relation.
+    pub enforced_in: Vec<String>,
+    /// Entry points that write the state type and do not enforce it.
+    pub missing_in: Vec<String>,
+    /// Fixed sentence, no severity, no exploitability.
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Map {
+    pub schema: String,
+    pub tool: Tool,
+    pub framework: String,
+    pub inputs: Vec<Input>,
+    pub loc: usize,
+    pub instructions: Vec<InstructionMap>,
+    pub disagreements: Vec<Disagreement>,
+    pub coverage: Coverage,
+    pub summary: MapSummary,
+    pub blind_spots: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MapSummary {
+    pub instructions: usize,
+    pub accounts: usize,
+    pub unbound_accounts: usize,
+    pub disagreements: usize,
+    /// "N of M cells not examined", the same honest phrasing as a run.
+    pub coverage: String,
+}
+
+pub const SCHEMA: &str = "suspect.map/v1";
+
+pub const DISAGREEMENT_NOTE: &str = "your code disagrees with itself here: at least one instruction enforces this relation and \
+     at least one writer of the same state type does not. Both sides are listed; this is not a \
+     finding.";
+
+pub fn build(program: &Program) -> Map {
+    let rels = relations::build(program);
+    let facts = Facts::build(program);
+    let cov = coverage::build_with(program, &facts, true);
+
+    let mut instructions = Vec::new();
+    let mut unbound = 0usize;
+    let mut accounts = 0usize;
+    for (i, ep) in program.entry_points.iter().enumerate() {
+        let ir = &rels[i];
+        let mut maps = Vec::new();
+        for a in &ep.accounts {
+            let rel = ir.account(&a.name);
+            let constraints: Vec<ConstraintFact> = a
+                .constraints
+                .iter()
+                .map(|c| ConstraintFact {
+                    kind: constraint_kind(c).to_string(),
+                    detail: constraint_detail(c),
+                    span: a.span.clone(),
+                    enforced_at: EnforcedAt::Attribute,
+                })
+                .collect();
+            let guards: Vec<GuardFact> = ep
+                .guards
+                .iter()
+                .filter(|g| mention(&g.detail, &a.name))
+                .map(|g| GuardFact {
+                    kind: guard_kind(g.kind).to_string(),
+                    detail: g.detail.clone(),
+                    span: g.span.clone(),
+                    enforced_at: enforced_at(ep, &g.span),
+                })
+                .collect();
+            let mut bound: BTreeSet<Binding> = BTreeSet::new();
+            if let Some(r) = rel {
+                for rel in &r.relations {
+                    for (account, via) in bindings_of(rel) {
+                        bound.insert(Binding { account, via });
+                    }
+                }
+            }
+            for g in &guards {
+                for other in &ep.accounts {
+                    if other.name == a.name {
+                        continue;
+                    }
+                    if mention(&g.detail, &other.name) {
+                        bound.insert(Binding {
+                            account: other.name.clone(),
+                            via: format!("guard `{}`", g.kind),
+                        });
+                    }
+                }
+            }
+            bound.remove(&Binding {
+                account: a.name.clone(),
+                via: String::new(),
+            });
+            let is_unbound = bound.is_empty()
+                && !a.is_signer()
+                && !implicitly_checked(&a.kind)
+                && constraints
+                    .iter()
+                    .all(|c| matches!(c.kind.as_str(), "mut" | "other"));
+            if is_unbound {
+                unbound += 1;
+            }
+            accounts += 1;
+            maps.push(AccountMap {
+                name: a.name.clone(),
+                kind: kind_name(&a.kind),
+                writable: a.writable,
+                signer: a.is_signer(),
+                optional: a.optional,
+                span: a.span.clone(),
+                constraints,
+                guards,
+                bound_to: bound.into_iter().collect(),
+                unbound: is_unbound,
+            });
+        }
+        let unbound_accounts: Vec<String> = maps
+            .iter()
+            .filter(|m| m.unbound)
+            .map(|m| m.name.clone())
+            .collect();
+        let sinks = ep
+            .sinks
+            .iter()
+            .map(|s| sink_name(&s.kind).to_string())
+            .collect();
+        instructions.push(InstructionMap {
+            name: ep.name.clone(),
+            handler: ep.handler.clone(),
+            span: ep.span.clone(),
+            body_resolved: ep.body_resolved,
+            accounts: maps,
+            unbound_accounts,
+            sinks,
+        });
+    }
+
+    let disagreements = disagreements(program, &rels);
+
+    let inputs: Vec<Input> = program
+        .sources
+        .iter()
+        .map(|(f, src)| Input::of(f.clone(), src.as_bytes()))
+        .collect();
+
+    let mut blind_spots = vec![
+        "a map, not a verdict: it states what each instruction checks and what it does not, and \
+         grades nothing"
+            .to_string(),
+        "offline: deployed state (admin-set config, live oracle accounts, upgrade authority, \
+         deployed program hashes) is invisible"
+            .to_string(),
+        "deterministic and offline: no network, no LLM, no wall-clock field".to_string(),
+    ];
+    if cov.cells_not_examined > 0 {
+        blind_spots.push(cov.summary.clone());
+    }
+    let n_unknown = program.all_unknowns().count();
+    if n_unknown > 0 {
+        blind_spots.push(format!(
+            "{n_unknown} IR Unknown(s): an account or check the frontend did not resolve is \
+             listed as unknown, never omitted"
+        ));
+    }
+    if !crate::facts::is_supported(program.framework) {
+        blind_spots.push(format!(
+            "framework {} is not supported in this build",
+            framework_name(program.framework)
+        ));
+    }
+
+    Map {
+        schema: SCHEMA.to_string(),
+        tool: Tool {
+            name: "suspect".into(),
+            version: crate::VERSION.to_string(),
+        },
+        framework: framework_name(program.framework),
+        inputs,
+        loc: program.loc,
+        summary: MapSummary {
+            instructions: instructions.len(),
+            accounts,
+            unbound_accounts: unbound,
+            disagreements: disagreements.len(),
+            coverage: cov.summary.clone(),
+        },
+        instructions,
+        disagreements,
+        coverage: cov,
+        blind_spots,
+    }
+}
+
+/// Which instruction function a guard's span belongs to. A guard whose span is
+/// outside the entry point's own body is attributed to a helper.
+fn enforced_at(ep: &EntryPoint, span: &Span) -> EnforcedAt {
+    if span.file == ep.span.file && span.start >= ep.span.start && span.end <= ep.span.end {
+        EnforcedAt::Handler
+    } else if ep
+        .handler_spans
+        .iter()
+        .any(|h| h.file == span.file && span.start >= h.start && span.end <= h.end)
+    {
+        EnforcedAt::Helper
+    } else {
+        EnforcedAt::Handler
+    }
+}
+
+/// An account whose check is the framework's, not a written constraint.
+fn implicitly_checked(kind: &AccountKind) -> bool {
+    matches!(
+        kind,
+        AccountKind::Typed { .. }
+            | AccountKind::Loader { .. }
+            | AccountKind::InterfaceAccount { .. }
+            | AccountKind::TokenAccount { .. }
+            | AccountKind::Signer
+            | AccountKind::Sysvar { .. }
+    )
+}
+
+fn bindings_of(r: &Relation) -> Vec<(String, String)> {
+    match r {
+        Relation::FieldEq { target, .. } => vec![(target.clone(), "field equality".into())],
+        Relation::KeyEq { a, b } => vec![
+            (a.clone(), "key equality".into()),
+            (b.clone(), "key equality".into()),
+        ],
+        Relation::SeedsInclude { target } => vec![(target.clone(), "PDA seeds".into())],
+        Relation::TokenAuthority { target } => vec![(target.clone(), "token authority".into())],
+        Relation::TokenMint { target } => vec![(target.clone(), "token mint".into())],
+        Relation::AuthorizedBy { target } => vec![(target.clone(), "helper authorisation".into())],
+    }
+}
+
+fn mention(text: &str, name: &str) -> bool {
+    // A word-boundary match on the account name; `vault` must not match
+    // `vault_authority`.
+    let bytes = text.as_bytes();
+    let needle = name.as_bytes();
+    if needle.is_empty() || bytes.len() < needle.len() {
+        return false;
+    }
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut i = 0usize;
+    while i + needle.len() <= bytes.len() {
+        if &bytes[i..i + needle.len()] == needle {
+            let before_ok = i == 0 || !is_word(bytes[i - 1]);
+            let after = i + needle.len();
+            let after_ok = after == bytes.len() || !is_word(bytes[after]);
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn constraint_kind(c: &Constraint) -> &'static str {
+    match c {
+        Constraint::Signer => "signer",
+        Constraint::Mut => "mut",
+        Constraint::HasOne { .. } => "has-one",
+        Constraint::Owner { .. } => "owner",
+        Constraint::Address { .. } => "address",
+        Constraint::Seeds { .. } => "seeds",
+        Constraint::Constraint { .. } => "constraint",
+        Constraint::Init { .. } => "init",
+        Constraint::Close => "close",
+        Constraint::Realloc { .. } => "realloc",
+        Constraint::Token { .. } => "token",
+        Constraint::Other { .. } => "other",
+    }
+}
+
+fn constraint_detail(c: &Constraint) -> String {
+    match c {
+        Constraint::Signer => "signer".into(),
+        Constraint::Mut => "mut".into(),
+        Constraint::HasOne { field } => format!("has_one = {field}"),
+        Constraint::Owner { expr } => format!("owner = {expr}"),
+        Constraint::Address { expr } => format!("address = {expr}"),
+        Constraint::Seeds { seeds, bump, .. } => {
+            let bump = match bump {
+                crate::ir::Bump::None => "",
+                crate::ir::Bump::Canonical => ", bump = canonical",
+                crate::ir::Bump::Expr => ", bump = <expr>",
+            };
+            format!("seeds = [{}]{bump}", seeds.join(", "))
+        }
+        Constraint::Constraint { expr } => format!("constraint = {expr}"),
+        Constraint::Init { mode } => match mode {
+            crate::ir::InitMode::Init => "init".to_string(),
+            crate::ir::InitMode::InitIfNeeded => "init_if_needed".to_string(),
+        },
+        Constraint::Close => "close".into(),
+        Constraint::Realloc { expr } => format!("realloc = {expr}"),
+        Constraint::Token {
+            namespace,
+            key,
+            value,
+        } => format!("{namespace}::{key} = {value}"),
+        Constraint::Other { name, value } => format!("{name} = {value}"),
+    }
+}
+
+fn guard_kind(k: GuardKind) -> &'static str {
+    match k {
+        GuardKind::Signer => "signer",
+        GuardKind::OwnerEq => "owner-eq",
+        GuardKind::KeyEq => "key-eq",
+        GuardKind::HasOne => "has-one",
+        GuardKind::Seeds => "seeds",
+        GuardKind::Require => "require",
+        GuardKind::Discriminator => "discriminator",
+        GuardKind::AssignBinding => "assign-binding",
+        GuardKind::Other => "other",
+    }
+}
+
+fn kind_name(k: &AccountKind) -> String {
+    match k {
+        AccountKind::Typed { ty } => format!("Account<{ty}>"),
+        AccountKind::Loader { ty } => format!("AccountLoader<{ty}>"),
+        AccountKind::InterfaceAccount { ty } => format!("InterfaceAccount<{ty}>"),
+        AccountKind::Interface { ty } => format!("Interface<{ty}>"),
+        AccountKind::TokenAccount {
+            ty,
+            owners,
+            interface,
+        } => {
+            let mut s = if owners.is_empty() {
+                ty.to_string()
+            } else {
+                format!("{ty} (owner {})", owners.join("|"))
+            };
+            if *interface {
+                s.push_str(" [interface]");
+            }
+            s
+        }
+        AccountKind::Program { program } => match program {
+            Some(p) => format!("Program<{p}>"),
+            None => "Program".into(),
+        },
+        AccountKind::Signer => "Signer".into(),
+        AccountKind::SystemAccount => "SystemAccount".into(),
+        AccountKind::UncheckedAccount => "UncheckedAccount".into(),
+        AccountKind::AccountInfo => "AccountInfo".into(),
+        AccountKind::Sysvar { ty } => format!("Sysvar<{ty}>"),
+        AccountKind::Other { ty } => format!("Other<{ty}>"),
+    }
+}
+
+fn sink_name(k: &crate::ir::SinkKind) -> &'static str {
+    use crate::ir::SinkKind::*;
+    match k {
+        TokenTransfer => "token-transfer",
+        TokenTransferChecked => "token-transfer-checked",
+        SystemTransfer => "system-transfer",
+        Invoke => "invoke",
+        InvokeSigned => "invoke-signed",
+        CallValue => "call-value",
+        Erc20Transfer => "erc20-transfer",
+        Other { .. } => "other",
+    }
+}
+
+fn framework_name(f: Framework) -> String {
+    match f {
+        Framework::Anchor => "anchor",
+        Framework::Native => "native",
+        Framework::Pinocchio => "pinocchio",
+        Framework::Solidity => "solidity",
+    }
+    .to_string()
+}
+
+/// The SX01 lattice diff, at the class level: for each state type and relation,
+/// which instructions enforce it and which writers of that state do not. Both
+/// sides are named; the sentence is fixed, so the output cannot read as a
+/// finding.
+fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) -> Vec<Disagreement> {
+    // (state type, relation) -> (enforced in, missing in)
+    let mut enforced: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+    let mut writers: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut establishes: BTreeMap<(usize, String), BTreeSet<String>> = BTreeMap::new();
+
+    for (i, ep) in program.entry_points.iter().enumerate() {
+        for a in &ep.accounts {
+            let Some(ty) = a.state_type() else { continue };
+            if a.writable && !a.has(|c| matches!(c, Constraint::Init { .. })) {
+                writers.entry(ty.to_string()).or_default().push(i);
+            }
+        }
+        for ar in &rels[i].accounts {
+            let Some(ty) = &ar.state_type else { continue };
+            for rel in &ar.relations {
+                enforced
+                    .entry((ty.clone(), relation_text(rel)))
+                    .or_default()
+                    .insert(ep.name.clone());
+            }
+            for rel in &ar.established {
+                establishes
+                    .entry((i, ty.clone()))
+                    .or_default()
+                    .insert(relation_text(rel));
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    for ((ty, rel), enforced_in) in &enforced {
+        let Some(eps) = writers.get(ty) else {
+            continue;
+        };
+        let mut missing = Vec::new();
+        for &i in eps {
+            if enforced_in.contains(&program.entry_points[i].name) {
+                continue;
+            }
+            if establishes
+                .get(&(i, ty.clone()))
+                .map(|s| s.contains(rel))
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            missing.push(program.entry_points[i].name.clone());
+        }
+        if missing.is_empty() {
+            continue;
+        }
+        let mut enforced_list: Vec<String> = enforced_in.iter().cloned().collect();
+        enforced_list.sort();
+        out.push(Disagreement {
+            state_type: ty.clone(),
+            relation: rel.clone(),
+            enforced_in: enforced_list,
+            missing_in: missing,
+            note: DISAGREEMENT_NOTE.to_string(),
+        });
+    }
+    out.sort_by(|a, b| (&a.state_type, &a.relation).cmp(&(&b.state_type, &b.relation)));
+    out
+}
+
+fn relation_text(r: &Relation) -> String {
+    match r {
+        Relation::FieldEq { field, target } => format!("{field} == {target}.key()"),
+        Relation::KeyEq { a, b } => format!("{a}.key() == {b}.key()"),
+        Relation::SeedsInclude { target } => format!("seeds include {target}.key()"),
+        Relation::TokenAuthority { target } => format!("token::authority = {target}"),
+        Relation::TokenMint { target } => format!("token::mint = {target}"),
+        Relation::AuthorizedBy { target } => format!("authorised by {target}"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Renderers
+// ---------------------------------------------------------------------------
+
+pub fn text(map: &Map) -> String {
+    let mut s = String::new();
+    s.push_str(&format!(
+        "suspect map - account-constraint map (suspect {})\n",
+        map.tool.version
+    ));
+    s.push_str(&format!(
+        "framework: {}; {} instructions; {} accounts; {} unbound; {} LOC\n",
+        map.framework,
+        map.summary.instructions,
+        map.summary.accounts,
+        map.summary.unbound_accounts,
+        map.loc
+    ));
+    for ins in &map.instructions {
+        s.push_str(&format!("\ninstruction {}\n", ins.name));
+        if !ins.body_resolved {
+            s.push_str(
+                "  body not resolved: this instruction's accounts are listed, its \
+                        checks are not\n",
+            );
+        }
+        for a in &ins.accounts {
+            let mut flags = Vec::new();
+            if a.writable {
+                flags.push("writable");
+            } else {
+                flags.push("read-only");
+            }
+            if a.signer {
+                flags.push("signer");
+            }
+            if a.optional {
+                flags.push("optional");
+            }
+            s.push_str(&format!(
+                "  {:<24} {:<28} {}  [{}]\n",
+                a.name,
+                a.kind,
+                flags.join(", "),
+                a.span.display()
+            ));
+            for c in &a.constraints {
+                s.push_str(&format!(
+                    "      constraint: {:<40} [{}] at {}\n",
+                    c.detail,
+                    c.span.display(),
+                    site(c.enforced_at)
+                ));
+            }
+            for g in &a.guards {
+                s.push_str(&format!(
+                    "      guard:      {:<40} [{}] at {}\n",
+                    truncate(&g.detail, 40),
+                    g.span.display(),
+                    site(g.enforced_at)
+                ));
+            }
+            if !a.bound_to.is_empty() {
+                let list: Vec<String> = a
+                    .bound_to
+                    .iter()
+                    .map(|b| format!("{} ({})", b.account, b.via))
+                    .collect();
+                s.push_str(&format!("      bound to:   {}\n", list.join("; ")));
+            }
+            if a.unbound {
+                s.push_str("      bound to:   nothing\n");
+            }
+        }
+        if !ins.unbound_accounts.is_empty() {
+            s.push_str(&format!(
+                "  accounts with no binding to anything: {}\n",
+                ins.unbound_accounts.join(", ")
+            ));
+        }
+    }
+    s.push_str("\ncross-instruction disagreements\n");
+    if map.disagreements.is_empty() {
+        s.push_str(
+            "  none: every instruction that writes a shared state type enforces the same \
+                    relations, or the frontend saw no relation to compare\n",
+        );
+    }
+    for d in &map.disagreements {
+        s.push_str(&format!(
+            "  {}: {}\n    enforced in: {}\n    missing in:  {}\n    {}\n",
+            d.state_type,
+            d.relation,
+            d.enforced_in.join(", "),
+            d.missing_in.join(", "),
+            d.note
+        ));
+    }
+    s.push_str(&format!("\ncoverage: {}\n", map.summary.coverage));
+    for spot in &map.blind_spots {
+        s.push_str(&format!("blind spot: {spot}\n"));
+    }
+    s
+}
+
+fn site(at: EnforcedAt) -> &'static str {
+    match at {
+        EnforcedAt::Attribute => "attribute",
+        EnforcedAt::Handler => "handler",
+        EnforcedAt::Helper => "helper",
+        EnforcedAt::CpiCallee => "cpi-callee",
+    }
+}
+
+fn truncate(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let head: String = s.chars().take(max.saturating_sub(3)).collect();
+    format!("{head}...")
+}
+
+pub fn json(map: &Map) -> anyhow::Result<String> {
+    let mut s = serde_json::to_string_pretty(map)?;
+    s.push('\n');
+    Ok(s)
+}

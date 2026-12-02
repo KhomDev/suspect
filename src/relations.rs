@@ -249,7 +249,25 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
                 // and their relations unioned (review E4).
                 let rels = parse_guards(expr, names);
                 let found = !rels.is_empty();
+                let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
                 for r in rels {
+                    // R4 E1 (redesign class 3): `owner.key() == amm_config.owner`
+                    // parses as `field = owner, target = owner` — the account and
+                    // the field merely share a name. Writing that as a *state*
+                    // relation on the account that holds the constraint makes
+                    // SX01 treat a name coincidence as a relation every writer of
+                    // `AmmConfig` must re-check, which is the R3 false-positive
+                    // class. A field relation is only recorded here when the
+                    // expression reads that field **of this account**
+                    // (`vault.authority == authority.key()`), which is the
+                    // legitimate shape and the one the rest of the lattice
+                    // depends on.
+                    if let Relation::FieldEq { field, target } = &r
+                        && target == field
+                        && !reads_own_field(&compact, &a.name, field)
+                    {
+                        continue;
+                    }
                     out.relations.insert(r);
                 }
                 if !found && a.writable && a.state_type().is_some() {
@@ -306,6 +324,23 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
         }
     }
     out
+}
+
+/// True when a compact constraint expression reads `field` **of `account`**:
+/// `vault.authority`, `vault.load()?.authority`, `ctx.accounts.vault.authority`.
+/// Used to tell a legitimate `state.field == account.key()` from an equality
+/// that only looks similar because an account and a field share a name.
+fn reads_own_field(compact: &str, account: &str, field: &str) -> bool {
+    [
+        format!("{account}.{field}"),
+        format!("{account}.load()?.{field}"),
+        format!("{account}.load().{field}"),
+        format!("{account}.get()?.{field}"),
+        format!("{account}.as_ref().{field}"),
+        format!("{account}.as_ref()?.{field}"),
+    ]
+    .iter()
+    .any(|needle| compact.contains(needle))
 }
 
 /// A body guard usually writes `state.field, signer.key()`. Attach the

@@ -1,0 +1,53 @@
+suspect map - account-constraint map (suspect 0.1.0)
+framework: anchor; 5 instructions; 11 accounts; 1 unbound; 74 LOC
+
+instruction initialize
+  vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:55]
+      constraint: init                                     [programs/vault/src/lib.rs:55] at attribute
+      constraint: payer = authority                        [programs/vault/src/lib.rs:55] at attribute
+      constraint: space = 8 + 64                           [programs/vault/src/lib.rs:55] at attribute
+      guard:      vault.authority , authority.key()        [programs/vault/src/lib.rs:16] at handler
+      bound to:   authority (guard `assign-binding`)
+  authority                Signer                       writable, signer  [programs/vault/src/lib.rs:57]
+      constraint: mut                                      [programs/vault/src/lib.rs:57] at attribute
+      guard:      vault.authority , authority.key()        [programs/vault/src/lib.rs:16] at handler
+      bound to:   vault (guard `assign-binding`)
+  system_program           Program<System>              read-only  [programs/vault/src/lib.rs:59]
+      bound to:   nothing
+  accounts with no binding to anything: system_program
+
+instruction deposit
+  vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
+      constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
+      bound to:   authority (field equality)
+  authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+
+instruction withdraw
+  vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
+      constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
+      bound to:   authority (field equality)
+  authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+
+instruction claim
+  vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
+      constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
+      bound to:   authority (field equality)
+  authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+
+instruction skim
+  vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
+      constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
+      bound to:   authority (field equality)
+  authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+
+cross-instruction disagreements
+  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+
+coverage: 0 of 35 cells not examined
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field

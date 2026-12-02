@@ -24,6 +24,7 @@ pub mod gate;
 pub mod generators;
 pub mod hypothesis;
 pub mod ir;
+pub mod map;
 pub mod params;
 pub mod rank;
 pub mod relations;

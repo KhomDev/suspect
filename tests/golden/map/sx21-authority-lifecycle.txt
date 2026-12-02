@@ -1,0 +1,63 @@
+suspect map - account-constraint map (suspect 0.1.0)
+framework: anchor; 4 instructions; 14 accounts; 3 unbound; 90 LOC
+
+instruction create_pool
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:46]
+      constraint: init                                     [programs/pool/src/lib.rs:46] at attribute
+      constraint: payer = payer                            [programs/pool/src/lib.rs:46] at attribute
+      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:46] at attribute
+      constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:46] at attribute
+      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:13] at handler
+      bound to:   authority (guard `assign-binding`)
+  mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:48]
+      constraint: init                                     [programs/pool/src/lib.rs:48] at attribute
+      constraint: payer = payer                            [programs/pool/src/lib.rs:48] at attribute
+      constraint: mint::decimals = 6                       [programs/pool/src/lib.rs:48] at attribute
+      constraint: mint::authority = pool                   [programs/pool/src/lib.rs:48] at attribute
+      constraint: mint::freeze_authority = pool            [programs/pool/src/lib.rs:48] at attribute
+      bound to:   pool (token authority)
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:50]
+      constraint: mut                                      [programs/pool/src/lib.rs:50] at attribute
+  authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:52]
+      guard:      pool.authority , authority.key()         [programs/pool/src/lib.rs:13] at handler
+      bound to:   pool (guard `assign-binding`)
+  token_program            Program<Token>               read-only  [programs/pool/src/lib.rs:53]
+      bound to:   nothing
+  system_program           Program<System>              read-only  [programs/pool/src/lib.rs:54]
+      bound to:   nothing
+  accounts with no binding to anything: token_program, system_program
+
+instruction set_authority
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:59]
+      constraint: mut                                      [programs/pool/src/lib.rs:59] at attribute
+  approval                 Signer                       read-only, signer  [programs/pool/src/lib.rs:61]
+
+instruction set_fee
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:66]
+      constraint: mut                                      [programs/pool/src/lib.rs:66] at attribute
+      constraint: has_one = authority                      [programs/pool/src/lib.rs:66] at attribute
+      bound to:   authority (field equality)
+  authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:68]
+
+instruction migrate
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:73]
+      constraint: mut                                      [programs/pool/src/lib.rs:73] at attribute
+      constraint: has_one = authority                      [programs/pool/src/lib.rs:73] at attribute
+      bound to:   authority (field equality)
+  mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:75]
+      constraint: mut                                      [programs/pool/src/lib.rs:75] at attribute
+  authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:77]
+  token_program            Program<Token>               read-only  [programs/pool/src/lib.rs:78]
+      bound to:   nothing
+  accounts with no binding to anything: token_program
+
+cross-instruction disagreements
+  Pool: authority == authority.key()
+    enforced in: migrate, set_fee
+    missing in:  set_authority
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 0 of 28 cells not examined
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field

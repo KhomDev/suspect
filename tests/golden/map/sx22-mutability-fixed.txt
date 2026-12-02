@@ -1,0 +1,46 @@
+suspect map - account-constraint map (suspect 0.1.0)
+framework: anchor; 3 instructions; 11 accounts; 5 unbound; 110 LOC
+
+instruction initialize
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:52]
+      constraint: init                                     [programs/pool/src/lib.rs:52] at attribute
+      constraint: payer = payer                            [programs/pool/src/lib.rs:52] at attribute
+      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:52] at attribute
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:54]
+      constraint: mut                                      [programs/pool/src/lib.rs:54] at attribute
+  system_program           Program<System>              read-only  [programs/pool/src/lib.rs:56]
+      bound to:   nothing
+  accounts with no binding to anything: system_program
+
+instruction deploy
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:61]
+      constraint: mut                                      [programs/pool/src/lib.rs:61] at attribute
+  vault                    UncheckedAccount             writable  [programs/pool/src/lib.rs:63]
+      constraint: mut                                      [programs/pool/src/lib.rs:63] at attribute
+      bound to:   nothing
+  yield_state              Account<YieldState>          writable  [programs/pool/src/lib.rs:66]
+      constraint: mut                                      [programs/pool/src/lib.rs:66] at attribute
+  yield_position           UncheckedAccount             writable  [programs/pool/src/lib.rs:68]
+      constraint: mut                                      [programs/pool/src/lib.rs:68] at attribute
+      bound to:   nothing
+  yield_vault              UncheckedAccount             writable  [programs/pool/src/lib.rs:71]
+      constraint: mut                                      [programs/pool/src/lib.rs:71] at attribute
+      bound to:   nothing
+  yield_program            UncheckedAccount             read-only  [programs/pool/src/lib.rs:74]
+      bound to:   nothing
+  accounts with no binding to anything: vault, yield_position, yield_vault, yield_program
+
+instruction set_limit
+  config                   Account<Config>              writable  [programs/pool/src/lib.rs:80]
+      constraint: mut                                      [programs/pool/src/lib.rs:80] at attribute
+  user                     Signer                       writable, signer  [programs/pool/src/lib.rs:82]
+      constraint: mut                                      [programs/pool/src/lib.rs:82] at attribute
+
+cross-instruction disagreements
+  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+
+coverage: 0 of 21 cells not examined
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: 6 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted

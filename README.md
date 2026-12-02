@@ -2,11 +2,21 @@
 
 **Which assumption can an attacker break?**
 
-`suspect` reads a Solana program (Anchor first, then native and Pinocchio) or a
-Solidity codebase and emits a short, ranked list of **falsifiable hypotheses**.
-Each hypothesis names the assumption it inverts, the deterministic evidence that
-produced it, the value-moving sink it can reach, and the experiment that would
-kill it. It also ships stubs that `realism-gate` and `priorart` already consume.
+`suspect` reads a Solana program (Anchor first, then native and Pinocchio) and
+prints two things:
+
+1. **an account-constraint map** — per instruction, every account, the
+   constraints and guards bound to it (with spans and where each was enforced),
+   the accounts with nothing bound to them, and the places where the program's
+   instructions disagree about the same state;
+2. **ranked, falsifiable hypotheses** — each naming the assumption it inverts,
+   the deterministic evidence that produced it, the value-moving sink it can
+   reach, and the experiment that would kill it.
+
+The map is what this version is measured on. The generators are **off by
+default and experimental**: their construction precision has not passed the 50%
+gate (`data/generator_gate.json`). `suspect scan --experimental` shows them with
+their numbers.
 
 The pipeline it completes:
 
@@ -14,34 +24,58 @@ The pipeline it completes:
 suspect (generate) -> PoC (falsify) -> realism-gate check -> priorart check
 ```
 
-## Stance
+## What is measured
 
-- **Hypotheses, never findings.** Output carries no severity, no "vulnerable"
-  verdict and no exploitability score. It carries a conjecture, its evidence, its
-  falsifier and a rank. This is the same stance as `priorart` (a reading list,
-  not a duplicate verdict) and `realism-gate` (a clean result does not mean the
-  bug is real).
-- **Few and sharp beats many.** The goal is the smallest hypothesis set that
-  still contains the real bug. Every run reports hypotheses per kLOC, and the
-  default budget is a fixed top-K.
-- **Offline and deterministic by default.** No network call, no LLM call and no
-  wall-clock field in the default path. Two runs on the same tree give
-  byte-identical JSON. The LLM is the agent that *calls* the tool; it is never
-  inside the tool.
-- **Honest coverage.** Every run prints what it did not examine. The output never
-  says or implies "nothing found".
-- **Offline means blind to deployed state.** Admin-set config, live oracle
-  accounts, upgrade authority and deployed program hashes are invisible. The
-  output says so.
+Every number below is in-sample (DEV/TUNE) and reproducible from the committed
+file named with it. In-sample means "this is the data the work was tuned on"; no
+held-out number is claimed.
+
+| what | value | file |
+|---|---|---|
+| IR body resolution, 8-program Anchor panel (194,203 LOC) | **100%** of entry points body-resolved | `eval/panel/PANEL.md` |
+| unknown account kinds on the panel | **0%** (`Other`) | `eval/panel/PANEL.md` |
+| accounts with no binding, panel | reported per instruction, never omitted | `suspect map` on the panel |
+| coverage honesty, panel | **195 of 2,170** cells not examined (9.0%), each with a reason | `eval/results/tune-panel-r3b.md` |
+| map determinism | byte-identical JSON and text on two runs, all fixtures | `tests/map.rs` |
+| map verdict tokens | none (substring test over every fixture) | `tests/map.rs` |
+| native frontend | 46/46 entry points body-resolved across 9 SPL/Streamflow programs | build status record |
+| DEV mechanism recall@25, n=16, all corpora, `--experimental` | **3/16** (18.8%, Wilson 6.6-43.0%) | `eval/results/dev-dry-run-r4.json` |
+| B1 checklist at K=25, same units | **2/16** (12.5%) | `eval/results/dev-dry-run-r4.json` |
+| B2 shuffled suspect, same units | **2/16**; paired difference vs suspect bootstrap [0.0, +0.17] | `eval/results/dev-dry-run-r4.json` |
+
+## What is not measured, or is failing
+
+- **Generator recall equals the plain checklist.** 3/16 against B1 2/16, with a
+  paired bootstrap interval of [-0.30, +0.37] that includes zero. Two of the
+  three hits come from one deliberately vulnerable training tree, and one is a
+  vocabulary-mapping coincidence. No genuine hit comes from a production
+  codebase.
+- **Generator construction precision is about zero.** 0/18 on a seeded TUNE
+  sample (one reader; a second pass found 1/18), SX08 0/30 on its own gate set,
+  SX07 0/10 after its own fixes. Every generator stays below the 50% Wilson
+  lower-bound gate, so every generator is disabled by default and labelled
+  `experimental` in the output.
+- **Planted-bug detection is 0/10, 0/12 and 0/7** on the TUNE slices measured.
+  That is detection of deliberately removed protections, never a recall number.
+- **The ranking carries little information.** It is now a learned score over
+  features with variance, but the fit is small-n (16 DEV units plus planted
+  mutants) and reported in-sample only; see `docs/ranking.md`.
+- **Three DEV units are `gt-unmapped`** (their ground truth maps to no resolved
+  instruction). Amendment 4 keeps them as misses in the primary number.
+- **Not implemented:** the Solidity frontend (the EVM corpus is empty), the MCP
+  server, the kill ledger, and SX03/04/05/09/10/11/13/14/15/16/17/18/19/20.
+- **The map is silent on trees the frontend does not model** (zero-copy
+  `AccountLoader`-only programs with no `#[account(...)]` clause). The coverage
+  line says how much was not examined; a short map on such a tree is silence,
+  not a clean result.
 
 ## Example
 
 A synthetic first-party fixture (`examples/vault-anchor/`) with one deviant
 co-update and one write that skips a `has_one` its siblings enforce. This is a
 **demo, not a measurement**; no recall number is claimed here. The block is
-generated by scanning the committed fixture with `--experimental` (every
-generator is below the 50% enable gate or has no gate decision yet, so a default
-scan is silent about them) and is pinned by `tests/docs.rs`.
+generated by scanning the committed fixture with `--experimental` and is pinned
+by `tests/docs.rs`.
 
 <!-- BEGIN GENERATED EXAMPLE -->
 ```text
@@ -92,13 +126,38 @@ BLIND SPOTS
 ```
 <!-- END GENERATED EXAMPLE -->
 
+Its map is the other view of the same fixture:
+
+```
+$ suspect map examples/vault-anchor
+```
+
+See `docs/map.md` for the output contract and `schemas/suspect.map.v1.schema.json`
+for the machine form.
+
+## Commands
+
+| command | what it does |
+|---|---|
+| `suspect map <target> [--json]` | the account-constraint map (the measured product) |
+| `suspect scan <target>` | ranked hypotheses; a default scan emits nothing because every generator is gated off |
+| `suspect scan <target> --experimental` | every implemented generator, each hypothesis carrying its gate numbers |
+| `suspect coverage <target>` | the coverage matrix only |
+| `suspect explain <SXnn>` | why a generator exists and how it can be wrong |
+| `suspect falsify <id> --emit <dir>` | the falsifier, the claims stub, the test skeleton, the finding stub |
+
+## The three-tool pipeline, unchanged
+
+`suspect` reads nothing from the other two tools at runtime except their
+published schemas (`schemas/third_party/`). `falsify` writes
+`realism-gate.claims/v1` and a `priorart`-readable finding stub. The pipeline is
+documented end to end in `docs/pipeline.md`.
+
 ## Status
 
-**In development.** Version 0.1.0 has not been released. No measured number is
-published here until its benchmark round is run and verified. This build
-implements the Anchor frontend and the SX01, SX02 and SX06 generators; native,
-Pinocchio and Solidity frontends, the MCP server and the kill ledger are not yet
-implemented.
+**In development. 0.1.0 is a release candidate, not a release.** The measured
+part is the account-constraint map; the generators are experimental and
+disabled by default. `CHANGELOG.md` records what changed.
 
 ## Licence
 
