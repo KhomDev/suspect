@@ -15,7 +15,7 @@ run id and the file/line it was measured on), or is marked **NOT MEASURED**.
 | `46788091818` (R2 E2) | `aeaf0f2` | cancelled | **232 missed** / 537 | 4 missed / 149 | 12 missed / 223 |
 | `46870014856` (R3 B3) | `8ef2d8c` | failure (list not retrieved) | — | — | — |
 | `46872558014` (R3 B6 baseline) | `424331c` | **red: 5 missed** / 78 | **red** (log not retrieved for the 52-entry list) | **red: 23 missed** / 268 | **red: 24 missed** / 392 |
-| `46886848519` (R3 B6, this batch) | `9fb6886` | red: **0 missed**, 3 timeouts / 378 | red: 197 missed / 506 | red: 77 missed / 269 | running at the time of writing |
+| `46886848519` (R3 B6, this batch) | `9fb6886` | red: **0 missed**, 3 timeouts / 378 | red: 197 missed / 506 | red: 77 missed / 269 | red: 128 missed / 594 |
 
 The 52-entry list this batch was given came from the shard 0, 2 and 3 logs of
 `46872558014`; shard 1 was red as well and was not in the list. See
@@ -170,15 +170,23 @@ Measured at `9fb6886`:
 | 0 | 378 | **0** | — | 3 `TIMEOUT`s are now excluded (below), so this shard should go green |
 | 1 | 506 | **197** | `src/frontend/anchor.rs` | **open** — the R2-era frontend backlog, a fixture-writing job |
 | 2 | 269 | **77** | `params.rs` 15, `generators/sx01.rs` 38, `generators/sx21.rs` 24 | `params.rs` 15 closed in this batch; **62 open** |
-| 3 | running | — | — | the `scan.rs`/`sx02.rs` survivors are the 22 closed above |
+| 3 | 594 | **128** | `frontend/native.rs` 118, `scan.rs` 10 | the 22 `scan.rs`/`sx02.rs` survivors of the 52-entry list are closed; the ten other `scan.rs` survivors (`load_program`'s framework choice, `tree_has_native_entrypoint`, `cells_not_examined > 0`) and the 118 in `frontend/native.rs` are **open** |
+
+So 402 `MISSED` mutants exist on this branch at `9fb6886`; this batch closes 67 of
+them (52 from the list, 15 in `params.rs`) and excludes the 3 that can only hang.
+**The job is still red** on 387: 197 in `frontend/anchor.rs`, 118 in
+`frontend/native.rs`, 38 in `generators/sx01.rs`, 24 in `generators/sx21.rs` and
+10 in `scan.rs`. None of those is judged equivalent — they are uncovered
+branches, mostly in the two Rust frontends, and closing them is the
+fixture-writing job the R2 section below describes.
 
 The 62 open `sx01.rs`/`sx21.rs` mutants are **not equivalent**. They are
 uncovered branches in `target_bound_elsewhere`, `same_role`, `role_group_size`,
 `bound_another_way`, `written_fields`, `is_privileged_field`, `authority_bound`,
 `mint_lifecycle` and the two `generate` functions; each is a real branch that a
 fixture reaching that shape would kill. The same is true of the 197 in
-`anchor.rs`. They are recorded here rather than closed, so nobody reads a green
-shard 0 as a green job.
+`anchor.rs` and the 118 in `native.rs`. They are recorded here rather than
+closed, so nobody reads a green shard 0 as a green job.
 
 ### Timeouts are failures too
 
