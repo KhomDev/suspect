@@ -668,6 +668,143 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
     }
 
     #[test]
+    fn cargo_manifests_reads_only_files_named_cargo_toml() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("Cargo.toml"),
+            "[dependencies]\nanchor-lang = \"0.31.1\"\n",
+        )
+        .unwrap();
+        fs::write(dir.path().join("package.toml"), "name = \"x\"\n").unwrap();
+        let manifests = cargo_manifests(dir.path());
+        assert_eq!(
+            manifests
+                .iter()
+                .map(|(p, _)| p.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Cargo.toml"]
+        );
+    }
+
+    #[test]
+    fn every_manifest_under_the_cap_is_collected() {
+        let dir = tempdir().unwrap();
+        for crate_dir in ["alpha", "beta"] {
+            fs::create_dir_all(dir.path().join(crate_dir)).unwrap();
+            fs::write(
+                dir.path().join(crate_dir).join("Cargo.toml"),
+                "[package]\nname = \"x\"\n",
+            )
+            .unwrap();
+        }
+        let manifests = cargo_manifests(dir.path());
+        assert_eq!(manifests.len(), 2);
+        assert_eq!(manifests[0].0, "alpha/Cargo.toml");
+        assert_eq!(manifests[1].0, "beta/Cargo.toml");
+    }
+
+    #[test]
+    fn a_manifest_exactly_at_the_cap_is_read() {
+        let dir = tempdir().unwrap();
+        let head = "[dependencies]\nanchor-lang = \"2.0.0\"\n";
+        let text = format!("{head}{}", "#".repeat(MAX_FILE_BYTES as usize - head.len()));
+        assert_eq!(text.len() as u64, MAX_FILE_BYTES);
+        fs::write(dir.path().join("Cargo.toml"), &text).unwrap();
+        let manifests = cargo_manifests(dir.path());
+        assert_eq!(manifests.len(), 1);
+        assert_eq!(anchor_version_from(&manifests).as_deref(), Some("2.0.0"));
+    }
+
+    #[test]
+    fn an_oversized_manifest_is_skipped() {
+        let dir = tempdir().unwrap();
+        let text = format!(
+            "[dependencies]\nanchor-lang = \"2.0.0\"\n{}",
+            "#".repeat(MAX_FILE_BYTES as usize)
+        );
+        assert!(text.len() as u64 > MAX_FILE_BYTES);
+        fs::write(dir.path().join("Cargo.toml"), &text).unwrap();
+        assert!(cargo_manifests(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn a_v2_requirement_wins_over_a_git_url() {
+        let files = vec![(
+            "programs/a/Cargo.toml".to_string(),
+            "[dependencies]\nanchor-lang-v2 = { git = \"https://example.invalid/anchor\" }\n"
+                .to_string(),
+        )];
+        assert_eq!(anchor_version_from(&files).as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn a_git_requirement_is_not_a_version() {
+        let files = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\nanchor-lang = { git = \"https://example.invalid/anchor\" }\n"
+                .to_string(),
+        )];
+        assert_eq!(anchor_version_from(&files), None);
+    }
+
+    #[test]
+    fn the_first_plain_requirement_wins() {
+        let files = vec![
+            (
+                "a/Cargo.toml".to_string(),
+                "[dependencies]\nanchor-lang = \"0.31.1\"\n".to_string(),
+            ),
+            (
+                "b/Cargo.toml".to_string(),
+                "[dependencies]\nanchor-lang = \"0.29.0\"\n".to_string(),
+            ),
+        ];
+        assert_eq!(anchor_version_from(&files).as_deref(), Some("0.31.1"));
+    }
+
+    #[test]
+    fn a_version_requirement_starts_with_a_digit_or_a_range_operator() {
+        for v in ["0.31.1", "^0.31", "~1.2", "=1.2", "*1.2"] {
+            assert!(looks_like_a_version(v), "{v}");
+        }
+        for v in ["abc", "v0.31", "", "git+https://example.invalid/x"] {
+            assert!(!looks_like_a_version(v), "{v}");
+        }
+    }
+
+    const PAYOUT_TREE: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+        token_interface::transfer_checked(ctx.accounts.withdraw_ctx(), amount, 6)?;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Withdraw<'info> {
+    #[account(mut)]
+    pub state: Account<'info, State>,
+    #[account(mut)]
+    pub destination: UncheckedAccount<'info>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+#[account]
+pub struct State { pub authority: Pubkey, pub dest: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn a_scanned_tree_reports_hypotheses_per_kloc() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("lib.rs"), PAYOUT_TREE).unwrap();
+        let (run, program, _w) = scan_with(dir.path(), FrameworkChoice::Auto, 25, true).unwrap();
+        assert!(program.loc > 0);
+        assert!(!run.hypotheses.is_empty());
+        assert!(run.hypotheses_per_kloc > 0.0);
+    }
+
+    #[test]
     fn v2_tree_records_the_variant_and_resolves_the_instruction() {
         let dir = tempdir().unwrap();
         let prog = dir.path().join("programs/demo");
