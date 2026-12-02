@@ -510,7 +510,7 @@
       "instructions": 4,
       "path": "tokens/external-delegate-token-master/anchor/programs/external-delegate-token-master",
       "repo": "program-examples",
-      "sha256": "e414a5e39d097cf757f6c8656cc389257d293fe8f04f787672c0b30975cc84f7",
+      "sha256": "bb6dcd1ae4404cd433b95f9a5bda7f2e85e2fa506828a13db1e0c7c2e73bacd0",
       "unbound_accounts": 3
     },
     {
@@ -555,7 +555,7 @@
       "instructions": 5,
       "path": "tokens/token-swap/anchor/programs/token-swap",
       "repo": "program-examples",
-      "sha256": "39a7bd66ae9f4a9c78af917dd6768baaf1b99bfeb027ecd8a54bc930994f3278",
+      "sha256": "4986fb17020375f0d779fd3d0a81507e5f44b6db7fea128f793504b275ac126a",
       "unbound_accounts": 13
     },
     {

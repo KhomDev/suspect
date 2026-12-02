@@ -32,13 +32,13 @@ extracted this round. Verdict per report, with what the text names:
 | `sec3_huma_permissionless_incremental_20260512.pdf` | 3 Medium + 3 Low mixed | none | rejected:no-public-repo |
 | `sec3_huma_*` (the five incremental/updated PDFs) | 0 | none | rejected:no-H/M |
 | `sec3_invariant_report.pdf` | 1 Critical + 2 Medium | none in the text (R3 checked `invariant-labs/protocol`: the fix is PR#189 "audit diff", 190 files) | rejected:unusable-gt + private-artifact |
-| `sec3_kamino_report.pdf` | 5 | `Kamino-Finance/*` | rejected:exposed-panel-cluster — Kamino is a panel program (`.corpus/panel/kamino-klend`), so any unit from it is TUNE |
+| `sec3_kamino_report.pdf` | 5 | `Kamino-Finance/*` | rejected:exposed-panel-cluster — the vendor is a panel program, so any unit from it is TUNE |
 | `sec3_kamino_limo.pdf` | 1 High + 1 Medium | `Kamino-Finance` | rejected:exposed-panel-cluster |
 | `sec3_kamino_scope.pdf` | 1 | `Kamino-Finance/scope` | rejected:exposed-panel-cluster |
 | `sec3_kamino_lend.pdf`, `sec3_kamino_vault.pdf` | 0 | — | rejected:below-threshold |
 | `sec3_monaco_0.5.0/0.6.0/0.9.0.pdf` | 5 / 1 / 1 | `MonacoProtocol/protocol` | rejected:private-repo — the repo URL is 404 and the audited commits are unreachable (re-verified this round) |
 | `sec3_monaco_0.7.0/0.8.0.pdf` | 0 | — | rejected:below-threshold |
-| `sec3_tearex_report.pdf` | 11 | none | rejected:wrong-language — Solidity contracts (`TradingCore`, `calldataProcessor`), verified in the text |
+| `sec3_tearex_report.pdf` | 11 | none | rejected:wrong-language — Solidity sources (`TradingCore`, `calldataProcessor`), verified in the text |
 | `sec3_udm_report.pdf` | 0 | `unqclub/unique-program-library` | rejected:below-threshold |
 
 **Taken from this source: 0.** The remaining Sec3 Solana surface is now *exhausted* rather than
