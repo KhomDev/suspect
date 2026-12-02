@@ -95,8 +95,13 @@ def check(inv_path: str) -> int:
         for field in REQUIRED:
             if field not in u:
                 errors.append(f"{uid}: missing required field {field!r}")
+        # R5 §3.1 / Amendment 4 A4.4: a unit whose labels live in the private
+        # labels file (`labels_sealed`) needs no public label fields, in any
+        # split; and a unit from an exposed repo is forced to DEV, recording what
+        # the salt gave in `split_by_hash` (the recompute is checked against that).
         sealed = bool(u.get("labels_sealed")) and u.get("split") != "DEV"
-        if not sealed:
+        labels_private = bool(u.get("labels_sealed"))
+        if not labels_private:
             for field in LABEL_FIELDS:
                 if field not in u:
                     errors.append(f"{uid}: missing label field {field!r} (unit is not sealed)")
@@ -109,11 +114,21 @@ def check(inv_path: str) -> int:
             h = split_h(salt, uid)
             want = bucket(h)
             got = u.get("split")
-            if got is not None and got != want:
+            forced = (
+                got == "DEV"
+                and want != "DEV"
+                and u.get("split_by_hash") == want
+                and u.get("exposure") not in (None, "", "none")
+            )
+            if got is not None and got != want and not forced:
                 errors.append(f"{uid}: recorded split {got} != recomputed {want} (h={h})")
+            if u.get("split_by_hash") is not None and u.get("split_by_hash") != want:
+                errors.append(
+                    f"{uid}: split_by_hash {u.get('split_by_hash')} != recomputed {want} (h={h})"
+                )
             if sealed and want == "DEV":
                 errors.append(f"{uid}: labels_sealed but split is DEV")
-            if not sealed and want != "DEV" and got is not None:
+            if not labels_private and want != "DEV" and got is not None and not forced:
                 errors.append(
                     f"{uid}: unsealed unit is in {want}; only DEV units may carry public labels"
                 )

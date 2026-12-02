@@ -323,6 +323,7 @@ def _base_row(unit: dict, status: str) -> dict:
         "status": status,
         "cluster": unit.get("cluster", unit["unit_id"]),
         "framework": unit.get("framework"),
+        "program_kind": unit.get("program_kind", "unspecified"),
         "suspect_hit": False,
         "b1_hit": False,
         "b2_hit": False,
@@ -358,6 +359,7 @@ def measure_unit(
         "status": "ok",
         "cluster": unit["cluster"],
         "framework": unit.get("framework"),
+        "program_kind": unit.get("program_kind", "unspecified"),
         "n_hypotheses": len(hyps),
         "mapped_instructions": sorted(instr),
         "suspect_hit": recall_at(hyps, unit, instr, k, mapping),
@@ -404,6 +406,50 @@ def is_considered(row: dict) -> bool:
     return status_class(row.get("status", "")) != "not fetched"
 
 
+# Amendment 4 A4.1 names this unit as `gt-shared-helper`; A4.2 defines the
+# stratum by caller count (more than three mapped entry points).
+SHARED_HELPER_UNITS = {"sol-zenith-gmx-2503-m12"}
+SHARED_HELPER_MIN_ENTRY_POINTS = 4
+
+
+def is_shared_helper(row: dict) -> bool:
+    return row.get("unit_id") in SHARED_HELPER_UNITS or len(row.get("mapped_instructions") or []) >= SHARED_HELPER_MIN_ENTRY_POINTS
+
+
+def _cell(rows: list[dict], key: str) -> dict:
+    n = len(rows)
+    c = sum(1 for r in rows if r.get(key))
+    return {"k": c, "n": n, "rate": (c / n) if n else None, "wilson": wilson(c, n) if n else None}
+
+
+def strata_summary(rows: list[dict]) -> dict:
+    """R5 Amendment 5 A5.3 and R4-D7: the production stratum is the primary
+    development metric; every primary number is also reported with and without
+    the `gt-shared-helper` stratum. n < 5 cells are counts only."""
+    def block(sub: list[dict]) -> dict:
+        out = {name: _cell(sub, key) for name, key in (("suspect", "suspect_hit"), ("b1", "b1_hit"), ("b2", "b2_hit"))}
+        if len(sub) < 5:
+            for v in out.values():
+                v["rate"] = None
+                v["wilson"] = None
+            out["note"] = "n < 5: counts only"
+        return out
+
+    kinds = sorted({r.get("program_kind", "unspecified") for r in rows})
+    out = {
+        "by_program_kind": {kd: block([r for r in rows if r.get("program_kind", "unspecified") == kd]) for kd in kinds},
+        "with_gt_shared_helper": block(rows),
+        "without_gt_shared_helper": block([r for r in rows if not is_shared_helper(r)]),
+        "gt_shared_helper_units": sorted(r["unit_id"] for r in rows if is_shared_helper(r)),
+    }
+    if len(out["by_program_kind"]) > 0:
+        out["by_program_kind"] = {
+            kd: dict(v, n_units=len([r for r in rows if r.get("program_kind", "unspecified") == kd]))
+            for kd, v in out["by_program_kind"].items()
+        }
+    return out
+
+
 def summarize(rows: list[dict], k: int) -> dict:
     considered = [r for r in rows if is_considered(r)]
     n = len(considered)
@@ -439,6 +485,7 @@ def summarize(rows: list[dict], k: int) -> dict:
         }
         if status == "gt-unmapped":
             out["gt_unmapped"] = [r["unit_id"] for r in sub]
+    out["strata"] = strata_summary(considered)
     if n:
         out["suspect_minus_b1"] = out["cells"]["suspect"]["rate"] - out["cells"]["b1"]["rate"]
         out["suspect_minus_b2"] = out["cells"]["suspect"]["rate"] - out["cells"]["b2"]["rate"]
