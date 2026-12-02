@@ -77,3 +77,13 @@ SX03-SX20 (except 01, 02, 06), the native/Pinocchio and Solidity frontends, the
 MCP server, the kill ledger, dossier and upstream priors, mutation mode, the
 skeleton compile matrix and the three-tool integration against pinned binaries. Fuzz targets exist for the Anchor parser
 and run weekly in CI; they are not run on this Windows host.
+
+## Not implemented in this build (R5)
+
+- `suspect confirm` (test-derived account substitution and arithmetic confirmation) is specified but not implemented. No
+  unit was executed end to end on the box. A heuristic census marks 17 of 39 pooled DEV units as having a test that could
+  run (some pin Solana 1.7.8 to 1.18 toolchains).
+- Evidence-complete emission (E4 value typing, E5 causal co-update, E6 emission policy), fork-divergence, risky-history and
+  untested-guard priors (P1 to P3), and the fitted ranker (P4) are not implemented.
+- The peer-consistency lattice is a measurement prototype (`eval/tools/peer_lattice.py`), not a generator.
+- The measured ceiling of the corroboration-based design on production code is in `SUSPECT_CEILING_R5.md`.

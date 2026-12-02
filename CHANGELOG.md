@@ -9,7 +9,20 @@ candidate.
 The first version whose **account-constraint map** is measured. Every generator
 is off by default and labelled experimental.
 
+### R5 additions
+
+- E2 callee contracts for CPI (`data/cpi_contracts.json`, `eval/tools/cpi_contracts_build.py`) and E3 field-binding
+  provenance in the map ("declared on X", no self-binding); goldens and 63 public pins updated.
+- Seven production planting operators, `plant_scale.py --jobs`, a production panel, and `peer_lattice.py` (a measurement
+  prototype). T1 baseline 10/320 (3.1%); `SUSPECT_CEILING_R5.md` records the stop rule.
+- Mutation-kill tests for `anchor.rs`, `native.rs`, `relations.rs`, `map.rs`; `.cargo/mutants.toml` pins each equivalent
+  mutant with its reason.
+- DEV recall with the v5 production units (`eval/results/dev-r5-v5.json`), GATE-candidate emission counts, the labeller
+  construction check, and the v4 additive-fields erratum (`docs/benchmark.md`).
+- Fixed: clippy `chunks_exact_to_as_chunks` in `sha256.rs`.
+
 ### Added
+
 
 - **`suspect map <target>`**: the account-constraint map. Per instruction: every
   account with its kind and writability; the constraints and guards bound to it

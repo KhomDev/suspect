@@ -112,6 +112,33 @@ precision changes did not lower planted detection on this slice. This measures
 detection of removed protections, never real-bug recall, and never enters the
 section 11 verdict. PLANT-TEST was not generated or read.
 
+### R5: production code (in-sample; 2026-12-02)
+
+Everything here is DEV or TUNE data, never held out. V1, V2, FINAL, GATE and PLANT-TEST were not used.
+
+- **DEV recall@25, pooled n=39** (`eval/results/dev-r5-v5.json`): suspect 5/39 (12.8%), B1 6/39 (15.4%), B2 3/39 (7.7%).
+  The 13 `recall-sol-v5` DEV units (six `gamma-swap` units forced DEV by lineage) are all production code and share three
+  trees: six units cannot be read as six independent trials. Production stratum: suspect 0/17, B1 3/17.
+  Six pooled units are `gt-unmapped`.
+- **Planted mutants on production code** (`eval/results/plant-tune-r5-baseline-e2.json`, 320 mutants, 8 programs, 18 operators):
+  10/320 detected (3.1%). Seven R5 operators (address, token authority and mint, `require_keys_eq!`, CPI authority swap, boxed
+  account, `AccountLoader`) have positive and negative fixtures (`eval/tools/plant.py --self-test`).
+- **E2/E3**: CPI callee contracts (`data/cpi_contracts.json`, `tests/cpi_callee.rs`) and field-binding provenance
+  (`tests/e3_bindings.rs`) change the *map* (63 public programs re-pinned in `data/public_map_pins.json`) and the panel
+  emission by zero (498 before and after).
+- **GATE candidates** (`eval/results/gate-candidates-emission-r5.json`): ten fresh production programs, 97 kLOC. Default
+  emission 0 (all generators gated off). `--experimental`: 182 hypotheses (SX08 102, SX02 59, SX07 8, SX22 4, SX21 4, SX01 3,
+  SX06 2). Only SX08 and SX02 reach a 30-item sample; no five-generator gate set exists, so the T2 target (three generators
+  clearing the gate) cannot be met on this set. Counts only; no hypothesis text was read.
+- **Labeller construction check** (`eval/results/packet-construction-r5.md`): 22/24 packets read as constructed
+  (vuln side 10/12 real-shape, fix side 12/12 false-by-construction). One reader, no kappa.
+- Ceiling analysis: `SUSPECT_CEILING_R5.md`.
+
+**Erratum (R5).** R5 added the public label fields `mechanism` and `confirmation` to the 10 `recall-sol-v4` DEV units that
+lacked them (DEV labels are readable by rule). The change is additive: no unit, pin, tree hash, ground-truth span or split
+was changed, and no sealed unit carries either field. `gamma-swap` stays forced DEV (a fork of a forced-DEV repo);
+the salted hash is kept in `split_by_hash`.
+
 ### Rounds
 
 | Round | Slice | Status |

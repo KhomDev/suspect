@@ -39,28 +39,31 @@ held-out number is claimed.
 | map determinism | byte-identical JSON and text on two runs, all fixtures | `tests/map.rs` |
 | map verdict tokens | none (substring test over every fixture) | `tests/map.rs` |
 | native frontend | 46/46 entry points body-resolved across 9 SPL/Streamflow programs | build status record |
-| DEV mechanism recall@25, n=16, all corpora, `--experimental` | **3/16** (18.8%, Wilson 6.6-43.0%) | `eval/results/dev-dry-run-r4.json` |
-| B1 checklist at K=25, same units | **2/16** (12.5%) | `eval/results/dev-dry-run-r4.json` |
-| B2 shuffled suspect, same units | **2/16**; paired difference vs suspect bootstrap [0.0, +0.17] | `eval/results/dev-dry-run-r4.json` |
+| DEV mechanism recall@25, n=39 (all corpora incl. 13 v5 DEV units, 17 production), `--experimental` | **5/39** (12.8%, Wilson 5.6-26.7%) | `eval/results/dev-r5-v5.json` |
+| B1 checklist at K=25, same units | **6/39** (15.4%); suspect minus B1 = -2.6 points, paired bootstrap [-0.25, +0.18] | `eval/results/dev-r5-v5.json` |
+| B2 shuffled suspect, same units | **3/39** (7.7%) | `eval/results/dev-r5-v5.json` |
+| production stratum only, n=17 | suspect **0/17**, B1 3/17 (17.6%), B2 0/17 | `eval/results/dev-r5-v5.json` |
+| planted mutants on production code (320 mutants, 8 programs, 18 operators, K=25) | **10/320 = 3.1%** detected; a peer-lattice prototype (not shipped) reaches 8.8% | `eval/results/plant-tune-r5-baseline-e2.json`, `SUSPECT_CEILING_R5.md` |
+| mutation testing of the source | CI runs `cargo-mutants` on every changed file; a surviving mutant fails the build unless pinned as equivalent with a written reason | `.cargo/mutants.toml`, `docs/mutants.md` |
 
 ## What is not measured, or is failing
 
-- **Generator recall equals the plain checklist.** 3/16 against B1 2/16, with a
-  paired bootstrap interval of [-0.30, +0.37] that includes zero. Two of the
-  three hits come from one deliberately vulnerable training tree, and one is a
-  vocabulary-mapping coincidence. No genuine hit comes from a production
-  codebase.
+- **Generator recall does not beat the plain checklist.** 5/39 against B1 6/39
+  (R5, pooled DEV). On the 17 production-code DEV units suspect hits 0 and B1
+  hits 3. T3 of the R5 plan (beat B1 by 15 points on production code) is
+  missed; the stop rule and its reasons are in `SUSPECT_CEILING_R5.md`.
 - **Generator construction precision is about zero.** 0/18 on a seeded TUNE
   sample (one reader; a second pass found 1/18), SX08 0/30 on its own gate set,
   SX07 0/10 after its own fixes. Every generator stays below the 50% Wilson
   lower-bound gate, so every generator is disabled by default and labelled
   `experimental` in the output.
-- **Planted-bug detection is 0/10, 0/12 and 0/7** on the TUNE slices measured.
-  That is detection of deliberately removed protections, never a recall number.
+- **Planted-bug detection is 10/320 (3.1%)** on production code (R5), against a
+  60% target; earlier slices were 0/10, 0/12 and 0/7. That is detection of
+  deliberately removed protections, never a recall number.
 - **The ranking carries little information.** It is now a learned score over
   features with variance, but the fit is small-n (16 DEV units plus planted
   mutants) and reported in-sample only; see `docs/ranking.md`.
-- **Three DEV units are `gt-unmapped`** (their ground truth maps to no resolved
+- **Six pooled DEV units are `gt-unmapped`** (three before R5, three more among the R5 additions; their ground truth maps to no resolved
   instruction). Amendment 4 keeps them as misses in the primary number.
 - **Not implemented:** the Solidity frontend (the EVM corpus is empty), the MCP
   server, the kill ledger, and SX03/04/05/09/10/11/13/14/15/16/17/18/19/20.
