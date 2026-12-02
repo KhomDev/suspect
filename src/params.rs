@@ -86,6 +86,48 @@ pub const DEFAULTS: &[(&str, f64, &str, &str)] = &[
         "rate",
         "Minimum share of antecedent writers that also write the consequent field before the deviant writer is reported.",
     ),
+    (
+        "SX21.authority_write",
+        1.0,
+        "toggle",
+        "Emit `signer-missing` when an instruction rewrites a privileged (authority-named) identity field with no signer bound to the stored value.",
+    ),
+    (
+        "SX21.identity_only",
+        1.0,
+        "toggle",
+        "Restrict SX21 rule 1 to fields typed as a key (`Pubkey`). Off widens it to every authority-named field, including numeric config (`fee_bps`, `paused`).",
+    ),
+    (
+        "SX21.mint_lifecycle",
+        1.0,
+        "toggle",
+        "Emit `signer-missing` for a creation path that leaves a mint/freeze authority set where a sibling instruction revokes one.",
+    ),
+    (
+        "SX08.init_if_needed",
+        1.0,
+        "toggle",
+        "Emit `account-revival` for an `init_if_needed` account (a second call re-initialises live state).",
+    ),
+    (
+        "SX08.prefunded_init",
+        1.0,
+        "toggle",
+        "Emit `initialisation` for `init` on a PDA whose lamports are not constrained (the account can be pre-funded by anyone).",
+    ),
+    (
+        "SX08.close_reinit",
+        1.0,
+        "toggle",
+        "Emit `account-revival` when an instruction closes an account without a body write and some instruction can `init` the same state type.",
+    ),
+    (
+        "SX08.realloc",
+        1.0,
+        "toggle",
+        "Emit `account-revival` for a `realloc` with no write in the same instruction.",
+    ),
 ];
 
 static ACTIVE: OnceLock<BTreeMap<String, f64>> = OnceLock::new();

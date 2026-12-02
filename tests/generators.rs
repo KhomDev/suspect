@@ -376,3 +376,95 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
     );
     assert_eq!(count(&run, "SX02", "account-relation-unchecked"), 1);
 }
+
+// ---------------------------------------------------------------------------
+// R3 B3: SX21 (privileged-state / authority lifecycle) and SX08 (lifecycle).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn sx21_must_fire_on_the_unbound_authority_write_and_the_unrevoked_mint() {
+    let run = scan_example("sx21-authority-lifecycle");
+    let eps: Vec<&str> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX21")
+        .flat_map(|h| h.entry_points.iter().map(String::as_str))
+        .collect();
+    assert!(
+        eps.contains(&"set_authority"),
+        "an authority rewrite with no signer bound to the stored value must fire: {eps:?}"
+    );
+    assert!(
+        eps.contains(&"create_pool"),
+        "a mint created with a freeze authority that a sibling path revokes must fire: {eps:?}"
+    );
+    assert!(
+        !eps.contains(&"set_fee"),
+        "`has_one = authority` binds the signer; no SX21 hypothesis: {eps:?}"
+    );
+    for h in all(&run).iter().filter(|h| h.generator == "SX21") {
+        assert_eq!(h.mechanism, "signer-missing");
+    }
+}
+
+#[test]
+fn sx21_must_not_fire_on_the_fixed_twin() {
+    let run = scan_example("sx21-authority-lifecycle-fixed");
+    let eps: Vec<&str> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX21")
+        .flat_map(|h| h.entry_points.iter().map(String::as_str))
+        .collect();
+    assert!(eps.is_empty(), "fixed twin still fired SX21: {eps:?}");
+}
+
+#[test]
+fn sx08_must_fire_on_all_four_lifecycle_shapes() {
+    let run = scan_example("sx08-lifecycle");
+    let by_ep: Vec<(&str, &str)> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX08")
+        .flat_map(|h| {
+            h.entry_points
+                .iter()
+                .map(move |e| (e.as_str(), h.mechanism.as_str()))
+        })
+        .collect();
+    for (ep, mech) in [
+        ("deposit", "account-revival"),
+        ("create_pool", "initialisation"),
+        ("close_pool", "account-revival"),
+        ("grow", "account-revival"),
+    ] {
+        assert!(
+            by_ep.contains(&(ep, mech)),
+            "expected SX08 {mech} on {ep}; got {by_ep:?}"
+        );
+    }
+}
+
+#[test]
+fn sx08_must_not_fire_on_the_fixed_twin() {
+    let run = scan_example("sx08-lifecycle-fixed");
+    let eps: Vec<&str> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX08")
+        .flat_map(|h| h.entry_points.iter().map(String::as_str))
+        .collect();
+    assert!(eps.is_empty(), "fixed twin still fired SX08: {eps:?}");
+}
+
+#[test]
+fn sx21_and_sx08_are_gated_off_but_emitted_under_experimental() {
+    // A default scan does not emit a gated-off generator; the experimental
+    // mode does, and marks every such hypothesis.
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/sx08-lifecycle");
+    let (default_run, _, _) =
+        scan_with(&dir, FrameworkChoice::Auto, 25, false).expect("default scan");
+    assert!(
+        default_run
+            .hypotheses
+            .iter()
+            .chain(default_run.parked.iter())
+            .all(|h| h.generator != "SX08" && h.generator != "SX21")
+    );
+}

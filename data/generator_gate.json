@@ -1,6 +1,6 @@
 {
   "schema": "suspect.generator_gate/v1",
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "threshold": {
     "statistic": "wilson_lower_bound",
     "comparison": ">=",
@@ -58,6 +58,34 @@
       "kappa": 0.802,
       "decision": "fail",
       "note": "co-update counts under-report writers through struct-literal and RefMut chains; the two wrong counts are a generator defect (review E4)"
+    },
+    {
+      "id": "SX08",
+      "enabled": false,
+      "gate_set": "none-yet",
+      "seed": 0,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "none",
+      "note": "built in R3 (lifecycle/init). No fresh GATE set exists, so no decision has been made; n=0 and kappa NOT MEASURED mean it is gated off in both modes until a GATE sample is drawn (R-B1 blocked on research)."
+    },
+    {
+      "id": "SX21",
+      "enabled": false,
+      "gate_set": "none-yet",
+      "seed": 0,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "none",
+      "note": "built in R3 (privileged-state/authority lifecycle). No fresh GATE set exists, so no decision has been made; n=0 and kappa NOT MEASURED mean it is gated off in both modes until a GATE sample is drawn (R-B1 blocked on research)."
     }
   ]
 }

@@ -85,6 +85,55 @@
       "default": 0.75,
       "kind": "rate",
       "meaning": "Minimum share of antecedent writers that also write the consequent field before the deviant writer is reported."
+    },
+    {
+      "name": "SX21.authority_write",
+      "generator": "SX21",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit signer-missing when an instruction rewrites a privileged (authority-named) identity field with no signer bound to the stored value."
+    },
+    {
+      "name": "SX21.identity_only",
+      "generator": "SX21",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Restrict SX21 rule 1 to key-typed fields; off widens it to numeric config fields."
+    },
+    {
+      "name": "SX21.mint_lifecycle",
+      "generator": "SX21",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit signer-missing for a creation path that leaves a mint/freeze authority set where a sibling instruction revokes one."
+    },
+    {
+      "name": "SX08.init_if_needed",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-revival for an init_if_needed account."
+    },
+    {
+      "name": "SX08.prefunded_init",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit initialisation for init on a PDA whose lamports are not constrained."
+    },
+    {
+      "name": "SX08.close_reinit",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-revival when a close without a body write is paired with an init of the same state type."
+    },
+    {
+      "name": "SX08.realloc",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-revival for a realloc with no write in the same instruction."
     }
   ],
   "provenance": {

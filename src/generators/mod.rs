@@ -6,6 +6,8 @@
 pub mod sx01;
 pub mod sx02;
 pub mod sx06;
+pub mod sx08;
+pub mod sx21;
 
 use crate::facts::Facts;
 use crate::hypothesis::Hypothesis;
@@ -17,6 +19,8 @@ pub fn run_all(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out.extend(sx01::generate(program, facts));
     out.extend(sx02::generate(program, facts));
     out.extend(sx06::generate(program, facts));
+    out.extend(sx08::generate(program, facts));
+    out.extend(sx21::generate(program, facts));
     out
 }
 
@@ -38,7 +42,7 @@ pub(crate) fn is_authority_field(name: &str) -> bool {
 
 /// The generator ids this build implements, for `explain` and coverage.
 pub fn implemented_ids() -> &'static [&'static str] {
-    &["SX01", "SX02", "SX06"]
+    &["SX01", "SX02", "SX06", "SX08", "SX21"]
 }
 
 #[cfg(test)]

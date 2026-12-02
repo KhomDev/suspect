@@ -51,7 +51,7 @@
           "wilson_low": { "type": ["number", "null"] },
           "wilson_high": { "type": ["number", "null"] },
           "kappa": { "type": "number" },
-          "decision": { "type": "string", "enum": ["pass", "fail", "insufficient"] },
+          "decision": { "type": "string", "enum": ["pass", "fail", "insufficient", "none"] },
           "note": { "type": "string" }
         }
       }
