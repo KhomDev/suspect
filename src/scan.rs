@@ -9,7 +9,7 @@ use walkdir::WalkDir;
 
 use crate::coverage;
 use crate::facts::Facts;
-use crate::frontend::anchor;
+use crate::frontend::{anchor, native};
 use crate::generators;
 use crate::ir::{Framework, Program};
 use crate::rank;
@@ -207,6 +207,13 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         .iter()
         .any(|(_, s)| s.contains("#[program]") || s.contains("anchor_lang"));
     let has_sol = files.iter().any(|(p, _)| p.ends_with(".sol"));
+    // R3 B4: Pinocchio programs use `program_entrypoint!`/`AccountView` and no
+    // Anchor macro, so they would otherwise be labelled native.
+    let has_pinocchio = files.iter().any(|(_, s)| {
+        s.contains("program_entrypoint")
+            || s.contains("AccountView")
+            || s.contains("solana_account_view")
+    });
 
     let framework = match choice {
         FrameworkChoice::Auto => {
@@ -214,6 +221,8 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
                 Framework::Anchor
             } else if has_sol {
                 Framework::Solidity
+            } else if has_pinocchio {
+                Framework::Pinocchio
             } else {
                 Framework::Native
             }
@@ -228,8 +237,9 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         Framework::Anchor => {
             let version = anchor_version_from(&manifests);
             let rs: Vec<(String, String)> = files
-                .into_iter()
+                .iter()
                 .filter(|(p, _)| p.ends_with(".rs"))
+                .cloned()
                 .collect();
             let mut p = anchor::parse_files(&rs, version.clone());
             p.framework_variant = version.as_deref().map(|v| {
@@ -244,7 +254,39 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
                     "anchor".to_string()
                 }
             });
+            // A mixed tree (metaplex: Anchor bubblegum plus the native
+            // token-metadata processor) is read by both frontends. Entry points
+            // the Anchor frontend already resolved are not duplicated.
+            if tree_has_native_entrypoint(&rs) {
+                let native = native::parse_files(&rs, Framework::Native, None);
+                for ep in native.entry_points {
+                    if !p.entry_points.iter().any(|e| e.span == ep.span) {
+                        p.entry_points.push(ep);
+                    }
+                }
+                for st in native.state_types {
+                    if !p.state_types.iter().any(|s| s.name == st.name) {
+                        p.state_types.push(st);
+                    }
+                }
+                p.unknowns.extend(native.unknowns);
+                p.entry_points.sort_by(|a, b| {
+                    (&a.span.file, a.span.start, &a.name).cmp(&(
+                        &b.span.file,
+                        b.span.start,
+                        &b.name,
+                    ))
+                });
+            }
             p
+        }
+        Framework::Native | Framework::Pinocchio => {
+            let rs: Vec<(String, String)> = files
+                .iter()
+                .filter(|(p, _)| p.ends_with(".rs"))
+                .cloned()
+                .collect();
+            native::parse_files(&rs, framework, None)
         }
         other => {
             let mut p = Program::empty(other);
@@ -258,6 +300,15 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         }
     };
     Ok((program, warnings))
+}
+
+/// Whether the tree declares a native/Pinocchio entry point (R3 B4).
+fn tree_has_native_entrypoint(files: &[(String, String)]) -> bool {
+    files.iter().any(|(_, s)| {
+        s.contains("entrypoint!(process_instruction")
+            || s.contains("entrypoint!(")
+            || s.contains("program_entrypoint!")
+    })
 }
 
 /// Build a [`Run`] from a parsed program with the default gate policy
@@ -507,7 +558,9 @@ mod extra_tests {
     fn a_file_exactly_at_the_cap_is_kept() {
         // Kills a `>` -> `>=` flip on the size cap.
         let dir = tempdir().unwrap();
-        let exact = "a".repeat(MAX_FILE_BYTES as usize);
+        let pad = (MAX_FILE_BYTES as usize).saturating_sub(2);
+        let exact = format!("//{}", "a".repeat(pad));
+        assert_eq!(exact.len() as u64, MAX_FILE_BYTES);
         fs::write(dir.path().join("exact.rs"), exact).unwrap();
         let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
         assert_eq!(program.files, vec!["exact.rs".to_string()]);
@@ -518,7 +571,7 @@ mod extra_tests {
         // 1.1 MB: under the 2 MB cap, above any plausible mutation of the
         // `2 * 1024 * 1024` constant.
         let dir = tempdir().unwrap();
-        let body = "a".repeat(1_100_000);
+        let body = format!("//{}", "a".repeat(1_100_000));
         fs::write(dir.path().join("big.rs"), body).unwrap();
         let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
         assert_eq!(program.files, vec!["big.rs".to_string()]);

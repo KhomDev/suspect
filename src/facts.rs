@@ -154,9 +154,13 @@ pub fn sink_kind_str(k: &SinkKind) -> String {
     }
 }
 
-/// Whether a framework is supported by the current build.
+/// Whether a framework is supported by the current build. Solidity is the only
+/// one still unimplemented (R3 B8, stretch).
 pub fn is_supported(f: Framework) -> bool {
-    matches!(f, Framework::Anchor)
+    matches!(
+        f,
+        Framework::Anchor | Framework::Native | Framework::Pinocchio
+    )
 }
 
 pub fn first_sink(ep: &EntryPoint) -> Option<&Sink> {

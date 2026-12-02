@@ -252,6 +252,11 @@ def b2_items(hypotheses: list[dict], seed: int = SEED) -> list[dict]:
 # --------------------------------------------------------------------------
 # Unit runner
 # --------------------------------------------------------------------------
+# Frameworks the binary can read (R3 B4 added native/Pinocchio). A unit whose
+# framework is not here is reported as `unsupported framework` and counts as a
+# miss (Amendment 1 M1.3), never as not-fetched.
+SUPPORTED_FRAMEWORKS = ("solana-anchor", "solana-native", "solana-pinocchio")
+
 def run_binary(binary: str, target: Path) -> tuple[dict, dict]:
     exe = os.path.abspath(binary)
     run = json.loads(
@@ -315,7 +320,7 @@ def measure_unit(
     target = corpus / unit["unit_id"]
     if not target.is_dir():
         return {"unit_id": unit["unit_id"], "status": "not fetched", "cluster": unit.get("cluster")}
-    if unit.get("framework") not in ("solana-anchor",):
+    if unit.get("framework") not in SUPPORTED_FRAMEWORKS:
         return _base_row(unit, "unsupported framework")
     try:
         run, ir = run_binary(binary, target)

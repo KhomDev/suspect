@@ -76,10 +76,8 @@ def measure(binary: str, prog: dict, corpus: Path) -> dict:
     rec["commit"] = prog["commit"]
     rec["commit_ok"] = head == prog["commit"]
     rec["tree_sha1"] = tree_sha1(str(dest))
-    if prog.get("framework") != "solana-anchor":
-        # Native/Pinocchio frontend is not implemented: the program was fetched
-        # and pinned, but no entry point was read. Say that, never "ok" (E6).
-        rec["status"] = "fetched (frontend not implemented)"
+    if prog.get("framework") not in ("solana-anchor", "solana-native", "solana-pinocchio"):
+        rec["status"] = f"frontend not implemented for {prog.get('framework')}"
         return rec
     target = dest / prog.get("path", "")
     if not target.is_dir():
@@ -150,7 +148,7 @@ def render(label: str, rows: list[dict], pins: dict) -> str:
         "sinks, arithmetic or guards) or an `Unknown` with a reason. A silently "
         "empty entry point counts against the rate; that is the defect R1-1 fixes.",
         "",
-        "## Anchor programs",
+        "Anchor programs",
         "",
         "| program | commit | tree | LOC | entry pts | resolved | silent | writes | sinks | Other accts | hyps | parked | not examined |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -189,14 +187,34 @@ def render(label: str, rows: list[dict], pins: dict) -> str:
     if native:
         lines += [
             "",
-            "## Native / Pinocchio programs (frontend not implemented yet)",
+            "## Native / Pinocchio programs",
             "",
-            "| program | framework | commit | tree | status |",
-            "|---|---|---|---|---|",
+            "The native/Pinocchio frontend (R3 B4) resolves `entrypoint!`/",
+            "`program_entrypoint!`, the dispatch `match`, `next_account_info` /",
+            "`split_first` account order, `invoke`/`invoke_signed` and lamport",
+            "moves. A crate with no entry point (an instruction/state library) is",
+            "reported with zero entry points and the reason, never guessed.",
+            "",
+            "| program | framework | entry pts | resolved | silent | accounts | writes | sinks | hyps | not examined | status |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in native:
             lines.append(
-                f"| {r['name']} | {r.get('framework')} | {r.get('commit','')[:12]} | {r.get('tree_sha1','')[:12]} | {r.get('status')} |"
+                "| {name} | {fw} | {eps} | {res} ({resp}) | {silent} | {acc} | {w} | {s} | {hyps} | {ne}/{ct} | {st} |".format(
+                    name=r["name"],
+                    fw=r.get("framework", ""),
+                    eps=r.get("entry_points", 0),
+                    res=r.get("body_resolved", 0),
+                    resp=pct(r.get("body_resolved", 0), r.get("entry_points", 0)),
+                    silent=r.get("empty_silent", 0),
+                    acc=r.get("accounts", 0),
+                    w=r.get("with_writes", 0),
+                    s=r.get("with_sinks", 0),
+                    hyps=r.get("hypotheses", 0),
+                    ne=r.get("cells_not_examined", 0),
+                    ct=r.get("cells_total", 0),
+                    st=r.get("status", ""),
+                )
             )
 
     ok = [r for r in anchor if r.get("status") == "ok"]
@@ -225,6 +243,29 @@ def render(label: str, rows: list[dict], pins: dict) -> str:
             + ", ".join(
                 f"{g}={sum(r.get('generators', {}).get(g, 0) for r in ok)}"
                 for g in sorted({g for r in ok for g in r.get("generators", {})})
+            ),
+            "",
+        ]
+
+    nat_ok = [r for r in native if r.get("status") == "ok"]
+    if nat_ok:
+        eps = sum(r["entry_points"] for r in nat_ok)
+        res = sum(r["body_resolved"] for r in nat_ok)
+        silent = sum(r["empty_silent"] for r in nat_ok)
+        hyps = sum(r["hypotheses"] for r in nat_ok)
+        loc = sum(r.get("loc", 0) for r in nat_ok)
+        lines += [
+            "## Pooled (native + Pinocchio)",
+            "",
+            f"- entry points: {eps}; body-resolved {res} ({pct(res, eps)}); silently empty {silent}",
+            f"- hypotheses: {hyps} over {loc} LOC ({hyps / (loc / 1000):.1f} per kLOC)"
+            if loc
+            else f"- hypotheses: {hyps}",
+            "",
+            "Per-generator: "
+            + ", ".join(
+                f"{g}={sum(r.get('generators', {}).get(g, 0) for r in nat_ok)}"
+                for g in sorted({g for r in nat_ok for g in r.get("generators", {})})
             ),
             "",
         ]
