@@ -48,7 +48,7 @@ scan is silent about them) and is pinned by `tests/docs.rs`.
 suspect 0.1.0 - hypotheses, not findings
 
 RANKED HYPOTHESES (2) budget K=25
- 1. SX06-6fc48d1f4fc6ef8e [accounting-desync] [experimental: gate panel-tune-r1 fail] score=3.125
+ 1. SX06-6fc48d1f4fc6ef8e [accounting-desync] [experimental: gate gate-sol-r3 insufficient] score=3.125
     where: programs/vault/src/lib.rs:40-44
     assumption: `total_shares` and `total_assets` on `Vault` are expected to move together: 3 of 4 writers update both.
     inversion: `claim` writes `total_shares` without `total_assets`, leaving the two accounting quantities inconsistent for a caller who takes this path.
@@ -59,7 +59,7 @@ RANKED HYPOTHESES (2) budget K=25
       - `initialize` writes both `total_shares` and `total_assets` (programs/vault/src/lib.rs:16-22)
       - `deposit` writes both `total_shares` and `total_assets` (programs/vault/src/lib.rs:24-30)
       - `withdraw` writes both `total_shares` and `total_assets` (programs/vault/src/lib.rs:32-38)
- 2. SX06-cc4e1b1461707f18 [accounting-desync] [experimental: gate panel-tune-r1 fail] score=3.125
+ 2. SX06-cc4e1b1461707f18 [accounting-desync] [experimental: gate gate-sol-r3 insufficient] score=3.125
     where: programs/vault/src/lib.rs:46-50
     assumption: `total_assets` and `total_shares` on `Vault` are expected to move together: 3 of 4 writers update both.
     inversion: `skim` writes `total_assets` without `total_shares`, leaving the two accounting quantities inconsistent for a caller who takes this path.
@@ -72,7 +72,7 @@ RANKED HYPOTHESES (2) budget K=25
       - `withdraw` writes both `total_assets` and `total_shares` (programs/vault/src/lib.rs:32-38)
 
 PARKED (1)
-  - SX01-c0f3f9f259d10f84 [account-relation-unchecked] [experimental: gate panel-tune-r1 fail]
+  - SX01-c0f3f9f259d10f84 [account-relation-unchecked] [experimental: gate gate-sol-r3 insufficient]
 
 BUDGET: 2 reached hypothesis(es), 24.691 per kLOC over 81 LOC; 0 beyond K
 

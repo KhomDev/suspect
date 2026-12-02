@@ -603,14 +603,17 @@ pub struct State { pub authority: Pubkey, pub dest: Pubkey, pub total: u64 }
     }
 
     // R3 B6: an `init` account's authority is set by the instruction itself, so
-    // rule (c) must not ask for a relation binding on it.
+    // rule (c) must not ask for a relation binding on it. The write's right-hand
+    // side is the payer, not the `owner` signer: assigning the signer's key
+    // would *establish* the `owner == owner` relation and suppress the rule for
+    // the wrong reason.
     const INIT_AUTHORITY: &str = r#"
 use anchor_lang::prelude::*;
 #[program]
 pub mod demo {
     use super::*;
     pub fn go(ctx: Context<Go>) -> Result<()> {
-        ctx.accounts.state.owner = ctx.accounts.owner.key();
+        ctx.accounts.state.owner = ctx.accounts.payer.key();
         Ok(())
     }
 }
