@@ -1391,6 +1391,59 @@ pub struct Go<'info> {
     }
 
     #[test]
+    fn an_associated_token_constraint_binds_the_authority() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn a(ctx: Context<A>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct A<'info> {
+    pub authority: Signer<'info>,
+    #[account(
+        init,
+        payer = authority,
+        associated_token::mint = mint,
+        associated_token::authority = authority,
+    )]
+    pub token: Account<'info, TokenAccount>,
+    pub mint: Account<'info, Mint>,
+}
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        assert!(
+            rels[0].enforces(&Relation::TokenAuthority {
+                target: "authority".into()
+            }),
+            "`associated_token::authority` binds like `token::authority`"
+        );
+    }
+
+    #[test]
+    fn side_unwraps_a_braced_expression_before_rejecting_a_method_call() {
+        // The braces are stripped before the method-call rejection, so a braced
+        // call result is rejected for the same reason an unbraced one is.
+        assert_eq!(side("{f()}"), None);
+        assert_eq!(
+            side("{a.field}"),
+            Some(("a".into(), Some("field".into()), false))
+        );
+    }
+
+    #[test]
+    fn side_rejects_a_field_name_carrying_a_question_mark() {
+        // A `?` in a field position is an accessor result, not a state field.
+        assert_eq!(side("state.bump?"), None);
+        assert_eq!(
+            side("state.total"),
+            Some(("state".into(), Some("total".into()), false))
+        );
+    }
+
+    #[test]
     fn a_direction_dependent_attribute_constraint_binds_in_every_branch() {
         let src = r#"
 use anchor_lang::prelude::*;

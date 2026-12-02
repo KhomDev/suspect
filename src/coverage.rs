@@ -257,4 +257,16 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
                 .all(|c| c.enabled && c.examined)
         );
     }
+
+    #[test]
+    fn an_entry_point_with_no_value_sink_is_parked() {
+        let p = parse_files(&[("src/lib.rs".into(), resolved_src().into())], None);
+        let facts = Facts::build(&p);
+        let cov = build_with(&p, &facts, true);
+        assert_eq!(cov.rows.len(), 1);
+        assert!(
+            cov.rows[0].parked,
+            "a resolved body that reaches no sink is parked"
+        );
+    }
 }

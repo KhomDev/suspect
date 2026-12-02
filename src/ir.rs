@@ -423,4 +423,58 @@ mod tests {
         assert!(!AccountKind::UncheckedAccount.auto_owner_and_discriminator());
         assert!(!AccountKind::AccountInfo.auto_owner_and_discriminator());
     }
+
+    fn ep_with_unknowns(reasons: &[&str]) -> EntryPoint {
+        EntryPoint {
+            name: "go".into(),
+            handler: String::new(),
+            body_resolved: true,
+            span: Span::new("src/lib.rs", 1, 1),
+            accounts_type: None,
+            params: Vec::new(),
+            accounts: Vec::new(),
+            writes: Vec::new(),
+            reads: Vec::new(),
+            sinks: Vec::new(),
+            arith: Vec::new(),
+            guards: Vec::new(),
+            uses_remaining_accounts: false,
+            handler_spans: Vec::new(),
+            unknowns: reasons.iter().map(|r| Unknown::new(*r)).collect(),
+        }
+    }
+
+    #[test]
+    fn all_unknowns_chains_program_and_entry_point_gaps() {
+        let mut p = Program::empty(Framework::Anchor);
+        assert_eq!(p.all_unknowns().count(), 0);
+        p.unknowns.push(Unknown::new("program gap"));
+        p.entry_points.push(ep_with_unknowns(&["entry gap"]));
+        let reasons: Vec<&str> = p.all_unknowns().map(|u| u.reason.as_str()).collect();
+        assert_eq!(reasons, vec!["program gap", "entry gap"]);
+    }
+
+    #[test]
+    fn only_state_carrying_kinds_hold_program_state() {
+        assert!(AccountKind::Typed { ty: "V".into() }.can_hold_state());
+        assert!(AccountKind::Loader { ty: "V".into() }.can_hold_state());
+        assert!(AccountKind::InterfaceAccount { ty: "V".into() }.can_hold_state());
+        for kind in [
+            AccountKind::Interface { ty: "V".into() },
+            AccountKind::TokenAccount {
+                ty: "TokenAccount".into(),
+                owners: Vec::new(),
+                interface: false,
+            },
+            AccountKind::Program { program: None },
+            AccountKind::Signer,
+            AccountKind::SystemAccount,
+            AccountKind::UncheckedAccount,
+            AccountKind::AccountInfo,
+            AccountKind::Sysvar { ty: "Clock".into() },
+            AccountKind::Other { ty: "X".into() },
+        ] {
+            assert!(!kind.can_hold_state(), "{kind:?}");
+        }
+    }
 }
