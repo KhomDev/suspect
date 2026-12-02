@@ -1,0 +1,165 @@
+{
+  "schema": "suspect.planted_at_scale/v1",
+  "slice": {
+    "id": "plant-tune-r3c-sx07-sx22",
+    "seed": 20261206,
+    "sample": 24,
+    "roles": "TUNE only",
+    "operators": [
+      "drop_account_mut",
+      "reverse_mul_div"
+    ]
+  },
+  "provenance": [
+    {
+      "repo_id": "drift-labs/protocol-v2",
+      "repo": "github.com/drift-labs/protocol-v2",
+      "role": "TUNE",
+      "pin": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
+      "mutants": 1143,
+      "manifest_sha256": "3cb7f681a86c68567c162b3f006479b0b0e7bdaf127cb2811a8a2141e86c1c48",
+      "per_operator": {
+        "account_to_unchecked": 176,
+        "bump_from_literal": 149,
+        "drop_account_mut": 386,
+        "drop_close": 9,
+        "drop_constraint_key_eq": 4,
+        "drop_has_one": 65,
+        "drop_require_keys_eq": 1,
+        "drop_seeds": 149,
+        "init_to_init_if_needed": 32,
+        "reverse_mul_div": 11,
+        "signer_to_unchecked": 161
+      }
+    },
+    {
+      "repo_id": "meteora-dlmm",
+      "repo": "github.com/meteoraag/dlmm-sdk",
+      "role": "TUNE",
+      "pin": "1532e540db41ac405dbf4c5bb2ddfceaa1f98ff1",
+      "mutants": 0,
+      "manifest_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "per_operator": {}
+    },
+    {
+      "repo_id": "streamflow-program",
+      "repo": "github.com/streamflow-finance/streamflow-program",
+      "role": "TUNE",
+      "pin": "673f9641041465bf2b8031f166b05e6f96b48ff5",
+      "mutants": 0,
+      "manifest_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "per_operator": {}
+    },
+    {
+      "repo_id": "(filter)",
+      "restricted_to_operators": [
+        "drop_account_mut",
+        "reverse_mul_div"
+      ],
+      "mutants_after_filter": 397
+    }
+  ],
+  "sample_ids": [
+    "drop_account_mut-15b81cb85e6f",
+    "drop_account_mut-32f8ef790950",
+    "drop_account_mut-64c171242f45",
+    "drop_account_mut-68790a50c48c",
+    "drop_account_mut-8791e330a5f1",
+    "drop_account_mut-a46b3e7beb48",
+    "drop_account_mut-aff06d518997",
+    "drop_account_mut-ddc1a3151162",
+    "drop_account_mut-defe1675b59c",
+    "drop_account_mut-e0dc7dac1308",
+    "drop_account_mut-e145fefed697",
+    "drop_account_mut-f847df37beff",
+    "drop_account_mut-f9b5a3d8261a",
+    "reverse_mul_div-1631c6f03bc2",
+    "reverse_mul_div-288c940c33ec",
+    "reverse_mul_div-392a4dc27748",
+    "reverse_mul_div-3d91f77536bd",
+    "reverse_mul_div-4f7b37641d69",
+    "reverse_mul_div-79a7764518f8",
+    "reverse_mul_div-7a52812292e0",
+    "reverse_mul_div-cb83ce99dd83",
+    "reverse_mul_div-cef38a49a79f",
+    "reverse_mul_div-d3b9450485ba",
+    "reverse_mul_div-db4d7e1cd130"
+  ],
+  "planted": {
+    "n": 24,
+    "k": 25,
+    "per_operator": {
+      "drop_account_mut": {
+        "k": 0,
+        "n": 13,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.22809537235419838
+        ]
+      },
+      "reverse_mul_div": {
+        "k": 0,
+        "n": 11,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.2588329669680317
+        ]
+      }
+    },
+    "per_class": {
+      "account-mutability": {
+        "k": 0,
+        "n": 13,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.22809537235419838
+        ]
+      },
+      "rounding-precision": {
+        "k": 0,
+        "n": 11,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.2588329669680317
+        ]
+      }
+    },
+    "detections_by_generator": {},
+    "no_new_hypothesis": {
+      "k": 24,
+      "n": 24,
+      "rate": 1.0
+    },
+    "mutant_specificity": {
+      "mean_new_hypotheses": 0,
+      "with_new_hypothesis": 0,
+      "n": 24
+    }
+  },
+  "coverage": {
+    "drift-labs/protocol-v2": {
+      "cells_total": 105,
+      "cells_not_examined": 84,
+      "examined_share": 0.2,
+      "hypotheses_total": 1,
+      "loc": 152968
+    }
+  },
+  "miss_reasons": {
+    "frontend-coverage": 24
+  },
+  "per_repo": {
+    "drift-labs/protocol-v2": {
+      "frontend-coverage": 24
+    }
+  },
+  "notes": [
+    "PLANT-TUNE detection, never real-bug recall (Amendment 2 A2.4).",
+    "The sample is operator-and-repo stratified; the seed and size were fixed before the run.",
+    "A 'detected' mutant needs a new hypothesis of the operator's class overlapping the edit."
+  ]
+}

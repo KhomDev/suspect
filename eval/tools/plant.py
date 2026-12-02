@@ -33,6 +33,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # The operator vocabulary. `class` is a mechanism id from vocab/mechanisms.yaml.
+#
+# Each operator is written from the mechanism's definition, not from any
+# generator's matching rule, so that a generator that keys on a different
+# surface of the same shape still has to find it.
 OPERATORS = {
     "drop_has_one": "account-relation-unchecked",
     "drop_constraint_key_eq": "account-relation-unchecked",
@@ -43,6 +47,14 @@ OPERATORS = {
     "bump_from_literal": "pda-noncanonical-bump",
     "drop_close": "account-revival",
     "init_to_init_if_needed": "account-revival",
+    # `rounding-precision`: "an integer division's truncated result is used as
+    # if it were exact". Inverting a multiply-then-divide into
+    # divide-then-multiply makes the truncation happen before the scale.
+    "reverse_mul_div": "rounding-precision",
+    # `account-mutability`: "an account a path must write is accepted without
+    # the writability its use requires". Dropping the `mut` clause from an
+    # `#[account(...)]` attribute removes exactly that grant.
+    "drop_account_mut": "account-mutability",
 }
 
 
@@ -108,6 +120,50 @@ def structural_ok(text: str) -> bool:
                 return False
         i += 1
     return not stack
+
+
+def in_code(text: str, offset: int) -> bool:
+    """Whether `offset` is outside comments and string/char literals.
+
+    A text-rewriting operator must not edit a doc comment or a log message; the
+    scanner mirrors `structural_ok`'s lexer.
+    """
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
+            j = text.find("\n", i)
+            end = n if j < 0 else j + 1
+            if i < offset < end:
+                return False
+            i = end
+            continue
+        if c == "/" and i + 1 < n and text[i + 1] == "*":
+            j = text.find("*/", i + 2)
+            end = n if j < 0 else j + 2
+            if i < offset < end:
+                return False
+            i = end
+            continue
+        if c == '"':
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            if i < offset < j:
+                return False
+            i = j
+            continue
+        if i == offset:
+            return True
+        i += 1
+    return offset >= n
 
 
 def _balanced(text: str, open_at: int, open_c: str, close_c: str) -> int:
@@ -226,6 +282,22 @@ def edits_for(text: str) -> list[Edit]:
                     "made an initialisation idempotent (a second call re-initialises live state)",
                 )
             )
+        # mut -> (nothing): the account the path must write is no longer granted
+        # writability. `init`, `close` and `realloc` imply `mut`, so removing the
+        # token there changes nothing and is skipped.
+        implied = re.search(r"\b(init|init_if_needed|close|realloc)\b", body)
+        if not implied:
+            new = _drop_clause(body, r"(?<![A-Za-z0-9_.])mut(?![A-Za-z0-9_])")
+            if new is not None:
+                out.append(
+                    Edit(
+                        start,
+                        end,
+                        new,
+                        "drop_account_mut",
+                        "dropped `mut`: an account the path writes is now accepted read-only",
+                    )
+                )
     # require_keys_eq!(..);
     for m in re.finditer(r"require_keys_eq!\s*\(", text):
         open_at = m.end() - 1
@@ -236,6 +308,39 @@ def edits_for(text: str) -> list[Edit]:
             out.append(
                 Edit(m.start(), end, "", "drop_require_keys_eq", "removed a require_keys_eq! guard")
             )
+    # `a * b / c` -> `(a / c) * b`: the multiply-then-divide order (safe) is
+    # inverted so the truncated quotient is scaled afterwards.
+    ident = r"[A-Za-z_][A-Za-z0-9_]*(?:\.(?:get\s*\(\s*\)|[A-Za-z_][A-Za-z0-9_]*))?"
+    for m in re.finditer(
+        rf"(?P<a>{ident})\s*\*\s*(?P<b>{ident})\s*/\s*(?P<c>{ident})", text
+    ):
+        if not in_code(text, m.start()):
+            continue
+        out.append(
+            Edit(
+                m.start(),
+                m.end(),
+                f"({m.group('a')} / {m.group('c')}) * {m.group('b')}",
+                "reverse_mul_div",
+                "divided before multiplying: the truncation now happens before the scale",
+            )
+        )
+    # `.checked_mul(x).checked_div(y)` -> `.checked_div(y).checked_mul(x)`: the
+    # method-chain form of the same inversion.
+    for m in re.finditer(
+        r"\.checked_mul\(\s*(?P<b>[^()]*?)\s*\)\s*\.\s*checked_div\(\s*(?P<c>[^()]*?)\s*\)", text
+    ):
+        if not in_code(text, m.start()):
+            continue
+        out.append(
+            Edit(
+                m.start(),
+                m.end(),
+                f".checked_div({m.group('c')}).checked_mul({m.group('b')})",
+                "reverse_mul_div",
+                "checked division now runs before the multiplication",
+            )
+        )
     # Signer<'info> -> UncheckedAccount<'info>
     for m in re.finditer(r"\bSigner\s*<\s*'info\s*>", text):
         out.append(
@@ -308,7 +413,14 @@ def plant_repo(
                 text = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
-            if "#[account" not in text and "require_keys_eq!" not in text and "Signer<" not in text:
+            has_attr_site = (
+                "#[account" in text
+                or "require_keys_eq!" in text
+                or "Signer<" in text
+                or "checked_div" in text
+            )
+            has_arith_site = any("*" in line and "/" in line for line in text.splitlines())
+            if not has_attr_site and not has_arith_site:
                 continue
             for e in edits_for(text):
                 mutant = text[: e.start] + e.replacement + text[e.end :]
@@ -410,6 +522,12 @@ pub struct Go<'info> {
 }
 #[account]
 pub struct Vault { pub authority: Pubkey, pub owner: Pubkey, pub mint: Pubkey }
+
+pub fn share(amount: u64, total: u64, supply: u64) -> u64 {
+    let out = amount * supply / total;
+    let chained = (amount as u128).checked_mul(supply as u128).checked_div(total as u128);
+    out + chained.unwrap_or(0) as u64
+}
 """
     assert structural_ok(fixture)
     edits = edits_for(fixture)

@@ -38,12 +38,19 @@ SLICE_SEED = 20261205
 SLICE_ID = "plant-tune-all-tune-stratified"
 SAMPLE = 12
 
-# TUNE Solana repos with a local clone under .corpus/tune.
+# TUNE Solana repos with a local clone. The first three are the `TUNE` slice of
+# R3 B2.1 (`.corpus/tune/`); the rest are the panel programs that the frontend
+# examines well (`.corpus/panel/`, read-only here), which R3 B3 items 3-4 use so
+# that a miss is attributable to a rule rather than to an unexamined cell.
 REPOS = [
     ("drift-labs/protocol-v2", "github.com/drift-labs/protocol-v2", ".corpus/tune/drift-protocol-v2"),
     ("meteora-dlmm", "github.com/meteoraag/dlmm-sdk", ".corpus/tune/meteora-dlmm"),
     ("streamflow-program", "github.com/streamflow-finance/streamflow-program", ".corpus/tune/streamflow-program"),
+    ("kamino-klend", "github.com/kamino-finance/klend", ".corpus/panel/kamino-klend"),
+    ("meteora-damm-v2", "github.com/meteoraag/damm-v2", ".corpus/panel/meteora-damm-v2"),
+    ("squads-v4", "github.com/squads-protocol/v4", ".corpus/panel/squads-v4"),
 ]
+DEFAULT_REPOS = ["drift-labs/protocol-v2", "meteora-dlmm", "streamflow-program"]
 
 GENERATOR_CLASSES = {
     "SX01": {"account-relation-unchecked"},
@@ -55,6 +62,8 @@ GENERATOR_CLASSES = {
         "pda-noncanonical-bump",
     },
     "SX06": {"accounting-desync"},
+    "SX07": {"rounding-precision"},
+    "SX22": {"account-mutability"},
 }
 
 
@@ -131,6 +140,17 @@ def main() -> int:
     ap.add_argument("--roles", default="eval/repo_roles.json")
     ap.add_argument("--binary", default="target/debug/suspect.exe")
     ap.add_argument("--sample", type=int, default=SAMPLE)
+    ap.add_argument("--seed", type=int, default=SLICE_SEED)
+    ap.add_argument("--slice-id", default=SLICE_ID)
+    ap.add_argument(
+        "--operators",
+        help="comma-separated operator names to restrict the slice to (R3 B3: a "
+        "generator measured on its own operator, on the same repos and seed rule)",
+    )
+    ap.add_argument(
+        "--repos",
+        help="comma-separated repo ids to use (default: the R3 B2.1 TUNE slice)",
+    )
     ap.add_argument("--workdir", default=".corpus/plant-scale")
     ap.add_argument("--out", required=True)
     ap.add_argument(
@@ -191,9 +211,20 @@ def main() -> int:
 
     _, mapping = measure.load_vocab(Path("vocab/mechanisms.yaml"))
 
+    repos = REPOS
+    if args.repos:
+        wanted_repos = [s.strip() for s in args.repos.split(",") if s.strip()]
+        by_id = {r[0]: r for r in REPOS}
+        unknown = [r for r in wanted_repos if r not in by_id]
+        if unknown:
+            raise SystemExit(f"unknown repo id(s): {unknown}")
+        repos = [by_id[r] for r in wanted_repos]
+    else:
+        repos = [r for r in REPOS if r[0] in DEFAULT_REPOS]
+
     all_mutants: list[dict] = []
     provenance = []
-    for repo_id, url, path in REPOS:
+    for repo_id, url, path in repos:
         root = Path(path)
         if not root.is_dir():
             provenance.append({"repo_id": repo_id, "repo": url, "status": "not cloned"})
@@ -216,7 +247,21 @@ def main() -> int:
             }
         )
 
-    sample = sample_mutants(all_mutants, args.sample, SLICE_SEED)
+    if args.operators:
+        wanted = {o.strip() for o in args.operators.split(",") if o.strip()}
+        unknown = wanted - set(plant.OPERATORS)
+        if unknown:
+            raise SystemExit(f"unknown operator(s): {sorted(unknown)}")
+        all_mutants = [m for m in all_mutants if m["operator"] in wanted]
+        provenance.append(
+            {
+                "repo_id": "(filter)",
+                "restricted_to_operators": sorted(wanted),
+                "mutants_after_filter": len(all_mutants),
+            }
+        )
+
+    sample = sample_mutants(all_mutants, args.sample, args.seed)
     work = Path(args.workdir)
     force_rmtree(work)
     work.mkdir(parents=True)
@@ -272,7 +317,13 @@ def main() -> int:
 
     out = {
         "schema": "suspect.planted_at_scale/v1",
-        "slice": {"id": SLICE_ID, "seed": SLICE_SEED, "sample": len(sample), "roles": "TUNE only"},
+        "slice": {
+            "id": args.slice_id,
+            "seed": args.seed,
+            "sample": len(sample),
+            "roles": "TUNE only",
+            "operators": sorted({m["operator"] for m in sample}),
+        },
         "provenance": provenance,
         "sample_ids": sorted(e["mutant_id"] for e in entries),
         "planted": planted,

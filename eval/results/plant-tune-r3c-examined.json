@@ -1,0 +1,210 @@
+{
+  "schema": "suspect.planted_at_scale/v1",
+  "slice": {
+    "id": "plant-tune-r3c-examined",
+    "seed": 20261206,
+    "sample": 24,
+    "roles": "TUNE only",
+    "operators": [
+      "drop_account_mut",
+      "reverse_mul_div"
+    ]
+  },
+  "provenance": [
+    {
+      "repo_id": "kamino-klend",
+      "repo": "github.com/kamino-finance/klend",
+      "role": "TUNE",
+      "pin": "686913ee421e0c5f3dc44c4c8344461ee0e4fb89",
+      "mutants": 427,
+      "manifest_sha256": "5537063b297d7ba5574cfa7a67014b8a64226de14e9a99d83e6c8a539f1ba476",
+      "per_operator": {
+        "account_to_unchecked": 5,
+        "bump_from_literal": 29,
+        "drop_account_mut": 184,
+        "drop_close": 3,
+        "drop_has_one": 68,
+        "drop_require_keys_eq": 18,
+        "drop_seeds": 53,
+        "init_to_init_if_needed": 9,
+        "reverse_mul_div": 2,
+        "signer_to_unchecked": 56
+      }
+    },
+    {
+      "repo_id": "meteora-damm-v2",
+      "repo": "github.com/meteoraag/damm-v2",
+      "role": "TUNE",
+      "pin": "ca5cc75a691520751e0942808a2ec02602ce5380",
+      "mutants": 231,
+      "manifest_sha256": "6e7f0b91fc8e20fcdc65ecbdd7bec606739cfa181fdf4d8e25cd80b9bcf44081",
+      "per_operator": {
+        "bump_from_literal": 22,
+        "drop_account_mut": 88,
+        "drop_close": 5,
+        "drop_has_one": 19,
+        "drop_seeds": 22,
+        "init_to_init_if_needed": 27,
+        "reverse_mul_div": 5,
+        "signer_to_unchecked": 43
+      }
+    },
+    {
+      "repo_id": "squads-v4",
+      "repo": "github.com/squads-protocol/v4",
+      "role": "TUNE",
+      "pin": "3a39735d0c56249bf2ce4b16b3229d7be87ad55f",
+      "mutants": 270,
+      "manifest_sha256": "82f64dfc0dd7b76fd01fe18be8dd6e973601293b4ab3457cd20e168f8b6954c0",
+      "per_operator": {
+        "account_to_unchecked": 56,
+        "bump_from_literal": 51,
+        "drop_account_mut": 43,
+        "drop_close": 7,
+        "drop_has_one": 5,
+        "drop_require_keys_eq": 17,
+        "drop_seeds": 51,
+        "init_to_init_if_needed": 9,
+        "signer_to_unchecked": 31
+      }
+    },
+    {
+      "repo_id": "(filter)",
+      "restricted_to_operators": [
+        "drop_account_mut",
+        "reverse_mul_div"
+      ],
+      "mutants_after_filter": 322
+    }
+  ],
+  "sample_ids": [
+    "drop_account_mut-19801b607866",
+    "drop_account_mut-296904accb41",
+    "drop_account_mut-3ebd86a140da",
+    "drop_account_mut-40d8658d3e76",
+    "drop_account_mut-53dbb2517864",
+    "drop_account_mut-5457f2dce1fc",
+    "drop_account_mut-58383d438987",
+    "drop_account_mut-6907e661ca46",
+    "drop_account_mut-abbca6011bf6",
+    "drop_account_mut-b694183529c9",
+    "drop_account_mut-ba30fd5ad401",
+    "drop_account_mut-bd0b659daed5",
+    "drop_account_mut-cff3975b73eb",
+    "drop_account_mut-d61e2caeeb77",
+    "drop_account_mut-e32dd4ce0548",
+    "drop_account_mut-e9df653912c7",
+    "drop_account_mut-f6d0c039ce4e",
+    "reverse_mul_div-0c7ae2de0243",
+    "reverse_mul_div-0d06f415ce47",
+    "reverse_mul_div-980623f5cb99",
+    "reverse_mul_div-b6599f869a61",
+    "reverse_mul_div-e5fca681e7ec",
+    "reverse_mul_div-f4c744abc1cb",
+    "reverse_mul_div-ffc6452788a8"
+  ],
+  "planted": {
+    "n": 24,
+    "k": 25,
+    "per_operator": {
+      "drop_account_mut": {
+        "k": 3,
+        "n": 17,
+        "rate": 0.17647058823529413,
+        "wilson": [
+          0.06191126637620997,
+          0.41029458568834126
+        ]
+      },
+      "reverse_mul_div": {
+        "k": 0,
+        "n": 7,
+        "rate": 0.0,
+        "wilson": [
+          5.551115123125783e-17,
+          0.35433043506668743
+        ]
+      }
+    },
+    "per_class": {
+      "account-mutability": {
+        "k": 3,
+        "n": 17,
+        "rate": 0.17647058823529413,
+        "wilson": [
+          0.06191126637620997,
+          0.41029458568834126
+        ]
+      },
+      "rounding-precision": {
+        "k": 0,
+        "n": 7,
+        "rate": 0.0,
+        "wilson": [
+          5.551115123125783e-17,
+          0.35433043506668743
+        ]
+      }
+    },
+    "detections_by_generator": {
+      "SX08": 1,
+      "SX22": 3
+    },
+    "no_new_hypothesis": {
+      "k": 19,
+      "n": 24,
+      "rate": 0.7916666666666666
+    },
+    "mutant_specificity": {
+      "mean_new_hypotheses": 0.20833333333333334,
+      "with_new_hypothesis": 4,
+      "n": 24
+    }
+  },
+  "coverage": {
+    "kamino-klend": {
+      "cells_total": 476,
+      "cells_not_examined": 35,
+      "examined_share": 0.9264705882352942,
+      "hypotheses_total": 45,
+      "loc": 40314
+    },
+    "meteora-damm-v2": {
+      "cells_total": 280,
+      "cells_not_examined": 35,
+      "examined_share": 0.875,
+      "hypotheses_total": 32,
+      "loc": 16379
+    },
+    "squads-v4": {
+      "cells_total": 252,
+      "cells_not_examined": 7,
+      "examined_share": 0.9722222222222222,
+      "hypotheses_total": 21,
+      "loc": 11725
+    }
+  },
+  "miss_reasons": {
+    "detected": 3,
+    "rank": 1,
+    "rule-too-strict": 20
+  },
+  "per_repo": {
+    "kamino-klend": {
+      "rank": 1,
+      "rule-too-strict": 7
+    },
+    "meteora-damm-v2": {
+      "rule-too-strict": 11
+    },
+    "squads-v4": {
+      "detected": 3,
+      "rule-too-strict": 2
+    }
+  },
+  "notes": [
+    "PLANT-TUNE detection, never real-bug recall (Amendment 2 A2.4).",
+    "The sample is operator-and-repo stratified; the seed and size were fixed before the run.",
+    "A 'detected' mutant needs a new hypothesis of the operator's class overlapping the edit."
+  ]
+}
