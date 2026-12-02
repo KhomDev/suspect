@@ -43,7 +43,7 @@ exclude_re = [
     '^src/sha256\.rs:46:21: replace % with [/+] in digest$',
     # `if !changed { break }` becomes `if changed { break }`, so the accessor
     # chain loop spins on its first no-change iteration.
-    '^src/relations\.rs:558:12: delete ! in base_account$',
+    '^src/relations\.rs:640:12: delete ! in base_account$',
 
     # R3 B6 third pass: an arm that can never be taken, so the mutated match is
     # the same function. `RecvInfo::SelfTy` is only produced when
@@ -51,7 +51,7 @@ exclude_re = [
     # receiver inside an `impl` on an Accounts struct (`impl_is_accounts`), and
     # only such a frame is ever expanded with `Ctx::AccountsMethod`; the arm is
     # therefore dead and its deletion changes nothing.
-    "^src/frontend/anchor\\.rs:728:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
+    "^src/frontend/anchor\\.rs:753:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
 
     # `then_text` is `to_token_stream().to_string()`, and that Display puts a
     # space before every token that does not follow a *joint* punct, so a macro
@@ -63,9 +63,16 @@ exclude_re = [
     # string literal — where the original already records a guard for a branch
     # that cannot reject. Excluding them keeps that misclassification unpinned;
     # the re-gluing of a macro name to its `!` would make them killable and this
-    # comment wrong. Sibling `1537:17` (`err!`) stays tested.
-    "^src/frontend/anchor\\.rs:1538:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
-    "^src/frontend/anchor\\.rs:1539:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    # comment wrong. Sibling `1630:17` (`err!`) stays tested.
+    "^src/frontend/anchor\\.rs:1631:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    "^src/frontend/anchor\\.rs:1632:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+
+    # R5 E2 `attach_cpi_args`: the preceding-struct fallback filters
+    # `c.line < s.span.start`. A struct on the call's own line is already taken
+    # by the inline branch (same `named` filter, `c.line >= s.span.start`), so
+    # the fallback is never asked about `c.line == s.span.start` and `<=`
+    # computes the same function.
+    "^src/frontend/anchor\\.rs:2554:36: replace < with <= in attach_cpi_args$",
 
     # A trait path always has at least one segment, so `name` (its last
     # segment) is never empty and the guard is vacuous.

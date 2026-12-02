@@ -230,7 +230,7 @@ def build(clones):
         "note": "What each callee validates about the accounts it is passed, and what it does not. Facts about the callee's source at a pinned commit, never a verdict about a caller. Roles are positional names; `between` lists the roles a validation relates.",
         "sources": {k: {"url": u, "commit": c} for k, (u, c, _) in SOURCES.items()},
         "contracts": out,
-        "not_modelled": ["token_metadata (Metaplex) instructions: see data/cpi_contracts.md (not yet tabulated; no claim is made for them)"],
+        "not_modelled": ["token_metadata (Metaplex) instructions: not tabulated; no claim is made for them"],
     }
 
 

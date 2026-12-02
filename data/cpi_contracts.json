@@ -915,6 +915,6 @@
     }
   ],
   "not_modelled": [
-    "token_metadata (Metaplex) instructions: see data/cpi_contracts.md (not yet tabulated; no claim is made for them)"
+    "token_metadata (Metaplex) instructions: not tabulated; no claim is made for them"
   ]
 }

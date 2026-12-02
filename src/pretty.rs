@@ -34,7 +34,8 @@ pub fn rust_spacing(text: &str) -> String {
             || (tok == ":" && prev.is_some_and(is_ident));
         let glue_after_prev = prev_unary
             || matches!(prev, Some("." | "(" | "[" | "::" | "#"))
-            || (prev == Some("!") && macro_bang(&out));
+            // A `!` that is not unary can only be a macro bang (`name ! (`).
+            || prev == Some("!");
         if prev.is_some() && !glue_left && !glue_after_prev {
             out.push(' ');
         }
@@ -87,14 +88,6 @@ fn is_operator(t: &str) -> bool {
             | ".."
             | "..="
     )
-}
-
-/// True when the `!` that ends `out` follows an identifier (a macro call).
-fn macro_bang(out: &str) -> bool {
-    out[..out.len() - 1]
-        .chars()
-        .next_back()
-        .is_some_and(|c| c.is_alphanumeric() || c == '_')
 }
 
 #[cfg(test)]
