@@ -44,9 +44,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.95.0
       - name: Corpus structure, split, label policy and contamination
         run: |
-          python3 eval/tools/fetch.py --inventory eval/recall-sol-v1/inventory.json --check
-          python3 eval/tools/fetch.py --inventory eval/recall-sol-v2/inventory.json --check
-          python3 eval/tools/fetch.py --inventory eval/recall-evm-v1/inventory.json --check
+          # Amendment 4 A4.3: the cluster cap that governs is global, per
+          # language, on the primary unit set, so `--all` is the form CI must
+          # run. The per-corpus checks still run inside it.
+          python3 eval/tools/fetch.py --all --check
           python3 eval/tools/split.py --self-test
           python3 eval/tools/gt_from_fix.py --self-test
           python3 eval/tools/measure.py --planted-check

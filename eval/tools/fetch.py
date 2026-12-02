@@ -45,6 +45,9 @@ REQUIRED = [
 ]
 LABEL_FIELDS = ["mechanism", "confirmation"]
 
+# Amendment 4 A4.1/A4.2: the strata excluded from the primary n.
+EXCLUDED_FROM_PRIMARY = {"gt-shared-helper"}
+
 
 def split_h(salt: str, unit_id: str) -> int:
     return int(hashlib.sha256(f"{salt}|{unit_id}".encode()).hexdigest()[:8], 16) % 100
@@ -84,6 +87,9 @@ def check(inv_path: str) -> int:
 
     seen_ids: set[str] = set()
     clusters: dict[str, int] = {}
+    # Amendment 4 A4.3: the cap is global, per language, on the primary unit set.
+    primary_clusters: dict[str, int] = {}
+    dev_clusters: dict[str, int] = {}
     for u in units:
         uid = u.get("unit_id", "<missing>")
         for field in REQUIRED:
@@ -124,6 +130,11 @@ def check(inv_path: str) -> int:
             errors.append(f"{uid}: tree_sha256 is not 64-hex: {th64!r}")
 
         clusters[u.get("cluster", "?")] = clusters.get(u.get("cluster", "?"), 0) + 1
+        # Amendment 4 A4.1/A4.2: the strata that are excluded from the primary n.
+        if u.get("gt_status") not in EXCLUDED_FROM_PRIMARY and u.get("split"):
+            primary_clusters[u.get("cluster", "?")] = primary_clusters.get(u.get("cluster", "?"), 0) + 1
+        if u.get("split") == "DEV" and u.get("gt_status") != "gt-shared-helper":
+            dev_clusters[u.get("cluster", "?")] = dev_clusters.get(u.get("cluster", "?"), 0) + 1
 
         # offline tree-hash verification for already-fetched units
         local = os.path.join(corpus_dir, uid)
@@ -141,11 +152,27 @@ def check(inv_path: str) -> int:
         for c, k in sorted(clusters.items(), key=lambda kv: -kv[1]):
             share = 100.0 * k / n
             print(f"cluster {c!r}: {k}/{n} = {share:.1f}%")
-        # cap: Solana 30%, Solidity 25%
         cap = 30.0 if inv.get("language") == "solana" else 25.0
-        for c, k in clusters.items():
+        # Amendment 4 A4.3: per-corpus shares are reported, never enforced; a
+        # corpus that is one archive is a stratum, not a sample (R3-D6).
+        for c, k in sorted(clusters.items(), key=lambda kv: -kv[1]):
             if 100.0 * k / n > cap:
-                errors.append(f"cluster {c!r} exceeds {cap:.0f}% cap ({k}/{n})")
+                print(
+                    f"share: cluster {c!r} is {k}/{n} = {100.0 * k / n:.1f}% of this corpus "
+                    f"(> {cap:.0f}%): reported as a stratum, not enforced per corpus"
+                )
+        # The cap that governs is global (A4.3) and is enforced by
+        # `global_cap()`; here the per-corpus primary share is only printed.
+        np = sum(primary_clusters.values())
+        if np:
+            for c, k in sorted(primary_clusters.items(), key=lambda kv: -kv[1]):
+                print(f"primary cluster {c!r}: {k}/{np} = {100.0 * k / np:.1f}% (this corpus only)")
+        # The DEV split carries the same cap once it is large enough to carry it
+        # (A4.3: enforced at n >= 20, reported below that), also globally.
+        nd = sum(dev_clusters.values())
+        if nd:
+            worst = max(dev_clusters.items(), key=lambda kv: kv[1])
+            print(f"DEV cluster {worst[0]!r}: {worst[1]}/{nd} = {100.0 * worst[1] / nd:.1f}% (this corpus only)")
 
     # A panel repo can never be a benchmark unit, and the reverse (prompt 4.0).
     panel_path = os.path.join(
@@ -205,14 +232,89 @@ def fetch(inv_path: str) -> int:
     return 0 if failed == 0 else 1
 
 
+def global_cap(paths: list[str]) -> int:
+    """Amendment 4 A4.3: the cap that governs is global, per language, on the
+    primary unit set. Per-corpus shares are reported by `check()`; this function
+    is the one that can fail a run.
+
+    It must see every sealed corpus, which is why it takes a list.
+    """
+    errors: list[str] = []
+    per_lang: dict[str, dict[str, int]] = {}
+    dev_per_lang: dict[str, dict[str, int]] = {}
+    for inv_path in paths:
+        inv = load(inv_path)
+        lang = inv.get("language", "?")
+        for u in inv.get("units", []):
+            if not u.get("split"):
+                continue
+            if u.get("gt_status") in EXCLUDED_FROM_PRIMARY:
+                continue
+            per_lang.setdefault(lang, {})[u.get("cluster", "?")] = (
+                per_lang.setdefault(lang, {}).get(u.get("cluster", "?"), 0) + 1
+            )
+            if u.get("split") == "DEV":
+                dev_per_lang.setdefault(lang, {})[u.get("cluster", "?")] = (
+                    dev_per_lang.setdefault(lang, {}).get(u.get("cluster", "?"), 0) + 1
+                )
+    for lang, clusters in sorted(per_lang.items()):
+        n = sum(clusters.values())
+        cap = 30.0 if lang == "solana" else 25.0
+        for c, k in sorted(clusters.items(), key=lambda kv: -kv[1]):
+            print(f"global[{lang}] cluster {c!r}: {k}/{n} = {100.0 * k / n:.1f}%")
+        for c, k in clusters.items():
+            if 100.0 * k / n > cap:
+                errors.append(
+                    f"global cap: cluster {c!r} is {k}/{n} = {100.0 * k / n:.1f}% of primary "
+                    f"{lang} units (> {cap:.0f}%)"
+                )
+        dev = dev_per_lang.get(lang, {})
+        nd = sum(dev.values())
+        if nd:
+            worst_c, worst_k = max(dev.items(), key=lambda kv: kv[1])
+            print(
+                f"global[{lang}] DEV: worst cluster {worst_c!r} {worst_k}/{nd} = "
+                f"{100.0 * worst_k / nd:.1f}%"
+            )
+            if nd >= 20:
+                for c, k in dev.items():
+                    if 100.0 * k / nd > cap:
+                        errors.append(
+                            f"DEV cap: cluster {c!r} is {k}/{nd} of primary DEV (> {cap:.0f}%)"
+                        )
+    for e in errors:
+        print(f"ERROR {e}", file=sys.stderr)
+    print(f"fetch.py global cap: {len(paths)} corpora, {len(errors)} error(s)")
+    return 0 if not errors else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--inventory", required=True)
+    ap.add_argument("--inventory", action="append", default=[])
+    ap.add_argument("--all", action="store_true", help="every eval/recall-*/inventory.json under --root")
+    ap.add_argument("--root", default="eval")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--check", action="store_true")
     g.add_argument("--fetch", action="store_true")
     args = ap.parse_args()
-    return check(args.inventory) if args.check else fetch(args.inventory)
+    paths: list[str] = list(args.inventory)
+    if args.all:
+        import glob
+
+        paths += sorted(glob.glob(os.path.join(args.root, "recall-*", "inventory.json")))
+    if not paths:
+        ap.error("give --inventory (repeatable) or --all")
+    if args.fetch:
+        rc = 0
+        for p in paths:
+            rc |= fetch(p)
+        return rc
+    rc = 0
+    for p in paths:
+        rc |= check(p)
+    if args.check:
+        rc |= global_cap(paths)
+    return rc
 
 
 if __name__ == "__main__":
