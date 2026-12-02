@@ -246,7 +246,10 @@ fn consider_rule(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{Framework, Program, StateField, StateType};
+    use crate::hypothesis::SinkRef;
+    use crate::ir::{
+        AccountKind, AccountParam, EntryPoint, Framework, Program, StateField, StateRef, StateType,
+    };
     use crate::span::Span;
 
     fn program_with(fields: &[(&str, &str)]) -> Program {
@@ -263,6 +266,91 @@ mod tests {
                 .collect(),
         });
         p
+    }
+
+    /// One entry point that writes `fields` of the state account `state`.
+    fn writer(p: &mut Program, name: &str, fields: &[&str]) {
+        p.entry_points.push(EntryPoint {
+            name: name.into(),
+            handler: name.into(),
+            body_resolved: true,
+            span: Span::new("src/lib.rs", 1, 1),
+            accounts_type: None,
+            params: Vec::new(),
+            accounts: vec![AccountParam {
+                name: "state".into(),
+                kind: AccountKind::Typed { ty: "S".into() },
+                writable: true,
+                optional: false,
+                constraints: Vec::new(),
+                span: Span::new("src/lib.rs", 1, 1),
+            }],
+            writes: fields
+                .iter()
+                .map(|f| StateRef {
+                    account: "state".into(),
+                    field: (*f).into(),
+                    span: Span::new("src/lib.rs", 1, 1),
+                })
+                .collect(),
+            reads: Vec::new(),
+            sinks: Vec::new(),
+            arith: Vec::new(),
+            guards: Vec::new(),
+            uses_remaining_accounts: false,
+            handler_spans: Vec::new(),
+            unknowns: Vec::new(),
+        });
+    }
+
+    fn accounting_program(writers_spec: &[(&str, &[&str])]) -> Program {
+        let mut p = program_with(&[("total", "u64"), ("shares", "u64")]);
+        for (name, fields) in writers_spec {
+            writer(&mut p, name, fields);
+        }
+        p
+    }
+
+    fn marker(assumption: &str) -> Hypothesis {
+        Hypothesis {
+            id: "X-1".into(),
+            generator: "SX06".into(),
+            mechanism: "accounting-desync".into(),
+            assumption: assumption.into(),
+            inversion: String::new(),
+            where_: Vec::new(),
+            entry_points: Vec::new(),
+            attacker_capability: String::new(),
+            sink: SinkRef::Parked {
+                reason: "test".into(),
+            },
+            evidence: Vec::new(),
+            falsifier: String::new(),
+            kill_conditions: Vec::new(),
+            priors: Vec::new(),
+            rank_score: 0.0,
+            rank_features: BTreeMap::new(),
+            rank_position: 0,
+            within_budget: true,
+            experimental: false,
+            gate: None,
+            filters: Vec::new(),
+            status: Status::Open,
+        }
+    }
+
+    fn sets(rows: &[(usize, &[&str])]) -> Vec<(usize, BTreeSet<String>)> {
+        rows.iter()
+            .map(|(i, fields)| {
+                (
+                    *i,
+                    fields
+                        .iter()
+                        .map(|f| (*f).to_string())
+                        .collect::<BTreeSet<_>>(),
+                )
+            })
+            .collect()
     }
 
     #[test]
@@ -303,5 +391,134 @@ mod tests {
         assert!(!is_accounting_field(&p, "S", "flag"));
         assert!(!is_accounting_field(&p, "S", "missing"));
         assert!(!is_accounting_field(&p, "Other", "total"));
+    }
+
+    #[test]
+    fn a_confident_deviant_writer_is_reported() {
+        // 5 writers of `total`, 4 of them also write `shares`: both support and
+        // confidence are above the floor, so the deviant fifth is reported.
+        let p = accounting_program(&[
+            ("e0", &["total", "shares"]),
+            ("e1", &["total", "shares"]),
+            ("e2", &["total", "shares"]),
+            ("e3", &["total", "shares"]),
+            ("e4", &["total"]),
+        ]);
+        let out = generate(&p, &Facts::build(&p));
+        assert_eq!(out.len(), 1, "{out:?}");
+        let h = &out[0];
+        assert_eq!(h.mechanism, "accounting-desync");
+        assert_eq!(h.entry_points, vec!["e4".to_string()]);
+        assert!(
+            h.evidence[0].claim.contains("in 4 of 5"),
+            "{:?}",
+            h.evidence
+        );
+        assert!(
+            h.priors
+                .iter()
+                .any(|p| p.name == "co_update_confidence" && p.value == "0.800")
+        );
+    }
+
+    #[test]
+    fn a_minority_deviant_writer_is_not_reported() {
+        // 5 writers of `total`, only 3 of them also write `shares`: the
+        // confidence floor (0.6 < 0.75) rejects the rule.
+        let p = accounting_program(&[
+            ("e0", &["total", "shares"]),
+            ("e1", &["total", "shares"]),
+            ("e2", &["total", "shares"]),
+            ("e3", &["total"]),
+            ("e4", &["total"]),
+        ]);
+        let out = generate(&p, &Facts::build(&p));
+        assert!(out.is_empty(), "{out:?}");
+    }
+
+    #[test]
+    fn a_pair_below_the_support_floor_produces_no_rule() {
+        // Two writers, one of them deviant: the later confidence check rejects
+        // the pair whatever the support floor says, so no rule is mined.
+        let p = accounting_program(&[("e0", &["total", "shares"]), ("e1", &["total"])]);
+        let out = generate(&p, &Facts::build(&p));
+        assert!(out.is_empty(), "{out:?}");
+    }
+
+    #[test]
+    fn evidence_lists_only_the_entry_points_that_write_both_fields() {
+        let p = accounting_program(&[
+            ("e0", &["total"]),
+            ("e1", &["total", "shares"]),
+            ("e2", &["total", "shares"]),
+            ("e3", &["total", "shares"]),
+        ]);
+        let facts = Facts::build(&p);
+        let per_ep = sets(&[
+            (0, &["total"]),
+            (1, &["total", "shares"]),
+            (2, &["total", "shares"]),
+            (3, &["total", "shares"]),
+        ]);
+        let mut out = BTreeMap::new();
+        consider_rule(&p, &facts, "S", &per_ep, "total", "shares", &mut out);
+        let h = &out[&("S".to_string(), "e0".to_string())].2;
+        let claims: Vec<&str> = h.evidence.iter().map(|e| e.claim.as_str()).collect();
+        assert!(
+            claims.iter().any(|c| c.contains("`e3` writes both")),
+            "{claims:?}"
+        );
+        assert!(
+            !claims.iter().any(|c| c.contains("`e0` writes both")),
+            "an entry point that only writes `total` is not co-update evidence: {claims:?}"
+        );
+    }
+
+    #[test]
+    fn a_stronger_rule_replaces_a_weaker_one_on_the_same_entry_point() {
+        let p = accounting_program(&[
+            ("e0", &["total", "shares"]),
+            ("e1", &["total", "shares"]),
+            ("e2", &["total", "shares"]),
+            ("e3", &["total"]),
+        ]);
+        let facts = Facts::build(&p);
+        let per_ep = sets(&[
+            (0, &["total", "shares"]),
+            (1, &["total", "shares"]),
+            (2, &["total", "shares"]),
+            (3, &["total"]),
+        ]);
+        let key = ("S".to_string(), "e3".to_string());
+        let mut out = BTreeMap::new();
+        out.insert(key.clone(), (0.5, 2, marker("weaker")));
+        consider_rule(&p, &facts, "S", &per_ep, "total", "shares", &mut out);
+        assert_ne!(out[&key].2.assumption, "weaker", "a stronger rule wins");
+        assert_eq!(out[&key].0, 0.75);
+    }
+
+    #[test]
+    fn an_equally_strong_rule_does_not_displace_the_first() {
+        let p = accounting_program(&[
+            ("e0", &["total", "shares"]),
+            ("e1", &["total", "shares"]),
+            ("e2", &["total", "shares"]),
+            ("e3", &["total"]),
+        ]);
+        let facts = Facts::build(&p);
+        let per_ep = sets(&[
+            (0, &["total", "shares"]),
+            (1, &["total", "shares"]),
+            (2, &["total", "shares"]),
+            (3, &["total"]),
+        ]);
+        let key = ("S".to_string(), "e3".to_string());
+        let mut out = BTreeMap::new();
+        out.insert(key.clone(), (0.75, 3, marker("equal")));
+        consider_rule(&p, &facts, "S", &per_ep, "total", "shares", &mut out);
+        assert_eq!(
+            out[&key].2.assumption, "equal",
+            "an equal rule keeps the first hypothesis (deterministic output)"
+        );
     }
 }

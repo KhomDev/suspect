@@ -75,4 +75,35 @@ mod tests {
         assert!(!is_authority_field("amount"));
         assert!(!is_authority_field("risk_admin"));
     }
+
+    #[test]
+    fn spans_with_keeps_the_instruction_and_the_account_span_once() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        let p = crate::frontend::anchor::parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let ep = &p.entry_points[0];
+        let vault = &ep.accounts[0];
+        let spans = spans_with(ep, std::slice::from_ref(&vault.span));
+        assert!(spans.contains(&ep.span), "{spans:?}");
+        assert!(
+            spans.contains(&vault.span),
+            "the account attribute line must be in `where`: {spans:?}"
+        );
+        let unique: std::collections::BTreeSet<_> = spans.iter().collect();
+        assert_eq!(unique.len(), spans.len(), "no duplicated span: {spans:?}");
+    }
 }

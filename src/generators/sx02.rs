@@ -601,4 +601,117 @@ pub struct State { pub authority: Pubkey, pub dest: Pubkey, pub total: u64 }
             "an address constraint must suppress the rule"
         );
     }
+
+    // R3 B6: an `init` account's authority is set by the instruction itself, so
+    // rule (c) must not ask for a relation binding on it.
+    const INIT_AUTHORITY: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.state.owner = ctx.accounts.owner.key();
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(init, payer = payer, space = 16)]
+    pub state: Account<'info, State>,
+    pub owner: Signer<'info>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+}
+#[account]
+pub struct State { pub owner: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn an_init_account_needs_no_authority_binding() {
+        let p = crate::frontend::anchor::parse_files(
+            &[("src/lib.rs".into(), INIT_AUTHORITY.into())],
+            None,
+        );
+        let f = Facts::build(&p);
+        let hits = generate(&p, &f);
+        assert!(
+            hits.iter().all(|h| !h
+                .priors
+                .iter()
+                .any(|r| r.value == "signer_not_bound_to_state")),
+            "an initialised account cannot carry a stale authority: {hits:?}"
+        );
+    }
+
+    // R3 B6: an account named like the authority field but not a signer is not
+    // the signer the rule is looking for.
+    const AUTHORITY_NAMED_NON_SIGNER: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.state.owner = ctx.accounts.payer.key();
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub state: Account<'info, State>,
+    pub owner: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+}
+#[account]
+pub struct State { pub owner: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn an_authority_named_account_that_is_not_a_signer_is_not_the_binding_target() {
+        let p = crate::frontend::anchor::parse_files(
+            &[("src/lib.rs".into(), AUTHORITY_NAMED_NON_SIGNER.into())],
+            None,
+        );
+        let f = Facts::build(&p);
+        let hits = generate(&p, &f);
+        assert!(
+            hits.iter().all(|h| !h
+                .priors
+                .iter()
+                .any(|r| r.value == "signer_not_bound_to_state")),
+            "only a signer can be the authority the rule binds: {hits:?}"
+        );
+    }
+
+    #[test]
+    fn a_key_relation_binds_the_signer_on_either_side() {
+        let target_side = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::KeyEq {
+                a: "other".into(),
+                b: "auth".into(),
+            }],
+        )]);
+        assert!(relation_binds(&target_side, "Vault", "admin", "auth"));
+        let source_side = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::KeyEq {
+                a: "auth".into(),
+                b: "other".into(),
+            }],
+        )]);
+        assert!(relation_binds(&source_side, "Vault", "admin", "auth"));
+        let unrelated = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::KeyEq {
+                a: "x".into(),
+                b: "y".into(),
+            }],
+        )]);
+        assert!(!relation_binds(&unrelated, "Vault", "admin", "auth"));
+    }
 }

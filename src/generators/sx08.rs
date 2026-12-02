@@ -469,4 +469,30 @@ mod tests {
         let payer = ep.accounts.iter().find(|a| a.name == "payer").unwrap();
         assert!(!lamports_constrained(payer));
     }
+
+    /// An account constraint this build does not model by name still carries
+    /// its text, and a lamport guard is recognised on either side of it.
+    fn other_constraint(name: &str, value: &str) -> AccountParam {
+        AccountParam {
+            name: "v".into(),
+            kind: crate::ir::AccountKind::Typed { ty: "V".into() },
+            writable: true,
+            optional: false,
+            constraints: vec![Constraint::Other {
+                name: name.into(),
+                value: value.into(),
+            }],
+            span: crate::span::Span::new("src/lib.rs", 1, 1),
+        }
+    }
+
+    #[test]
+    fn a_lamport_guard_in_an_unmodelled_constraint_is_read() {
+        assert!(lamports_constrained(&other_constraint("lamports", "0")));
+        assert!(lamports_constrained(&other_constraint(
+            "custom",
+            "v.lamports == 0"
+        )));
+        assert!(!lamports_constrained(&other_constraint("space", "16")));
+    }
 }
