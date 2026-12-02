@@ -16,6 +16,19 @@ relabel packet (packet task, brief §1.3) and the R2-D4 severity recheck (brief 
 be done without knowing which finding each unit is). No sealed label was used to choose a source,
 write a unit or shape a search. No `suspect` run was made, in this branch or anywhere else.
 
+**Read record, continuation session.** This session read three private files, for the purposes
+stated, and nothing else private:
+- `_orchestration/private/suspect-labels/recall-sol-v2.json`, the `c4-2025-01-pump-science` rows
+  only, to dedupe a candidate fifth finding against the four already sealed (H-01, H-02, M-01,
+  M-03 are taken, so M-02 is free). No unit was added from it this pass.
+- `_orchestration/private/suspect/recall-sol-v1-notes.md` and
+  `_orchestration/private/suspect/recall-sol-v1-labels.json`, one grep hit each, to check whether
+  the `candy-machine` name in a GATE candidate overlapped an existing unit (it does: the
+  `metaplex-program-library` GHSA unit), which is why `mpl-candy-machine` was rejected as GATE.
+- `_orchestration/private/repo_paths.json` (local path -> repo id map) and the GMX and xorca
+  `.audits` PDFs inside the read-only local checkouts, read only; nothing was written there.
+
+
 | date | query | url | verdict | licence | note |
 |---|---|---|---|---|---|
 | 2026-12-02 | (scaffold) | - | - | - | corpus scaffold committed with a new salt and the v1 split rule, before collection |
