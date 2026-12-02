@@ -79,7 +79,10 @@ mod tests {
             group_token: syn::token::Group::default(),
             expr: Box::new(e("a / b")),
         });
-        assert!(is_quotient(&group), "an invisible group (macro substitution) is transparent");
+        assert!(
+            is_quotient(&group),
+            "an invisible group (macro substitution) is transparent"
+        );
         let plain = syn::Expr::Group(syn::ExprGroup {
             attrs: Vec::new(),
             group_token: syn::token::Group::default(),

@@ -90,7 +90,11 @@ mod tests {
             for v in &c.validates {
                 assert!(v.cite.line > 0 && !v.cite.file.is_empty(), "{}", c.callee);
                 for r in &v.between {
-                    assert!(c.accounts.contains(r), "{}: role {r} is not an account", c.callee);
+                    assert!(
+                        c.accounts.contains(r),
+                        "{}: role {r} is not an account",
+                        c.callee
+                    );
                 }
             }
         }
@@ -100,8 +104,11 @@ mod tests {
     fn a_token_transfer_binds_authority_and_source() {
         let c = contract_for(&SinkKind::TokenTransfer, "token-program").unwrap();
         assert_eq!(c.callee, "spl_token::transfer");
-        assert!(c.validates.iter().any(|v| v.kind == "relation"
-            && v.between == ["authority", "source"]));
+        assert!(
+            c.validates
+                .iter()
+                .any(|v| v.kind == "relation" && v.between == ["authority", "source"])
+        );
         assert_eq!(role_of(c, "from"), "source");
         assert_eq!(role_of(c, "to"), "destination");
         assert_eq!(role_of(c, "authority"), "authority");

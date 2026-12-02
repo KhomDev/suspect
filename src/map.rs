@@ -181,7 +181,10 @@ pub fn build(program: &Program) -> Map {
             // the callee, with the call site as its span.
             if let Some(r) = rel {
                 for relation in &r.relations {
-                    if let Relation::CalleeBinds { callee, text, at, .. } = relation {
+                    if let Relation::CalleeBinds {
+                        callee, text, at, ..
+                    } = relation
+                    {
                         guards.push(GuardFact {
                             kind: "cpi-callee".to_string(),
                             detail: format!("{callee}: {text}"),

@@ -93,7 +93,7 @@ pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -
                     uses_signer_seeds: false,
                     span: a.span.clone(),
                     args: Vec::new(),
-});
+                });
             }
         }
 
@@ -1446,7 +1446,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 uses_signer_seeds: name == "invoke_signed",
                 span: span.clone(),
                 args: Vec::new(),
-});
+            });
         }
 
         if name == "try_borrow_mut_lamports" {
@@ -1459,7 +1459,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 uses_signer_seeds: false,
                 span: span.clone(),
                 args: Vec::new(),
-});
+            });
         }
 
         // SX07, the method-chain form of divide-before-multiply:
@@ -1548,7 +1548,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                         || segs.iter().any(|s| s == "new_with_signer"),
                     span: span.clone(),
                     args: Vec::new(),
-});
+                });
             }
             // CpiContext::new* builds the CPI; the sink is recorded above.
             if !is_cpi_constructor(&segs) {
@@ -3909,6 +3909,63 @@ impl<'info> Run<'info> {
             ep.writes
         );
         assert!(!ep.writes.iter().any(|w| w.account == "<self>"));
+    }
+
+    // R5 §3.2: the token-program target is recognised from any one of the three
+    // module names, and only a signed call form sets `uses_signer_seeds`.
+    #[test]
+    fn a_free_cpi_call_names_its_program_and_signer_seeds_from_the_path() {
+        let p = program_with(
+            r#"    pub fn go(ctx: Context<Run>, amount: u64) -> Result<()> {
+        token_interface::transfer_checked(ctx.accounts.a_ctx(), amount, 6)?;
+        token_2022::transfer(ctx.accounts.b_ctx(), amount)?;
+        token::transfer(ctx.accounts.c_ctx(), amount)?;
+        system_program::transfer(ctx.accounts.d_ctx(), amount)?;
+        other::transfer(ctx.accounts.e_ctx(), amount)?;
+        invoke_signed(&ix, &accounts, &[])?;
+        invoke(&ix, &accounts)?;
+        Ok(())
+    }"#,
+            "",
+            r#"
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)]
+    pub from: Account<'info, TokenAccount>,
+}
+"#,
+        );
+        let ep = entry(&p, "go");
+        let by_line = |kind: SinkKind, target: &str| {
+            ep.sinks
+                .iter()
+                .find(|s| s.kind == kind && s.target == target)
+                .unwrap_or_else(|| panic!("no {kind:?} sink to {target}: {:?}", ep.sinks))
+        };
+        assert!(!by_line(SinkKind::TokenTransferChecked, "token-program").uses_signer_seeds);
+        let t22 = ep
+            .sinks
+            .iter()
+            .filter(|s| s.kind == SinkKind::TokenTransfer && s.target == "token-program")
+            .count();
+        assert_eq!(t22, 2, "token_2022 and token both name the token program");
+        assert!(!by_line(SinkKind::SystemTransfer, "system-program").uses_signer_seeds);
+        let other = ep
+            .sinks
+            .iter()
+            .find(|s| s.kind == SinkKind::TokenTransfer && s.target != "token-program")
+            .expect("other::transfer keeps its first argument as the target");
+        assert!(!other.uses_signer_seeds);
+        assert!(
+            ep.sinks
+                .iter()
+                .any(|s| s.kind == SinkKind::InvokeSigned && s.uses_signer_seeds)
+        );
+        assert!(
+            ep.sinks
+                .iter()
+                .any(|s| s.kind == SinkKind::Invoke && !s.uses_signer_seeds)
+        );
     }
 
     #[test]

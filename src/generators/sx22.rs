@@ -473,10 +473,17 @@ mod tests {
              #[account]\npub struct Config {{ pub limit: u64 }}\n"
         );
         let c = claims(&run(&write));
-        assert!(c.iter().any(|x| x.contains("the body writes `limit` field(s) of it")), "{c:?}");
+        assert!(
+            c.iter()
+                .any(|x| x.contains("the body writes `limit` field(s) of it")),
+            "{c:?}"
+        );
         let cpi = claims(&run(&readonly_vault()));
         assert!(!cpi.is_empty());
-        assert!(!cpi.iter().any(|x| x.contains("the body writes")), "{cpi:?}");
+        assert!(
+            !cpi.iter().any(|x| x.contains("the body writes")),
+            "{cpi:?}"
+        );
     }
 
     #[test]

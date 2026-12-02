@@ -9,12 +9,21 @@ fn scan(src: &str, params: &[&str]) -> serde_json::Value {
     std::fs::create_dir_all(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/lib.rs"), src).unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_suspect"));
-    cmd.args(["scan", dir.path().to_str().unwrap(), "--json", "--experimental"]);
+    cmd.args([
+        "scan",
+        dir.path().to_str().unwrap(),
+        "--json",
+        "--experimental",
+    ]);
     for p in params {
         cmd.args(["--param", p]);
     }
     let out = cmd.output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
@@ -75,7 +84,10 @@ fn each_cpi_handle_shape_fires_with_the_other_one_switched_off() {
     assert_eq!(sx22_ids(&b).len(), 1, "{b}");
     let neither_a = scan(
         &readonly_vault(),
-        &["SX22.cpi_writable_for_readonly=0", "SX22.cpi_readonly_for_mut=0"],
+        &[
+            "SX22.cpi_writable_for_readonly=0",
+            "SX22.cpi_readonly_for_mut=0",
+        ],
     );
     assert!(sx22_ids(&neither_a).is_empty());
     // A shape switched off does not fire even when the other is on.
