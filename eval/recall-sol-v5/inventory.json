@@ -141,7 +141,9 @@
         "solana_program": "~1.18",
         "solana_program_test": "~1.18"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "donation-inflation",
+      "confirmation": "Vault Share Inflation Risk"
     },
     {
       "unit_id": "sol-jito-certora-epochs",
@@ -174,7 +176,9 @@
         "solana_program": "~1.18",
         "solana_program_test": "~1.18"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "stale-state",
+      "confirmation": "Delayed Vault Updates do not Properly Account for Multiple Epochs"
     },
     {
       "unit_id": "sol-jito-certora-overunstake",
@@ -267,7 +271,9 @@
       "toolchain_hint": {
         "solana_program": "=1.14.9"
       },
-      "instruction_level": false
+      "instruction_level": false,
+      "mechanism": "account-relation-unchecked",
+      "confirmation": "would jump over the second condition"
     },
     {
       "unit_id": "sol-ntt-gov-replay",
@@ -388,7 +394,9 @@
         "solana_version": "1.9.9",
         "anchor_lang": "^0.22"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "account-relation-unchecked",
+      "confirmation": "a crucial check on the validity of the bank account is missing"
     },
     {
       "unit_id": "sol-solido-deposit-reserve",
@@ -514,7 +522,9 @@
         "solana_program": "^1.8.1",
         "solana_program_test": "^1.8.1"
       },
-      "instruction_level": false
+      "instruction_level": false,
+      "mechanism": "account-relation-unchecked",
+      "confirmation": "Orderbook sides were not sufficiently verified"
     },
     {
       "unit_id": "sol-mango3-perp-overflow",
@@ -580,7 +590,9 @@
         "solana_program": "^1.8.1",
         "solana_program_test": "^1.8.1"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "account-relation-unchecked",
+      "confirmation": "Missing vault check in resolve_token_bankruptcy"
     },
     {
       "unit_id": "sol-metadao-metadata-manip",
@@ -640,7 +652,9 @@
       "toolchain_hint": {
         "anchor_lang": "^0.29.0"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "authority-too-broad",
+      "confirmation": "Proposals can settle other proposals"
     },
     {
       "unit_id": "sol-inch-escrow-amount",
@@ -779,7 +793,9 @@
         "solana_program": "1.17",
         "solana_program_test": "1.17"
       },
-      "instruction_level": false
+      "instruction_level": false,
+      "mechanism": "unbounded-iteration",
+      "confirmation": "Frequent Swaps Can Cause a Denial of Service"
     },
     {
       "unit_id": "sol-gamma-lp-lock",
@@ -813,7 +829,9 @@
         "solana_program": "1.17",
         "solana_program_test": "1.17"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "invariant-mismatch",
+      "confirmation": "Permanent Denial of Service Attack on Pool if All"
     },
     {
       "unit_id": "sol-gamma-open-time",
@@ -847,7 +865,9 @@
         "solana_program": "1.17",
         "solana_program_test": "1.17"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "missing-validation",
+      "confirmation": "Permanent Denial of Service Attack on Pool if"
     },
     {
       "unit_id": "sol-gamma-vol-index",
@@ -881,7 +901,9 @@
         "solana_program": "1.17",
         "solana_program_test": "1.17"
       },
-      "instruction_level": false
+      "instruction_level": false,
+      "mechanism": "index-confusion",
+      "confirmation": "Incorrect Volatility Fee Due to Confused"
     },
     {
       "unit_id": "sol-gamma-vol-bypass",
@@ -915,7 +937,9 @@
         "solana_program": "1.17",
         "solana_program_test": "1.17"
       },
-      "instruction_level": false
+      "instruction_level": false,
+      "mechanism": "accounting-desync",
+      "confirmation": "High Volatility Fee Can be Reduced Substantially"
     },
     {
       "unit_id": "sol-gamma-cum-price",
@@ -949,7 +973,9 @@
         "solana_program": "1.17",
         "solana_program_test": "1.17"
       },
-      "instruction_level": true
+      "instruction_level": true,
+      "mechanism": "oracle-manipulation",
+      "confirmation": "Cumulative Price in Observation State Can be"
     }
   ]
 }
