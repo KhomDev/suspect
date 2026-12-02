@@ -1,0 +1,142 @@
+{
+  "schema": "suspect.gate-samples/v1",
+  "gate_set": "gate-sol-r3",
+  "commit": "6142cd22caff311d29f8f77465fc3c51635183b6",
+  "seed": 20261204,
+  "operating_point": "default",
+  "operating_points_file": "data/operating_points.json",
+  "generators": {
+    "SX01": {
+      "emitted": 0,
+      "n": 0,
+      "emitted_per_program": {
+        "aurora-poc-f4-mpnat-differential-221021": 0,
+        "citrea-r3-ci-221022": 0,
+        "clockwork": 0,
+        "light-protocol": 0,
+        "openbook-v2": 0,
+        "stable-swap": 0
+      },
+      "packet": "_orchestration/private/gate-r3/packets/SX01.json",
+      "params": {
+        "SX01.sibling_share_min": 0.5,
+        "SX01.require_target_present": 1.0,
+        "SX01.require_sink": 1.0,
+        "SX01.max_per_group": 25
+      }
+    },
+    "SX02": {
+      "emitted": 2,
+      "n": 2,
+      "emitted_per_program": {
+        "aurora-poc-f4-mpnat-differential-221021": 0,
+        "citrea-r3-ci-221022": 0,
+        "clockwork": 0,
+        "light-protocol": 0,
+        "openbook-v2": 0,
+        "stable-swap": 2
+      },
+      "packet": "_orchestration/private/gate-r3/packets/SX02.json",
+      "params": {
+        "SX02.untyped_value_path": 0.0,
+        "SX02.caller_bump": 1.0,
+        "SX02.authority_field_binding": 1.0,
+        "SX02.exclude_seed_bound": 1.0,
+        "SX02.exclude_address_bound": 1.0
+      }
+    },
+    "SX06": {
+      "emitted": 1,
+      "n": 1,
+      "emitted_per_program": {
+        "aurora-poc-f4-mpnat-differential-221021": 0,
+        "citrea-r3-ci-221022": 0,
+        "clockwork": 0,
+        "light-protocol": 0,
+        "openbook-v2": 1,
+        "stable-swap": 0
+      },
+      "packet": "_orchestration/private/gate-r3/packets/SX06.json",
+      "params": {
+        "SX06.min_support": 5.0,
+        "SX06.min_confidence": 0.9
+      }
+    },
+    "SX08": {
+      "emitted": 147,
+      "n": 30,
+      "emitted_per_program": {
+        "aurora-poc-f4-mpnat-differential-221021": 0,
+        "citrea-r3-ci-221022": 0,
+        "clockwork": 14,
+        "light-protocol": 125,
+        "openbook-v2": 8,
+        "stable-swap": 0
+      },
+      "packet": "_orchestration/private/gate-r3/packets/SX08.json",
+      "params": {
+        "SX08.init_if_needed": 1.0,
+        "SX08.prefunded_init": 1.0,
+        "SX08.close_reinit": 1.0,
+        "SX08.realloc": 1.0
+      }
+    },
+    "SX21": {
+      "emitted": 2,
+      "n": 2,
+      "emitted_per_program": {
+        "aurora-poc-f4-mpnat-differential-221021": 0,
+        "citrea-r3-ci-221022": 0,
+        "clockwork": 0,
+        "light-protocol": 2,
+        "openbook-v2": 0,
+        "stable-swap": 0
+      },
+      "packet": "_orchestration/private/gate-r3/packets/SX21.json",
+      "params": {
+        "SX21.authority_write": 1.0,
+        "SX21.identity_only": 1.0,
+        "SX21.mint_lifecycle": 1.0
+      }
+    }
+  },
+  "gate_programs": [
+    {
+      "name": "aurora-poc-f4-mpnat-differential-221021",
+      "repo": "github.com/khomdev/aurora-poc-f4-mpnat-differential-221021",
+      "commit": "415401597b10265e4777ad3aaa6b61d3045734d8",
+      "framework": "solana-native"
+    },
+    {
+      "name": "citrea-r3-ci-221022",
+      "repo": "github.com/khomdev/citrea-r3-ci-221022",
+      "commit": "1ec8552892d45eb3a3293aa393c46d91a04904e1",
+      "framework": "solana-native"
+    },
+    {
+      "name": "clockwork",
+      "repo": "github.com/clockwork-xyz/clockwork",
+      "commit": "44d2038931da60ba3e192a833096fabee0422d44",
+      "framework": "solana-anchor"
+    },
+    {
+      "name": "light-protocol",
+      "repo": "github.com/lightprotocol/light-protocol",
+      "commit": "bec7b830250126e1f6a2993872599f45af6e0aa0",
+      "framework": "solana-anchor"
+    },
+    {
+      "name": "openbook-v2",
+      "repo": "github.com/openbook-dex/openbook-v2",
+      "commit": "f3e17421e675b083b584867594bf3cf4f675d156",
+      "framework": "solana-anchor"
+    },
+    {
+      "name": "stable-swap",
+      "repo": "github.com/saber-hq/stable-swap",
+      "commit": "39d5d4e0e844a009c83d37a3ce63d219fdba0bff",
+      "framework": "solana-anchor"
+    }
+  ],
+  "note": "Hypothesis packets only. No labels, no truth and no decisions are in this file or in the packets; a separate labeller applies the 50% Wilson-lower-bound rule. Packets live under _orchestration/private/gate-r3/packets/."
+}
