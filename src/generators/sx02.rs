@@ -395,6 +395,7 @@ pub struct Go<'info> {
         let ep = &p.entry_points[0];
         assert!(is_caller_supplied_bump("bump", ep));
         assert!(is_caller_supplied_bump("&*bump", ep));
+        assert!(is_caller_supplied_bump("(bump)", ep));
         assert!(!is_caller_supplied_bump("state.bump", ep));
         assert!(!is_caller_supplied_bump(
             "find_program_address(&[], id).1",
@@ -416,6 +417,16 @@ pub struct Go<'info> {
         assert!(relation_binds(&field, "Vault", "owner", "auth"));
         assert!(!relation_binds(&field, "Vault", "owner", "other"));
         assert!(!relation_binds(&field, "Vault", "admin", "auth"));
+        // The FieldEq arm requires the carrier to be the state type.
+        let wrong_type = ir(vec![state_acct(
+            "vault",
+            "Other",
+            &[Relation::FieldEq {
+                field: "owner".into(),
+                target: "auth".into(),
+            }],
+        )]);
+        assert!(!relation_binds(&wrong_type, "Vault", "owner", "auth"));
 
         let has_one = ir(vec![state_acct(
             "vault",

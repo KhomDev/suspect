@@ -52,5 +52,7 @@ mod tests {
         let b = super::banner();
         assert!(b.starts_with("suspect "));
         assert!(b.contains(super::VERSION));
+        assert!(b.contains("contract v"));
+        assert!(b.contains("in development"));
     }
 }

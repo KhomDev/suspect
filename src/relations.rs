@@ -1062,6 +1062,8 @@ pub struct Go<'info> {
     pub tok: Account<'info, TokenAccount>,
     #[account(token::decimals = authority)]
     pub tok2: Account<'info, TokenAccount>,
+    #[account(mint::decimals = authority)]
+    pub tok3: Account<'info, Mint>,
     pub authority: Signer<'info>,
 }
 #[account]
@@ -1080,12 +1082,14 @@ pub struct Vault { pub authority: Pubkey }
         assert!(tok.relations.contains(&Relation::TokenAuthority {
             target: "authority".into()
         }));
-        // token::decimals is not an authority/mint relation.
-        let tok2 = rels[0].account("tok2").unwrap();
-        assert!(!tok2.relations.iter().any(|r| matches!(
-            r,
-            Relation::TokenAuthority { .. } | Relation::TokenMint { .. }
-        )));
+        // token::decimals / mint::decimals are not authority/mint relations.
+        for name in ["tok2", "tok3"] {
+            let a = rels[0].account(name).unwrap();
+            assert!(!a.relations.iter().any(|r| matches!(
+                r,
+                Relation::TokenAuthority { .. } | Relation::TokenMint { .. }
+            )));
+        }
     }
 
     #[test]
