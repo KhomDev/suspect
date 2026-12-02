@@ -517,6 +517,18 @@ pub struct Go<'info> {
             let other = ir(vec![state_acct("vault", "Vault", &[r])]);
             assert!(relation_binds(&other, "Vault", "admin", "auth"));
         }
+        let callee = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::CalleeBinds {
+                other: "auth".into(),
+                callee: "spl_token::transfer".into(),
+                text: "t".into(),
+                at: crate::span::Span::new("a.rs", 1, 1),
+            }],
+        )]);
+        assert!(relation_binds(&callee, "Vault", "admin", "auth"));
+        assert!(!relation_binds(&callee, "Vault", "admin", "someone_else"));
         let mint = ir(vec![state_acct(
             "vault",
             "Vault",

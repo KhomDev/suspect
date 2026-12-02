@@ -242,6 +242,40 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
         build_run(program, 25)
     }
 
+    fn row_line(run: &Run) -> String {
+        text(run)
+            .lines()
+            .find(|l| l.trim_start().starts_with("go "))
+            .expect("a coverage row for go")
+            .to_string()
+    }
+
+    #[test]
+    fn a_map_read_row_prints_its_reason_only_when_nothing_is_enabled() {
+        let mut r = sample_run();
+        let reason = "read by the map, not hypothesised over: all gated off";
+        r.coverage.rows[0].not_examined_reason = Some(reason.to_string());
+        assert!(!r.coverage.rows[0].mechanisms.is_empty());
+        for m in &mut r.coverage.rows[0].mechanisms {
+            m.enabled = false;
+        }
+        assert!(row_line(&r).ends_with(reason), "{}", row_line(&r));
+        assert!(!row_line(&r).contains("not read:"));
+        // One enabled mechanism: the row is an unexamined cell, not a map read.
+        r.coverage.rows[0].mechanisms[0].enabled = true;
+        assert!(
+            row_line(&r).ends_with(&format!("not read: {reason}")),
+            "{}",
+            row_line(&r)
+        );
+        // Any other reason is always "not read".
+        for m in &mut r.coverage.rows[0].mechanisms {
+            m.enabled = false;
+        }
+        r.coverage.rows[0].not_examined_reason = Some("body not resolved".to_string());
+        assert!(row_line(&r).ends_with("not read: body not resolved"));
+    }
+
     #[test]
     fn text_is_deterministic() {
         let r = sample_run();

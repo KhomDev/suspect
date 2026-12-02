@@ -1267,6 +1267,14 @@ pub struct Data { pub authority: Pubkey }
             field: "owner".into(),
             target: "target".into(),
         };
+        let cb = Relation::CalleeBinds {
+            other: "peer".into(),
+            callee: "spl_token::transfer".into(),
+            text: "t".into(),
+            at: crate::span::Span::new("a.rs", 1, 1),
+        };
+        assert!(relation_mentions(&cb, "peer"));
+        assert!(!relation_mentions(&cb, "stranger"));
         assert!(relation_mentions(&f, "target"));
         assert!(relation_mentions(&f, "owner"));
         assert!(!relation_mentions(&f, "other"));

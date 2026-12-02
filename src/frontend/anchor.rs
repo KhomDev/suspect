@@ -3914,6 +3914,84 @@ impl<'info> Run<'info> {
     // R5 §3.2: the token-program target is recognised from any one of the three
     // module names, and only a signed call form sets `uses_signer_seeds`.
     #[test]
+    fn cpi_arguments_come_from_the_struct_on_or_just_before_the_call() {
+        use crate::ir::{SinkArg, SinkKind};
+        let sink = |kind: SinkKind, line: u32| Sink {
+            kind,
+            target: "t".into(),
+            authority_signer: None,
+            uses_signer_seeds: false,
+            span: Span::new("a.rs", line, line),
+            args: Vec::new(),
+        };
+        let cs = |name: &str, line: u32, acct: &str| CpiStruct {
+            name: name.into(),
+            line,
+            args: vec![SinkArg {
+                role: "from".into(),
+                account: acct.into(),
+            }],
+        };
+        let acct = |s: &Sink| s.args.first().map(|a| a.account.clone());
+        let structs = vec![
+            cs("Transfer", 10, "early"),
+            cs("Transfer", 20, "late"),
+            cs("TransferChecked", 30, "checked"),
+            cs("MintTo", 40, "mint"),
+        ];
+        // The nearest preceding struct, never a later one beyond the window.
+        let mut v = vec![sink(SinkKind::TokenTransfer, 25)];
+        attach_cpi_args(&mut v, &structs);
+        assert_eq!(acct(&v[0]).as_deref(), Some("late"));
+        // A struct within the next eight lines wins over an earlier one; its
+        // own line and the eighth line after both count, the ninth does not.
+        for (call, want) in [(20, "late"), (12, "late"), (11, "early")] {
+            let mut v = vec![sink(SinkKind::SystemTransfer, call)];
+            attach_cpi_args(&mut v, &structs);
+            let expect = if call == 11 { "early" } else { want };
+            assert_eq!(acct(&v[0]).as_deref(), Some(expect), "call at {call}");
+        }
+        let mut v = vec![sink(SinkKind::TokenTransfer, 21)];
+        attach_cpi_args(&mut v, &structs);
+        assert_eq!(acct(&v[0]).as_deref(), Some("late"), "preceding fallback");
+        // A call after the last struct but before any: nothing to attach.
+        let mut v = vec![sink(SinkKind::TokenTransfer, 5)];
+        attach_cpi_args(&mut v, &structs[..1]);
+        assert_eq!(
+            acct(&v[0]).as_deref(),
+            Some("early"),
+            "struct within 8 lines after"
+        );
+        let mut v = vec![sink(SinkKind::TokenTransfer, 1)];
+        attach_cpi_args(&mut v, &structs[..1]);
+        assert_eq!(
+            acct(&v[0]),
+            None,
+            "struct more than 8 lines after, none before"
+        );
+        // The checked form pairs with TransferChecked only; other kinds get nothing.
+        let mut v = vec![
+            sink(SinkKind::TokenTransferChecked, 31),
+            sink(SinkKind::Invoke, 31),
+        ];
+        attach_cpi_args(&mut v, &structs);
+        assert_eq!(acct(&v[0]).as_deref(), Some("checked"));
+        assert_eq!(acct(&v[1]), None);
+        // A plain transfer never takes a TransferChecked struct.
+        let mut v = vec![sink(SinkKind::TokenTransfer, 31)];
+        attach_cpi_args(&mut v, &structs[2..]);
+        assert_eq!(acct(&v[0]), None);
+        // Two transfers each take their own struct.
+        let mut v = vec![
+            sink(SinkKind::TokenTransfer, 11),
+            sink(SinkKind::TokenTransfer, 21),
+        ];
+        attach_cpi_args(&mut v, &structs);
+        assert_eq!(acct(&v[0]).as_deref(), Some("early"));
+        assert_eq!(acct(&v[1]).as_deref(), Some("late"));
+    }
+
+    #[test]
     fn a_free_cpi_call_names_its_program_and_signer_seeds_from_the_path() {
         let p = program_with(
             r#"    pub fn go(ctx: Context<Run>, amount: u64) -> Result<()> {

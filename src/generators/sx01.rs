@@ -383,8 +383,15 @@ mod tests {
         authz.relations.insert(Relation::AuthorizedBy {
             target: "authz_t".into(),
         });
-        let ir = irs(Role::User, vec![market, record, seed, authz]);
-        for target in ["auth_a", "key_a", "key_b", "seed_t", "authz_t"] {
+        let mut callee = ar("callee", Some("Callee"));
+        callee.relations.insert(Relation::CalleeBinds {
+            other: "callee_t".into(),
+            callee: "spl_token::transfer".into(),
+            text: "t".into(),
+            at: crate::span::Span::new("a.rs", 1, 1),
+        });
+        let ir = irs(Role::User, vec![market, record, seed, authz, callee]);
+        for target in ["auth_a", "key_a", "key_b", "seed_t", "authz_t", "callee_t"] {
             assert!(target_bound_elsewhere(&ir, target), "{target} is bound");
         }
         assert!(!target_bound_elsewhere(&ir, "unrelated"));

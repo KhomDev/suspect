@@ -34,7 +34,7 @@ pub fn rust_spacing(text: &str) -> String {
             || (tok == ":" && prev.is_some_and(is_ident));
         let glue_after_prev = prev_unary
             || matches!(prev, Some("." | "(" | "[" | "::" | "#"))
-            || (prev == Some("!") && out.ends_with('!') && macro_bang(&out));
+            || (prev == Some("!") && macro_bang(&out));
         if prev.is_some() && !glue_left && !glue_after_prev {
             out.push(' ');
         }
@@ -89,10 +89,12 @@ fn is_operator(t: &str) -> bool {
     )
 }
 
-/// True when the trailing `!` in `out` follows an identifier (a macro call).
+/// True when the `!` that ends `out` follows an identifier (a macro call).
 fn macro_bang(out: &str) -> bool {
-    let b = out.as_bytes();
-    b.len() >= 2 && (b[b.len() - 2].is_ascii_alphanumeric() || b[b.len() - 2] == b'_')
+    out[..out.len() - 1]
+        .chars()
+        .next_back()
+        .is_some_and(|c| c.is_alphanumeric() || c == '_')
 }
 
 #[cfg(test)]
@@ -131,6 +133,38 @@ mod tests {
         assert_eq!(r("std :: mem :: swap ( a , b )"), "std::mem::swap(a, b)");
         assert_eq!(r("v [ 0 ] . x"), "v[0].x");
         assert_eq!(r("x ?"), "x?");
+    }
+
+    #[test]
+    fn brackets_glue_only_to_a_callee() {
+        assert_eq!(r("f ( a , ( b , c ) )"), "f(a, (b, c))");
+        assert_eq!(r("a == [ 1 , 2 ]"), "a == [1, 2]");
+        assert_eq!(r("x , ()"), "x, ()");
+        assert_eq!(r("x , []"), "x, []");
+        assert_eq!(r("f ()"), "f()");
+        assert_eq!(r("v []"), "v[]");
+        assert_eq!(r("a && ! ( b )"), "a && !(b)");
+        assert_eq!(r("a [ 0 ] [ 1 ]"), "a[0][1]");
+        assert_eq!(r("f ( x ) ( y )"), "f(x)(y)");
+    }
+
+    #[test]
+    fn a_macro_bang_follows_an_identifier_only() {
+        assert_eq!(r("foo_ ! ( a )"), "foo_!(a)");
+        assert_eq!(r("foo9 ! ( a )"), "foo9!(a)");
+        assert_eq!(r("a != ! b"), "a != !b");
+        assert_eq!(r("( ! x )"), "(!x)");
+        assert_eq!(r("a , ! b"), "a, !b");
+    }
+
+    #[test]
+    fn identifiers_are_told_from_other_tokens() {
+        use super::is_ident;
+        assert!(is_ident("a") && is_ident("_a") && is_ident("a_1"));
+        assert!(!is_ident("") && !is_ident("1a") && !is_ident("a.b") && !is_ident("("));
+        assert!(!is_ident("a-b") && !is_ident("=="));
+        assert!(super::is_callee(")") && super::is_callee("]") && super::is_callee("_f"));
+        assert!(!super::is_callee(",") && !super::is_callee("("));
     }
 
     #[test]

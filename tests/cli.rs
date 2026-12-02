@@ -187,3 +187,16 @@ fn map_guards_render_with_rust_spacing() {
     assert!(!map.contains(" . "), "{map}");
     assert!(!map.contains(" ()"), "{map}");
 }
+
+#[test]
+fn default_text_scan_points_at_the_map_and_experimental_text_lists_hypotheses() {
+    let out = run(&["scan", fixture().to_str().unwrap()]);
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("MAP SUMMARY"), "{text}");
+    let out = run(&["scan", fixture().to_str().unwrap(), "--experimental"]);
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(!text.contains("MAP SUMMARY"), "{text}");
+    assert!(text.contains("BLIND SPOTS"));
+}
