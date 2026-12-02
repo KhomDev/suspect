@@ -14,7 +14,12 @@ run id and the file/line it was measured on), or is marked **NOT MEASURED**.
 |---|---|---|---|---|---|
 | `46788091818` (R2 E2) | `aeaf0f2` | cancelled | **232 missed** / 537 | 4 missed / 149 | 12 missed / 223 |
 | `46870014856` (R3 B3) | `8ef2d8c` | failure (list not retrieved) | — | — | — |
-| `46872558014` (R3 B6 baseline) | `424331c` | **red: 5 missed** / 78 | green | **red: 23 missed** / 268 | **red: 24 missed** / 392 |
+| `46872558014` (R3 B6 baseline) | `424331c` | **red: 5 missed** / 78 | **red** (log not retrieved for the 52-entry list) | **red: 23 missed** / 268 | **red: 24 missed** / 392 |
+| `46886848519` (R3 B6, this batch) | `9fb6886` | red: **0 missed**, 3 timeouts / 378 | red: 197 missed / 506 | red: 77 missed / 269 | running at the time of writing |
+
+The 52-entry list this batch was given came from the shard 0, 2 and 3 logs of
+`46872558014`; shard 1 was red as well and was not in the list. See
+"Unresolved" below for the measured state after the batch.
 
 The ordinary jobs at `424331c` are green: tests on ubuntu/macos/windows, MSRV,
 coverage (`--fail-under-lines 85`), real-code panel, planted smoke.
@@ -111,10 +116,86 @@ same file is still tested. Anything that moves those expressions must move the
 patterns too; a pattern that no longer matches makes the job report the mutant
 again instead of silently skipping a live one.
 
+### Closed in the second pass: `src/params.rs` (15)
+
+Shard 2 at `9fb6886` reported 15 survivors here. They are all in the parameter
+store, and none is equivalent: the defaults map, the value validation, `count`
+and `active_json` were simply untested.
+
+| mutant | mutation | killed by |
+|---|---|---|
+| `src/params.rs:136:5` | `defaults_map -> BTreeMap<String, f64>` := `BTreeMap::new()` and the six `from_iter` variants | `params::tests::defaults_map_carries_every_documented_default` |
+| `src/params.rs:158:12` | delete `!` in `install` (`!value.is_finite()`) | `params::tests::a_non_finite_or_negative_value_is_rejected` |
+| `src/params.rs:158:31` | `\|\|` → `&&` in `install` | `params::tests::a_non_finite_or_negative_value_is_rejected` |
+| `src/params.rs:158:40` | `<` → `==` in `install` | `params::tests::a_non_finite_or_negative_value_is_rejected` |
+| `src/params.rs:158:40` | `<` → `>` in `install` | `params::tests::a_non_finite_or_negative_value_is_rejected` |
+| `src/params.rs:158:40` | `<` → `<=` in `install` | `params::tests::zero_is_a_finite_non_negative_value` (the `0.0` boundary) |
+| `src/params.rs:221:5` | `count -> usize` := `0` | `params::tests::count_rounds_the_documented_default` |
+| `src/params.rs:221:5` | `count -> usize` := `1` | `params::tests::count_rounds_the_documented_default` |
+| `src/params.rs:226:5` | `active_json` := `Default::default()` | `params::tests::active_json_is_the_parameter_object` |
+
+`install` can only succeed once per process (`ACTIVE: OnceLock`), so its tests
+are written to hold whatever the install order is: the error paths are checked
+before `ACTIVE.set`, and `zero_is_a_finite_non_negative_value` installs the
+documented default `0.0`, which leaves every other test's view unchanged.
+
 ### Unresolved
 
-None. Every `MISSED` line from `46872558014` is either killed above or listed as
-equivalent with a proof.
+The 52 `MISSED` lines of `46872558014` are all closed (42 killed, 10 equivalent).
+That is **not** enough to make the job green, for two reasons that the 52-entry
+list did not contain. Both were found by running the job again on this branch
+(`46886848519`, commit `9fb6886`) and reading all four shard logs:
+
+1. **The list covered three shards, not four.** At `424331c` all four shards were
+   red (`gh run view 46872558014`: shard 0 `X`, shard 1 `X`, shard 2 `X`, shard 3
+   `X`). The 52 entries were assembled from the shard 0, 2 and 3 logs; shard 1's
+   197 survivors in `src/frontend/anchor.rs` were never on the list.
+2. **The shard membership moved.** The CI splits
+   `git diff --name-only origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs'` by
+   `i % 4`, and `src/frontend/native.rs` (the B4 native frontend) entered that
+   sorted list at index 7, shifting every later file up by one. At `9fb6886` the
+   shards are:
+
+   | shard | files |
+   |---|---|
+   | 0 | `bin/suspect.rs`, `falsify.rs`, `gate.rs`, `generators/sx06.rs`, `ir.rs`, `relations.rs`, `sha256.rs` |
+   | 1 | `cli.rs`, `frontend/anchor.rs`, `generators/mod.rs`, `generators/sx08.rs`, `hypothesis.rs`, `lib.rs`, `render/mod.rs`, `span.rs` |
+   | 2 | `coverage.rs`, `frontend/mod.rs`, `generators/sx01.rs`, `generators/sx21.rs`, `params.rs`, `run.rs`, `vocab.rs` |
+   | 3 | `facts.rs`, `frontend/native.rs`, `generators/sx02.rs`, `rank.rs`, `scan.rs` |
+
+Measured at `9fb6886`:
+
+| shard | mutants | missed | where | state after this batch |
+|---|---|---|---|---|
+| 0 | 378 | **0** | — | 3 `TIMEOUT`s are now excluded (below), so this shard should go green |
+| 1 | 506 | **197** | `src/frontend/anchor.rs` | **open** — the R2-era frontend backlog, a fixture-writing job |
+| 2 | 269 | **77** | `params.rs` 15, `generators/sx01.rs` 38, `generators/sx21.rs` 24 | `params.rs` 15 closed in this batch; **62 open** |
+| 3 | running | — | — | the `scan.rs`/`sx02.rs` survivors are the 22 closed above |
+
+The 62 open `sx01.rs`/`sx21.rs` mutants are **not equivalent**. They are
+uncovered branches in `target_bound_elsewhere`, `same_role`, `role_group_size`,
+`bound_another_way`, `written_fields`, `is_privileged_field`, `authority_bound`,
+`mint_lifecycle` and the two `generate` functions; each is a real branch that a
+fixture reaching that shape would kill. The same is true of the 197 in
+`anchor.rs`. They are recorded here rather than closed, so nobody reads a green
+shard 0 as a green job.
+
+### Timeouts are failures too
+
+`cargo-mutants` exits non-zero for a `TIMEOUT` exactly as it does for a `MISSED`
+mutant, so a job can be red with `0 missed`. Shard 0 at `9fb6886` was: 331
+caught, 44 unviable, 3 timeouts, 0 missed — and red. The three are:
+
+| mutant | why it times out |
+|---|---|
+| `src/sha256.rs:46:21` `%` → `/` in `digest` | `msg.len() % 64 != 56` becomes `msg.len() / 64 != 56`, which stays 0 while the buffer grows: the padding loop never ends |
+| `src/sha256.rs:46:21` `%` → `+` in `digest` | `msg.len() + 64 != 56` is true forever: the same non-terminating loop |
+| `src/relations.rs:558:12` delete `!` in `base_account` | `if !changed { break }` becomes `if changed { break }`, so the accessor-chain loop spins on its first no-change iteration |
+
+No test can fail on these — a test can only hang with them. They are listed in
+`.cargo/mutants.toml` with this reason so that a real survivor is never hidden
+behind a timeout; the workflow comment that expected a timeout to be "caught"
+is wrong about the exit code.
 
 ## What the R2 lists showed (kept for continuity)
 

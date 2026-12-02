@@ -1,12 +1,16 @@
 # cargo-mutants configuration for `suspect`.
 #
-# `exclude_re` lists mutants that are *equivalent*: the mutated program computes
-# the same function as the original for every input it can be given, so no test
-# can kill them. Each pattern is pinned to the mutant name (file, line, column
-# and the exact mutation text) so that a different mutant in the same file is
-# still tested. The proof for every entry is in `docs/mutants.md`; each was
-# replayed by hand (mutation applied, `cargo test --lib` green) before being
-# listed here.
+# Two kinds of entry, both pinned to the mutant name (file, line, column and the
+# exact mutation text) so that a different mutant in the same file is still
+# tested:
+#
+#  * `exclude_re`: equivalent mutants — the mutated program computes the same
+#    function for every input it can be given, so no test can kill them. The
+#    proof for each is in `docs/mutants.md`.
+#  * `exclude_re` for the three mutants that make the program loop forever.
+#    A test cannot fail on them; it can only hang until the harness `--timeout`
+#    kills it, and a TIMEOUT fails the job exactly like a surviving mutant. They
+#    are listed here so that a real survivor is never hidden behind a timeout.
 #
 # If one of these expressions moves, the pattern stops matching. That is the
 # intended failure mode: the job reports the mutant again, and the next reader
@@ -33,4 +37,11 @@ exclude_re = [
     # both wrappers over the committed file already answer "nothing enabled".
     '^src/gate\.rs:108:5: replace is_enabled -> bool with false$',
     '^src/gate\.rs:117:5: replace enabled_ids -> Vec<String> with vec!\[\]$',
+
+    # The padding loop never terminates: `msg.len() % 64 != 56` becomes a
+    # division (always 0 for a growing buffer) or an addition (never 56).
+    '^src/sha256\.rs:46:21: replace % with [/+] in digest$',
+    # `if !changed { break }` becomes `if changed { break }`, so the accessor
+    # chain loop spins on its first no-change iteration.
+    '^src/relations\.rs:558:12: delete ! in base_account$',
 ]

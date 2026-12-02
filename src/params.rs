@@ -280,4 +280,48 @@ mod tests {
         assert_eq!(get("SX06.min_support"), 3.0);
         assert!(flag("SX01.require_target_present"));
     }
+
+    #[test]
+    fn defaults_map_carries_every_documented_default() {
+        let map = defaults_map();
+        assert_eq!(map.len(), DEFAULTS.len());
+        for (name, default, _, _) in DEFAULTS {
+            assert_eq!(map.get(*name), Some(default), "{name}");
+        }
+    }
+
+    #[test]
+    fn count_rounds_the_documented_default() {
+        assert_eq!(count("SX06.min_support"), 3);
+        assert_eq!(count("SX01.require_target_present"), 1);
+        assert_eq!(count("no.such.parameter"), 0);
+    }
+
+    #[test]
+    fn active_json_is_the_parameter_object() {
+        let v = active_json();
+        let obj = v.as_object().expect("an object of name: number");
+        assert_eq!(obj.len(), DEFAULTS.len());
+        assert!(obj.contains_key("SX06.min_confidence"), "{obj:?}");
+    }
+
+    #[test]
+    fn a_non_finite_or_negative_value_is_rejected() {
+        let err = install(vec![("SX06.min_support".to_string(), f64::NAN)]).unwrap_err();
+        assert!(err.contains("finite non-negative"), "{err}");
+        let err = install(vec![("SX06.min_support".to_string(), -1.0)]).unwrap_err();
+        assert!(err.contains("finite non-negative"), "{err}");
+    }
+
+    #[test]
+    fn zero_is_a_finite_non_negative_value() {
+        // 0.0 is the documented default of this parameter, so installing it
+        // cannot change what any other test observes; the point is that the
+        // boundary value is accepted rather than rejected.
+        assert_eq!(
+            install(vec![("SX01.max_per_group".to_string(), 0.0)]),
+            Ok(())
+        );
+        assert_eq!(get("SX01.max_per_group"), 0.0);
+    }
 }
