@@ -10,7 +10,7 @@ prompt §11, frozen before any round) and amended by
 | Corpus | Language | Salt fixed | Units | Status |
 |---|---|---|---|---|
 | `eval/recall-sol-v1/` | Solana | yes | 15 (3 DEV, 3 V1, 5 V2, 4 FINAL) | 12 sealed as pins+hashes; 3 DEV readable |
-| `eval/recall-sol-v2/` | Solana | yes | 26 (8 DEV, 6 V1, 1 V2, 11 FINAL) | 18 sealed; 8 DEV readable; 6 clusters, max 26.9% |
+| `eval/recall-sol-v2/` | Solana | yes | 26 (8 DEV, 6 V1, 1 V2, 11 FINAL) | 18 sealed; 8 DEV readable; 6 clusters, max 26.9%; 24 units are the late-sealed stratum (`eval/late_sealed_declaration.md`) |
 | `eval/recall-evm-v1/` | Solidity | yes | 0 | scaffold sealed |
 
 Splits are the fixed salted hash: `int(sha256((salt + '|' + unit_id))[:8],16) %
@@ -94,6 +94,22 @@ SX02 account-owner-unchecked and pda-noncanonical-bump, SX06 accounting-desync).
 This bounds mechanism-class coverage only; it is not recall. The four
 non-emittable DEV classes are rounding-precision, account-mutability,
 initialisation and the native signer-missing unit.
+
+### Planted bugs (PLANT-TUNE, secondary, never recall)
+
+`eval/results/plant-tune-squads.json`; public manifest
+`eval/planted/plant-tune-squads.json`. 218 single-edit mutants in the TUNE
+Squads v4 program (8 Solana operators, structural parse check, hash dedupe).
+
+| slice | n | detections | no new hypothesis |
+|---|---|---|---|
+| SX01-relevant (`drop_has_one`, `drop_require_keys_eq`, `drop_close`) | 29 | 1 (3.4%, SX02) | 28/29 |
+| first 40 by file order | 40 | 0 | 40/40 |
+
+The pre-E4 binary scores the identical 1/29 on the same mutants, so the R2
+precision changes did not lower planted detection on this slice. This measures
+detection of removed protections, never real-bug recall, and never enters the
+section 11 verdict. PLANT-TEST was not generated or read.
 
 ### Rounds
 
