@@ -100,10 +100,13 @@ def sample_mutants(mutants: list[dict], n: int, seed: int) -> list[dict]:
     return out
 
 
+SCAN_FLAGS = ["--experimental"]
+
+
 def scan(binary: str, target: Path) -> dict:
     return json.loads(
         subprocess.check_output(
-            [binary, "scan", str(target), "--json", "--budget", "50", "--experimental"],
+            [binary, "scan", str(target), "--json", "--budget", "50", *SCAN_FLAGS],
             text=True,
             stderr=subprocess.DEVNULL,
         )
@@ -162,6 +165,16 @@ def main() -> int:
         help="comma-separated repo ids to use (default: the R3 B2.1 TUNE slice)",
     )
     ap.add_argument("--workdir", default=".corpus/plant-scale")
+    ap.add_argument("--jobs", type=int, default=1, help="parallel mutant scans")
+    ap.add_argument(
+        "--dump-entries",
+        help="write the per-mutant entries (private; under .corpus/ only) for offline analysis",
+    )
+    ap.add_argument(
+        "--flags",
+        default="--experimental",
+        help="extra scan flags (default: --experimental, the pre-R5 measurement point)",
+    )
     ap.add_argument("--out", required=True)
     ap.add_argument(
         "--reclassify",
@@ -170,6 +183,7 @@ def main() -> int:
         "cheap and reproduces the coverage map the classifier reads).",
     )
     args = ap.parse_args()
+    SCAN_FLAGS[:] = args.flags.split()
 
     roles = json.loads(Path(args.roles).read_text(encoding="utf-8"))
     pins = {r["repo"]: r.get("commit") for r in roles["repos"]}
@@ -278,41 +292,47 @@ def main() -> int:
 
     baselines: dict[str, dict] = {}
     coverage: dict[str, dict] = {}
-    entries = []
-    for m in sample:
-        tree = work / "tree"
+    for repo_id in sorted({m["repo_id"] for m in sample}):
+        first = next(m for m in sample if m["repo_id"] == repo_id)
+        base = work / f"base-{repo_id.replace('/', '_')}"
+        force_rmtree(base)
+        shutil.copytree(
+            Path(first["original"]), base, ignore=shutil.ignore_patterns(".git", "target", "node_modules", "vendor")
+        )
+        baselines[repo_id] = scan(args.binary, base)
+        cov = baselines[repo_id].get("coverage", {})
+        total = cov.get("cells_total") or 0
+        coverage[repo_id] = {
+            "cells_total": total,
+            "cells_not_examined": cov.get("cells_not_examined"),
+            "examined_share": ((total - (cov.get("cells_not_examined") or 0)) / total if total else None),
+            "hypotheses_total": baselines[repo_id].get("hypotheses_total"),
+            "loc": baselines[repo_id].get("loc"),
+        }
+        force_rmtree(base)
+
+    def one(item):
+        i, m = item
+        tree = work / f"tree-{i}"
         force_rmtree(tree)
         plant.materialize({"mutants": [m]}, m["mutant_id"], tree)
-        if m["repo_id"] not in baselines:
-            # baseline: the original tree without the edit
-            base = work / "base"
-            force_rmtree(base)
-            shutil.copytree(
-                Path(m["original"]), base, ignore=shutil.ignore_patterns(".git", "target", "node_modules", "vendor")
-            )
-            baselines[m["repo_id"]] = scan(args.binary, base)
-            cov = baselines[m["repo_id"]].get("coverage", {})
-            total = cov.get("cells_total") or 0
-            coverage[m["repo_id"]] = {
-                "cells_total": total,
-                "cells_not_examined": cov.get("cells_not_examined"),
-                "examined_share": (
-                    (total - (cov.get("cells_not_examined") or 0)) / total if total else None
-                ),
-                "hypotheses_total": baselines[m["repo_id"]].get("hypotheses_total"),
-                "loc": baselines[m["repo_id"]].get("loc"),
-            }
-            force_rmtree(base)
         mutant_run = scan(args.binary, tree)
-        entries.append(
-            {
-                **{k: m[k] for k in ("mutant_id", "operator", "class", "file", "line_start", "line_end", "repo_id")},
-                "original_hypotheses": baselines[m["repo_id"]].get("hypotheses", [])
-                + baselines[m["repo_id"]].get("parked", []),
-                "mutant_hypotheses": mutant_run.get("hypotheses", []) + mutant_run.get("parked", []),
-            }
-        )
         force_rmtree(tree)
+        return {
+            **{k: m[k] for k in ("mutant_id", "operator", "class", "file", "line_start", "line_end", "repo_id")},
+            "original_hypotheses": baselines[m["repo_id"]].get("hypotheses", [])
+            + baselines[m["repo_id"]].get("parked", []),
+            "mutant_hypotheses": mutant_run.get("hypotheses", []) + mutant_run.get("parked", []),
+        }
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        entries = list(pool.map(one, list(enumerate(sample))))
+    if args.dump_entries:
+        # Private: the entries carry hypothesis text and paths from the clones.
+        Path(args.dump_entries).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.dump_entries).write_text(json.dumps(entries), encoding="utf-8")
 
     planted = measure.summarize_planted(entries, mapping, 25)
     scored = {s["mutant_id"]: s for s in (measure.score_planted_entry(e, mapping, 25) for e in entries)}

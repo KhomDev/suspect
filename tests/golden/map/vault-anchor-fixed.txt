@@ -22,6 +22,7 @@ instruction deposit
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+      bound to:   vault (field equality, declared on vault)
 
 instruction withdraw
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
@@ -29,6 +30,7 @@ instruction withdraw
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+      bound to:   vault (field equality, declared on vault)
 
 instruction claim
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
@@ -36,6 +38,7 @@ instruction claim
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+      bound to:   vault (field equality, declared on vault)
 
 instruction skim
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
@@ -43,6 +46,7 @@ instruction skim
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
+      bound to:   vault (field equality, declared on vault)
 
 cross-instruction disagreements
   none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare

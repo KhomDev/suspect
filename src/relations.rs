@@ -269,7 +269,12 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
             Constraint::Address { expr } => {
                 out.address_checked = true;
                 let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
-                if let Some(target) = key_target(&compact)
+                // R5 E3: `address = config.treasury` pins this account to a
+                // field of `config`, so it binds both accounts. Only a path
+                // that is not a `.key()` call reads a field: its first segment
+                // (after `ctx.accounts.`) is the account that holds it.
+                let target = field_holder(&compact, names).or_else(|| key_target(&compact));
+                if let Some(target) = target
                     && names.contains(&target)
                 {
                     out.relations.insert(Relation::KeyEq {
@@ -702,6 +707,19 @@ fn last_ident(s: &str) -> String {
         .find(|p| !p.is_empty())
         .unwrap_or("")
         .to_string()
+}
+
+/// `config.treasury` and `ctx.accounts.config.treasury` name a field of the
+/// account `config`: the holder is the first segment that is an account.
+/// A `.key()` call or a bare identifier is not a field read.
+fn field_holder(expr: &str, names: &BTreeSet<String>) -> Option<String> {
+    let s = expr.trim().trim_start_matches(['&', '*']);
+    let s = s.strip_prefix("ctx.accounts.").unwrap_or(s);
+    if s.contains('(') || !s.contains('.') {
+        return None;
+    }
+    let first = s.split('.').next()?;
+    names.contains(first).then(|| first.to_string())
 }
 
 fn key_target(expr: &str) -> Option<String> {

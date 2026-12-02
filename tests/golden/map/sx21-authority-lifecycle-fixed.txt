@@ -8,7 +8,7 @@ instruction create_pool
       constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:61] at attribute
       constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:61] at attribute
       guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:13] at handler
-      bound to:   authority (guard `assign-binding`)
+      bound to:   authority (guard `assign-binding`); mint (token authority, declared on mint)
   mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:63]
       constraint: init                                     [programs/pool/src/lib.rs:63] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:63] at attribute
@@ -33,6 +33,7 @@ instruction set_authority
       constraint: has_one = authority                      [programs/pool/src/lib.rs:74] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:76]
+      bound to:   pool (field equality, declared on pool)
 
 instruction set_fee
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:81]
@@ -40,6 +41,7 @@ instruction set_fee
       constraint: has_one = authority                      [programs/pool/src/lib.rs:81] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:83]
+      bound to:   pool (field equality, declared on pool)
 
 instruction migrate
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:88]
@@ -49,6 +51,7 @@ instruction migrate
   mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:90]
       constraint: mut                                      [programs/pool/src/lib.rs:90] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:92]
+      bound to:   pool (field equality, declared on pool)
   token_program            Program<Token>               read-only  [programs/pool/src/lib.rs:93]
       bound to:   nothing
   accounts with no binding to anything: token_program

@@ -38,6 +38,7 @@ instruction close_pool
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:55]
       constraint: mut                                      [programs/pool/src/lib.rs:55] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:57]
+      bound to:   pool (field equality, declared on pool)
 
 instruction grow
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:62]

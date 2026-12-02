@@ -215,10 +215,29 @@ pub fn build(program: &Program) -> Map {
                     }
                 }
             }
-            bound.remove(&Binding {
-                account: a.name.clone(),
-                via: String::new(),
-            });
+            // R5 E3: a relation declared on another account that names this one
+            // binds this one too (`vault: constraint = vault.owner ==
+            // holder.key()` binds `holder`, `address = config.treasury` binds
+            // `config`, a `seeds = [pool.key()]` binds `pool`). The binding says
+            // which account declared it.
+            for other in &ep.accounts {
+                if other.name == a.name {
+                    continue;
+                }
+                if let Some(r) = ir.account(&other.name) {
+                    for rel in &r.relations {
+                        for (account, via) in bindings_of(rel) {
+                            if account == a.name && !bound.iter().any(|b| b.account == other.name) {
+                                bound.insert(Binding {
+                                    account: other.name.clone(),
+                                    via: format!("{via}, declared on {}", other.name),
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            bound.retain(|b| b.account != a.name);
             let is_unbound = bound.is_empty()
                 && !a.is_signer()
                 && !implicitly_checked(&a.kind)
