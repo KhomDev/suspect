@@ -104,7 +104,11 @@ fn a_field_of_something_that_is_not_an_account_binds_nothing() {
     pub treasury: UncheckedAccount<'info>,
     pub config: Account<'info, Config>,"#,
     ));
-    assert!(bound(&m, "treasury").is_empty(), "{:?}", bound(&m, "treasury"));
+    assert!(
+        bound(&m, "treasury").is_empty(),
+        "{:?}",
+        bound(&m, "treasury")
+    );
     assert!(bound(&m, "config").is_empty());
 }
 
@@ -140,6 +144,10 @@ fn a_method_call_on_an_account_is_not_a_field_read() {
     pub treasury: UncheckedAccount<'info>,
     pub config: Account<'info, Config>,"#,
     ));
-    assert!(bound(&m, "treasury").is_empty(), "{:?}", bound(&m, "treasury"));
+    assert!(
+        bound(&m, "treasury").is_empty(),
+        "{:?}",
+        bound(&m, "treasury")
+    );
     assert!(bound(&m, "config").is_empty());
 }
