@@ -85,6 +85,77 @@ def check_label_firewall(root: Path, errors: list[str]) -> None:
                     errors.append(f"{p}: references sealed unit {uid}")
 
 
+def _tokens(text: str) -> set[str]:
+    return {t for t in re.split(r"[^a-z0-9]+", text.lower()) if len(t) >= 4}
+
+
+def sensitive_repo_tokens(root: Path) -> dict[str, str]:
+    """Phrases that identify a GATE repo or a live bounty-program panel repo.
+
+    A doc may not name an instruction or state field of one of these next to the
+    repo that holds it: hypotheses on their current code are unpublished (R2-D8,
+    prompt section 7). UNIT-SOURCE repos are deliberately not in this set: a
+    benchmark unit's GT file and function are already published in its sealed
+    inventory, so citing them adds nothing.
+
+    The match is on a distinctive phrase (the program id, or the repo's last
+    path segment), never on a short token: "utils" or "chain" are not evidence
+    that a doc is talking about the repo that owns them.
+    """
+    out: dict[str, str] = {}
+    pins = root / "eval/panel/pins.json"
+    if pins.is_file():
+        for p in json.loads(pins.read_text(encoding="utf-8")).get("programs", []):
+            label = p.get("id") or p.get("repo", "")
+            for phrase in (p.get("id", ""), p.get("repo", "").rstrip("/").split("/")[-1]):
+                phrase = phrase.lower().removesuffix(".git")
+                if len(phrase) >= 5:
+                    out[phrase] = f"panel:{label}"
+    roles_path = root / "eval/repo_roles.json"
+    if roles_path.is_file():
+        for r in json.loads(roles_path.read_text(encoding="utf-8")).get("repos", []):
+            if r.get("role") == "GATE":
+                phrase = r.get("repo", "").rstrip("/").split("/")[-1].lower().removesuffix(".git")
+                if len(phrase) >= 5:
+                    out[phrase] = f"GATE:{r.get('repo')}"
+    return out
+
+
+# A backticked identifier that looks like an instruction, a field path or a
+# call: `set_admin`, `Obligation.owner`, `update_fee()`.
+CODEISH = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+|[a-z][a-z0-9_]*_[a-z0-9_]+\(?|[a-z][a-z0-9_]*\(\))`")
+
+
+def check_named_code_on_sensitive_repos(root: Path, errors: list[str]) -> None:
+    phrases = sensitive_repo_tokens(root)
+    if not phrases:
+        return
+    for base_name in ("eval", "docs"):
+        base = root / base_name
+        if not base.is_dir():
+            continue
+        for p in base.rglob("*"):
+            if not p.is_file() or p.suffix not in {".md", ".yaml", ".yml", ".json"}:
+                continue
+            if ".corpus" in p.parts:
+                continue
+            try:
+                lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for lineno, line in enumerate(lines, 1):
+                low = line.lower()
+                hit = next((ph for ph in phrases if ph in low), None)
+                if hit is None:
+                    continue
+                code = CODEISH.search(line)
+                if code:
+                    errors.append(
+                        f"{p}:{lineno}: names `{code.group(1)}` next to the "
+                        f"sensitive repo {hit!r} ({phrases[hit]})"
+                    )
+
+
 def check_privacy(root: Path, errors: list[str]) -> None:
     """No local path in eval/ or docs/, and no hypothesis text whose span
     points into a restricted-role repo (prompt section 8)."""
@@ -149,6 +220,7 @@ def main() -> int:
     check_repo_overlap(root, errors)
     check_label_firewall(root, errors)
     check_privacy(root, errors)
+    check_named_code_on_sensitive_repos(root, errors)
     for e in errors:
         print(f"ERROR {e}", file=sys.stderr)
     print(f"contamination_check: {len(errors)} error(s)")

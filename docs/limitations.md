@@ -42,9 +42,10 @@ Honest scope of this build (0.1.0, in development).
   invent one), but it does not know which state field the helper checked.
 - Trait methods, generic dispatch, macros that generate instructions, and code
   in external crates are not followed; each produces an `Unknown` where it can
-  hide an effect. Concretely: marginfi's `set_governance_admin` checks
-  `admin`/`risk_admin` through `require_*` methods defined in another crate, so
-  SX01 still reports those two items as false by construction (R2 E4 panel).
+  hide an effect. Concretely: when an admin check is delegated to `require_*`
+  methods defined in another crate, SX01 still reports those items as false by
+  construction (R2 E4 panel). This is a class-level remark: no program or
+  instruction is named.
 - An `impl` method whose `self.*` writes run on a local of a known state type
   are attributed to the one account of that type in the instruction; with zero
   or several candidates the write stays `<self>` and SX06 ignores it.

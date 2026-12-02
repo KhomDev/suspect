@@ -13,13 +13,13 @@ AI labels, not human labels.
 
 - Raw agreement: 18/20 on the original packet plus 3/3 on the delta.
 - Cohen's kappa: **0.802** (n=20, 3 categories); delta 1.000 (n=3).
-- Disagreements: two SX06 Raydium counts. Reader D said the counts are right;
-  reader C said swap/swap_v2 write the second field through `update_fee`. The
-  source shows `PoolState::update_fee` writes both fields and the swap path
-  reaches it, so **C is right and the count is wrong**. Counted as not-real
-  (conservative). This is the known call-graph gap: a struct-literal argument
-  and a nested `RefMut` chain lose the account mapping, so SX06 under-counts
-  writers.
+- Disagreements: two SX06 counts on one panel program. One reader said the
+  counts are right; the other said the swap path writes the second field through
+  a fee-update helper. The source shows the helper writes both fields and the
+  swap path reaches it, so the second reader is right and **the count is wrong**.
+  Counted as not-real (conservative). This is the known call-graph gap: a
+  struct-literal argument and a nested `RefMut` chain lose the account mapping,
+  so SX06 under-counts writers.
 
 ## Gate decision
 
@@ -43,8 +43,7 @@ later round fixes the call-graph and constraint gaps and re-samples.
   relation lattice does not normalise.
 - SX06: co-update counts under-count writers because a helper receives a
   struct literal / `RefMut` chain and the account mapping is lost.
-- SX02: the single item (Kamino `Obligation.owner`) is a real shape; n=1 is not
-  enough to enable it.
+- SX02: the single item is a real shape; n=1 is not enough to enable it.
 
 ## R2 E4 note (2026-12-02)
 
@@ -53,15 +52,13 @@ R2 E4 changed SX01 and SX06 output substantially (see `PANEL.md`, R2 E4):
 
 - SX01: 13 -> 6 hypotheses on the same panel. All 9 previously labelled
   false-by-construction SX01 items are gone; 4 of the 5 labelled real items are
-  retained (the Kamino `repay_obligation_liquidity` item is retained under a new
-  id and does not appear in the id comparison). Two new items
-  (`marginfi_group_set_governance_admin`, `admin`/`risk_admin`) are unlabelled
-  and likely false: the body delegates to `require_admin` methods defined in
-  another crate, which the frontend cannot read.
-- SX06: 9 -> 14 hypotheses; counts are now correct (a swap-path `update_fee`
-  chain was previously lost): the `collect_*_fee` items read "5 of 6 writers"
-  instead of "3 of 4". New `recent_epoch`/`liquidity` and
-  `fee_a_pending`/`unlocked_liquidity` pairs are unlabelled.
+  retained (one is retained under a new id and does not appear in the id
+  comparison). Two new items are unlabelled and likely false: an authority
+  check that delegates to `require_*` methods defined in another crate, which
+  the frontend cannot read.
+- SX06: 9 -> 14 hypotheses; counts are now correct (a swap-path fee-update
+  chain was previously lost): the fee-collection items read "5 of 6 writers"
+  instead of "3 of 4". New pairs on epoch and liquidity fields are unlabelled.
 
 This note does **not** replace a gate decision. The enable gate still uses the
 R1 sample, all three generators stay `enabled: false`, and a fresh GATE-set
