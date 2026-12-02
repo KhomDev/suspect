@@ -20,7 +20,7 @@
     "budget_per_program": 25
   },
   "provenance": {
-    "file_commit": "pending: filled in by the follow-up commit that records this file's own commit hash",
+    "file_commit": "652d119 (the commit that first added this file; this edit records it)",
     "note": "file_commit is the commit that first added this file; a later edit records its own new commit here, per A3.5. Every number below names the result file and the setting that produced it.",
     "runs": {
       "sweep": "eval/tools/sweep_operating_points.py at eval/results/operating-point-sweep.json (5 settings, slice plant-tune-squads-v4-stratified, sample 10)",
