@@ -74,14 +74,68 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                 ));
             }
 
+            // (a2) writable untyped account with no binding at all, on an
+            // entry point that reaches a value sink. R2-D7's shape: the
+            // `destination_vault: UncheckedAccount` that a withdraw path pays
+            // out to is never written in the body (`w.account` is empty), so
+            // rule (a) alone cannot see it.
+            let bare = a.constraints.iter().all(|c| {
+                matches!(
+                    c,
+                    Constraint::Mut | Constraint::Signer | Constraint::Other { .. }
+                )
+            });
+            if crate::params::flag("SX02.untyped_value_path")
+                && untyped
+                && a.writable
+                && !a.is_signer()
+                && !bound_beyond_owner(ar)
+                && bare
+                && !ep.sinks.is_empty()
+            {
+                let sink = facts.sink_ref(
+                    ep,
+                    None,
+                    "writable untyped account on an entry point with no value sink",
+                );
+                out.push(base(
+                    "account-owner-unchecked",
+                    format!(
+                        "`{}` assumes the writable account `{}` belongs to this program, but it checks no owner, address, seed or token binding before value moves through it.",
+                        ep.name, a.name
+                    ),
+                    format!(
+                        "An attacker passes an account they own as `{}`; `{}` moves value to it or through it without an owner or address check.",
+                        a.name, ep.name
+                    ),
+                    ep,
+                    vec![Evidence {
+                        claim: format!(
+                            "writable `{}` account `{}` has no constraint beyond `mut` on a path with {} value sink(s)",
+                            kind_name(&a.kind),
+                            a.name,
+                            ep.sinks.len()
+                        ),
+                        span: a.span.clone(),
+                    }],
+                    sink,
+                    format!(
+                        "Pass an attacker-owned account as `{}`, call `{}`, and check whether value reaches it. If an owner, address, seed or token check rejects it, the hypothesis is dead.",
+                        a.name, ep.name
+                    ),
+                    vec![("rule".into(), "untyped_writable_on_value_path".into())],
+                ));
+            }
+
             // (b) a caller-supplied bump. `bump = state.bump` is Anchor's
             // stored canonical bump and must not fire (review R1-7).
-            if let Some(Constraint::Seeds {
-                bump, bump_expr, ..
-            }) = a
-                .constraints
-                .iter()
-                .find(|c| matches!(c, Constraint::Seeds { .. }))
+            if crate::params::flag("SX02.caller_bump")
+                && let Some(Constraint::Seeds {
+                    bump, bump_expr, ..
+                }) = a
+                    .constraints
+                    .iter()
+                    .find(|c| matches!(c, Constraint::Seeds { .. }))
                 && matches!(*bump, Bump::Expr)
                 && let Some(expr) = bump_expr
                 && is_caller_supplied_bump(expr, ep)
@@ -118,6 +172,9 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
         // (c) a signer of the authority name exists but is not bound to state
         // by any relation mechanism.
         for a in &ep.accounts {
+            if !crate::params::flag("SX02.authority_field_binding") {
+                break;
+            }
             let Some(t) = a.state_type() else { continue };
             if !a.writable || a.has(|c| matches!(c, Constraint::Init { .. })) {
                 continue;
@@ -196,9 +253,11 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
 
 fn bound_beyond_owner(ar: Option<&AccountRelations>) -> bool {
     let Some(ar) = ar else { return false };
+    let seed_binds = crate::params::flag("SX02.exclude_seed_bound");
+    let address_binds = crate::params::flag("SX02.exclude_address_bound");
     ar.owner_checked
-        || ar.address_checked
-        || ar.seeded
+        || (address_binds && ar.address_checked)
+        || (seed_binds && ar.seeded)
         || ar.relations.iter().chain(ar.established.iter()).any(|r| {
             matches!(
                 r,
@@ -480,5 +539,66 @@ pub struct Go<'info> {
         assert_eq!(kind_name(&AccountKind::AccountInfo), "AccountInfo");
         assert_eq!(kind_name(&AccountKind::Other { ty: "X".into() }), "Other");
         assert_eq!(kind_name(&AccountKind::Typed { ty: "S".into() }), "account");
+    }
+
+    // R3 B1/B2: the destination of a payout is a bare `UncheckedAccount` that
+    // the body never writes. Rule (a2) must fire on it and must not fire once
+    // the account is bound.
+    const PAYOUT: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+        token_interface::transfer_checked(ctx.accounts.withdraw_ctx(), amount, 6)?;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Withdraw<'info> {
+    #[account(mut)]
+    pub state: Account<'info, State>,
+    #[account(mut)]
+    pub destination: UncheckedAccount<'info>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+#[account]
+pub struct State { pub authority: Pubkey, pub dest: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn bare_unchecked_destination_on_a_value_path_fires() {
+        let p = crate::frontend::anchor::parse_files(&[("src/lib.rs".into(), PAYOUT.into())], None);
+        let f = Facts::build(&p);
+        let hits = generate(&p, &f);
+        assert!(
+            hits.iter().any(|h| h.mechanism == "account-owner-unchecked"
+                && h.priors
+                    .iter()
+                    .any(|r| r.value == "untyped_writable_on_value_path")),
+            "hits={:?}",
+            hits.iter()
+                .map(|h| (&h.mechanism, &h.assumption))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn bound_unchecked_destination_does_not_fire() {
+        let bound = PAYOUT.replace(
+            "    #[account(mut)]\n    pub destination: UncheckedAccount<'info>,",
+            "    #[account(mut, address = state.dest)]\n    pub destination: UncheckedAccount<'info>,",
+        );
+        assert_ne!(bound, PAYOUT, "fixture replaced");
+        let p = crate::frontend::anchor::parse_files(&[("src/lib.rs".into(), bound)], None);
+        let f = Facts::build(&p);
+        let hits = generate(&p, &f);
+        assert!(
+            !hits.iter().any(|h| h
+                .priors
+                .iter()
+                .any(|r| r.value == "untyped_writable_on_value_path")),
+            "an address constraint must suppress the rule"
+        );
     }
 }

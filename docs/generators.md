@@ -50,6 +50,11 @@ accounts can share a type; `init` accounts establish rather than check the
 relation (excluded); the role grouping is a heuristic over signer names and
 present relations.
 
+Parameters (R3 B2.2, named in `data/generator_params.json`):
+`SX01.sibling_share_min` (default 0.0), `SX01.require_target_present` (1),
+`SX01.require_sink` (0), `SX01.max_per_group` (0 = no cap). A sweep over the
+first two is in `eval/results/operating-point-sweep.json`.
+
 ### SX02 - missing-constraint baseline
 
 Per account, compare the constraints its role needs with what is enforced:
@@ -60,9 +65,24 @@ canonical bump and is not a finding); a writable state account with an
 authority field needs that field bound to the present signer by any relation
 mechanism.
 
+R3 adds one rule (review R2-D7, DEV unit `arena-162`): a writable
+`UncheckedAccount`/`AccountInfo` whose only constraint is `mut`, on an entry
+point that reaches a value sink, is `account-owner-unchecked` even when the body
+never writes it — the withdraw/close destination that receives value is exactly
+this shape, and the earlier rule required a body write through the account so it
+could never fire. It is switched by `SX02.untyped_value_path` (default on) and
+it is the noisiest rule in the build: a CPI-only account that the called program
+validates also matches. Its cost is measured in the sweep.
+
 Failure modes: a manually written `require!` the frontend did not model can
 enforce the same check; a field named like an authority may not be one; a
-writable untyped account used only as a lamport recipient is not state.
+writable untyped account used only as a lamport recipient is not state; a
+`UncheckedAccount` passed only so a CPI can validate it is not a missing check
+on this program.
+
+Parameters: `SX02.untyped_value_path`, `SX02.caller_bump`,
+`SX02.authority_field_binding`, `SX02.exclude_seed_bound`,
+`SX02.exclude_address_bound` (all default 1).
 
 ### SX06 - deviant co-update mining
 

@@ -1,0 +1,95 @@
+{
+  "schema": "suspect.generator_params/v1",
+  "updated": "2026-12-02",
+  "round": "R3",
+  "notes": [
+    "Every filter a generator applies that can plausibly trade recall against precision is named here (R3 B2.2).",
+    "The values below are the starting point. An operating point in data/operating_points.json is a named setting of these same parameters.",
+    "A scan reads them from --param name=value (repeatable) or --params file.json. Nothing reads the environment or the clock, so a scan stays offline and deterministic for a given set.",
+    "SX01.sibling_share_min, SX01.require_sink and SX01.max_per_group default to the R2 behaviour; SX02.untyped_value_path is the R3 B1/B2 addition (on)."
+  ],
+  "parameters": [
+    {
+      "name": "SX01.sibling_share_min",
+      "generator": "SX01",
+      "default": 0.0,
+      "kind": "rate",
+      "meaning": "Emit a cross-instruction omission only when at least this share of the same-role sibling instructions enforce the relation. 0.0 keeps every sibling; 0.5 keeps the majority."
+    },
+    {
+      "name": "SX01.require_target_present",
+      "generator": "SX01",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Require the relation target to be one of the instruction's own accounts (R1 review)."
+    },
+    {
+      "name": "SX01.require_sink",
+      "generator": "SX01",
+      "default": 0.0,
+      "kind": "toggle",
+      "meaning": "Require a value sink to be reachable from the writing instruction."
+    },
+    {
+      "name": "SX01.max_per_group",
+      "generator": "SX01",
+      "default": 0.0,
+      "kind": "count",
+      "meaning": "Cap the hypotheses emitted per state type. 0 means no cap."
+    },
+    {
+      "name": "SX02.untyped_value_path",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-owner-unchecked for a writable UncheckedAccount/AccountInfo whose only constraint is `mut` on an entry point that reaches a value sink (the withdraw-destination shape of R2-D7)."
+    },
+    {
+      "name": "SX02.caller_bump",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit pda-noncanonical-bump for a bump taken from an instruction parameter."
+    },
+    {
+      "name": "SX02.authority_field_binding",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-relation-unchecked when a touched authority field is not bound to the present signer."
+    },
+    {
+      "name": "SX02.exclude_seed_bound",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Treat a seed that includes the relation target as a binding."
+    },
+    {
+      "name": "SX02.exclude_address_bound",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Treat `address =` as a binding."
+    },
+    {
+      "name": "SX06.min_support",
+      "generator": "SX06",
+      "default": 3.0,
+      "kind": "count",
+      "meaning": "Minimum number of entry points that write the antecedent field before a co-update rule is used (Engler et al.: >= 3)."
+    },
+    {
+      "name": "SX06.min_confidence",
+      "generator": "SX06",
+      "default": 0.75,
+      "kind": "rate",
+      "meaning": "Minimum share of antecedent writers that also write the consequent field before the deviant writer is reported."
+    }
+  ],
+  "provenance": {
+    "file_commit": "recorded in data/operating_points.json provenance and in _orchestration/SUSPECT_STATUS.md",
+    "sweep": "eval/results/operating-point-sweep.json",
+    "sweep_script": "eval/tools/sweep_operating_points.py"
+  }
+}

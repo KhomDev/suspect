@@ -12,8 +12,16 @@ use crate::facts::Facts;
 use crate::hypothesis::{Evidence, Hypothesis, Prior, Status};
 use crate::ir::Program;
 
-const MIN_SUPPORT: usize = 3;
-const MIN_CONFIDENCE: f64 = 0.75;
+/// The active support/confidence (`data/generator_params.json` names them
+/// `SX06.min_support` and `SX06.min_confidence`; R3 B2.2). The defaults are
+/// Engler et al.'s support >= 3 and a 0.75 majority.
+fn min_support() -> usize {
+    crate::params::count("SX06.min_support").max(1)
+}
+
+fn min_confidence() -> f64 {
+    crate::params::get("SX06.min_confidence")
+}
 
 pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     // (entry point index, state type) -> fields written
@@ -121,18 +129,18 @@ fn consider_rule(
     out: &mut BTreeMap<(String, String), (f64, usize, Hypothesis)>,
 ) {
     let a_count = per_ep.iter().filter(|(_, s)| s.contains(a)).count();
-    if a_count < MIN_SUPPORT {
+    if a_count < min_support() {
         return;
     }
     let both = per_ep
         .iter()
         .filter(|(_, s)| s.contains(a) && s.contains(b))
         .count();
-    if both < MIN_SUPPORT {
+    if both < min_support() {
         return;
     }
     let confidence = both as f64 / a_count as f64;
-    if confidence < MIN_CONFIDENCE {
+    if confidence < min_confidence() {
         return;
     }
     for (i, set) in per_ep {

@@ -103,9 +103,106 @@ fn rel(root: &Path, p: &Path) -> String {
         .replace('\\', "/")
 }
 
+/// Every Cargo.toml in the target tree, repo-relative (R3 B1). `collect()`
+/// keeps only `.rs` and `.sol` sources, so the manifest is read separately.
+fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
+    let Ok(root) = target.canonicalize() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in WalkDir::new(&root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !is_skipped_dir(e.path()))
+        .flatten()
+    {
+        if !entry.file_type().is_file() || entry.file_name() != "Cargo.toml" {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(entry.path()) {
+            out.push((rel(&root, entry.path()), text));
+        }
+        if out.len() >= 64 {
+            break;
+        }
+    }
+    out.sort_by(|a: &(String, String), b: &(String, String)| a.0.cmp(&b.0));
+    out
+}
+
+/// The `anchor-lang` version requirement from any Cargo.toml in the tree
+/// (R3 B1). Reads `anchor-lang = "0.31"`, `anchor-lang = { version = "2" }` and
+/// `anchor-lang.version = "..."`. Returns the raw requirement text; the caller
+/// derives the variant (`anchor` vs `anchor-v2`) from its major number.
+fn anchor_version_from(files: &[(String, String)]) -> Option<String> {
+    // A tree may hold several programs; a v2 dependency anywhere makes the
+    // tree v2, because the frontend must read the newest syntax it meets.
+    let mut found: Option<(bool, String)> = None;
+    for (path, text) in files {
+        if path.rsplit('/').next() != Some("Cargo.toml") {
+            continue;
+        }
+        for line in text.lines() {
+            let l = line.trim();
+            if l.starts_with('#') {
+                continue;
+            }
+            let Some(rest) = l.strip_prefix("anchor-lang") else {
+                continue;
+            };
+            let is_v2 = rest.starts_with("-v2");
+            let rest = rest.trim_start_matches("-v2").trim_start();
+            let Some(rest) = rest.strip_prefix('=') else {
+                continue;
+            };
+            let tail = match rest.find("version") {
+                Some(i) => &rest[i..],
+                None => rest,
+            };
+            let version = match first_quoted(tail) {
+                Some(v) if looks_like_a_version(&v) => v,
+                _ if is_v2 => "2".to_string(),
+                _ => String::new(),
+            };
+            if version.is_empty() {
+                continue;
+            }
+            let better = match &found {
+                None => true,
+                Some((had_v2, _)) => is_v2 && !had_v2,
+            };
+            if better {
+                found = Some((is_v2, version));
+            }
+        }
+    }
+    found.map(|(_, v)| v)
+}
+
+fn first_quoted(s: &str) -> Option<String> {
+    let start = s.find('"')? + 1;
+    let rest = &s[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+/// A version requirement, not a git URL or a feature list.
+fn looks_like_a_version(s: &str) -> bool {
+    !s.contains("://")
+        && s.chars()
+            .next()
+            .map(|c| c.is_ascii_digit() || c == '^' || c == '~' || c == '=' || c == '*')
+            .unwrap_or(false)
+        && s.chars().any(|c| c.is_ascii_digit())
+}
+
 /// Load the target into a [`Program`], choosing the framework.
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
     let (files, warnings) = collect(target)?;
+    let manifests = cargo_manifests(target);
     let has_anchor = files
         .iter()
         .any(|(_, s)| s.contains("#[program]") || s.contains("anchor_lang"));
@@ -129,11 +226,25 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
 
     let program = match framework {
         Framework::Anchor => {
+            let version = anchor_version_from(&manifests);
             let rs: Vec<(String, String)> = files
                 .into_iter()
                 .filter(|(p, _)| p.ends_with(".rs"))
                 .collect();
-            anchor::parse_files(&rs, None)
+            let mut p = anchor::parse_files(&rs, version.clone());
+            p.framework_variant = version.as_deref().map(|v| {
+                let major = v
+                    .trim_start_matches(|c: char| !c.is_ascii_digit())
+                    .split(|c: char| !c.is_ascii_digit())
+                    .next()
+                    .unwrap_or("");
+                if major.parse::<u32>().unwrap_or(1) >= 2 {
+                    "anchor-v2".to_string()
+                } else {
+                    "anchor".to_string()
+                }
+            });
+            p
         }
         other => {
             let mut p = Program::empty(other);
@@ -451,5 +562,75 @@ mod extra_tests {
                 .iter()
                 .any(|(p, m)| p == "bad.rs" && m.contains("UTF-8"))
         );
+    }
+
+    // R3 B1: the framework variant comes from Cargo.toml, and the frontend it
+    // describes (a reference context, lifetime-less types) still resolves.
+    const V2_TREE_LIB: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: &mut Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go {
+    #[account(mut)]
+    pub vault: Account<Vault>,
+    pub authority: Signer,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn anchor_version_comes_from_cargo_toml() {
+        let files = vec![
+            (
+                "programs/demo/Cargo.toml".to_string(),
+                "[dependencies]\nanchor-lang = { version = \"2.0.0\", features = [\"idl\"] }\n"
+                    .to_string(),
+            ),
+            (
+                "programs/demo/src/lib.rs".to_string(),
+                V2_TREE_LIB.to_string(),
+            ),
+        ];
+        assert_eq!(anchor_version_from(&files).as_deref(), Some("2.0.0"));
+        let plain = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\nanchor-lang = \"0.31.1\"\n".to_string(),
+        )];
+        assert_eq!(anchor_version_from(&plain).as_deref(), Some("0.31.1"));
+        assert_eq!(
+            anchor_version_from(&[(
+                "Cargo.toml".to_string(),
+                "[package]\nname = \"x\"\n".to_string()
+            )]),
+            None
+        );
+    }
+
+    #[test]
+    fn v2_tree_records_the_variant_and_resolves_the_instruction() {
+        let dir = tempdir().unwrap();
+        let prog = dir.path().join("programs/demo");
+        fs::create_dir_all(prog.join("src")).unwrap();
+        fs::write(
+            prog.join("Cargo.toml"),
+            "[package]\nname = \"demo\"\n[dependencies]\nanchor-lang = \"2.0.0\"\n",
+        )
+        .unwrap();
+        fs::write(prog.join("src/lib.rs"), V2_TREE_LIB).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Anchor);
+        assert_eq!(program.anchor_version.as_deref(), Some("2.0.0"));
+        assert_eq!(program.framework_variant.as_deref(), Some("anchor-v2"));
+        let ep = &program.entry_points[0];
+        assert_eq!(ep.accounts_type.as_deref(), Some("Go"));
+        assert_eq!(ep.accounts.len(), 2);
     }
 }

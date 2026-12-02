@@ -357,8 +357,13 @@ fn make_fn(
     for (i, input) in f.sig.inputs.iter().enumerate() {
         if let FnArg::Typed(pt) = input {
             let pname = pat_ident(&pt.pat);
-            if i == 0 && pname == "ctx" {
-                ctx_type = context_generic(&pt.ty);
+            // Anchor v2 ("anchor-next") writes the context as a reference and
+            // may name the parameter anything: detect it by type, through
+            // `&`, `&mut`, parens and `Box`, and keep the name check for the
+            // older style.
+            let by_type = context_generic(&pt.ty);
+            if i == 0 && (pname == "ctx" || by_type.is_some()) {
+                ctx_type = by_type;
             } else if pname != "self" {
                 params.push((pname, type_to_string(&pt.ty)));
             }
@@ -1481,7 +1486,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .unwrap_or_default();
         match id.as_str() {
             "require" | "assert" => {
-                let detail = node.tokens.to_string();
+                let detail = normalize_address(node.tokens.to_string());
                 // `to_token_stream().to_string()` puts spaces between every
                 // token (`ctx . input_vault . key ()`), so match on a compact
                 // form. Without this, a direction-dependent `require!` that
@@ -1509,7 +1514,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                     } else {
                         GuardKind::Require
                     },
-                    detail: node.tokens.to_string(),
+                    detail: normalize_address(node.tokens.to_string()),
                     span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
                 });
             }
@@ -1519,7 +1524,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
     }
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
-        let cond = node.cond.to_token_stream().to_string();
+        let cond = normalize_address(node.cond.to_token_stream().to_string());
         let compact: String = cond.chars().filter(|c| !c.is_whitespace()).collect();
         // `if self.admin != signer { return Err(..) }` is an equality guard in
         // a helper method (`require_admin`). Record it as a KeyEq guard with
@@ -1761,7 +1766,9 @@ fn parse_account_constraints(list: &syn::MetaList) -> Vec<Constraint> {
                     }
                     "owner" => out.push(Constraint::Owner { expr: value }),
                     "address" => out.push(Constraint::Address { expr: value }),
-                    "constraint" => out.push(Constraint::Constraint { expr: value }),
+                    "constraint" => out.push(Constraint::Constraint {
+                        expr: normalize_address(value),
+                    }),
                     "close" => out.push(Constraint::Close),
                     "realloc" => out.push(Constraint::Realloc { expr: value }),
                     "seeds" => {
@@ -1769,7 +1776,7 @@ fn parse_account_constraints(list: &syn::MetaList) -> Vec<Constraint> {
                             Ok(Expr::Array(arr)) => arr
                                 .elems
                                 .iter()
-                                .map(|e| e.to_token_stream().to_string())
+                                .map(|e| normalize_address(e.to_token_stream().to_string()))
                                 .collect(),
                             _ => vec![value.clone()],
                         });
@@ -1886,6 +1893,15 @@ fn expr_last_ident(expr: &Expr) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Anchor v2 ("anchor-next") exposes `.address()` where v1 exposes `.key()`.
+/// Normalise it to the `.key()` token spelling so every downstream string
+/// parser (the relation lattice, guards, seeds, assignment bindings) reads the
+/// two forms identically. `to_token_stream().to_string()` separates tokens with
+/// spaces, so `x.address()` arrives as `x . address ()`.
+fn normalize_address(text: String) -> String {
+    text.replace(". address ()", ". key ()")
 }
 
 fn classify_account_type(ty: &Type) -> (AccountKind, bool) {
@@ -2131,19 +2147,27 @@ fn type_to_string(ty: &Type) -> String {
     ty.to_token_stream().to_string().replace(' ', "")
 }
 
-/// Extract `X` from `Context<'a, 'b, 'c, 'info, X<'info>>`.
+/// Extract `X` from `Context<'a, 'b, 'c, 'info, X<'info>>`, from
+/// `Option<Context<X>>`, and through references: Anchor v2 writes the parameter
+/// as `ctx: &mut Context<Withdraw>` or `&Context<Withdraw>`. `Context<Self>` in
+/// an `impl Accounts` method stays `Self`; the caller resolves it.
 fn context_generic(ty: &Type) -> Option<String> {
-    let Type::Path(tp) = ty else { return None };
+    let Type::Path(tp) = unwrap_option_box(ty, false).0 else {
+        return None;
+    };
     let seg = tp.path.segments.last()?;
     if seg.ident != "Context" {
         return None;
     }
     if let PathArguments::AngleBracketed(ab) = &seg.arguments {
+        // Lifetimes come first; the accounts type is the last type argument.
+        let mut inner = None;
         for arg in &ab.args {
-            if let GenericArgument::Type(inner) = arg {
-                return Some(type_name(inner));
+            if let GenericArgument::Type(t) = arg {
+                inner = Some(type_name(t));
             }
         }
+        return inner;
     }
     None
 }
@@ -2836,5 +2860,173 @@ pub struct Vault { pub total: u64 }
         let ep = &p.entry_points[0];
         assert!(ep.accounts.iter().any(|a| a.name == "inner.vault"));
         assert!(ep.writes.iter().any(|w| w.account == "inner.vault"));
+    }
+
+    // ------------------------------------------------------------------
+    // R3 B1: Anchor v2 ("anchor-next")
+    // ------------------------------------------------------------------
+
+    /// A reference context under a non-`ctx` name, lifetime-less account
+    /// types, and `.address()`.
+    const V2_SRC: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn run(c: &mut Context<Run>, amount: u64) -> Result<()> {
+        c.accounts.vault.total = amount;
+        Ok(())
+    }
+    pub fn check<'info>(context: &Context<Check>) -> Result<()> {
+        require!(
+            context.accounts.vault.authority.address() == context.accounts.authority.key(),
+            ErrorCode::No
+        );
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run {
+    #[account(mut)]
+    pub vault: Account<Vault>,
+    pub authority: Signer,
+    pub dest: UncheckedAccount,
+    pub system_program: Program<System>,
+}
+#[derive(Accounts)]
+pub struct Check {
+    pub vault: Account<Vault>,
+    pub authority: Signer,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn v2_reference_context_resolves_by_type_under_any_name() {
+        let p = parse_files(&[("src/lib.rs".into(), V2_SRC.into())], None);
+        let run = p.entry_points.iter().find(|e| e.name == "run").unwrap();
+        assert_eq!(run.accounts_type.as_deref(), Some("Run"), "context by type");
+        assert_eq!(run.accounts.len(), 4, "accounts={:?}", run.accounts);
+        assert!(run.body_resolved);
+        assert_eq!(
+            run.accounts
+                .iter()
+                .find(|a| a.name == "vault")
+                .unwrap()
+                .state_type(),
+            Some("Vault")
+        );
+        // The same `Context<T>` behind `&` on a named parameter.
+        let check = p.entry_points.iter().find(|e| e.name == "check").unwrap();
+        assert_eq!(check.accounts_type.as_deref(), Some("Check"));
+        assert_eq!(check.accounts.len(), 2);
+    }
+
+    #[test]
+    fn v2_lifetime_less_account_types_are_classified() {
+        let p = parse_files(&[("src/lib.rs".into(), V2_SRC.into())], None);
+        let run = p.entry_points.iter().find(|e| e.name == "run").unwrap();
+        let kinds: BTreeMap<&str, &AccountKind> = run
+            .accounts
+            .iter()
+            .map(|a| (a.name.as_str(), &a.kind))
+            .collect();
+        assert!(matches!(kinds["vault"], AccountKind::Typed { ty } if ty == "Vault"));
+        assert_eq!(*kinds["authority"], AccountKind::Signer);
+        assert_eq!(*kinds["dest"], AccountKind::UncheckedAccount);
+        assert!(
+            matches!(kinds["system_program"], AccountKind::Program { program: Some(p) } if p == "System")
+        );
+    }
+
+    #[test]
+    fn v2_address_is_read_like_key() {
+        let p = parse_files(&[("src/lib.rs".into(), V2_SRC.into())], None);
+        let check = p.entry_points.iter().find(|e| e.name == "check").unwrap();
+        assert!(
+            check
+                .guards
+                .iter()
+                .any(|g| matches!(g.kind, GuardKind::KeyEq)),
+            "guards={:?}",
+            check.guards
+        );
+    }
+
+    /// The same program in v1 and v2 syntax yields the same IR apart from the
+    /// source spans (B1 acceptance: identical modulo the framework field).
+    #[test]
+    fn v1_and_v2_fixture_pairs_agree_modulo_spans() {
+        let v1 = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        token_interface::transfer_checked(ctx.accounts.transfer_ctx(), 1, 6)?;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+    #[account(mut)]
+    pub dest: UncheckedAccount<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        let v2 = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: &mut Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        token_interface::transfer_checked(ctx.accounts.transfer_ctx(), 1, 6)?;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go {
+    #[account(mut)]
+    pub vault: Account<Vault>,
+    pub authority: Signer,
+    #[account(mut)]
+    pub dest: UncheckedAccount,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        let a = parse_files(&[("src/lib.rs".into(), v1.into())], Some("0.31.0".into()));
+        let b = parse_files(&[("src/lib.rs".into(), v2.into())], Some("2.0.0".into()));
+        let key = |p: &Program| -> Vec<String> {
+            p.entry_points
+                .iter()
+                .flat_map(|e| {
+                    let mut out = vec![format!(
+                        "ep:{}:{}",
+                        e.name,
+                        e.accounts_type.clone().unwrap_or_default()
+                    )];
+                    out.extend(e.accounts.iter().map(|a| {
+                        format!("{}:{:?}:{}:{:?}", a.name, a.kind, a.writable, a.constraints)
+                    }));
+                    out.extend(e.sinks.iter().map(|s| format!("sink:{:?}", s.kind)));
+                    out.extend(
+                        e.writes
+                            .iter()
+                            .map(|w| format!("w:{}:{}", w.account, w.field)),
+                    );
+                    out
+                })
+                .collect()
+        };
+        assert_eq!(key(&a), key(&b), "v1 and v2 must agree modulo spans");
+        assert_eq!(a.framework, b.framework);
     }
 }

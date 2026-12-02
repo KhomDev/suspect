@@ -48,6 +48,8 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     }
 
     let mut out = Vec::new();
+    // R3 B2.2: per-state-type emission cap (`SX01.max_per_group`).
+    let mut per_group: BTreeMap<String, usize> = BTreeMap::new();
     for (i, ep) in program.entry_points.iter().enumerate() {
         // State types this entry point writes through a writable, typed,
         // non-init account. `init` establishes the relation; it is not a write
@@ -122,9 +124,13 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                 // Relevance: the target account must be passed by this
                 // instruction. A sibling's relation about an account this
                 // instruction never sees is not an omission it can fix.
-                let Some(target_param) = ep.accounts.iter().find(|a| &a.name == target) else {
+                let target_param = ep.accounts.iter().find(|a| &a.name == target);
+                if target_param.is_none() && crate::params::flag("SX01.require_target_present") {
                     continue;
-                };
+                }
+                let target_span = target_param
+                    .map(|p| p.span.clone())
+                    .unwrap_or_else(|| ep.span.clone());
                 // A relation the state account has with itself (`pool_id ==
                 // pool_state.key()`) is a self-consistency check, not a
                 // cross-account binding.
@@ -182,13 +188,26 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
 
                 let group_size = role_group_size(&rels, i);
                 let share = siblings.len() as f64 / group_size.max(1) as f64;
-
                 let sink = facts.sink_ref_field(
                     ep,
                     Some(t),
                     Some(field),
                     "instruction writes the account but reaches no value sink and feeds none",
                 );
+                // R3 B2.2: named, documented filters. Defaults are today's
+                // behaviour, so the parameter set can only widen or narrow it.
+                if share < crate::params::get("SX01.sibling_share_min") {
+                    continue;
+                }
+                if crate::params::flag("SX01.require_sink") && !sink.is_reached() {
+                    continue;
+                }
+                let cap = crate::params::count("SX01.max_per_group");
+                if cap > 0 && *per_group.entry(t.clone()).or_insert(0) >= cap {
+                    continue;
+                }
+                *per_group.entry(t.clone()).or_insert(0) += 1;
+
                 let mut evidence = vec![
                     Evidence {
                         claim: format!(
@@ -202,7 +221,7 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
                             "`{}` is passed as `{}` but not bound to `{}.{}`",
                             target, target, t, field
                         ),
-                        span: target_param.span.clone(),
+                        span: target_span.clone(),
                     },
                 ];
                 for (j, sp) in siblings.iter().take(5) {

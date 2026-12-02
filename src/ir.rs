@@ -27,6 +27,12 @@ pub struct Program {
     /// The `anchor-lang` version read from Cargo.toml/Cargo.lock, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor_version: Option<String>,
+    /// The framework variant the code is written in: `anchor` (v1 syntax) or
+    /// `anchor-v2` ("anchor-next": a reference context, lifetime-less account
+    /// types, `.address()`), derived from the `anchor-lang` requirement in
+    /// Cargo.toml (R3 B1). `None` when no Cargo.toml names the dependency.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub framework_variant: Option<String>,
     /// Repo-relative files examined, in sorted order.
     pub files: Vec<String>,
     /// In-scope source lines read, for hypotheses-per-kLOC.
@@ -48,6 +54,7 @@ impl Program {
             framework,
             crate_name: None,
             anchor_version: None,
+            framework_variant: None,
             files: Vec::new(),
             loc: 0,
             sources: Vec::new(),

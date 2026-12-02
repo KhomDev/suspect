@@ -66,6 +66,13 @@ pub struct ScanArgs {
     /// Print the IR JSON instead of a run.
     #[arg(long = "dump-ir")]
     pub dump_ir: bool,
+    /// Generator parameter override, `name=value` (repeatable). See
+    /// `data/generator_params.json` for the names and their meanings.
+    #[arg(long = "param", value_name = "NAME=VALUE")]
+    pub param: Vec<String>,
+    /// A JSON file of generator parameters (`{"SX06.min_support": 5}`).
+    #[arg(long)]
+    pub params: Option<PathBuf>,
     #[arg(long, group = "format")]
     pub json: bool,
     #[arg(long, group = "format")]
@@ -150,6 +157,14 @@ fn framework(s: &str) -> Result<FrameworkChoice> {
 }
 
 fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
+    let mut overrides =
+        crate::params::parse_assignments(&args.param).map_err(|e| anyhow!("{e}"))?;
+    if let Some(path) = &args.params {
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("cannot read --params {}", path.display()))?;
+        overrides.extend(crate::params::parse_json(&text).map_err(|e| anyhow!("{e}"))?);
+    }
+    crate::params::install(overrides).map_err(|e| anyhow!("{e}"))?;
     if args.dossier.is_some() || args.upstream.is_some() || args.ledger.is_some() {
         eprintln!(
             "note: --dossier, --upstream and --ledger are accepted but not applied in this build"

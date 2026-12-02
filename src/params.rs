@@ -1,0 +1,241 @@
+//! Named, documented generator parameters (R3 B2.2).
+//!
+//! Every filter a generator applies that can plausibly trade recall against
+//! precision is named here, with a default that is the R3 starting point. The
+//! `experimental` and `default` operating points in `data/operating_points.json`
+//! are simply two named settings of these parameters (Amendment 3 A3.5), and
+//! `eval/tools/sweep_operating_points.py` sweeps them.
+//!
+//! The values are set once, from the CLI (`--param name=value`, repeatable) or
+//! from a JSON file (`--params file.json`), before any generator runs. Nothing
+//! reads the environment and nothing reads the clock, so a scan stays offline
+//! and deterministic for a given parameter set.
+//!
+//! A unit on the value is never a bare integer where a rate is meant: a rate is
+//! in `0.0..=1.0`, a count is an integer, and a toggle is `0.0` or `1.0`.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+/// `(name, default, kind, documentation)`. `kind` is one of `rate`, `count`,
+/// `toggle`.
+pub const DEFAULTS: &[(&str, f64, &str, &str)] = &[
+    (
+        "SX01.sibling_share_min",
+        0.0,
+        "rate",
+        "Emit a cross-instruction omission only when at least this share of the same-role sibling instructions enforce the relation. 0.0 keeps every sibling; 0.5 keeps the majority.",
+    ),
+    (
+        "SX01.require_target_present",
+        1.0,
+        "toggle",
+        "Require the relation target to be one of the instruction's own accounts. On by default (review R1); off re-admits 'the target is not even passed' shapes.",
+    ),
+    (
+        "SX01.require_sink",
+        0.0,
+        "toggle",
+        "Require a value sink to be reachable from the writing instruction. Off by default; on trades recall for precision on non-value paths.",
+    ),
+    (
+        "SX01.max_per_group",
+        0.0,
+        "count",
+        "Cap the hypotheses emitted per (state type, role group). 0 means no cap.",
+    ),
+    (
+        "SX02.untyped_value_path",
+        1.0,
+        "toggle",
+        "Emit `account-owner-unchecked` for a writable UncheckedAccount/AccountInfo whose only constraint is `mut` on an entry point that reaches a value sink (the withdraw-destination shape).",
+    ),
+    (
+        "SX02.caller_bump",
+        1.0,
+        "toggle",
+        "Emit `pda-noncanonical-bump` for a bump taken from an instruction parameter.",
+    ),
+    (
+        "SX02.authority_field_binding",
+        1.0,
+        "toggle",
+        "Emit `account-relation-unchecked` when a touched authority field is not bound to the present signer.",
+    ),
+    (
+        "SX02.exclude_seed_bound",
+        1.0,
+        "toggle",
+        "Treat a seed that includes the relation target as a binding (suppresses the hypothesis).",
+    ),
+    (
+        "SX02.exclude_address_bound",
+        1.0,
+        "toggle",
+        "Treat `address =` as a binding (suppresses the hypothesis).",
+    ),
+    (
+        "SX06.min_support",
+        3.0,
+        "count",
+        "Minimum number of entry points that write the antecedent field before a co-update rule is used (Engler et al. say >= 3).",
+    ),
+    (
+        "SX06.min_confidence",
+        0.75,
+        "rate",
+        "Minimum share of antecedent writers that also write the consequent field before the deviant writer is reported.",
+    ),
+];
+
+static ACTIVE: OnceLock<BTreeMap<String, f64>> = OnceLock::new();
+
+fn defaults_map() -> BTreeMap<String, f64> {
+    DEFAULTS
+        .iter()
+        .map(|(n, d, _, _)| (n.to_string(), *d))
+        .collect()
+}
+
+/// Install the active parameter set. Called once, from the CLI, before any
+/// generator runs. An unknown name is an error, so a typo cannot silently do
+/// nothing.
+pub fn install(overrides: impl IntoIterator<Item = (String, f64)>) -> Result<(), String> {
+    let mut map = defaults_map();
+    for (name, value) in overrides {
+        if !map.contains_key(&name) {
+            return Err(format!(
+                "unknown parameter {name:?}; known: {}",
+                DEFAULTS
+                    .iter()
+                    .map(|(n, _, _, _)| *n)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !value.is_finite() || value < 0.0 {
+            return Err(format!(
+                "parameter {name:?} must be a finite non-negative number"
+            ));
+        }
+        map.insert(name, value);
+    }
+    ACTIVE
+        .set(map)
+        .map_err(|_| "parameters were already installed".to_string())
+}
+
+/// Parse `name=value` pairs.
+pub fn parse_assignments(items: &[String]) -> Result<Vec<(String, f64)>, String> {
+    let mut out = Vec::new();
+    for item in items {
+        let Some((name, value)) = item.split_once('=') else {
+            return Err(format!("--param expects name=value, got {item:?}"));
+        };
+        let v: f64 = value
+            .trim()
+            .parse()
+            .map_err(|_| format!("--param {name}: {value:?} is not a number"))?;
+        out.push((name.trim().to_string(), v));
+    }
+    Ok(out)
+}
+
+/// Parse a JSON object of `name: number` pairs (a `--params` file).
+pub fn parse_json(text: &str) -> Result<Vec<(String, f64)>, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|e| format!("--params is not JSON: {e}"))?;
+    let Some(obj) = value.as_object() else {
+        return Err("--params must be a JSON object of name: number".into());
+    };
+    let mut out = Vec::new();
+    for (k, v) in obj {
+        let Some(n) = v.as_f64() else {
+            return Err(format!("--params {k} is not a number"));
+        };
+        out.push((k.clone(), n));
+    }
+    Ok(out)
+}
+
+pub fn get(name: &str) -> f64 {
+    if let Some(map) = ACTIVE.get()
+        && let Some(v) = map.get(name)
+    {
+        return *v;
+    }
+    DEFAULTS
+        .iter()
+        .find(|(n, _, _, _)| *n == name)
+        .map(|(_, d, _, _)| *d)
+        .unwrap_or(0.0)
+}
+
+pub fn flag(name: &str) -> bool {
+    get(name) >= 0.5
+}
+
+pub fn count(name: &str) -> usize {
+    get(name).round().max(0.0) as usize
+}
+
+/// The active set as JSON, for a run manifest or a sweep record.
+pub fn active_json() -> serde_json::Value {
+    let map = ACTIVE.get().cloned().unwrap_or_else(defaults_map);
+    serde_json::Value::Object(
+        map.into_iter()
+            .map(|(k, v)| (k, serde_json::Value::from(v)))
+            .collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_cover_each_parameter_kind() {
+        for (name, default, kind, doc) in DEFAULTS {
+            assert!(!doc.is_empty(), "{name} needs documentation");
+            assert!(*default >= 0.0);
+            match *kind {
+                "rate" => assert!(*default <= 1.0, "{name} is a rate"),
+                "toggle" => assert!(*default == 0.0 || *default == 1.0, "{name} is a toggle"),
+                "count" => assert_eq!(default.fract(), 0.0, "{name} is a count"),
+                other => panic!("unknown kind {other}"),
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_parameter_is_an_error() {
+        let err = install(vec![("SX01.nope".to_string(), 1.0)]).unwrap_err();
+        assert!(err.contains("unknown parameter"), "{err}");
+    }
+
+    #[test]
+    fn assignments_parse() {
+        let pairs = parse_assignments(&[
+            "SX06.min_support=5".into(),
+            "SX01.sibling_share_min=0.25".into(),
+        ])
+        .unwrap();
+        assert_eq!(pairs[0], ("SX06.min_support".to_string(), 5.0));
+        assert!(parse_assignments(&["SX06.min_support".into()]).is_err());
+        assert!(parse_assignments(&["SX06.min_support=x".into()]).is_err());
+    }
+
+    #[test]
+    fn json_params_parse() {
+        let pairs = parse_json(r#"{"SX06.min_confidence": 0.5}"#).unwrap();
+        assert_eq!(pairs[0], ("SX06.min_confidence".to_string(), 0.5));
+        assert!(parse_json("[]").is_err());
+    }
+
+    #[test]
+    fn uninstalled_reads_the_default() {
+        // The binary installs once; a unit test process sees the defaults.
+        assert_eq!(get("SX06.min_support"), 3.0);
+        assert!(flag("SX01.require_target_present"));
+    }
+}

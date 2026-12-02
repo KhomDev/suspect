@@ -57,6 +57,10 @@ Z = 1.959963984540054
 SCALE_TIME_BUDGET_S = 60.0
 SCALE_MEM_BUDGET_MB = 1536.0
 
+# Extra arguments passed to every binary invocation (R3 B2: operating-point
+# sweeps run the same measurement under different generator parameters).
+EXTRA_BIN_ARGS: list[str] = []
+
 
 # --------------------------------------------------------------------------
 # Statistics
@@ -252,7 +256,7 @@ def run_binary(binary: str, target: Path) -> tuple[dict, dict]:
     exe = os.path.abspath(binary)
     run = json.loads(
         subprocess.check_output(
-            [exe, "scan", target.as_posix(), "--json", "--budget", "50", "--experimental"],
+            [exe, "scan", target.as_posix(), "--json", "--budget", "50", "--experimental", *EXTRA_BIN_ARGS],
             text=True,
             stderr=subprocess.DEVNULL,
         )
@@ -534,7 +538,7 @@ def run_measured(binary: str, target: Path, budget: int = 25) -> dict:
     exe = os.path.abspath(binary)
     start = time.perf_counter()
     proc = subprocess.Popen(
-        [exe, "scan", target.as_posix(), "--json", "--budget", str(budget), "--experimental"],
+        [exe, "scan", target.as_posix(), "--json", "--budget", str(budget), "--experimental", *EXTRA_BIN_ARGS],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -852,6 +856,11 @@ def main() -> int:
     )
     ap.add_argument("--binary", default="target/debug/suspect")
     ap.add_argument("--k", type=int, default=25)
+    ap.add_argument(
+        "--param",
+        action="append",
+        help="generator parameter override, name=value, passed to every scan (R3 B2 sweeps)",
+    )
     ap.add_argument("--out")
     ap.add_argument("--planted")
     ap.add_argument("--scale")
@@ -867,6 +876,9 @@ def main() -> int:
         mechanisms, mapping = load_vocab_at(args.vocab_at)
     else:
         mechanisms, mapping = load_vocab(Path("vocab/mechanisms.yaml"))
+
+    global EXTRA_BIN_ARGS
+    EXTRA_BIN_ARGS = [tok for p in (args.param or []) for tok in ("--param", p)]
 
     if args.planted:
         manifest = json.loads(Path(args.planted).read_text(encoding="utf-8"))
