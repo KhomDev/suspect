@@ -282,6 +282,45 @@ pub fn explain(id: &str) -> Result<String> {
              How it can be wrong: the two fields may be independent by design on that path; \
              the write may happen in a helper not followed; a small program yields no rule."
         }
+        "SX07" => {
+            "SX07 rounding direction on value paths.\n\
+             Why: integer arithmetic truncates, and the direction decides who pays for it. A \
+             division whose truncated quotient is multiplied afterwards (`(a / b) * c`) is \
+             short by up to `c - 1` units per call, and an unchecked `as uN` cast of a quotient \
+             throws away the high bits. Both are silent, repeatable losses on a value path.\n\
+             How it can be wrong: the truncation may be intended and unclaimable (a metric, or \
+             a bootstrap branch); the multiply-first form may overflow and rounding down first \
+             is the documented floor; a bound check before the cast is not modelled as a guard."
+        }
+        "SX08" => {
+            "SX08 lifecycle and initialisation.\n\
+             Why: an account that can be re-initialised, revived after close, pre-funded before \
+             create, or grown without writing the new bytes hands a caller state the program \
+             believes it controls.\n\
+             How it can be wrong: Anchor >= 0.29 zeroes a closed account's data and the runtime \
+             zeroes realloc'd bytes, so those two shapes are often false; `init_if_needed` is \
+             usually deliberate, and a lamport guard written in a helper may be missed."
+        }
+        "SX21" => {
+            "SX21 privileged-state and authority lifecycle.\n\
+             Why: an authority slot a program stores and later trusts must be writable only by \
+             its current holder, and a mint or freeze authority a sibling migration path \
+             revokes was meant to be revoked on the creation path too.\n\
+             How it can be wrong: the authorisation may live in a helper the frontend did not \
+             follow, a field named like an authority may hold something else, a multisig or \
+             program-signed holder is legitimate, and rule 2 reads the handler text for a \
+             `set_authority(.., None)` revoke rather than the IR."
+        }
+        "SX22" => {
+            "SX22 account mutability.\n\
+             Why: an account a path must write can be accepted read-only, and an account it must \
+             not write can be handed to a CPI as writable. Either way the path fails or the \
+             write is silently skipped while the program records it as done.\n\
+             How it can be wrong: the callee may validate its own metas (a hard error, not a \
+             silent skip); a read-only handle on a `mut` account can be deliberate; rules 2 and \
+             3 read the anchor-v2 `cpi_handle`/`cpi_handle_mut` accessors, so a program on the \
+             older `.to_account_info()` API is silent rather than clean."
+        }
         other => bail!(
             "unknown generator id {other:?}; this build implements {}",
             crate::generators::implemented_ids().join(", ")
@@ -298,6 +337,18 @@ mod tests {
     fn explain_known_and_unknown() {
         assert!(explain("SX01").unwrap().contains("constraint lattice"));
         assert!(explain("SX99").is_err());
+    }
+
+    #[test]
+    fn every_implemented_generator_explains_itself() {
+        for id in crate::generators::implemented_ids() {
+            let text = explain(id).unwrap_or_else(|e| panic!("{id}: {e}"));
+            assert!(text.starts_with(id), "{id}: {text}");
+            assert!(
+                text.contains("How it can be wrong"),
+                "{id} must say how it can be wrong"
+            );
+        }
     }
 
     #[test]

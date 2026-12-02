@@ -68,6 +68,34 @@
       "note": "R3 GATE set gate-sol-r3: 1 drawn, 0 real; the cited function does co-update the pair. n<5 is counts only (M1.5)."
     },
     {
+      "id": "SX07",
+      "enabled": false,
+      "gate_set": "none-yet",
+      "seed": 0,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "none",
+      "note": "No fresh GATE sample exists for SX07. The R3 GATE set (gate-sol-r3) was drawn and labelled before this generator existed, so nothing in it can be read as a decision for SX07. decision: none gates it off in both modes (docs/generators.md)."
+    },
+    {
+      "id": "SX22",
+      "enabled": false,
+      "gate_set": "none-yet",
+      "seed": 0,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "none",
+      "note": "No fresh GATE sample exists for SX22. The R3 GATE set (gate-sol-r3) was drawn and labelled before this generator existed, so nothing in it can be read as a decision for SX22. decision: none gates it off in both modes (docs/generators.md)."
+    },
+    {
       "id": "SX08",
       "enabled": false,
       "gate_set": "gate-sol-r3",

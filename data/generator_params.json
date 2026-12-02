@@ -108,6 +108,69 @@
       "meaning": "Emit signer-missing for a creation path that leaves a mint/freeze authority set where a sibling instruction revokes one."
     },
     {
+      "name": "SX07.div_before_mul",
+      "generator": "SX07",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit rounding-precision for a division whose truncated quotient is multiplied afterwards (`(a / b) * c`, or `x.checked_div(d)?.checked_mul(m)?`). Off leaves only the narrowing-cast shape."
+    },
+    {
+      "name": "SX07.narrowing_cast",
+      "generator": "SX07",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit rounding-precision for a division result narrowed with an unchecked `as uN` cast (`as u8`..`as u64`). Off leaves only the divide-before-multiply shape."
+    },
+    {
+      "name": "SX07.require_sink",
+      "generator": "SX07",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Require the entry point that carries the rounding site to reach a value sink. Off admits the site as a parked hypothesis instead of skipping it."
+    },
+    {
+      "name": "SX07.max_per_entry",
+      "generator": "SX07",
+      "default": 0.0,
+      "kind": "count",
+      "meaning": "Cap the rounding sites reported per entry point, in source order. 0 means no cap."
+    },
+    {
+      "name": "SX22.write_without_mut",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-mutability when the body writes a field of an account the instruction declares without `mut` (writes through `init`/`close`/`realloc` accounts are excluded: those imply `mut`)."
+    },
+    {
+      "name": "SX22.cpi_readonly_for_mut",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-mutability when a `mut` account is passed to a CPI through the immutable anchor-v2 handle (`cpi_handle()`) while the same account set uses the mutable handle elsewhere."
+    },
+    {
+      "name": "SX22.cpi_writable_for_readonly",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-mutability (the mirror) when an account declared without `mut` is passed to a CPI through the mutable handle (`cpi_handle_mut()`)."
+    },
+    {
+      "name": "SX22.min_sibling_mut_handles",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "count",
+      "meaning": "Minimum number of other accounts of the same instruction that must use the mutable CPI handle before a read-only handle on a `mut` account counts as the deviant shape. 0 reports every read-only handle on a `mut` account."
+    },
+    {
+      "name": "SX22.require_sink",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Require the entry point to reach a value sink before a mutability shape is reported. Off admits it as a parked hypothesis."
+    },
+    {
       "name": "SX08.init_if_needed",
       "generator": "SX08",
       "default": 1.0,

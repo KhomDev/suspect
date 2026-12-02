@@ -3,6 +3,7 @@
   "updated": "2026-12-02",
   "round": "R3",
   "amendment": "eval/PREREGISTRATION_AMENDMENT_3.md A3.5",
+  "revision": "R3 B3 items 3-4: SX07 and SX22 added, with the pre-fix and post-fix precision numbers kept apart",
   "parameters_file": "data/generator_params.json",
   "sweep_result": "eval/results/operating-point-sweep.json",
   "plant_at_scale_result": "eval/results/plant-tune-r3.json",
@@ -36,8 +37,9 @@
     "tune_precision_real": 0,
     "tune_precision_n": 18,
     "tune_precision_reader": "one reader, kappa NOT MEASURED",
-    "dev_recall_at_25_best": "2/11",
-    "verdict": "No setting satisfies A3.5. PLANT-TUNE detection is 0 at every setting; TUNE construction precision is 0/18 on the seeded sample. The only parameter that moves anything is SX02.untyped_value_path, which adds 92% of all emission and both DEV hits."
+    "dev_recall_at_25_best": "3/11 (R3 B3 items 3-4, 2026-12-02; the R3 B2 figure was 2/11)",
+    "verdict": "No setting satisfies A3.5 for any generator. TUNE construction precision is 0 on every seeded sample drawn so far (0/18 for SX01/SX02/SX06; 0/10 for SX07 after its fixes; SX22 emits nothing to sample). PLANT-TUNE detection is 0 for SX01/SX02/SX06/SX07 at every setting tried and 3/17 for SX22. The parameters that move emission most are SX02.untyped_value_path (92% of the B2 emission and both of its DEV hits) and SX07.narrowing_cast (adds volume, no detection).",
+    "r3c_note": "R3 B3 items 3-4 added SX07 and SX22 with their own operating points below. The 'best PLANT-TUNE detection' headline above is the B2-era pooled number; the per-generator numbers in each entry are the ones to read."
   },
   "generators": [
     {
@@ -183,6 +185,135 @@
       }
     },
     {
+      "id": "SX07",
+      "enabled": false,
+      "experimental": {
+        "params": {
+          "SX07.div_before_mul": 1.0,
+          "SX07.narrowing_cast": 1.0,
+          "SX07.require_sink": 1.0,
+          "SX07.max_per_entry": 0
+        },
+        "plant_tune_detection": {
+          "k": 0,
+          "n": 7,
+          "rate": 0.0,
+          "slice": "plant-tune-r3c-examined",
+          "per_operator": {
+            "reverse_mul_div": "0/7"
+          },
+          "note": "kamino-klend, meteora-damm-v2 and squads-v4 (examined 87.5-97.2% of cells). 0/7 is not a threshold result: 5 of the 7 operator sites are a constant definition or an off-chain SDK crate, and the 2 in-program sites are a trait method (`mul_int_ratio`) whose body the call graph does not attribute to any instruction."
+        },
+        "plant_tune_all_tune": {
+          "k": 0,
+          "n": 11,
+          "rate": 0.0,
+          "slice": "plant-tune-r3c-sx07-sx22",
+          "note": "the R3 B2.1 TUNE slice (drift-protocol-v2 only; verified share 0.2). Every miss is frontend-coverage, so this slice says nothing about the rule."
+        },
+        "no_new_hypothesis": {
+          "k": 19,
+          "n": 24,
+          "rate": 0.7917,
+          "note": "pooled over both new operators on the examined slice (plant-tune-r3c-examined.json); the file does not split this by operator"
+        },
+        "hypotheses_per_kloc": 0.088,
+        "tune_precision": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0,
+          "wilson": [0.0, 0.278],
+          "readers": 1,
+          "kappa": null,
+          "sample": "post-fix seeded sample, seed 20261203, eval/results/tune-precision-r3c.md",
+          "pre_fix": {
+            "k": 0,
+            "n": 9,
+            "rate": 0.0
+          }
+        },
+        "dev_recall_at_25": "3/11 pooled after adding both generators (B1 2/11, B2 2/11); the unit SX07 was built for (sol-arena-franksol-140) hits at rank 12",
+        "constraint_met": false,
+        "why": "A3.5 requires TUNE construction precision >= 30%; the seeded post-fix sample is 0/10 (upper bound 27.8%). Emission is 17 panel items (0.088/kLOC) and every one is a tick index or an array offset: the rule cannot tell an index from an amount because the IR carries no value provenance."
+      },
+      "default": {
+        "params": {
+          "SX07.div_before_mul": 1.0,
+          "SX07.narrowing_cast": 0.0,
+          "SX07.require_sink": 1.0,
+          "SX07.max_per_entry": 1
+        },
+        "gate_decision": "none",
+        "why": "The conservative setting for a future GATE sample: `narrowing_cast` produced no detection on PLANT-TUNE and 4 of the 10 false panel items, so it is off, and one rounded site per entry point is enough for a reader to judge. No GATE sample and no two-reader labels exist, so the decision is `none` and the generator is gated off in both modes."
+      }
+    },
+    {
+      "id": "SX22",
+      "enabled": false,
+      "experimental": {
+        "params": {
+          "SX22.write_without_mut": 1.0,
+          "SX22.cpi_readonly_for_mut": 1.0,
+          "SX22.cpi_writable_for_readonly": 1.0,
+          "SX22.min_sibling_mut_handles": 1,
+          "SX22.require_sink": 1.0
+        },
+        "plant_tune_detection": {
+          "k": 3,
+          "n": 17,
+          "rate": 0.1765,
+          "wilson": [0.0619, 0.4103],
+          "slice": "plant-tune-r3c-examined",
+          "per_operator": {
+            "drop_account_mut": "3/17"
+          },
+          "note": "all three detections are in squads-v4; the other 14 removals change no written account or CPI handle, and SX22 correctly emits nothing for them"
+        },
+        "plant_tune_all_tune": {
+          "k": 0,
+          "n": 13,
+          "rate": 0.0,
+          "slice": "plant-tune-r3c-sx07-sx22",
+          "note": "drift-protocol-v2 only, examined share 0.2: every miss is frontend-coverage"
+        },
+        "no_new_hypothesis": {
+          "k": 19,
+          "n": 24,
+          "rate": 0.7917,
+          "note": "pooled over both new operators on the examined slice"
+        },
+        "hypotheses_per_kloc": 0.0,
+        "tune_precision": {
+          "k": 0,
+          "n": 0,
+          "rate": null,
+          "wilson": null,
+          "readers": 0,
+          "kappa": null,
+          "status": "NOT MEASURED after the fix: the generator emits nothing on the eight-program panel, so there is no item to label. The pre-fix seeded sample was 0/2 (both `#[account(zero)]` items), and that zero is what motivated the fix.",
+          "pre_fix": {
+            "k": 0,
+            "n": 2,
+            "rate": 0.0
+          }
+        },
+        "dev_recall_at_25": "no hit at the measured configuration: the correct hypothesis on sol-arena-franksol-141 (`deploy_to_yield`, `cpi_readonly_for_mut`) lands at rank 38 in the `--budget 50` run measure.py uses, and at rank 25 (the boundary) in a `--budget 25` run. A rank miss, not an emission miss.",
+        "constraint_met": false,
+        "why": "A3.5 requires a TUNE construction precision >= 30%; nothing is emitted on the panel, so there is no number. PLANT-TUNE detection is 3/17 (17.6%, Wilson lower 6.2%), and the one DEV unit it was built for is emitted but ranked out of K."
+      },
+      "default": {
+        "params": {
+          "SX22.write_without_mut": 1.0,
+          "SX22.cpi_readonly_for_mut": 1.0,
+          "SX22.cpi_writable_for_readonly": 0.0,
+          "SX22.min_sibling_mut_handles": 2,
+          "SX22.require_sink": 1.0
+        },
+        "gate_decision": "none",
+        "why": "The conservative setting for a future GATE sample: the mirror rule (`cpi_writable_for_readonly`) has never been observed on real code and is off, and two sibling mutable handles are required before a read-only handle counts as the deviant shape. No GATE sample and no two-reader labels exist, so the decision is `none`."
+      }
+    },
+    {
       "id": "SX08",
       "enabled": false,
       "experimental": {
@@ -279,6 +410,34 @@
       }
     }
   ],
+  "r3c": {
+    "panel": "eight Anchor programs, 194,203 LOC, 502 hypotheses (2.6/kLOC) after the SX07/SX22 fixes, not examined 273/3038 (9.0%); result file eval/panel/PANEL_r3c.md",
+    "per_generator": {
+      "SX01": 6,
+      "SX02": 234,
+      "SX06": 14,
+      "SX07": 17,
+      "SX08": 217,
+      "SX21": 14,
+      "SX22": 0
+    },
+    "dev": {
+      "suspect": "3/11 (Wilson 9.7%, 56.6%)",
+      "b1": "2/11",
+      "b2": "2/11",
+      "paired_suspect_b1": [-0.4444, 0.4615],
+      "paired_suspect_b2": [0.0, 0.1875],
+      "result_file": "eval/results/dev-dry-run-r3c.json",
+      "before_file": "eval/results/dev-dry-run-r3c-before.json (the same binary with SX07 and SX22 switched off: 2/11, B1 2/11, B2 1/11)",
+      "note": "The new hit is sol-arena-franksol-140 (SX07 `divide-then-multiply` at rank 12). sol-arena-franksol-141 emits the right SX22 hypothesis and is ranked out (rank 38 at --budget 50, rank 25 at --budget 25)."
+    },
+    "planted": {
+      "slice": "kamino-klend / meteora-damm-v2 / squads-v4, operators reverse_mul_div and drop_account_mut, 24 mutants scored",
+      "result": "SX07 0/7, SX22 3/17; 19/24 produced no new hypothesis",
+      "all_tune_slice": "drift-protocol-v2 only (examined share 0.2): SX07 0/11, SX22 0/13, every miss frontend-coverage"
+    },
+    "precision": "seed 20261203, one reader, kappa NOT MEASURED: SX07 0/10 (post-fix; 0/9 pre-fix), SX22 NOT MEASURED (0 items; 0/2 pre-fix). eval/results/tune-precision-r3c.md"
+  },
   "r3b": {
     "panel": "eight Anchor programs, 194,203 LOC, 485 hypotheses (2.5/kLOC), not examined 195/2170 (9.0%)",
     "per_generator": {

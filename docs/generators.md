@@ -22,10 +22,14 @@ carries `experimental: true` and the same gate numbers, so a reader can see why
 it is off. The run's blind-spot footer names the gated-off generators in both
 modes.
 
-At the time of writing, **SX01, SX02 and SX06 are all gated off** (SX01 4/13,
-Wilson lower 12.7%; SX06 7/9, 45.3%; SX02 n=1). A default scan emits no
-hypotheses from them; `--experimental` is how their output is measured for the
-§11 verdict, per Amendment 2 A2.1.
+At the time of writing, **every implemented generator is gated off**: SX01,
+SX02, SX06, SX08 and SX21 from the R3 GATE set (`gate-sol-r3`; SX08 0/30
+Wilson lower 0.0%, the rest `insufficient` with n < 5), and SX07 and SX22 with
+**`gate_set: "none-yet"`, `decision: "none"`** because no fresh GATE sample
+exists for them (they were built after the R3 GATE set was drawn and labelled).
+`decision: "none"` gates a generator off in both modes and is never read as a
+pass. A default scan emits no hypotheses from any of them; `--experimental` is
+how their output is measured for the §11 verdict, per Amendment 2 A2.1.
 
 ## Operating points (R3, Amendment 3 A3.5)
 
@@ -46,6 +50,18 @@ the TUNE repos), and the seeded 18-item precision sample is **0/18 real**
 in `data/operating_points.json` (`constraint_met: false`) rather than papered
 over with a passing-looking point. Neither point is enabled; the gate decision
 for `default` is still `none` because no fresh GATE set exists.
+
+R3 B3 items 3-4 added SX07 and SX22 to the same file under the same rule. Their
+measured state is worse than the three earlier generators, not better:
+
+| generator | PLANT-TUNE (examined TUNE repos) | TUNE precision (seeded, 1 reader) | panel volume | DEV recall@25 |
+|---|---|---|---|---|
+| SX07 | 0/7 (`reverse_mul_div`) | 0/10 post-fix, 0/9 pre-fix | 17 items, 0.088/kLOC | 1 unit at rank 12 |
+| SX22 | 3/17 (`drop_account_mut`) | NOT MEASURED (0 panel items; 0/2 pre-fix) | 0 | 0 (rank 38; rank 25 at `--budget 25`) |
+
+`constraint_met` is `false` for both, and both carry `gate_set: "none-yet"`,
+`decision: "none"`, `enabled: false`: no fresh GATE sample exists, so they are
+gated off in both modes and `--experimental` is the only way to see them.
 
 What the sweep does establish: the SX01 and SX06 parameters are inert on this
 data (0.5 sibling share removes 4 of 260 hypotheses; `min_support` 5 removes 5),
@@ -202,11 +218,83 @@ Failure modes:
 Parameters: `SX08.init_if_needed`, `SX08.prefunded_init`,
 `SX08.close_reinit`, `SX08.realloc` (all default on).
 
+### SX07 - rounding direction on value paths
+
+Mechanism: `rounding-precision` (priorart's own id, not an extension). Two
+shapes, both read from the IR's arithmetic sites:
+
+1. **Divide before multiply.** `(a / b) * c` truncates `a / b` and then scales
+   the truncated quotient, so the result is `floor(a / b) * c` instead of
+   `floor(a * c / b)` and is short by up to `c - 1` units *per call*. The
+   frontend records the order as `ArithKind::DivMul`, for the operator form and
+   for the method-chain form (`x.checked_div(d)?.checked_mul(m)?`), which the
+   `/`-only rule cannot see. The hypothesis names the direction: the party that
+   receives the quantity loses the remainder, repeatably.
+2. **Narrowing cast of a quotient.** A division result narrowed with an
+   unchecked `as u8`..`as u64` (or `as usize`/`as isize`) throws the high bits
+   away with no check. Widening casts (`as u128`) are not this shape.
+
+Failure modes:
+
+- the truncation is intended and unclaimable (a metric, a share price, a
+  bootstrap branch where `b <= a` so no remainder exists);
+- the multiply-first form would overflow the narrower type, and rounding down
+  before scaling is the documented, deliberate floor;
+- a bound check on the quotient before the cast (`require!(x <= u64::MAX)`) is
+  recorded as a generic guard, not as a bound on this value, so the cast rule
+  fires on a checked conversion;
+- an arithmetic site inside a helper whose body the frontend did not resolve is
+  invisible, as is a division computed in another crate;
+- the IR records the order, not the operands' provenance: a `b` that provably
+  divides `a` (a power-of-two fraction, a 1:1 bootstrap ratio) still fires and
+  is left to the falsifier.
+
+Parameters (R3 B2.2, named in `data/generator_params.json`):
+`SX07.div_before_mul` (1), `SX07.narrowing_cast` (1), `SX07.require_sink` (1),
+`SX07.max_per_entry` (0 = no cap).
+
+### SX22 - account mutability
+
+Mechanism: `account-mutability` (maps to `access-control`). Three shapes:
+
+1. **Body write without `mut`.** The instruction writes a field of an account it
+   declares without `mut` (and without `init`/`close`/`realloc`, which imply
+   writability). The runtime rejects a data write to a read-only account, or a
+   native path drops it, so the update the program believes it made never lands.
+2. **`mut` account passed read-only to a CPI.** Anchor v2 ("anchor-next") builds
+   a CPI account meta with `cpi_handle()` (immutable) or `cpi_handle_mut()`
+   (writable). An instruction that declares an account `mut` and hands it to a
+   CPI through `cpi_handle()`, while the same account set uses
+   `cpi_handle_mut()` for other accounts, is passing a debited vault read-only:
+   the callee cannot move the lamports it is told to move.
+3. **Read-only account passed writable to a CPI.** The mirror: an account
+   without `mut` is handed over through `cpi_handle_mut()`, so the caller never
+   granted the writability the CPI is told to use.
+
+Failure modes:
+
+- the callee validates its own metas, so the mismatch is a hard error rather
+  than a silent skip (the value impact is then availability, not loss);
+- a read-only handle on a `mut` account can be deliberate (the instruction needs
+  the account writable for its own body and read-only in the CPI);
+- rules 2 and 3 read the resolved handler text for the anchor-v2 accessors: a
+  program on the older `.to_account_info()` API, a CPI built from manually
+  assembled `AccountMeta`s, or a handle passed through an alias is silent, and
+  silence there is **not a clean pass**;
+- a write the frontend attributes to an account through an alias it could not
+  follow is missed, and a zero-copy write committed by the runtime may be
+  modelled as a plain write.
+
+Parameters: `SX22.write_without_mut`, `SX22.cpi_readonly_for_mut`,
+`SX22.cpi_writable_for_readonly`, `SX22.require_sink` (all default on) and
+`SX22.min_sibling_mut_handles` (1: a read-only handle on a `mut` account is the
+deviant shape only when at least one other account of the same instruction gets
+the mutable handle; 0 reports every read-only handle).
+
 ## Not yet implemented
 
 SX03 duplicate mutable accounts, SX04 `remaining_accounts`, SX05 arbitrary CPI,
-SX07 rounding direction, SX09 Token-2022, SX10 oracle matrix, SX11 instruction
-introspection, SX13 value-assumption inversion, SX14 ordering, SX15 fork-diff
-prior, SX16 git prior, SX17 shape library, SX18 test-intent demoter, SX19
-compute/size DoS, SX20 mutation-derived, SX22 account mutability. See the session
-prompt §6 for each definition.
+SX09 Token-2022, SX10 oracle matrix, SX11 instruction introspection, SX13
+value-assumption inversion, SX14 ordering, SX15 fork-diff prior, SX16 git
+prior, SX17 shape library, SX18 test-intent demoter, SX19 compute/size DoS,
+SX20 mutation-derived. See the session prompt §6 for each definition.

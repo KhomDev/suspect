@@ -1113,6 +1113,24 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
         let name = node.method.to_string();
+        // SX07, chain form: `x.checked_div(d)?.checked_mul(m)?`.
+        if super::syntax::is_mul_method(&name) && super::syntax::is_quotient(&node.receiver) {
+            let args: Vec<String> = node
+                .args
+                .iter()
+                .map(|a| a.to_token_stream().to_string())
+                .collect();
+            self.out.arith.push(ArithSite {
+                kind: ArithKind::DivMul,
+                expr: short(&node.to_token_stream().to_string()),
+                lhs: None,
+                operands: vec![
+                    short(&node.receiver.to_token_stream().to_string()),
+                    short(&args.join(", ")),
+                ],
+                span: self.span(node.span()),
+            });
+        }
         match name.as_str() {
             "is_signer" | "is_writable" => {
                 if let Some(a) = self.account_of(&node.receiver) {
@@ -1237,6 +1255,24 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                     kind,
                     expr: short(&node.to_token_stream().to_string()),
                     lhs,
+                    operands: vec![
+                        short(&node.left.to_token_stream().to_string()),
+                        short(&node.right.to_token_stream().to_string()),
+                    ],
+                    span: self.span(node.span()),
+                });
+            }
+            // SX07: a division whose truncated quotient is multiplied, the
+            // mirror of the `MulDiv` arm above (`(a / b) * c`). The quotient
+            // must be a factor, not a division inside an added term.
+            Mul(_)
+                if super::syntax::is_quotient(&node.left)
+                    || super::syntax::is_quotient(&node.right) =>
+            {
+                self.out.arith.push(ArithSite {
+                    kind: ArithKind::DivMul,
+                    expr: short(&node.to_token_stream().to_string()),
+                    lhs: None,
                     operands: vec![
                         short(&node.left.to_token_stream().to_string()),
                         short(&node.right.to_token_stream().to_string()),

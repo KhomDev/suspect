@@ -453,6 +453,83 @@ fn sx08_must_not_fire_on_the_fixed_twin() {
     assert!(eps.is_empty(), "fixed twin still fired SX08: {eps:?}");
 }
 
+// ---------------------------------------------------------------------------
+// R3 B3 items 3-4: SX07 (rounding direction) and SX22 (account mutability).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn sx07_must_fire_on_the_divide_before_multiply() {
+    let run = scan_example("sx07-rounding");
+    let hits: Vec<(&str, &str)> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX07")
+        .flat_map(|h| {
+            h.entry_points
+                .iter()
+                .map(move |e| (e.as_str(), h.priors[0].value.as_str()))
+        })
+        .collect();
+    assert!(
+        hits.contains(&("stake", "divide-then-multiply")),
+        "the share amount divides before it scales: {hits:?}"
+    );
+    for h in all(&run).iter().filter(|h| h.generator == "SX07") {
+        assert_eq!(h.mechanism, "rounding-precision");
+        assert!(
+            h.where_.iter().any(|w| w.file.ends_with("lib.rs")),
+            "the rounding site is in `where`: {:?}",
+            h.where_
+        );
+    }
+}
+
+#[test]
+fn sx07_must_not_fire_on_the_fixed_twin() {
+    let run = scan_example("sx07-rounding-fixed");
+    let eps: Vec<&str> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX07")
+        .flat_map(|h| h.entry_points.iter().map(String::as_str))
+        .collect();
+    assert!(eps.is_empty(), "fixed twin still fired SX07: {eps:?}");
+}
+
+#[test]
+fn sx22_must_fire_on_both_mutability_directions() {
+    let run = scan_example("sx22-mutability");
+    let hits: Vec<(&str, &str)> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX22")
+        .flat_map(|h| {
+            h.entry_points
+                .iter()
+                .map(move |e| (e.as_str(), h.priors[0].value.as_str()))
+        })
+        .collect();
+    assert!(
+        hits.contains(&("deploy", "cpi_readonly_for_mut")),
+        "a `mut` vault handed to the CPI read-only: {hits:?}"
+    );
+    assert!(
+        hits.contains(&("set_limit", "body_write_without_mut")),
+        "a body write through a read-only account: {hits:?}"
+    );
+    for h in all(&run).iter().filter(|h| h.generator == "SX22") {
+        assert_eq!(h.mechanism, "account-mutability");
+    }
+}
+
+#[test]
+fn sx22_must_not_fire_on_the_fixed_twin() {
+    let run = scan_example("sx22-mutability-fixed");
+    let eps: Vec<&str> = all(&run)
+        .iter()
+        .filter(|h| h.generator == "SX22")
+        .flat_map(|h| h.entry_points.iter().map(String::as_str))
+        .collect();
+    assert!(eps.is_empty(), "fixed twin still fired SX22: {eps:?}");
+}
+
 #[test]
 fn sx21_and_sx08_are_gated_off_but_emitted_under_experimental() {
     // A default scan does not emit a gated-off generator; the experimental
@@ -467,4 +544,37 @@ fn sx21_and_sx08_are_gated_off_but_emitted_under_experimental() {
             .chain(default_run.parked.iter())
             .all(|h| h.generator != "SX08" && h.generator != "SX21")
     );
+}
+
+#[test]
+fn sx07_and_sx22_are_gated_off_with_no_gate_decision() {
+    // `decision: none` gates a generator off in both modes: a default scan
+    // emits nothing from them, and --experimental is the only way to see it.
+    for name in ["sx07-rounding", "sx22-mutability"] {
+        let dir = example_dir(name);
+        let (default_run, _, _) =
+            scan_with(&dir, FrameworkChoice::Auto, 25, false).expect("default scan");
+        assert!(
+            all(&default_run)
+                .iter()
+                .all(|h| h.generator != "SX07" && h.generator != "SX22"),
+            "{name}: a default scan must emit nothing from a `none` gate"
+        );
+        let (experimental_run, _, _) =
+            scan_with(&dir, FrameworkChoice::Auto, 25, true).expect("experimental scan");
+        assert!(
+            all(&experimental_run)
+                .iter()
+                .any(|h| h.generator == "SX07" || h.generator == "SX22"),
+            "{name}: --experimental must include the gated-off generators"
+        );
+        assert!(
+            all(&experimental_run)
+                .iter()
+                .filter(|h| h.generator == "SX07" || h.generator == "SX22")
+                .all(|h| h.experimental
+                    && h.gate.as_ref().map(|g| g.gate_set.as_str()) == Some("none-yet")),
+            "{name}: every experimental hypothesis carries its gate record"
+        );
+    }
 }

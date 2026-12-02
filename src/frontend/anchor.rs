@@ -1318,6 +1318,25 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
             });
         }
+        // SX07: a division whose truncated quotient is then multiplied
+        // (`(a / b) * c`). The mirror of `MulDiv`, and the order that loses
+        // value; `DivMul` is what the rounding generator reads. The quotient
+        // must be a *factor*: `price * (1 + bps / 10_000)` has a division in an
+        // added term and scales a sum, not a rounded number.
+        if matches!(node.op, syn::BinOp::Mul(_))
+            && (super::syntax::is_quotient(&node.left) || super::syntax::is_quotient(&node.right))
+        {
+            self.out.base.arith.push(ArithSite {
+                kind: ArithKind::DivMul,
+                expr: node.to_token_stream().to_string(),
+                lhs: None,
+                operands: vec![
+                    node.left.to_token_stream().to_string(),
+                    node.right.to_token_stream().to_string(),
+                ],
+                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
+            });
+        }
         syn::visit::visit_expr_binary(self, node);
     }
 
@@ -1413,6 +1432,17 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 uses_signer_seeds: false,
                 span: span.clone(),
             });
+        }
+
+        // SX07, the method-chain form of divide-before-multiply:
+        // `x.checked_div(d)?.checked_mul(m)?` truncates before it scales, and
+        // the binary-expression rule above cannot see it because the division
+        // is a method call, not a `/` operator.
+        if super::syntax::is_mul_method(&name)
+            && super::syntax::is_quotient(receiver)
+            && let Some(site) = div_mul_site(self.def.file.clone(), node)
+        {
+            self.out.base.arith.push(site);
         }
 
         let criteria = self
@@ -2406,6 +2436,22 @@ fn method_is_safe(name: &str) -> bool {
         || name.starts_with("try_into")
         || name.starts_with("try_from")
         || name.starts_with("into")
+}
+
+/// The [`ArithSite`] for a multiplication whose receiver is a division.
+fn div_mul_site(file: String, node: &syn::ExprMethodCall) -> Option<ArithSite> {
+    let args: Vec<String> = node
+        .args
+        .iter()
+        .map(|a| a.to_token_stream().to_string())
+        .collect();
+    Some(ArithSite {
+        kind: ArithKind::DivMul,
+        expr: node.to_token_stream().to_string(),
+        lhs: None,
+        operands: vec![node.receiver.to_token_stream().to_string(), args.join(", ")],
+        span: Span::new(file, line(node.span()), line(node.span())),
+    })
 }
 
 fn dedup_state(v: Vec<StateRef>) -> Vec<StateRef> {

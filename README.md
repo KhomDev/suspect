@@ -77,7 +77,7 @@ PARKED (1)
 BUDGET: 2 reached hypothesis(es), 24.691 per kLOC over 81 LOC; 0 beyond K
 
 COVERAGE
-  0 of 25 cells not examined
+  0 of 35 cells not examined
   initialize               examined
   deposit                  examined
   withdraw                 examined
@@ -88,7 +88,7 @@ BLIND SPOTS
   - hypotheses, not findings: no severity, no exploitability verdict, no score beyond the rank
   - offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
   - deterministic and offline: no network, no LLM, no wall-clock field
-  - experimental: SX01, SX02, SX06, SX08, SX21 generator(s) are gated off by default; their hypotheses carry `experimental: true` and their construction-precision numbers (--experimental)
+  - experimental: SX01, SX02, SX06, SX07, SX08, SX21, SX22 generator(s) are gated off by default; their hypotheses carry `experimental: true` and their construction-precision numbers (--experimental)
 ```
 <!-- END GENERATED EXAMPLE -->
 

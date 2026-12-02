@@ -323,7 +323,13 @@ pub struct Sink {
 #[serde(rename_all = "kebab-case")]
 pub enum ArithKind {
     Div,
+    /// A multiplication inside a division (`(a * b) / c`).
     MulDiv,
+    /// A division whose truncated quotient is multiplied afterwards
+    /// (`(a / b) * c`). The mirror of [`ArithKind::MulDiv`] and the shape SX07
+    /// reports: the truncation happens before the scale, so the result is
+    /// `floor(a / b) * c` rather than `floor(a * c / b)`.
+    DivMul,
     Cast,
 }
 
