@@ -1,0 +1,105 @@
+{
+  "schema": "suspect.relabel-packet/v1",
+  "purpose": "R2-D1: relabel every V1/V2/FINAL unit in recall-sol-v1/-v2 whose sealed mechanism label is not an id in vocab/mechanisms.yaml as of b6a1cf9",
+  "vocabulary_commit": "b6a1cf9",
+  "vocabulary_choices": [
+    "reentrancy",
+    "rounding-precision",
+    "oracle-staleness",
+    "oracle-manipulation",
+    "access-control",
+    "accounting-desync",
+    "signature-replay",
+    "unchecked-return",
+    "dos-unbounded-loop",
+    "frontrunning-mev",
+    "initialisation",
+    "upgrade-storage-collision",
+    "fee-on-transfer",
+    "rebasing-token",
+    "liquidation-logic",
+    "arithmetic-overflow",
+    "delegatecall",
+    "price-impact",
+    "donation-inflation",
+    "pause-freeze",
+    "account-owner-unchecked",
+    "account-type-confusion",
+    "signer-missing",
+    "pda-seed-collision",
+    "pda-noncanonical-bump",
+    "account-relation-unchecked",
+    "duplicate-mutable-account",
+    "remaining-accounts-unchecked",
+    "arbitrary-cpi",
+    "account-revival",
+    "instruction-introspection",
+    "token2022-extension",
+    "cpi-signer-escalation",
+    "compute-dos"
+  ],
+  "reader_inputs": "confirmation text (<=15 words, quoted from the original source) and its URL, plus the choice list; nothing else. Text and URL are recorded privately in _orchestration/private/suspect-labels/relabel-r3.json.",
+  "units": [
+    {
+      "unit_id": "sol-arena-franksol-144",
+      "split": "FINAL",
+      "confirmation_sha256": "a90af4f0ee417406ba38eb01ff33a65e5ed0efd92366bbd96d0611db6a4f2347"
+    },
+    {
+      "unit_id": "sol-c4-jupiterlend-m01",
+      "split": "FINAL",
+      "confirmation_sha256": "f5809afbc16ad93ac0735556b47b6769ca5f58bd96cad847f411efcb44cc523f"
+    },
+    {
+      "unit_id": "sol-c4-jupiterlend-m02",
+      "split": "V1",
+      "confirmation_sha256": "ec57602012d25f9fead207c5712fcc0b542e883b2e12e8f8f68ea4a11ca5f61d"
+    },
+    {
+      "unit_id": "sol-c4-jupiterlend-m03",
+      "split": "V1",
+      "confirmation_sha256": "4b3b0cb3c94281864465f2fc3f84e93c9419fe01eb26656fb52f48d014f4c7a5"
+    },
+    {
+      "unit_id": "sol-c4-pumpscience-h02",
+      "split": "FINAL",
+      "confirmation_sha256": "36c296d4cfffedd2ee69625608f50e3fefb583d11a7d91d71736c1d5435dafd1"
+    },
+    {
+      "unit_id": "sol-c4-pumpscience-m01",
+      "split": "V1",
+      "confirmation_sha256": "aab9a36e2ff25ab6c602567867aee9a57e544bab209c05014ab36ae54a1f7f2c"
+    },
+    {
+      "unit_id": "sol-pashov-pumpscience-c01",
+      "split": "V2",
+      "confirmation_sha256": "d881dfbe0270b77965c10c9d0317853236de0ac82d0335a9f7a46d4a9573a2e1"
+    },
+    {
+      "unit_id": "sol-pashov-pumpscience-h01",
+      "split": "FINAL",
+      "confirmation_sha256": "1681a425ee12e444e3cb7b29058db7a5e0b6a13b9b6b910ea78747d945f40ab7"
+    },
+    {
+      "unit_id": "sol-pashov-pumpscience-m01",
+      "split": "FINAL",
+      "confirmation_sha256": "cda9ad4877717c338bd3ae5bd9ffb15f7092c650f83d323449d64c5cf7992d69"
+    },
+    {
+      "unit_id": "sol-sec3-helium-h51",
+      "split": "FINAL",
+      "confirmation_sha256": "336d41cecc3126d90b0b38216a5f760fbb700ce529b6a7e2dfdacab404ef521f"
+    },
+    {
+      "unit_id": "sol-sec3-helium-h53",
+      "split": "FINAL",
+      "confirmation_sha256": "0ab82f59c81b42e6613ac8e4ea5d652039b39a7c42189e9ff25e592556d92c7a"
+    },
+    {
+      "unit_id": "sol-sec3-helium-m71",
+      "split": "FINAL",
+      "confirmation_sha256": "0e896f28f5f065eacb1093bc492ccf97a6cec7724e01800a2f52a0ba2dddd983"
+    }
+  ],
+  "note": "No sealed mechanism label, span, repo, commit, confirmation text or finding URL is in this packet. Each unit carries only the sha256 of its confirmation text, so a reviewer can check the private record (_orchestration/private/suspect-labels/relabel-r3.json) against this public commitment."
+}
