@@ -1,7 +1,8 @@
 # Mutant survivors (B6)
 
 `cargo-mutants` runs in CI over the files changed since `origin/main`, split into
-four shards (`i % 4` over the sorted changed-file list). A red shard means at
+twelve shards (R5: `cargo mutants --shard k/12`, which deals the mutants of every changed file round-robin; the earlier
+split by file (`i % 4`) left one job with 985 of about 2,100 mutants and hit the 60-minute limit). A red shard means at
 least one surviving mutant (`MISSED`). This file records what is known about the
 survivors, what was added to kill them, and which ones are judged equivalent.
 

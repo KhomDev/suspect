@@ -98,38 +98,39 @@ jobs:
       - run: cargo llvm-cov --all-targets --fail-under-lines 85
 
   mutants:
-    name: mutants (changed files, shard ${{ matrix.shard }})
+    name: mutants (changed files, shard ${{ matrix.shard }} of 12)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@1.95.0
       - uses: taiki-e/install-action@cargo-mutants
-      - name: Mutate changed files in this shard
+      - name: Mutate a slice of the changed files
         run: |
           git fetch origin main
           git diff --name-only origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' \
             > /tmp/changed.txt || true
-          : > /tmp/shard.txt
-          i=0
+          : > /tmp/files.txt
           while IFS= read -r f; do
-            if [ -n "$f" ] && [ $((i % 4)) -eq "${{ matrix.shard }}" ]; then
-              echo "-f $f" >> /tmp/shard.txt
+            if [ -n "$f" ]; then
+              echo "-f $f" >> /tmp/files.txt
             fi
-            i=$((i + 1))
           done < /tmp/changed.txt
-          if [ -s /tmp/shard.txt ]; then
-            # One invocation over the shard's files; a per-mutant timeout turns
-            # the known relations::base_account hang into a caught TIMEOUT.
-            xargs cargo mutants --timeout 60 --jobs 2 < /tmp/shard.txt
+          if [ -s /tmp/files.txt ]; then
+            # `--shard` deals the mutants of all changed files round-robin, so
+            # every job gets the same amount of work (a per-file split left one
+            # job with 985 of 2,100 mutants and timed out). A per-mutant
+            # timeout turns the known relations::base_account hang into a
+            # caught TIMEOUT.
+            xargs cargo mutants --shard "${{ matrix.shard }}/12" --timeout 60 --jobs 2 < /tmp/files.txt
           else
-            echo "no changed src files in this shard; nothing to mutate"
+            echo "no changed src files; nothing to mutate"
           fi
 
   panel:
