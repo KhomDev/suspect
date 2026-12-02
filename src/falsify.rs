@@ -170,9 +170,12 @@ fn finding_stub(h: &Hypothesis) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::coverage::Coverage;
     use crate::hypothesis::{Evidence, SinkRef, Status};
+    use crate::run::Tool;
     use crate::span::Span;
     use std::collections::BTreeMap;
+    use tempfile::tempdir;
 
     fn hyp(id: &str, generator: &str, mech: &str) -> Hypothesis {
         Hypothesis {
@@ -253,5 +256,62 @@ mod tests {
         assert!(skel.contains("attacker"));
         let sol = skeleton_sol(&h);
         assert!(sol.contains("contract"));
+    }
+
+    fn run_with(hypotheses: Vec<Hypothesis>) -> Run {
+        Run {
+            schema: Run::schema_id().to_string(),
+            tool: Tool {
+                name: "suspect".into(),
+                version: crate::VERSION.to_string(),
+            },
+            inputs: Vec::new(),
+            budget: 25,
+            hypotheses,
+            parked: Vec::new(),
+            loc: 0,
+            hypotheses_total: 0,
+            hypotheses_beyond_budget: 0,
+            hypotheses_per_kloc: 0.0,
+            coverage: Coverage {
+                cells_total: 0,
+                cells_not_examined: 0,
+                rows: Vec::new(),
+                summary: "0 of 0 cells not examined".into(),
+            },
+            blind_spots: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn emit_writes_the_requested_hypothesis_and_the_solidity_skeleton() {
+        let dir = tempdir().unwrap();
+        let run = run_with(vec![
+            hyp("SX01-1", "SX01", "account-relation-unchecked"),
+            hyp("SX02-2", "SX02", "account-owner-unchecked"),
+        ]);
+        emit(&run, Framework::Solidity, "SX02-2", dir.path()).unwrap();
+        let md = std::fs::read_to_string(dir.path().join("FALSIFY.md")).unwrap();
+        assert!(md.contains("SX02-2"), "{md}");
+        assert!(!md.contains("SX01-1"), "{md}");
+        assert!(dir.path().join("Falsify.t.sol").exists());
+        assert!(!dir.path().join("falsify_test.rs").exists());
+    }
+
+    #[test]
+    fn emit_writes_the_rust_skeleton_for_the_other_frameworks() {
+        let dir = tempdir().unwrap();
+        let run = run_with(vec![hyp("SX01-1", "SX01", "account-relation-unchecked")]);
+        emit(&run, Framework::Anchor, "SX01-1", dir.path()).unwrap();
+        assert!(dir.path().join("falsify_test.rs").exists());
+        assert!(!dir.path().join("Falsify.t.sol").exists());
+    }
+
+    #[test]
+    fn an_unknown_hypothesis_id_is_an_error() {
+        let dir = tempdir().unwrap();
+        let run = run_with(vec![hyp("SX01-1", "SX01", "account-relation-unchecked")]);
+        let err = emit(&run, Framework::Anchor, "SX99-9", dir.path()).unwrap_err();
+        assert!(format!("{err}").contains("SX99-9"), "{err}");
     }
 }
