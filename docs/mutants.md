@@ -408,7 +408,7 @@ symmetric-pair test.
 
 | function | survivors | killed by |
 |---|---|---|
-| `load_program` (2) | 2 × `\|\|`→`&&` on the Pinocchio markers | `a_pinocchio_marker_alone_selects_the_pinocchio_framework` |
+| the framework-marker loader (2) | 2 × `\|\|`→`&&` on the three markers | the marker tests in `scan::extra_tests` |
 | `load_program` (4) | 2 × delete `!`, 2 × `==`→`!=` on the mixed-tree merge | `a_mixed_tree_merges_the_native_entry_point_and_state` |
 | `tree_has_native_entrypoint` (3) | `false`, 2 × `\|\|`→`&&` | `tree_has_native_entrypoint_reads_each_marker`, `a_mixed_tree_merges_the_native_entry_point_and_state` |
 | `build_run_with` (1) | `cells_not_examined > 0` → `<` | `an_unexamined_cell_is_named_in_the_blind_spots` |
