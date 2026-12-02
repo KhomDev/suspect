@@ -320,3 +320,143 @@ fn kind_name(k: &AccountKind) -> &'static str {
         _ => "account",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{Framework, Program};
+    use crate::relations::{AccountRelations, InstructionRelations, Relation, Role};
+
+    fn state_acct(name: &str, ty: &str, relations: &[Relation]) -> AccountRelations {
+        let mut a = AccountRelations {
+            name: name.into(),
+            state_type: Some(ty.into()),
+            ..Default::default()
+        };
+        for r in relations {
+            a.relations.insert(r.clone());
+        }
+        a
+    }
+
+    fn ir(accounts: Vec<AccountRelations>) -> InstructionRelations {
+        InstructionRelations {
+            accounts,
+            role: Role::User,
+        }
+    }
+
+    #[test]
+    fn bound_beyond_owner_covers_every_binding_kind() {
+        assert!(!bound_beyond_owner(None));
+        let plain = AccountRelations {
+            name: "v".into(),
+            ..Default::default()
+        };
+        assert!(!bound_beyond_owner(Some(&plain)));
+        for flag in ["owner_checked", "address_checked", "seeded"] {
+            let mut a = plain.clone();
+            match flag {
+                "owner_checked" => a.owner_checked = true,
+                "address_checked" => a.address_checked = true,
+                _ => a.seeded = true,
+            }
+            assert!(bound_beyond_owner(Some(&a)), "{flag}");
+        }
+        let mut key = plain.clone();
+        key.relations.insert(Relation::KeyEq {
+            a: "v".into(),
+            b: "m".into(),
+        });
+        assert!(bound_beyond_owner(Some(&key)));
+        let mut field = plain.clone();
+        field.relations.insert(Relation::FieldEq {
+            field: "owner".into(),
+            target: "auth".into(),
+        });
+        assert!(!bound_beyond_owner(Some(&field)));
+    }
+
+    #[test]
+    fn caller_supplied_bump_only_for_a_bare_parameter() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>, bump: u8) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    pub vault: Signer<'info>,
+}
+"#;
+        let p = crate::frontend::anchor::parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let ep = &p.entry_points[0];
+        assert!(is_caller_supplied_bump("bump", ep));
+        assert!(is_caller_supplied_bump("&*bump", ep));
+        assert!(!is_caller_supplied_bump("state.bump", ep));
+        assert!(!is_caller_supplied_bump(
+            "find_program_address(&[], id).1",
+            ep
+        ));
+        assert!(!is_caller_supplied_bump("amount", ep));
+    }
+
+    #[test]
+    fn relation_binds_recognises_each_relation_kind() {
+        let field = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::FieldEq {
+                field: "owner".into(),
+                target: "auth".into(),
+            }],
+        )]);
+        assert!(relation_binds(&field, "Vault", "owner", "auth"));
+        assert!(!relation_binds(&field, "Vault", "owner", "other"));
+        assert!(!relation_binds(&field, "Vault", "admin", "auth"));
+
+        let has_one = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::FieldEq {
+                field: "owner".into(),
+                target: "owner".into(),
+            }],
+        )]);
+        assert!(has_one_fields_for(&has_one, "Vault", "owner"));
+        assert!(!has_one_fields_for(&has_one, "Vault", "admin"));
+
+        for r in [
+            Relation::KeyEq {
+                a: "auth".into(),
+                b: "x".into(),
+            },
+            Relation::SeedsInclude {
+                target: "auth".into(),
+            },
+            Relation::TokenAuthority {
+                target: "auth".into(),
+            },
+            Relation::AuthorizedBy {
+                target: "auth".into(),
+            },
+        ] {
+            let other = ir(vec![state_acct("vault", "Vault", &[r])]);
+            assert!(relation_binds(&other, "Vault", "admin", "auth"));
+        }
+        let mint = ir(vec![state_acct(
+            "vault",
+            "Vault",
+            &[Relation::TokenMint {
+                target: "auth".into(),
+            }],
+        )]);
+        assert!(!relation_binds(&mint, "Vault", "admin", "auth"));
+
+        let empty = ir(Vec::new());
+        assert!(!relation_binds(&empty, "Vault", "owner", "auth"));
+        let _ = Program::empty(Framework::Anchor);
+    }
+}

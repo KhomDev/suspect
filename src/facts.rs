@@ -194,6 +194,36 @@ pub struct Pay<'info> {
 pub struct Vault { pub authority: Pubkey, pub total: u64 }
 "#;
 
+    const NO_SINK: &str = r#"
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#;
+
+    #[test]
+    fn a_program_without_a_sink_has_no_sink_types() {
+        let p = parse_files(&[("src/lib.rs".into(), NO_SINK.into())], None);
+        let f = Facts::build(&p);
+        assert!(!f.is_sink_type("Vault"));
+        assert!(!f.is_sink_type("Anything"));
+        assert!(first_sink(&p.entry_points[0]).is_none());
+        assert_eq!(touched_types(&p.entry_points[0]).len(), 1);
+        assert!(touched_types(&p.entry_points[0]).contains("Vault"));
+    }
+
     #[test]
     fn entry_point_with_sink_reaches() {
         let p = parse_files(&[("src/lib.rs".into(), SRC.into())], None);

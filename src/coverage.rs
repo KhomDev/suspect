@@ -188,6 +188,39 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
 "#
     }
 
+    fn ep_with_unknowns(reasons: &[&str]) -> crate::ir::EntryPoint {
+        crate::ir::EntryPoint {
+            name: "go".into(),
+            handler: String::new(),
+            body_resolved: false,
+            span: Span::new("src/lib.rs", 1, 1),
+            accounts_type: None,
+            params: Vec::new(),
+            accounts: Vec::new(),
+            writes: Vec::new(),
+            reads: Vec::new(),
+            sinks: Vec::new(),
+            arith: Vec::new(),
+            guards: Vec::new(),
+            uses_remaining_accounts: false,
+            handler_spans: Vec::new(),
+            unknowns: reasons
+                .iter()
+                .map(|r| crate::ir::Unknown::new(*r))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn unknowns_suffix_joins_every_reason() {
+        assert_eq!(unknowns_suffix(&ep_with_unknowns(&[])), "");
+        assert_eq!(
+            unknowns_suffix(&ep_with_unknowns(&["body not found"])),
+            ": body not found"
+        );
+        assert_eq!(unknowns_suffix(&ep_with_unknowns(&["a", "b"])), ": a; b");
+    }
+
     #[test]
     fn a_default_scan_does_not_call_gated_cells_examined() {
         let p = parse_files(&[("src/lib.rs".into(), resolved_src().into())], None);

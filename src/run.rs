@@ -122,6 +122,45 @@ mod tests {
     }
 
     #[test]
+    fn ranked_respects_the_budget_even_if_a_row_claims_within_budget() {
+        let base = demo_run(0);
+        let mut a = base.hypotheses[0].clone();
+        let mut b = a.clone();
+        a.within_budget = true;
+        b.within_budget = true;
+        b.id = format!("{}-b", a.id);
+        let run = Run {
+            hypotheses: vec![a, b],
+            budget: 1,
+            ..base
+        };
+        assert_eq!(run.ranked().len(), 1);
+        assert_eq!(run.beyond_budget().len(), 0); // within_budget flags are respected
+    }
+
+    #[test]
+    fn input_line_count_handles_empty_and_trailing_newline() {
+        assert_eq!(Input::of("f", b"").lines, 0);
+        assert_eq!(
+            Input::of(
+                "f", b"a
+"
+            )
+            .lines,
+            1
+        );
+        assert_eq!(Input::of("f", b"a").lines, 1);
+        assert_eq!(
+            Input::of(
+                "f", b"a
+b"
+            )
+            .lines,
+            2
+        );
+    }
+
+    #[test]
     fn positive_loc_gives_a_positive_per_kloc_rate() {
         let run = demo_run(25);
         assert!(run.loc > 0);

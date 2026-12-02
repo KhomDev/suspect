@@ -403,6 +403,17 @@ mod extra_tests {
     }
 
     #[test]
+    fn a_large_but_under_cap_file_is_read() {
+        // 1.1 MB: under the 2 MB cap, above any plausible mutation of the
+        // `2 * 1024 * 1024` constant.
+        let dir = tempdir().unwrap();
+        let body = "a".repeat(1_100_000);
+        fs::write(dir.path().join("big.rs"), body).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.files, vec!["big.rs".to_string()]);
+    }
+
+    #[test]
     fn only_rust_and_solidity_sources_are_collected() {
         let dir = tempdir().unwrap();
         fs::write(dir.path().join("a.txt"), "not source").unwrap();

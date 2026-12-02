@@ -107,6 +107,12 @@ pub fn definition(id: &str) -> &'static str {
         "compute-dos" => {
             "User-growable input drives unbounded work toward the compute or size limit."
         }
+        "account-mutability" => {
+            "An account a path must write is accepted without the writability its use requires."
+        }
+        "stale-state" => {
+            "A stored value is used without checking it is current for its counterpart."
+        }
         "accounting-desync" => "Two related accounting quantities are updated inconsistently.",
         "rounding-precision" => {
             "Integer division or rounding drifts a value away from what is owed."
@@ -117,6 +123,30 @@ pub fn definition(id: &str) -> &'static str {
         "access-control" => "A privilege check is missing or insufficient.",
         "oracle-staleness" => "A price is used without a freshness check.",
         "oracle-manipulation" => "A price that an attacker can move is trusted.",
+        "reentrancy" => "An external call re-enters before local state is consistent.",
+        "signature-replay" => {
+            "A signature or message can be replayed because its nonce or domain is not bound."
+        }
+        "unchecked-return" => "A call's failure is ignored and execution continues.",
+        "dos-unbounded-loop" => "User-controlled input drives work that can exhaust a limit.",
+        "frontrunning-mev" => "A value-moving action can be reordered or sandwiched for profit.",
+        "upgrade-storage-collision" => {
+            "An upgrade reuses a storage slot with an incompatible layout."
+        }
+        "fee-on-transfer" => {
+            "A transfer moves less than the recorded amount because a fee is deducted."
+        }
+        "rebasing-token" => "A balance changes without a transfer, so a cached amount is stale.",
+        "liquidation-logic" => "Liquidation thresholds or payouts are computed unsafely.",
+        "arithmetic-overflow" => "An arithmetic operation can wrap or truncate on a value path.",
+        "delegatecall" => "A delegatecall reaches code the caller does not control or verify.",
+        "price-impact" => {
+            "A trade's own price impact is not accounted for in the amount it trusts."
+        }
+        "donation-inflation" => {
+            "A direct balance donation changes a share price that the code assumes is earned."
+        }
+        "pause-freeze" => "A pause or freeze path can strand funds or be bypassed.",
         _ => "See vocab/mechanisms.yaml.",
     }
 }
@@ -150,11 +180,18 @@ mod tests {
     }
 
     #[test]
-    fn every_mechanism_has_a_definition() {
+    fn every_mechanism_has_a_distinct_definition() {
+        // A deleted match arm falls back to the catch-all string, so both the
+        // fallback check and uniqueness catch it.
+        let mut seen = std::collections::BTreeSet::new();
         for id in all() {
-            assert!(!definition(id).is_empty(), "{id} has no definition");
+            let d = definition(id);
+            assert!(!d.is_empty(), "{id} has no definition");
+            assert_ne!(d, "See vocab/mechanisms.yaml.", "{id} fell through");
+            assert!(seen.insert(d), "{id} reuses another definition");
         }
         assert!(definition("account-relation-unchecked").contains("has_one"));
+        assert_eq!(definition("not-a-mechanism"), "See vocab/mechanisms.yaml.");
     }
 
     #[test]

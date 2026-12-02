@@ -234,3 +234,54 @@ fn consider_rule(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{Framework, Program, StateField, StateType};
+    use crate::span::Span;
+
+    fn program_with(fields: &[(&str, &str)]) -> Program {
+        let mut p = Program::empty(Framework::Anchor);
+        p.state_types.push(StateType {
+            name: "S".into(),
+            span: Span::new("src/lib.rs", 1, 1),
+            fields: fields
+                .iter()
+                .map(|(n, t)| StateField {
+                    name: (*n).into(),
+                    ty: (*t).into(),
+                })
+                .collect(),
+        });
+        p
+    }
+
+    #[test]
+    fn accounting_fields_are_numeric_and_not_padding() {
+        let p = program_with(&[
+            ("total", "u64"),
+            ("shares", "u128"),
+            ("wide", "Uint128"),
+            ("signed", "i64"),
+            ("owner", "Pubkey"),
+            ("padding_0", "u64"),
+            ("uses_padding_later", "u64"),
+            ("reserved_1", "u64"),
+            ("has_reserved", "u64"),
+            ("flag", "bool"),
+        ]);
+        assert!(is_accounting_field(&p, "S", "total"));
+        assert!(is_accounting_field(&p, "S", "shares"));
+        assert!(is_accounting_field(&p, "S", "wide"));
+        assert!(is_accounting_field(&p, "S", "signed"));
+        assert!(!is_accounting_field(&p, "S", "owner"));
+        assert!(!is_accounting_field(&p, "S", "padding_0"));
+        assert!(!is_accounting_field(&p, "S", "uses_padding_later"));
+        assert!(!is_accounting_field(&p, "S", "reserved_1"));
+        assert!(!is_accounting_field(&p, "S", "has_reserved"));
+        assert!(!is_accounting_field(&p, "S", "flag"));
+        assert!(!is_accounting_field(&p, "S", "missing"));
+        assert!(!is_accounting_field(&p, "Other", "total"));
+    }
+}

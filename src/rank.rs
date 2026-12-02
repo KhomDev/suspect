@@ -184,6 +184,57 @@ mod tests {
     }
 
     #[test]
+    fn score_uses_every_weight_with_its_sign() {
+        let all = feats(&[
+            ("sink_reach", 1.0),
+            ("sibling_strength", 3.0),
+            ("co_update_confidence", 2.0),
+            ("git_prior", 1.0),
+            ("fork_prior", 1.0),
+            ("test_demote", 1.0),
+            ("dossier_demote", 1.0),
+            ("unknown_penalty", 1.0),
+        ]);
+        // 2 + 0.5*3 + 1.5*2 + 0.3 + 0.3 - 1 - 0.8 - 0.7
+        assert_eq!(DEFAULT.score(&all), 4.6);
+    }
+
+    #[test]
+    fn sort_ranked_orders_by_score_then_id() {
+        let mut hyps = vec![
+            hyp("SX01", "a", "SX01-a", 1.0),
+            hyp("SX01", "b", "SX01-b", 3.0),
+            hyp("SX01", "c", "SX01-c", 2.0),
+            hyp("SX01", "d", "SX01-a2", 2.0),
+        ];
+        sort_ranked(&mut hyps);
+        let ids: Vec<&str> = hyps.iter().map(|h| h.id.as_str()).collect();
+        assert_eq!(ids, ["SX01-b", "SX01-a2", "SX01-c", "SX01-a"]);
+    }
+
+    #[test]
+    fn the_generator_cap_is_budget_div_three() {
+        // Five distinct entry points, one generator: the cap is 2 of 6 and 3
+        // of 9. Kills `/` -> `*`, `%`, and `+=` -> `*=` in the counters.
+        let mut hyps: Vec<Hypothesis> = (0..5)
+            .map(|i| hyp("SX02", &format!("ep{i}"), &format!("SX02-{i:016x}"), 10.0))
+            .collect();
+        rank_reached(&mut hyps, 6);
+        assert_eq!(hyps.iter().filter(|h| h.within_budget).count(), 2);
+        let mut hyps: Vec<Hypothesis> = (0..5)
+            .map(|i| hyp("SX02", &format!("ep{i}"), &format!("SX02-{i:016x}"), 10.0))
+            .collect();
+        rank_reached(&mut hyps, 9);
+        assert_eq!(hyps.iter().filter(|h| h.within_budget).count(), 3);
+        // A budget below the cap selects exactly the budget.
+        let mut hyps: Vec<Hypothesis> = (0..5)
+            .map(|i| hyp("SX02", &format!("ep{i}"), &format!("SX02-{i:016x}"), 10.0))
+            .collect();
+        rank_reached(&mut hyps, 2);
+        assert_eq!(hyps.iter().filter(|h| h.within_budget).count(), 2);
+    }
+
+    #[test]
     fn score_is_rounded() {
         let w = DEFAULT;
         let s = w.score(&feats(&[("co_update_confidence", 0.3333333)]));

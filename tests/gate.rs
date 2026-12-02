@@ -149,6 +149,42 @@ fn experimental_scan_marks_each_gated_hypothesis_with_its_numbers() {
 }
 
 #[test]
+fn enabled_ids_matches_the_enabled_entries() {
+    let f = suspect::gate::file();
+    let want: Vec<String> = f
+        .generators
+        .iter()
+        .filter(|g| g.enabled)
+        .map(|g| g.id.clone())
+        .collect();
+    assert_eq!(suspect::gate::enabled_ids(), want);
+}
+
+#[test]
+fn annotate_marks_only_gated_generators() {
+    let (run, _p, _w) =
+        scan_with(&fixture("vault-anchor"), FrameworkChoice::Auto, 25, true).unwrap();
+    let original = run.hypotheses[0].clone();
+    assert!(original.experimental && original.gate.is_some());
+    // Stripping and re-annotating restores the same numbers.
+    let mut h = original.clone();
+    h.experimental = false;
+    h.gate = None;
+    suspect::gate::annotate(&mut h);
+    assert!(h.experimental);
+    assert_eq!(h.gate, original.gate);
+    // An unknown generator is left untouched (gated off by default, but the
+    // committed file has no numbers to attach).
+    let mut unknown = original.clone();
+    unknown.generator = "SX99".into();
+    unknown.experimental = false;
+    unknown.gate = None;
+    suspect::gate::annotate(&mut unknown);
+    assert!(!unknown.experimental);
+    assert!(unknown.gate.is_none());
+}
+
+#[test]
 fn gate_numbers_match_the_committed_file() {
     let f = suspect::gate::file();
     for g in &f.generators {
