@@ -47,7 +47,7 @@ their labels in the public inventory, by rule.
 - `arena-franksol` 5 — tier J, training, Anchor v2, pin `81eaf902`; the R3 backlog rows the cap had
   held
 
-13 further judged High/Medium findings were deliberately **not** sealed: they map to a span an
+11 judged High/Medium findings were deliberately **not** sealed: they map to a span an
 existing unit already owns, or their GT is a non-instruction helper that would be `gt-unmapped`.
 They are listed with the reason in `SEARCH_LOG.md` §E. That table is the evidence that the count is
 not padded.
