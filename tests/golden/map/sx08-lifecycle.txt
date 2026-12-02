@@ -54,9 +54,9 @@ cross-instruction disagreements
     missing in:  grow
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
 
-coverage: 21 of 28 cells read; the map runs no generator, so none is hypothesised over
+coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 21 of 28 cells read; the map runs no generator, so none is hypothesised over
+blind spot: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
 blind spot: 1 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted

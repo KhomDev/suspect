@@ -58,9 +58,13 @@ pub fn build_map(program: &Program, facts: &Facts) -> Coverage {
     let read = cov
         .rows
         .iter()
-        .flat_map(|r| r.mechanisms.iter())
-        .filter(|m| m.examined)
-        .count();
+        .filter(|r| {
+            !r.not_examined_reason
+                .as_deref()
+                .is_some_and(|x| x.starts_with("body not resolved"))
+        })
+        .map(|r| r.mechanisms.len())
+        .sum::<usize>();
     cov.summary = format!(
         "{read} of {} cells read; the map runs no generator, so none is hypothesised over",
         cov.cells_total
@@ -111,7 +115,11 @@ pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Cover
             if !examined || !enabled {
                 cells_not_examined += 1;
             }
-            if examined {
+            // "Read" is the map's word: the body was resolved, so the map can
+            // state what it checks (possibly: nothing), and at least one account was
+            // resolved. It does not depend on
+            // whether a generator ran.
+            if ep.body_resolved && !ep.accounts.is_empty() {
                 cells_read += 1;
             }
             if examined && enabled {

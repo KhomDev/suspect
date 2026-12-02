@@ -27,6 +27,15 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
+      # R5 §3.4: map golden on public, non-bounty teaching programs (pointer and
+      # hash only in the repo; the clones are fetched here, read-only).
+      - name: Map golden on public programs (pinned)
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          SUSPECT_REQUIRE_PUBLIC: "1"
+        run: |
+          python3 eval/tools/fetch_public.py .corpus/public
+          cargo test --test map_public
 
   msrv:
     name: msrv 1.95.0
