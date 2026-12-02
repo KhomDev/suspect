@@ -65,6 +65,29 @@ EXTRA_BIN_ARGS: list[str] = []
 # --------------------------------------------------------------------------
 # Statistics
 # --------------------------------------------------------------------------
+def corpus_inventories(eval_dir: Path) -> list[str]:
+    """Every sealed corpus inventory under `eval/recall-*/`, sorted.
+
+    R3-D2: a DEV number must cover *all* DEV units in *every* sealed corpus.
+    The check is by discovery, not by an operator's memory: whatever directories
+    exist at run time are the set the run must cover.
+    """
+    return sorted(str(p) for p in Path(eval_dir).glob("recall-*/inventory.json"))
+
+
+def _norm(path: str | Path) -> str:
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def missing_inventories(given: list[str], available: list[str]) -> list[str]:
+    """The available inventories the run does not measure (R3-D2).
+
+    Order is the discovery order, so the message is deterministic.
+    """
+    have = {_norm(p) for p in given}
+    return [p for p in available if _norm(p) not in have]
+
+
 def wilson(k: int, n: int, z: float = Z) -> tuple[float, float] | None:
     if n < 5:
         return None
@@ -859,6 +882,16 @@ def main() -> int:
         "--vocab-at",
         help="score mechanism hits with vocab/mechanisms.yaml as of this commit (Amendment 3 A3.1)",
     )
+    ap.add_argument(
+        "--eval-root",
+        default="eval",
+        help="where the sealed corpora live; every `recall-*/inventory.json` under it must be measured (R3-D2)",
+    )
+    ap.add_argument(
+        "--allow-subset",
+        action="store_true",
+        help="measure fewer corpora than eval/recall-*/ contains; recorded in the output (R3-D2)",
+    )
     ap.add_argument("--binary", default="target/debug/suspect")
     ap.add_argument("--k", type=int, default=25)
     ap.add_argument(
@@ -921,6 +954,16 @@ def main() -> int:
         return 0
 
     invs = args.inventory or ["eval/recall-sol-v1/inventory.json"]
+    available = corpus_inventories(Path(args.eval_root))
+    missed = missing_inventories(invs, available)
+    if missed and not args.allow_subset:
+        raise SystemExit(
+            "R3-D2: this run measures "
+            f"{len(invs)} of {len(available)} sealed corpora; not measured: "
+            + ", ".join(missed)
+            + ". A committed DEV number must cover every sealed corpus. "
+            "Pass --allow-subset to record a deliberate partial run."
+        )
     labels = args.labels or []
     if labels and len(labels) != len(invs):
         raise SystemExit("--labels must be given once per --inventory")
@@ -944,6 +987,10 @@ def main() -> int:
         "split": args.split,
         "k": args.k,
         "vocab": ({"at": args.vocab_at} if args.vocab_at else "current"),
+        "inventories_measured": list(invs),
+        "inventories_available": available,
+        "allow_subset": bool(args.allow_subset),
+        "inventories_not_measured": missed,
         "per_corpus": per_corpus,
         "unit_rows": pooled_rows,
         "summary": summarize(pooled_rows, args.k),

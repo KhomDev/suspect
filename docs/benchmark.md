@@ -81,10 +81,11 @@ Same eight Anchor programs (194k LOC), measured with the R2 E4 binary in
 | SX06 | 9 | 14 | counts corrected (a swap `update_fee` chain was lost before); five new unlabelled pairs |
 | total | 23 | 21 | 0.1 per kLOC |
 
-The new SX06 pairs and the two new marginfi SX01 items have **not** been
-labelled. The R1 gate numbers in `data/generator_gate.json` are therefore still
-the only gate decisions; a fresh GATE-set sample is required (Amendment 2
-A2.6). All three generators stay gated off by default.
+The five new SX06 pairs and the two new SX01 items of the
+authorisation-through-another-account's-field class have **not** been labelled.
+The R1 gate numbers in `data/generator_gate.json` are therefore still the only
+gate decisions; a fresh GATE-set sample is required (Amendment 2 A2.6). All
+three generators stay gated off by default.
 
 ### Implemented-generator ceiling (DEV, in-sample)
 

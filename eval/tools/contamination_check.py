@@ -125,6 +125,49 @@ def sensitive_repo_tokens(root: Path) -> dict[str, str]:
 # call: `set_admin`, `Obligation.owner`, `update_fee()`.
 CODEISH = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+|[a-z][a-z0-9_]*_[a-z0-9_]+\(?|[a-z][a-z0-9_]*\(\))`")
 
+# R3-D8: the same leak without a backticked identifier. A count of suspect's own
+# output next to a live program's name is still hypothesis information about that
+# program ("the two new <program> SX01 items"), even at the class level. The
+# count phrase is deliberately narrow so ordinary prose about a program does not
+# trip it.
+OUTPUT_COUNT = re.compile(
+    r"\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|several|both)\b"
+    r"[^.|]{0,60}?\b(?:items?|hypothes[ie]s?|findings?|pairs?|emissions?)\b",
+    re.IGNORECASE,
+)
+
+
+def check_output_counts_on_sensitive_repos(root: Path, errors: list[str]) -> None:
+    """R3-D8, extended: a doc may not put a count of suspect's output next to a
+    live program's name. Class-level wording that does not name the program is
+    the fix, not a narrower rule."""
+    phrases = sensitive_repo_tokens(root)
+    if not phrases:
+        return
+    for base_name in ("eval", "docs"):
+        base = root / base_name
+        if not base.is_dir():
+            continue
+        for p in base.rglob("*"):
+            if not p.is_file() or p.suffix not in {".md", ".yaml", ".yml"}:
+                continue
+            if ".corpus" in p.parts:
+                continue
+            try:
+                lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for lineno, line in enumerate(lines, 1):
+                low = line.lower()
+                hit = next((ph for ph in phrases if ph in low), None)
+                if hit is None:
+                    continue
+                if OUTPUT_COUNT.search(line):
+                    errors.append(
+                        f"{p}:{lineno}: counts suspect output next to the "
+                        f"sensitive repo {hit!r} ({phrases[hit]})"
+                    )
+
 
 def check_named_code_on_sensitive_repos(root: Path, errors: list[str]) -> None:
     phrases = sensitive_repo_tokens(root)
@@ -221,6 +264,7 @@ def main() -> int:
     check_label_firewall(root, errors)
     check_privacy(root, errors)
     check_named_code_on_sensitive_repos(root, errors)
+    check_output_counts_on_sensitive_repos(root, errors)
     for e in errors:
         print(f"ERROR {e}", file=sys.stderr)
     print(f"contamination_check: {len(errors)} error(s)")

@@ -171,6 +171,46 @@ class PlantedTests(unittest.TestCase):
         self.assertEqual(agg["no_new_hypothesis"]["k"], 1)  # b changed nothing
 
 
+class CorpusCoverageTests(unittest.TestCase):
+    """R3-D2: a DEV number must cover every sealed corpus, not the ones an
+    operator remembered. The guard is a pure function so it can be tested
+    offline with no corpus on disk."""
+
+    def test_discovery_lists_every_recall_inventory(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "recall-sol-v1").mkdir()
+            (root / "recall-sol-v1/inventory.json").write_text("{}", encoding="utf-8")
+            (root / "recall-sol-v2").mkdir()
+            (root / "recall-sol-v2/inventory.json").write_text("{}", encoding="utf-8")
+            (root / "recall-evm-v1").mkdir()  # no inventory: not a sealed corpus
+            (root / "not-a-corpus").mkdir()
+            (root / "not-a-corpus/inventory.json").write_text("{}", encoding="utf-8")
+            found = [Path(p).parent.name for p in measure.corpus_inventories(root)]
+            self.assertEqual(found, ["recall-sol-v1", "recall-sol-v2"])
+
+    def test_a_subset_run_names_the_missing_corpora(self):
+        avail = [
+            "eval/recall-sol-v1/inventory.json",
+            "eval/recall-sol-v2/inventory.json",
+            "eval/recall-sol-v3/inventory.json",
+        ]
+        missing = measure.missing_inventories([avail[0]], avail)
+        self.assertEqual(missing, avail[1:])
+
+    def test_a_complete_run_names_nothing_missing(self):
+        avail = ["eval/recall-sol-v1/inventory.json", "eval/recall-sol-v2/inventory.json"]
+        self.assertEqual(measure.missing_inventories(avail, avail), [])
+
+    def test_equivalent_paths_are_not_missing(self):
+        # A run may pass `./eval/...` or an absolute path; neither is a subset.
+        avail = [str(Path("eval/recall-sol-v1/inventory.json").resolve())]
+        given = ["./eval/recall-sol-v1/inventory.json"]
+        self.assertEqual(measure.missing_inventories(given, avail), [])
+
+
 class ScaleTests(unittest.TestCase):
     def test_summary_math_and_budgets(self):
         rows = [
