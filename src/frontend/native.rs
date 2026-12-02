@@ -2699,6 +2699,121 @@ pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> 
         assert!(!plain.uses_signer_seeds);
     }
 
+    fn native_arith(body: &str) -> Vec<ArithSite> {
+        let src = format!(
+            r#"
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {{
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let mut vault = Vault::unpack(&vault_info.data.borrow())?;
+    {body}
+    Ok(())
+}}
+#[repr(C)]
+pub struct Vault {{ pub total: u64 }}
+"#
+        );
+        parse(&src).entry_points[0].arith.clone()
+    }
+
+    fn div_mul(a: &[ArithSite]) -> usize {
+        a.iter().filter(|x| x.kind == ArithKind::DivMul).count()
+    }
+
+    #[test]
+    fn a_quotient_that_is_multiplied_is_a_div_mul_in_every_written_form() {
+        // Operator form, quotient on the left and on the right.
+        assert_eq!(
+            div_mul(&native_arith("let x = (vault.total / 3) * 2; let _ = x;")),
+            1
+        );
+        assert_eq!(
+            div_mul(&native_arith("let x = 2 * (vault.total / 3); let _ = x;")),
+            1
+        );
+        // Method-chain form.
+        assert_eq!(
+            div_mul(&native_arith(
+                "let x = vault.total.checked_div(3).unwrap().checked_mul(2); let _ = x;"
+            )),
+            1
+        );
+        // Negatives: a multiplication with no quotient, a quotient that is not
+        // multiplied, and a non-multiplying method on a quotient.
+        assert_eq!(
+            div_mul(&native_arith("let x = vault.total * 2; let _ = x;")),
+            0
+        );
+        assert_eq!(
+            div_mul(&native_arith(
+                "let x = vault.total.checked_mul(2); let _ = x;"
+            )),
+            0
+        );
+        assert_eq!(
+            div_mul(&native_arith("let x = (vault.total / 3) + 2; let _ = x;")),
+            0
+        );
+        assert_eq!(
+            div_mul(&native_arith(
+                "let x = vault.total.checked_div(3).unwrap().min(2); let _ = x;"
+            )),
+            0
+        );
+    }
+
+    #[test]
+    fn a_written_account_gets_exactly_one_mut_constraint() {
+        let p = parse(SPL_LIKE);
+        let mut writable = 0;
+        for ep in &p.entry_points {
+            for a in &ep.accounts {
+                let muts = a
+                    .constraints
+                    .iter()
+                    .filter(|c| matches!(c, Constraint::Mut))
+                    .count();
+                if a.writable {
+                    writable += 1;
+                    assert_eq!(muts, 1, "{} in {}", a.name, ep.name);
+                } else {
+                    assert_eq!(muts, 0, "{} in {}", a.name, ep.name);
+                }
+            }
+        }
+        assert!(writable > 0, "the fixture writes an account");
+    }
+
+    #[test]
+    fn dedup_keeps_distinct_targets_and_drops_exact_repeats() {
+        let sink = |kind: SinkKind, target: &str, line: u32| Sink {
+            kind,
+            target: target.into(),
+            authority_signer: None,
+            uses_signer_seeds: false,
+            span: crate::span::Span::new("a.rs", line, line),
+            args: Vec::new(),
+        };
+        let out = dedup_sinks(vec![
+            sink(SinkKind::Invoke, "a", 1),
+            sink(SinkKind::Invoke, "a", 2),
+            sink(SinkKind::Invoke, "b", 3),
+            sink(SinkKind::InvokeSigned, "a", 4),
+        ]);
+        let got: Vec<(SinkKind, &str)> = out
+            .iter()
+            .map(|s| (s.kind.clone(), s.target.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (SinkKind::Invoke, "a"),
+                (SinkKind::Invoke, "b"),
+                (SinkKind::InvokeSigned, "a")
+            ]
+        );
+    }
+
     #[test]
     fn division_and_multiplication_sites_are_classified() {
         let src = r#"

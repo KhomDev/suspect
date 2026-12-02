@@ -3913,6 +3913,134 @@ impl<'info> Run<'info> {
 
     // R5 §3.2: the token-program target is recognised from any one of the three
     // module names, and only a signed call form sets `uses_signer_seeds`.
+    // R5 mutant kills: the primary handler is the first non-instruction function
+    // reached (not the last), and a call resolves only to the free function it
+    // names, never to an unrelated one or to an instruction of the same name.
+    #[test]
+    fn the_primary_handler_is_the_first_helper_and_calls_resolve_by_name() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { run(ctx) }
+    pub fn other(ctx: Context<Go>) -> Result<()> { Ok(()) }
+}
+fn run(ctx: Context<Go>) -> Result<()> {
+    first(&mut ctx.accounts.vault);
+    Ok(())
+}
+fn first(v: &mut Account<Vault>) { v.total = 1; deeper(v); }
+fn deeper(v: &mut Account<Vault>) { v.total = 2; }
+fn unrelated(ctx: Context<Go>) { ctx.accounts.vault.fee = 9; }
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64, pub fee: u64 }
+"#;
+        let p = parse_src(src);
+        let ep = entry(&p, "go");
+        assert!(ep.handler.ends_with("run"), "handler was {}", ep.handler);
+        assert!(ep.body_resolved);
+        let fields: Vec<&str> = ep.writes.iter().map(|w| w.field.as_str()).collect();
+        assert!(fields.contains(&"total"), "{fields:?}");
+        assert!(
+            !fields.contains(&"fee"),
+            "an unrelated helper leaked in: {fields:?}"
+        );
+    }
+
+    #[test]
+    fn a_qualified_call_picks_the_function_in_that_module() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { a::settle(&mut ctx.accounts.vault); Ok(()) }
+}
+mod a { use super::*; pub fn settle(v: &mut Account<Vault>) { v.total = 1; } }
+mod b { use super::*; pub fn settle(v: &mut Account<Vault>) { v.fee = 1; } }
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64, pub fee: u64 }
+"#;
+        let p = parse_src(src);
+        let ep = entry(&p, "go");
+        let fields: Vec<&str> = ep.writes.iter().map(|w| w.field.as_str()).collect();
+        assert!(fields.contains(&"total"), "{fields:?}");
+        assert!(
+            !fields.contains(&"fee"),
+            "wrong module resolved: {fields:?}"
+        );
+    }
+
+    #[test]
+    fn explicit_account_paths_need_ctx_accounts_and_a_name() {
+        let accounts: BTreeMap<String, AccountParam> = BTreeMap::new();
+        let path = |src: &str| {
+            let e: Expr = syn::parse_str(src).unwrap();
+            explicit_account_path(&e, &accounts)
+        };
+        assert_eq!(path("ctx.accounts.vault.total").as_deref(), Some("vault"));
+        assert_eq!(path("ctx.accounts.vault").as_deref(), Some("vault"));
+        // Too short, wrong root, or wrong second segment: not an account path.
+        assert_eq!(path("ctx.accounts"), None);
+        assert_eq!(path("ctx.other.vault.total"), None);
+        assert_eq!(path("foo.accounts.vault.total"), None);
+        assert_eq!(path("a.b.c"), None);
+        assert_eq!(path("x.accounts.y"), None);
+    }
+
+    #[test]
+    fn access_control_resolves_only_ctx_accounts_receivers() {
+        let src = |attr: &str| {
+            format!(
+                r#"use anchor_lang::prelude::*;
+#[program]
+pub mod demo {{
+    use super::*;
+    #[access_control({attr})]
+    pub fn go(ctx: Context<Go>) -> Result<()> {{ Ok(()) }}
+}}
+#[derive(Accounts)]
+pub struct Go<'info> {{
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}}
+impl<'info> Go<'info> {{
+    fn check(&self) -> Result<()> {{
+        require_keys_eq!(self.vault.authority, self.authority.key());
+        Ok(())
+    }}
+}}
+#[account]
+pub struct Vault {{ pub authority: Pubkey }}
+"#
+            )
+        };
+        let with = parse_src(&src("ctx.accounts.check()"));
+        assert!(
+            !entry(&with, "go").guards.is_empty(),
+            "the access_control method on ctx.accounts is resolved"
+        );
+        for other in ["ctx.other.check()", "helper.check()", "ctx.check()"] {
+            let p = parse_src(&src(other));
+            assert!(
+                entry(&p, "go").guards.is_empty(),
+                "{other} is not the accounts struct: {:?}",
+                entry(&p, "go").guards
+            );
+        }
+    }
+
     #[test]
     fn cpi_arguments_come_from_the_struct_on_or_just_before_the_call() {
         use crate::ir::{SinkArg, SinkKind};
