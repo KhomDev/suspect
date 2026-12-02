@@ -8,9 +8,9 @@ findings"; each line is a lead, not a unit.
 | # | lead | pointer | why it matters | status |
 |---|---|---|---|---|
 | 1 | Code4rena findings repos, Rust/Solana wave already mined; the **Solidity** wave is the largest judged pool | `https://github.com/code-423n4` (881 repos) | tier J at scale, with line permalinks into a pinned sponsor repo; the 2024-2026 contests are the bulk | open |
-| 2 | `solidity-poc-v1` (realism-gate), 586 Code4rena-judged PoC units with `codebase_id` pins | `C:\Users\Yura\Desktop\realism-gate\eval\solidity-poc-v1` (read-only) | already-pinned codebases; needs a GT span located per unit | open |
-| 3 | `solidity-poc-v3` (realism-gate), 44 incident units | `C:\Users\Yura\Desktop\realism-gate\eval\solidity-poc-v3` | tier X candidates; the incident commit must be locatable | open |
-| 4 | DeFiHackLabs PoCs (891 files) | `C:\Users\Yura\Desktop\hustle\BOUNTY\audit\DeFiHackLabs` (read-only) | incident leads only; the vulnerable code is usually on-chain, so most are not units | open, low yield |
+| 2 | `solidity-poc-v1` (realism-gate), 586 Code4rena-judged PoC units with `codebase_id` pins | realism-gate `eval/solidity-poc-v1` (local read-only checkout) | already-pinned codebases; needs a GT span located per unit | open |
+| 3 | `solidity-poc-v3` (realism-gate), 44 incident units | realism-gate `eval/solidity-poc-v3` (local read-only checkout) | tier X candidates; the incident commit must be locatable | open |
+| 4 | DeFiHackLabs PoCs (891 files) | DeFiHackLabs set (local read-only checkout) | incident leads only; the vulnerable code is usually on-chain, so most are not units | open, low yield |
 | 5 | EVMbench (OpenAI + Paradigm) | `https://github.com/evmbench` / the published benchmark | public by rule, so DEV-only, and the best-known external yardstick | open, DEV only |
 | 6 | Web3Bugs (ICSE 2023) | search the canonical repo, not the forks that surface first | 516 bugs / 167 contracts, mostly Code4rena | open, provenance needs care |
 | 7 | DAppSCAN | `https://github.com/InPlusLab/DAppSCAN` | SWC-labelled; weak for business-logic bugs | open |
