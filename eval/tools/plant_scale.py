@@ -49,6 +49,16 @@ REPOS = [
     ("kamino-klend", "github.com/kamino-finance/klend", ".corpus/panel/kamino-klend"),
     ("meteora-damm-v2", "github.com/meteoraag/damm-v2", ".corpus/panel/meteora-damm-v2"),
     ("squads-v4", "github.com/squads-protocol/v4", ".corpus/panel/squads-v4"),
+    # R5: the rest of the production TUNE panel with a local clone.
+    ("marginfi-v2", "github.com/mrgnlabs/marginfi-v2", ".corpus/panel/marginfi-v2"),
+    ("marinade-liquid-staking", "github.com/marinade-finance/liquid-staking-program", ".corpus/panel/marinade-liquid-staking"),
+    ("orca-whirlpools", "github.com/orca-so/whirlpools", ".corpus/panel/orca-whirlpools"),
+    ("raydium-clmm", "github.com/raydium-io/raydium-clmm", ".corpus/panel/raydium-clmm"),
+    ("tensor-marketplace", "github.com/tensor-foundation/marketplace", ".corpus/panel/tensor-marketplace"),
+]
+PRODUCTION_PANEL = [
+    "kamino-klend", "meteora-damm-v2", "squads-v4", "marginfi-v2",
+    "marinade-liquid-staking", "orca-whirlpools", "raydium-clmm", "tensor-marketplace",
 ]
 DEFAULT_REPOS = ["drift-labs/protocol-v2", "meteora-dlmm", "streamflow-program"]
 

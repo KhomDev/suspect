@@ -55,6 +55,21 @@ OPERATORS = {
     # the writability its use requires". Dropping the `mut` clause from an
     # `#[account(...)]` attribute removes exactly that grant.
     "drop_account_mut": "account-mutability",
+    # R5 production forms (written from the mechanism definitions and the forms
+    # production Anchor code uses; no generator source was consulted for the
+    # patterns, but the same session built the generators, which the report
+    # states as a limit).
+    #
+    # `account-relation-unchecked`: an account the instruction trusts is no
+    # longer tied to the account or constant it was tied to.
+    "drop_address": "account-relation-unchecked",
+    "drop_token_authority": "account-relation-unchecked",
+    "drop_token_mint": "account-relation-unchecked",
+    "drop_require_cmp": "account-relation-unchecked",
+    "cpi_authority_swap": "account-relation-unchecked",
+    # `account-owner-unchecked`: a typed or loaded account becomes a raw one.
+    "boxed_account_to_unchecked": "account-owner-unchecked",
+    "loader_to_unchecked": "account-owner-unchecked",
 }
 
 
@@ -208,6 +223,41 @@ def _drop_clause(attr: str, pattern: str) -> str | None:
     return attr[:s] + attr[e:]
 
 
+def _toplevel_clause(body: str, key_pattern: str):
+    """Span (start, end) of a top-level `key = value` clause of an attribute
+    body `( ... )`, including one separating comma, or None. `value` may contain
+    nested brackets, strings and `::` paths; only a depth-0 comma ends it."""
+    inner_depth = 0
+    i = 1
+    n = len(body)
+    clause_start = i
+    clauses = []
+    while i < n - 1:
+        c = body[i]
+        if c == '"':
+            i += 1
+            while i < n - 1 and body[i] != '"':
+                i += 2 if body[i] == "\\" else 1
+        elif c in "([{":
+            inner_depth += 1
+        elif c in ")]}":
+            inner_depth -= 1
+        elif c == "," and inner_depth == 0:
+            clauses.append((clause_start, i))
+            clause_start = i + 1
+        i += 1
+    clauses.append((clause_start, n - 1))
+    for k, (a, b) in enumerate(clauses):
+        text = body[a:b]
+        if re.match(rf"\s*(?:{key_pattern})\s*=", text):
+            if k + 1 < len(clauses):
+                return a, clauses[k + 1][0]
+            if k > 0:
+                return clauses[k - 1][1], b
+            return a, b
+    return None
+
+
 def edits_for(text: str) -> list[Edit]:
     out: list[Edit] = []
     for start, end in _attributes(text):
@@ -282,6 +332,24 @@ def edits_for(text: str) -> list[Edit]:
                     "made an initialisation idempotent (a second call re-initialises live state)",
                 )
             )
+        # R5 production forms inside `#[account(..)]`.
+        for op, key, note in (
+            ("drop_address", r"address", "removed an `address =` pin"),
+            (
+                "drop_token_authority",
+                r"(?:associated_)?token::authority|associated_token::authority",
+                "removed a token-account authority binding",
+            ),
+            (
+                "drop_token_mint",
+                r"(?:associated_)?token::mint|associated_token::mint",
+                "removed a token-account mint binding",
+            ),
+        ):
+            span = _toplevel_clause(body, key)
+            if span is not None:
+                a, b = span
+                out.append(Edit(start + a, start + b, "", op, note))
         # mut -> (nothing): the account the path must write is no longer granted
         # writability. `init`, `close` and `realloc` imply `mut`, so removing the
         # token there changes nothing and is skipped.
@@ -308,6 +376,52 @@ def edits_for(text: str) -> list[Edit]:
             out.append(
                 Edit(m.start(), end, "", "drop_require_keys_eq", "removed a require_keys_eq! guard")
             )
+    # R5: a handler-level `require!(a.key() == b.field, ..)` comparison deleted.
+    for m in re.finditer(r"\brequire(?:_eq)?!\s*\(", text):
+        open_at = m.end() - 1
+        end = _balanced(text, open_at, "(", ")")
+        if end > 0 and end < len(text) and text[end] == ";":
+            end += 1
+        if end > 0 and in_code(text, m.start()):
+            inner = text[open_at:end]
+            first = re.split(r",\s*(?![^()]*\))", inner[1:], maxsplit=1)[0]
+            if re.search(r"\.\s*key\s*\(\s*\)", first) and "==" in first:
+                out.append(
+                    Edit(m.start(), end, "", "drop_require_cmp", "removed a require! key comparison")
+                )
+    # R5: a CPI account struct's `authority` swapped with its `to` account.
+    for m in re.finditer(r"\b(?:Transfer|TransferChecked|MintTo|Burn)\s*(?:<[^>{]*>)?\s*\{", text):
+        open_at = m.end() - 1
+        end = _balanced(text, open_at, "{", "}")
+        if end < 0 or not in_code(text, m.start()):
+            continue
+        body = text[open_at + 1 : end - 1]
+        auth = re.search(r"\bauthority\s*:\s*([^,]+?)\s*(?:,|$)", body)
+        other = re.search(r"(?<![A-Za-z0-9_])to\s*:\s*([^,]+?)\s*(?:,|$)", body)
+        if auth and other and auth.group(1) != other.group(1):
+            a0, a1 = open_at + 1 + auth.start(1), open_at + 1 + auth.end(1)
+            o0, o1 = open_at + 1 + other.start(1), open_at + 1 + other.end(1)
+            lo, hi = sorted([(a0, a1), (o0, o1)])
+            av, ov = text[a0:a1], text[o0:o1]
+            first, second = (av, ov) if (a0, a1) == lo else (ov, av)
+            out.append(
+                Edit(
+                    lo[0],
+                    hi[1],
+                    second + text[lo[1] : hi[0]] + first,
+                    "cpi_authority_swap",
+                    "swapped the CPI authority account with another account of the call",
+                )
+            )
+    # R5: Box<Account<'info, T>> and AccountLoader<'info, T> to a raw account.
+    for m in re.finditer(r"\bBox\s*<\s*Account\s*<\s*'info\s*,\s*[A-Za-z_][A-Za-z0-9_:]*\s*>\s*>", text):
+        out.append(
+            Edit(m.start(), m.end(), "UncheckedAccount<'info>", "boxed_account_to_unchecked", "dropped a boxed typed-account owner/discriminator check")
+        )
+    for m in re.finditer(r"\bAccountLoader\s*<\s*'info\s*,\s*[A-Za-z_][A-Za-z0-9_:]*\s*>", text):
+        out.append(
+            Edit(m.start(), m.end(), "UncheckedAccount<'info>", "loader_to_unchecked", "dropped a zero-copy loader's owner/discriminator check")
+        )
     # `a * b / c` -> `(a / c) * b`: the multiply-then-divide order (safe) is
     # inverted so the truncated quotient is scaled afterwards.
     ident = r"[A-Za-z_][A-Za-z0-9_]*(?:\.(?:get\s*\(\s*\)|[A-Za-z_][A-Za-z0-9_]*))?"
@@ -348,6 +462,8 @@ def edits_for(text: str) -> list[Edit]:
         )
     # Account<'info, T> -> UncheckedAccount<'info>
     for m in re.finditer(r"\bAccount\s*<\s*'info\s*,\s*[A-Za-z_][A-Za-z0-9_:]*\s*>", text):
+        if re.search(r"Box\s*<\s*$", text[: m.start()]):
+            continue  # reported by `boxed_account_to_unchecked`
         out.append(
             Edit(m.start(), m.end(), "UncheckedAccount<'info>", "account_to_unchecked", "dropped a typed-account owner/discriminator check")
         )
@@ -519,9 +635,32 @@ pub struct Go<'info> {
     pub authority: Signer<'info>,
     pub owner: Signer<'info>,
     pub mint: Account<'info, Mint>,
+    #[account(address = config.treasury, mut)]
+    pub treasury: UncheckedAccount<'info>,
+    #[account(mut, token::authority = authority, token::mint = mint)]
+    pub vault_ta: Account<'info, TokenAccount>,
+    pub big: Box<Account<'info, Vault>>,
+    pub zc: AccountLoader<'info, Zc>,
+    pub config: Account<'info, Vault>,
 }
 #[account]
 pub struct Vault { pub authority: Pubkey, pub owner: Pubkey, pub mint: Pubkey }
+
+pub fn pay(ctx: Context<Go>, amount: u64) -> Result<()> {
+    require!(ctx.accounts.vault.owner == ctx.accounts.owner.key(), Err::Bad);
+    require!(amount > 0, Err::Zero);
+    token::transfer(
+        CpiContext::new(
+            ctx.accounts.token_program.to_account_info(),
+            Transfer {
+                from: ctx.accounts.vault_ta.to_account_info(),
+                to: ctx.accounts.dest.to_account_info(),
+                authority: ctx.accounts.authority.to_account_info(),
+            },
+        ),
+        amount,
+    )
+}
 
 pub fn share(amount: u64, total: u64, supply: u64) -> u64 {
     let out = amount * supply / total;
@@ -543,6 +682,32 @@ pub fn share(amount: u64, total: u64, supply: u64) -> u64 {
     # Negative: a clean program with no constraint yields no edit.
     clean = "#[program] pub mod x { use super::*; pub fn a() {} }\npub struct S { pub x: u64 }\n"
     assert not edits_for(clean), edits_for(clean)
+    # Negatives for the R5 forms: a numeric require, an address-less attribute,
+    # a plain (unboxed) Account and a struct with one account role only.
+    neg = (
+        "#[derive(Accounts)] pub struct A<'info> { #[account(mut)] pub v: Account<'info, V>, }\n"
+        "pub fn f(ctx: Context<A>, n: u64) -> Result<()> { require!(n > 0, E::Z); Ok(()) }\n"
+        "pub fn g() { let t = Transfer { authority: a }; }\n"
+    )
+    ops = {e.operator for e in edits_for(neg)}
+    for op in (
+        "drop_address",
+        "drop_token_authority",
+        "drop_token_mint",
+        "drop_require_cmp",
+        "cpi_authority_swap",
+        "boxed_account_to_unchecked",
+        "loader_to_unchecked",
+    ):
+        assert op not in ops, f"{op} fired on a negative fixture"
+    # `address` is not matched inside another clause name, and a `drop_address`
+    # edit removes exactly the clause.
+    one = [e for e in edits_for(fixture) if e.operator == "drop_address"]
+    assert len(one) == 1 and fixture[one[0].start : one[0].end].strip().startswith("address"), one
+    swap = [e for e in edits_for(fixture) if e.operator == "cpi_authority_swap"]
+    assert len(swap) == 1 and "authority: ctx.accounts.dest" in (
+        fixture[: swap[0].start] + swap[0].replacement + fixture[swap[0].end :]
+    ), swap
     # Plant -> unplant restores the original bytes exactly.
     e = edits[0]
     mutant = fixture[: e.start] + e.replacement + fixture[e.end :]
