@@ -41,6 +41,46 @@ of these repos or commits. The panel and the R1 review's exposed programs
 (Orca whirlpools, Raydium CLMM, Raydium cp-swap, OnRe, M extensions) are a
 disjoint set.
 
+## Erratum 1 (R3, 2026-12-02): true count, and the vocabulary change of `cc7b391`
+
+Two statements above are wrong or incomplete. Both are corrected here; nothing above is
+rewritten, because the declaration is a sealed record.
+
+**(a) The count.** The true number of late-sealed units is **24**, as the table above adds up
+(6 + 4 + 4 + 7 + 3). `SUSPECT_R2_REPORT.md` §2 says "Late-sealed 0 (none collected under A2.2
+yet)". That sentence is false and contradicts this file. The declaration is the correct record:
+24 units were collected from sources no `suspect` artefact had read, sealed under A2.2, and they
+count in the §11 primary number as well as in their own stratum.
+
+**(b) The vocabulary sentence.** "No generator, fixture, ranking weight or vocabulary change was
+written after reading any of these units" is **false**. Commit `cc7b391` (2026-12-02 00:42)
+added two ids to `vocab/mechanisms.yaml` — `account-mutability` (maps_to `access-control`) and
+`stale-state` (maps_to `accounting-desync`) — after the late-sealed units were collected
+(23:35 onward). Two labels from late-sealed clusters use them: `sol-arena-franksol-141`
+(`account-mutability`) and `sol-sec3-helium-m61` (`stale-state`). Precisely stated:
+
+- Both of those units are **DEV** at their salted split, so no VALIDATION or FINAL label was read
+  to write the change.
+- The change was still made after reading labels from late-sealed clusters, and since `maps_to`
+  decides mechanism hits, a label-driven vocabulary change can move hit outcomes on V/FINAL units
+  whose label maps through it. R2-D1 of `SUSPECT_REVIEW_R2_2026-12-02.md` is correct.
+- The build session's Amendment 3 answers it by scoring with the vocabulary **as of `b6a1cf9`**
+  (the commit before collection ended, with neither id present).
+- R3 adds `eval/recall-sol-v3/relabel-packet/`: every V/FINAL unit in v1 and v2 whose sealed
+  label is not an id in the `b6a1cf9` vocabulary was relabelled by two blinded readers from the
+  confirmation text only, with kappa. The private result is
+  `_orchestration/private/suspect-labels/relabel-r3.json`; the public side is a hash list and the
+  kappa, in `eval/results/labels-kappa-r3.md` and the packet README.
+
+**(c) A related defect this erratum records.** `cc7b391`'s message says every label was
+normalised one-to-one to the vocabulary. It did normalise the DEV labels, but the private labels
+for **sealed** v2 units still carry 11 ids that are not in `vocab/mechanisms.yaml` at all
+(`incomplete-transfer`, `invariant-mismatch`, `price-cap`, `missing-field-update`,
+`fee-miscalculation`, `ratio-conversion`, `accounting-sign-inversion`, `timing-dependence`,
+`input-validation`, `ata-creation-dos`, `share-accounting`). Those are the units the R3 relabel
+packet covers. Claiming the normalisation was complete would be a second false statement in the
+same record, so it is recorded here instead.
+
 ## Counting rule
 
 - Primary number: includes these units by their salted split.

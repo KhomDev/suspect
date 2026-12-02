@@ -27,7 +27,9 @@
       "framework": "solana-native",
       "commits": 4,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/0xca1x/sherlock-audit-current-finance-2026",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/1inch/aqua",
@@ -37,7 +39,9 @@
       "framework": "solidity",
       "commits": 107,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/1inch/aqua",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/1inch/solidity-utils",
@@ -47,7 +51,9 @@
       "framework": "solidity",
       "commits": 1124,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/1inch/solidity-utils",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/1inch/swap-vm",
@@ -57,7 +63,9 @@
       "framework": "solidity",
       "commits": 638,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/1inch/swap-vm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/3flabs/grunt",
@@ -67,7 +75,9 @@
       "framework": "solidity",
       "commits": 54,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/3FLabs/grunt",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ace-defi/ace-contracts-public",
@@ -77,7 +87,9 @@
       "framework": "solidity",
       "commits": 3,
       "audit_history": true,
-      "reason": "fewer than 5 commits (3)"
+      "reason": "fewer than 5 commits (3)",
+      "canonical": "github.com/ace-defi/ace-contracts-public",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/adi-foundation-labs/adi-stack-contracts",
@@ -87,7 +99,9 @@
       "framework": "solidity",
       "commits": 2962,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/ADI-Foundation-Labs/ADI-Stack-Contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/anza-xyz/pinocchio",
@@ -97,7 +111,9 @@
       "framework": "solana-pinocchio",
       "commits": 1,
       "audit_history": false,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/anza-xyz/pinocchio",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/arcadia-finance/accounts-v2",
@@ -107,7 +123,9 @@
       "framework": "solidity",
       "commits": 1720,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/arcadia-finance/accounts-v2",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/arcadia-finance/asset-managers",
@@ -117,7 +135,9 @@
       "framework": "solidity",
       "commits": 660,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/arcadia-finance/asset-managers",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/arcadia-finance/lending-v2",
@@ -127,7 +147,9 @@
       "framework": "solidity",
       "commits": 1014,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/arcadia-finance/lending-v2",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/argentlabs/argent-contracts-starknet",
@@ -137,7 +159,9 @@
       "framework": "solana-native",
       "commits": 160,
       "audit_history": true,
-      "reason": "out of scope language: cairo"
+      "reason": "out of scope language: cairo",
+      "canonical": "github.com/argentlabs/argent-contracts-starknet",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/aurora-is-near/aurora-engine",
@@ -147,7 +171,9 @@
       "framework": "solidity",
       "commits": 731,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/aurora-is-near/aurora-engine",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/aurora-is-near/bridge-assets",
@@ -157,7 +183,9 @@
       "framework": "solana-native",
       "commits": 290,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/aurora-is-near/bridge-assets",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/aurora-is-near/sputnikvm",
@@ -167,7 +195,9 @@
       "framework": "solana-native",
       "commits": 1761,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/aurora-is-near/aurora-evm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/bonzo-labs/bonzo-finance-contracts",
@@ -177,7 +207,9 @@
       "framework": "solidity",
       "commits": 1853,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Bonzo-Labs/bonzo-finance-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/cetusprotocol/audit",
@@ -187,7 +219,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/CetusProtocol/Audit",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/cetusprotocol/cetus-contracts",
@@ -197,7 +231,9 @@
       "framework": "solana-native",
       "commits": 22,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/CetusProtocol/cetus-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/chainwayxyz/citrea",
@@ -207,7 +243,9 @@
       "framework": "solidity",
       "commits": 2246,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/chainwayxyz/citrea",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/chainwayxyz/clementine",
@@ -217,7 +255,9 @@
       "framework": "solana-native",
       "commits": 1448,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/chainwayxyz/clementine",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/chainwayxyz/clementine-cli",
@@ -227,7 +267,9 @@
       "framework": "solana-native",
       "commits": 115,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/chainwayxyz/clementine-cli",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/chainwayxyz/token-bridge",
@@ -237,7 +279,9 @@
       "framework": "solidity",
       "commits": 50,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/chainwayxyz/token-bridge",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/current-finance/contract-interface",
@@ -247,7 +291,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/current-finance/contract-interface",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/defuse-protocol/sdk-monorepo",
@@ -257,7 +303,9 @@
       "framework": "solana-native",
       "commits": 550,
       "audit_history": true,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/defuse-protocol/sdk-monorepo",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/devervalue/evervaluecoin",
@@ -267,7 +315,9 @@
       "framework": "solidity",
       "commits": 20,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/devervalue/evervaluecoin",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/devofcredit/ref-contracts",
@@ -277,7 +327,9 @@
       "framework": "solana-native",
       "commits": 140,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/DevOfCredit/ref-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/dexalot/contracts",
@@ -287,7 +339,9 @@
       "framework": "solidity",
       "commits": 325,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Dexalot/contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/dexe-network/dexe-protocol",
@@ -297,7 +351,9 @@
       "framework": "solidity",
       "commits": 646,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/dexe-network/DeXe-Protocol",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/dolomite-exchange/dolomite-margin",
@@ -307,7 +363,9 @@
       "framework": "solidity",
       "commits": 942,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/dolomite-exchange/dolomite-margin",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/dolomite-exchange/dolomite-margin-modules",
@@ -317,7 +375,9 @@
       "framework": "solidity",
       "commits": 2265,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/dolomite-exchange/dolomite-margin-modules",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/drift-labs/protocol-v2",
@@ -327,7 +387,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": false,
-      "reason": "unpinned panel clone with unknown exposure (A2.3)"
+      "reason": "unpinned panel clone with unknown exposure (A2.3)",
+      "canonical": "github.com/velocity-exchange/protocol-v2",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ember-protocol/ember-vaults",
@@ -337,7 +399,9 @@
       "framework": "solana-native",
       "commits": 13,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/ember-protocol/Ember-Vaults",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ember-protocol/ember-vaults-evm",
@@ -347,7 +411,9 @@
       "framework": "solidity",
       "commits": 7,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/ember-protocol/Ember-Vaults-EVM",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/enhanced-finance/contracts",
@@ -357,7 +423,9 @@
       "framework": "solidity",
       "commits": 47,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Enhanced-Finance/contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/eth-infinitism/account-abstraction",
@@ -367,7 +435,9 @@
       "framework": "solidity",
       "commits": 438,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/eth-infinitism/account-abstraction",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ethereumjs/ethereumjs-abi",
@@ -377,7 +447,9 @@
       "framework": "solana-native",
       "commits": 191,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/ethereumjs/ethereumjs-abi",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/fireflyprotocol/bluefin-spot-contracts-public",
@@ -387,7 +459,9 @@
       "framework": "solana-native",
       "commits": 5,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/fireflyprotocol/bluefin-spot-contracts-public",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/flexmeow/flex-allocator",
@@ -397,7 +471,9 @@
       "framework": "solidity",
       "commits": 37,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/flexmeow/flex-allocator",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/flexmeow/flex-contracts",
@@ -407,7 +483,9 @@
       "framework": "solidity",
       "commits": 283,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/flexmeow/flex-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/forest-road-company/forest-road-vault",
@@ -417,7 +495,9 @@
       "framework": "solidity",
       "commits": 38,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Forest-Road-Company/forest-road-vault",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/foundry-rs/forge-std",
@@ -427,7 +507,9 @@
       "framework": "solidity",
       "commits": 585,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/foundry-rs/forge-std",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/gmsol-labs/gmx-solana",
@@ -437,7 +519,9 @@
       "framework": "solana-anchor",
       "commits": 2370,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/gmsol-labs/gmx-solana",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/gmsol-labs/gmx-solana-audits",
@@ -447,7 +531,9 @@
       "framework": "solana-native",
       "commits": 24,
       "audit_history": true,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/gmsol-labs/gmx-solana-audits",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/bluefin-spot-contracts",
@@ -457,7 +543,9 @@
       "framework": "solana-native",
       "commits": 30,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/hackenproof-public/bluefin-spot-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/boost-farm",
@@ -467,7 +555,9 @@
       "framework": "solana-native",
       "commits": 58,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/hackenproof-public/boost-farm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/bucket-protocol",
@@ -477,7 +567,9 @@
       "framework": "solana-native",
       "commits": 5,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/hackenproof-public/bucket-protocol",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/burrowland",
@@ -487,7 +579,9 @@
       "framework": "solana-native",
       "commits": 47,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/hackenproof-public/burrowland",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/cetus-clmm",
@@ -497,7 +591,9 @@
       "framework": "solana-native",
       "commits": 32,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/hackenproof-public/cetus-contract-bounty",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/dreamx-hodl-bonds-contracts",
@@ -507,7 +603,9 @@
       "framework": "solidity",
       "commits": 3,
       "audit_history": true,
-      "reason": "fewer than 5 commits (3)"
+      "reason": "fewer than 5 commits (3)",
+      "canonical": "github.com/hackenproof-public/dreamx-hodl-bonds-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/mmt-v3-core",
@@ -517,7 +615,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/hackenproof-public/mmt-v3-core",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/predictstreet-dd",
@@ -527,7 +627,9 @@
       "framework": "solidity",
       "commits": 3,
       "audit_history": true,
-      "reason": "fewer than 5 commits (3)"
+      "reason": "fewer than 5 commits (3)",
+      "canonical": "github.com/hackenproof-public/predictstreet-dd",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/rhea-contracts",
@@ -537,7 +639,9 @@
       "framework": "solana-native",
       "commits": 142,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/hackenproof-public/rhea-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/rnear-contract",
@@ -547,7 +651,9 @@
       "framework": "solana-native",
       "commits": 18,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/hackenproof-public/rnear-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/sweepstakes",
@@ -557,7 +663,9 @@
       "framework": "solidity",
       "commits": 64,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/hackenproof-public/sweepstakes",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hackenproof-public/turbos-clmm-public",
@@ -567,7 +675,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/hackenproof-public/turbos-clmm-public",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hinkal-protocol/hinkal-contracts-circuits",
@@ -577,7 +687,9 @@
       "framework": "solidity",
       "commits": 6,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Hinkal-Protocol/Hinkal-Contracts-Circuits",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/hooknomics/swinghook-smartcontract",
@@ -587,7 +699,9 @@
       "framework": "solidity",
       "commits": 1,
       "audit_history": false,
-      "reason": "fewer than 5 commits (1)"
+      "reason": "fewer than 5 commits (1)",
+      "canonical": "github.com/Hooknomics/swinghook-smartcontract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/humairar301-droid/boost-farm",
@@ -597,7 +711,9 @@
       "framework": "solana-native",
       "commits": 58,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/humairar301-droid/boost-farm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/inversefinance/firm",
@@ -607,7 +723,9 @@
       "framework": "solidity",
       "commits": 141,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/InverseFinance/FiRM",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/kamino-finance/klend",
@@ -617,7 +735,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": false,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/Kamino-Finance/klend",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/aurora-declaredamount-poc-221022",
@@ -627,7 +747,9 @@
       "framework": "solidity",
       "commits": 11,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/aurora-declaredamount-poc-221022",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/aurora-l2-invariants-221022",
@@ -637,7 +759,9 @@
       "framework": "solidity",
       "commits": 10,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/aurora-l2-invariants-221022",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/aurora-poc-f1-221021",
@@ -647,7 +771,9 @@
       "framework": "solidity",
       "commits": 9,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/aurora-poc-f1-221021",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/aurora-poc-f2-221021",
@@ -657,7 +783,9 @@
       "framework": "solana-native",
       "commits": 5,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/aurora-poc-f2-221021",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/aurora-poc-f4-mpnat-differential-221021",
@@ -667,7 +795,9 @@
       "framework": "solana-native",
       "commits": 7,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/aurora-poc-f4-mpnat-differential-221021",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/aurora-relayertip-poc-221022",
@@ -677,7 +807,9 @@
       "framework": "solidity",
       "commits": 12,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/aurora-relayertip-poc-221022",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/citrea-r3-ci-221022",
@@ -687,7 +819,9 @@
       "framework": "solana-native",
       "commits": 14,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/citrea-r3-ci-221022",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/erc-aa-r1-ci",
@@ -697,7 +831,9 @@
       "framework": "solidity",
       "commits": 27,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/erc-aa-r1-ci",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/harness-scratch-2026-10",
@@ -707,7 +843,9 @@
       "framework": "solana-native",
       "commits": 7,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/harness-scratch-2026-10",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/near-intent-sc-r5-ap4-poc",
@@ -717,7 +855,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "fewer than 5 commits (1)"
+      "reason": "fewer than 5 commits (1)",
+      "canonical": null,
+      "canonical_status": "404"
     },
     {
       "repo": "github.com/khomdev/poc-bluefin-spot-r3",
@@ -727,7 +867,9 @@
       "framework": "solana-native",
       "commits": 21,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/KhomDev/poc-bluefin-spot-r3",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/poc-bluefin-spot-r4",
@@ -737,7 +879,9 @@
       "framework": "solana-native",
       "commits": 5,
       "audit_history": false,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/KhomDev/poc-bluefin-spot-r4",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/snowbridge-r2-ci",
@@ -747,7 +891,9 @@
       "framework": "solidity",
       "commits": 7,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/KhomDev/snowbridge-r2-ci",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/starknet-caller0-poc",
@@ -757,7 +903,9 @@
       "framework": "solidity",
       "commits": 4,
       "audit_history": true,
-      "reason": "fewer than 5 commits (4)"
+      "reason": "fewer than 5 commits (4)",
+      "canonical": "github.com/KhomDev/starknet-caller0-poc",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/khomdev/triagepay",
@@ -767,7 +915,9 @@
       "framework": "solana-native",
       "commits": 93,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/KhomDev/TriagePay",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ledgitylabs/ledgity-v2-contracts",
@@ -777,7 +927,9 @@
       "framework": "solidity",
       "commits": 257,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/LedgityLabs/ledgity-v2-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/liquity/bold",
@@ -787,7 +939,9 @@
       "framework": "solidity",
       "commits": 1,
       "audit_history": false,
-      "reason": "fewer than 5 commits (1)"
+      "reason": "fewer than 5 commits (1)",
+      "canonical": "github.com/liquity/bold",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/m0-foundation/solana-m-extensions",
@@ -797,7 +951,9 @@
       "framework": "solana-anchor",
       "commits": 333,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/m0-platform/solana-m-extensions",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/marinade-finance/liquid-staking-program",
@@ -807,7 +963,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/marinade-finance/liquid-staking-program",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/meteoraag/damm-v2",
@@ -817,7 +975,9 @@
       "framework": "solana-pinocchio",
       "commits": 1,
       "audit_history": false,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/MeteoraAg/damm-v2",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/meteoraag/dlmm-sdk",
@@ -827,7 +987,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": true,
-      "reason": "unpinned panel clone with unknown exposure (A2.3)"
+      "reason": "unpinned panel clone with unknown exposure (A2.3)",
+      "canonical": "github.com/MeteoraAg/dlmm-sdk",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/mrgnlabs/marginfi-v2",
@@ -837,7 +999,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/0dotxyz/marginfi-v2",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/nadohq/nado-contracts",
@@ -847,7 +1011,9 @@
       "framework": "solidity",
       "commits": 24,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/nadohq/nado-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/naviprotocol/astros-contracts",
@@ -857,7 +1023,9 @@
       "framework": "solana-native",
       "commits": 4,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/naviprotocol/astros-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/naviprotocol/navi-smart-contracts",
@@ -867,7 +1035,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/naviprotocol/navi-smart-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-daos/sputnik-dao-contract",
@@ -877,7 +1047,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "fewer than 5 commits (1)"
+      "reason": "fewer than 5 commits (1)",
+      "canonical": "github.com/near-daos/sputnik-dao-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-one/aurora-eth-connector",
@@ -887,7 +1059,9 @@
       "framework": "solana-native",
       "commits": 336,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/Near-One/aurora-eth-connector",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-one/bridge-sdk-rs",
@@ -897,7 +1071,9 @@
       "framework": "solana-native",
       "commits": 315,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/Near-One/bridge-sdk-rs",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-one/btc-bridge",
@@ -907,7 +1083,9 @@
       "framework": "solana-native",
       "commits": 116,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/Near-One/btc-bridge",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-one/btc-light-client-contract",
@@ -917,7 +1095,9 @@
       "framework": "solana-native",
       "commits": 136,
       "audit_history": true,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/Near-One/btc-light-client-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-one/omni-bridge",
@@ -927,7 +1107,9 @@
       "framework": "solidity",
       "commits": 459,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Near-One/omni-bridge",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near-one/omni-utils",
@@ -937,7 +1119,9 @@
       "framework": "solana-native",
       "commits": 11,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Near-One/omni-utils",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near/core-contracts",
@@ -947,7 +1131,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "fewer than 5 commits (1)"
+      "reason": "fewer than 5 commits (1)",
+      "canonical": "github.com/near/core-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near/intents",
@@ -957,7 +1143,9 @@
       "framework": "solana-native",
       "commits": 299,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/near/intents",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near/mpc",
@@ -967,7 +1155,9 @@
       "framework": "solana-native",
       "commits": 2487,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/near/mpc",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near/nearcore",
@@ -977,7 +1167,9 @@
       "framework": "solana-native",
       "commits": 10576,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/near/nearcore",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/near/threshold-signatures",
@@ -987,7 +1179,9 @@
       "framework": "solana-native",
       "commits": 501,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": null,
+      "canonical_status": "404"
     },
     {
       "repo": "github.com/neardefi/burrowland",
@@ -997,7 +1191,9 @@
       "framework": "solana-native",
       "commits": 87,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/NearDeFi/burrowland",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/noirwallet/noir-wallet",
@@ -1007,7 +1203,9 @@
       "framework": "solana-native",
       "commits": 55,
       "audit_history": true,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/NoirWallet/noir-wallet",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/noirwallet/noir-wallet-sdk",
@@ -1017,7 +1215,9 @@
       "framework": "solana-native",
       "commits": 87,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/NoirWallet/noir-wallet-sdk",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/noirwallet/zcash-wallet-adapter",
@@ -1027,7 +1227,9 @@
       "framework": "solana-native",
       "commits": 23,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/NoirWallet/zcash-wallet-adapter",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/noirwallet/zcash-wallet-wasm",
@@ -1037,7 +1239,9 @@
       "framework": "solana-native",
       "commits": 146,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/NoirWallet/zcash-wallet-wasm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/onre-finance/onre-sol",
@@ -1047,7 +1251,9 @@
       "framework": "solana-anchor",
       "commits": 494,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/onre-finance/onre-sol",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/openzeppelin/openzeppelin-contracts",
@@ -1057,7 +1263,9 @@
       "framework": "solidity",
       "commits": 3979,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/openzeppelin/openzeppelin-contracts-upgradeable",
@@ -1067,7 +1275,9 @@
       "framework": "solidity",
       "commits": 12,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/OpenZeppelin/openzeppelin-contracts-upgradeable",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/opynfinance/gammaprotocol",
@@ -1077,7 +1287,9 @@
       "framework": "solidity",
       "commits": 361,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/opynfinance/GammaProtocol",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/orca-so/whirlpools",
@@ -1087,7 +1299,9 @@
       "framework": "solana-pinocchio",
       "commits": 962,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/orca-so/whirlpools",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/orca-so/xorca",
@@ -1097,7 +1311,9 @@
       "framework": "solana-pinocchio",
       "commits": 111,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/orca-so/xorca",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paritytech/polkadot-sdk",
@@ -1107,7 +1323,9 @@
       "framework": "solidity",
       "commits": 20488,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paritytech/polkadot-sdk",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/cross-chain-contracts",
@@ -1117,7 +1335,9 @@
       "framework": "solidity",
       "commits": 14,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paxosglobal/cross-chain-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/paxos-gold-contract",
@@ -1127,7 +1347,9 @@
       "framework": "solidity",
       "commits": 18,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paxosglobal/paxos-gold-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/paxos-token-contracts",
@@ -1137,7 +1359,9 @@
       "framework": "solidity",
       "commits": 19,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paxosglobal/paxos-token-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/pyusd-contract",
@@ -1147,7 +1371,9 @@
       "framework": "solidity",
       "commits": 10,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paxosglobal/pyusd-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/solana-programs",
@@ -1157,7 +1383,9 @@
       "framework": "solana-anchor",
       "commits": 12,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/paxosglobal/solana-programs",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/usdg-contract",
@@ -1167,7 +1395,9 @@
       "framework": "solidity",
       "commits": 6,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paxosglobal/usdg-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/paxosglobal/usdp-contracts",
@@ -1177,7 +1407,9 @@
       "framework": "solidity",
       "commits": 59,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/paxosglobal/usdp-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/peggyjv/cellar-contracts",
@@ -1187,7 +1419,9 @@
       "framework": "solidity",
       "commits": 1076,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/PeggyJV/cellar-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/polytope-labs/hyperbridge",
@@ -1197,7 +1431,9 @@
       "framework": "solidity",
       "commits": 1980,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/polytope-labs/hyperbridge",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/polytope-labs/solidity-merkle-trees",
@@ -1207,7 +1443,9 @@
       "framework": "solidity",
       "commits": 65,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/polytope-labs/solidity-merkle-trees",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/raydium-io/raydium-amm",
@@ -1217,17 +1455,21 @@
       "framework": "solana-native",
       "commits": 32,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/raydium-io/raydium-amm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/raydium-io/raydium-amm-v3",
       "commit": "ed1eb41519d5355755f7df52b43fa9610938b60b",
-      "role": "UNIT-SOURCE",
+      "role": "TUNE",
       "language": "solana",
       "framework": "solana-anchor",
       "commits": 278,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/raydium-io/raydium-clmm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/raydium-io/raydium-clmm",
@@ -1237,7 +1479,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": false,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/raydium-io/raydium-clmm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/raydium-io/raydium-cp-swap",
@@ -1247,7 +1491,9 @@
       "framework": "solana-anchor",
       "commits": 50,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/raydium-io/raydium-cp-swap",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/redstone-finance/redstone-oracles-monorepo",
@@ -1257,7 +1503,9 @@
       "framework": "solana-native",
       "commits": 3319,
       "audit_history": false,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/redstone-finance/redstone-oracles-monorepo",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/redstone-finance/redstone-public-contracts",
@@ -1267,7 +1515,9 @@
       "framework": "solidity",
       "commits": 64,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/redstone-finance/redstone-public-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/redstone-finance/rust-sdk",
@@ -1277,7 +1527,9 @@
       "framework": "solana-anchor",
       "commits": 83,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/redstone-finance/rust-sdk",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ref-finance/burrowland",
@@ -1287,7 +1539,9 @@
       "framework": "solana-native",
       "commits": 269,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/ref-finance/burrowland",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/ref-finance/rnear-contract",
@@ -1297,7 +1551,9 @@
       "framework": "solana-native",
       "commits": 18,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/ref-finance/rnear-contract",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/rhea-finance/rnear-sdk",
@@ -1307,7 +1563,9 @@
       "framework": "solana-native",
       "commits": 9,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/rhea-finance/rnear-sdk",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/sinajalilian01-x1/muse-swarm",
@@ -1317,7 +1575,9 @@
       "framework": "solana-native",
       "commits": 50,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/sinajalilian01-x1/muse-swarm",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/sinajalilian01-x1/retr0-academy-near",
@@ -1327,7 +1587,9 @@
       "framework": "solana-native",
       "commits": 45,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/sinajalilian01-x1/retr0-academy-near",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/snowfork/snowbridge",
@@ -1337,7 +1599,9 @@
       "framework": "solidity",
       "commits": 1440,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Snowfork/snowbridge",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/solana-labs/solana-program-library",
@@ -1347,7 +1611,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": false,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/solana-labs/solana-program-library",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/squads-protocol/v4",
@@ -1357,7 +1623,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": true,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/Squads-Protocol/v4",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/starknet-io/starkgate-contracts",
@@ -1367,7 +1635,9 @@
       "framework": "solidity",
       "commits": 15,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/starknet-io/starkgate-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/starknet-io/starkgate-frontend",
@@ -1377,7 +1647,9 @@
       "framework": "solana-native",
       "commits": 7,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/starknet-io/starkgate-frontend",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/starkware-libs/cairo-lang",
@@ -1387,7 +1659,9 @@
       "framework": "solidity",
       "commits": 87,
       "audit_history": false,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/starkware-libs/cairo-lang",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/starkware-libs/sequencer",
@@ -1397,7 +1671,9 @@
       "framework": "solana-native",
       "commits": 15878,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/starkware-libs/sequencer",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/starkware-libs/starknet-staking",
@@ -1407,7 +1683,9 @@
       "framework": "solidity",
       "commits": 861,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/starkware-libs/starknet-staking",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/streamflow-finance/streamflow-program",
@@ -1417,7 +1695,9 @@
       "framework": "solana-native",
       "commits": 1,
       "audit_history": false,
-      "reason": "unpinned panel clone with unknown exposure (A2.3)"
+      "reason": "unpinned panel clone with unknown exposure (A2.3)",
+      "canonical": "github.com/streamflow-finance/streamflow-program",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/sui-volo/volo-smart-contracts",
@@ -1427,7 +1707,9 @@
       "framework": "solana-native",
       "commits": 11,
       "audit_history": true,
-      "reason": "out of scope language: move"
+      "reason": "out of scope language: move",
+      "canonical": "github.com/Sui-Volo/volo-smart-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/tensor-foundation/marketplace",
@@ -1437,7 +1719,9 @@
       "framework": "solana-anchor",
       "commits": 1,
       "audit_history": false,
-      "reason": "panel or exposed repo (decision 1c): free to tune on"
+      "reason": "panel or exposed repo (decision 1c): free to tune on",
+      "canonical": "github.com/tensor-foundation/marketplace",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/transmissions11/solmate",
@@ -1447,7 +1731,9 @@
       "framework": "solidity",
       "commits": 440,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/transmissions11/solmate",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/uniswap/v4-core",
@@ -1457,7 +1743,9 @@
       "framework": "solidity",
       "commits": 1496,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": "github.com/Uniswap/v4-core",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/whitechain-labs/bridge-contracts",
@@ -1467,7 +1755,9 @@
       "framework": "solidity",
       "commits": 3,
       "audit_history": false,
-      "reason": "fewer than 5 commits (3)"
+      "reason": "fewer than 5 commits (3)",
+      "canonical": "github.com/whitechain-labs/bridge-contracts",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/whitechain-labs/whitechain-bootstrap",
@@ -1477,7 +1767,9 @@
       "framework": "solana-native",
       "commits": 29,
       "audit_history": false,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/whitechain-labs/whitechain-bootstrap",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/whitechain-labs/whitechain-state-migration",
@@ -1487,7 +1779,9 @@
       "framework": "solana-native",
       "commits": 10,
       "audit_history": true,
-      "reason": "out of scope language: other"
+      "reason": "out of scope language: other",
+      "canonical": "github.com/whitechain-labs/whitechain-state-migration",
+      "canonical_status": "ok"
     },
     {
       "repo": "github.com/zynklabs/zynk-protocol-solana-programs.public",
@@ -1497,7 +1791,9 @@
       "framework": "solana-anchor",
       "commits": 277,
       "audit_history": true,
-      "reason": "Solana repo with audit-fix history (rule 2)"
+      "reason": "Solana repo with audit-fix history (rule 2)",
+      "canonical": "github.com/Zynklabs/zynk-protocol-solana-programs.public",
+      "canonical_status": "ok"
     },
     {
       "repo": "gitlab.com/dubadu-portal-llc-group/contracts",
@@ -1507,7 +1803,9 @@
       "framework": "solidity",
       "commits": 5,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": null,
+      "canonical_status": "not-github"
     },
     {
       "repo": "gitlab.com/europeum/public/core",
@@ -1517,7 +1815,230 @@
       "framework": "solidity",
       "commits": 3847,
       "audit_history": true,
-      "reason": "salted hash assignment (rule 3)"
+      "reason": "salted hash assignment (rule 3)",
+      "canonical": null,
+      "canonical_status": "not-github"
+    },
+    {
+      "repo": "github.com/solana-foundation/anchor",
+      "commit": "415a16b57e7a7fee093a38dc4f2588b020324242",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-ghsa-anchor-1, sol-ghsa-anchor-2)",
+      "canonical": "github.com/otter-sec/anchor",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/metaplex-foundation/metaplex-program-library",
+      "commit": "b8735d98ad592ea5847631435ceff5d9b2881a01",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-native",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-ghsa-metaplex-1, sol-ghsa-metaplex-2, sol-ghsa-metaplex-3)",
+      "canonical": "github.com/metaplex-foundation/metaplex-program-library",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/uxdprotocol/uxd-program",
+      "commit": "958d36a20a77c0ae1945375ebda7a8a660999f46",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-sec3-uxd-1, sol-sec3-uxd-2)",
+      "canonical": "github.com/UXDProtocol/uxd-program",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+      "commit": "a40ed80ce4a196bc81bfa6dfb749c19b92c623b0",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-sherlock-orderly-1, sol-sherlock-orderly-2, sol-sherlock-orderly-3, sol-sherlock-orderly-4)",
+      "canonical": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "commit": "1c4c9c622e8c44ae2f8cd4219c7c2a0181f25ca0",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-sherlock-woofi-1, sol-sherlock-woofi-2, sol-sherlock-woofi-3, sol-sherlock-woofi-4, sol-sherlock-woofi-h2, sol-sherlock-woofi-m1)",
+      "canonical": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/helium/helium-program-library",
+      "commit": "522cc2a310e96702e229c1569acc166000c16cd9",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-sec3-helium-h51, sol-sec3-helium-h53, sol-sec3-helium-m71, sol-sec3-helium-c61, sol-sec3-helium-m51, sol-sec3-helium-m61)",
+      "canonical": "github.com/helium/helium-program-library",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/code-423n4/2025-01-pump-science",
+      "commit": "8ec830c8439dd8c2a6030a0aac01aecb78ca2339",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-pashov-pumpscience-h01, sol-c4-pumpscience-h01, sol-pashov-pumpscience-h03, sol-c4-pumpscience-h02, sol-pashov-pumpscience-m01, sol-c4-pumpscience-m01, sol-pashov-pumpscience-c01, sol-c4-pumpscience-m03)",
+      "canonical": "github.com/code-423n4/2025-01-pump-science",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/frankcastleauditor/solana-audit-arena",
+      "commit": "81eaf902d971cc0a87c8107b23bf12c1d30525e0",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-arena-franksol-140, sol-arena-franksol-141, sol-arena-franksol-142, sol-arena-franksol-144, sol-arena-franksol-149, sol-arena-franksol-150, sol-arena-franksol-162)",
+      "canonical": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/instadapp/fluid-solana-programs",
+      "commit": "626b177f235224bc5d074d39439cd2558f542886",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-anchor",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-c4-jupiterlend-m01, sol-c4-jupiterlend-m02, sol-c4-jupiterlend-m03)",
+      "canonical": "github.com/Instadapp/fluid-solana-programs",
+      "canonical_status": "ok"
+    },
+    {
+      "repo": "github.com/keel-fi/solana-psm",
+      "commit": "de3823a2d2f2ecbbe61eecdd4d7341c373f8ab96",
+      "role": "UNIT-SOURCE",
+      "language": "solana",
+      "framework": "solana-native",
+      "commits": null,
+      "audit_history": true,
+      "reason": "online unit source, imported by roles_check.py in R3 (units: sol-sec3-keelpsm-m01, sol-sec3-keelpsm-m02)",
+      "canonical": "github.com/ElodinLTD/solana-psm",
+      "canonical_status": "ok"
     }
-  ]
+  ],
+  "canonicalised": {
+    "date": "2026-12-02",
+    "method": "gh api repos/<owner>/<name> --jq .full_name, <=10 req/min, 7 s apart; cache in eval/repo_roles.canonical.json",
+    "strictness_order": [
+      "OUT",
+      "UNIT-SOURCE",
+      "GATE",
+      "PLANT-TEST",
+      "TUNE"
+    ],
+    "aliases": {
+      "github.com/3flabs/grunt": "github.com/3FLabs/grunt",
+      "github.com/adi-foundation-labs/adi-stack-contracts": "github.com/ADI-Foundation-Labs/ADI-Stack-Contracts",
+      "github.com/aurora-is-near/sputnikvm": "github.com/aurora-is-near/aurora-evm",
+      "github.com/bonzo-labs/bonzo-finance-contracts": "github.com/Bonzo-Labs/bonzo-finance-contracts",
+      "github.com/cetusprotocol/audit": "github.com/CetusProtocol/Audit",
+      "github.com/cetusprotocol/cetus-contracts": "github.com/CetusProtocol/cetus-contracts",
+      "github.com/devofcredit/ref-contracts": "github.com/DevOfCredit/ref-contracts",
+      "github.com/dexalot/contracts": "github.com/Dexalot/contracts",
+      "github.com/dexe-network/dexe-protocol": "github.com/dexe-network/DeXe-Protocol",
+      "github.com/drift-labs/protocol-v2": "github.com/velocity-exchange/protocol-v2",
+      "github.com/ember-protocol/ember-vaults": "github.com/ember-protocol/Ember-Vaults",
+      "github.com/ember-protocol/ember-vaults-evm": "github.com/ember-protocol/Ember-Vaults-EVM",
+      "github.com/enhanced-finance/contracts": "github.com/Enhanced-Finance/contracts",
+      "github.com/forest-road-company/forest-road-vault": "github.com/Forest-Road-Company/forest-road-vault",
+      "github.com/hackenproof-public/cetus-clmm": "github.com/hackenproof-public/cetus-contract-bounty",
+      "github.com/hinkal-protocol/hinkal-contracts-circuits": "github.com/Hinkal-Protocol/Hinkal-Contracts-Circuits",
+      "github.com/hooknomics/swinghook-smartcontract": "github.com/Hooknomics/swinghook-smartcontract",
+      "github.com/inversefinance/firm": "github.com/InverseFinance/FiRM",
+      "github.com/kamino-finance/klend": "github.com/Kamino-Finance/klend",
+      "github.com/khomdev/aurora-declaredamount-poc-221022": "github.com/KhomDev/aurora-declaredamount-poc-221022",
+      "github.com/khomdev/aurora-l2-invariants-221022": "github.com/KhomDev/aurora-l2-invariants-221022",
+      "github.com/khomdev/aurora-poc-f1-221021": "github.com/KhomDev/aurora-poc-f1-221021",
+      "github.com/khomdev/aurora-poc-f2-221021": "github.com/KhomDev/aurora-poc-f2-221021",
+      "github.com/khomdev/aurora-poc-f4-mpnat-differential-221021": "github.com/KhomDev/aurora-poc-f4-mpnat-differential-221021",
+      "github.com/khomdev/aurora-relayertip-poc-221022": "github.com/KhomDev/aurora-relayertip-poc-221022",
+      "github.com/khomdev/citrea-r3-ci-221022": "github.com/KhomDev/citrea-r3-ci-221022",
+      "github.com/khomdev/erc-aa-r1-ci": "github.com/KhomDev/erc-aa-r1-ci",
+      "github.com/khomdev/harness-scratch-2026-10": "github.com/KhomDev/harness-scratch-2026-10",
+      "github.com/khomdev/poc-bluefin-spot-r3": "github.com/KhomDev/poc-bluefin-spot-r3",
+      "github.com/khomdev/poc-bluefin-spot-r4": "github.com/KhomDev/poc-bluefin-spot-r4",
+      "github.com/khomdev/snowbridge-r2-ci": "github.com/KhomDev/snowbridge-r2-ci",
+      "github.com/khomdev/starknet-caller0-poc": "github.com/KhomDev/starknet-caller0-poc",
+      "github.com/khomdev/triagepay": "github.com/KhomDev/TriagePay",
+      "github.com/ledgitylabs/ledgity-v2-contracts": "github.com/LedgityLabs/ledgity-v2-contracts",
+      "github.com/m0-foundation/solana-m-extensions": "github.com/m0-platform/solana-m-extensions",
+      "github.com/meteoraag/damm-v2": "github.com/MeteoraAg/damm-v2",
+      "github.com/meteoraag/dlmm-sdk": "github.com/MeteoraAg/dlmm-sdk",
+      "github.com/mrgnlabs/marginfi-v2": "github.com/0dotxyz/marginfi-v2",
+      "github.com/near-one/aurora-eth-connector": "github.com/Near-One/aurora-eth-connector",
+      "github.com/near-one/bridge-sdk-rs": "github.com/Near-One/bridge-sdk-rs",
+      "github.com/near-one/btc-bridge": "github.com/Near-One/btc-bridge",
+      "github.com/near-one/btc-light-client-contract": "github.com/Near-One/btc-light-client-contract",
+      "github.com/near-one/omni-bridge": "github.com/Near-One/omni-bridge",
+      "github.com/near-one/omni-utils": "github.com/Near-One/omni-utils",
+      "github.com/neardefi/burrowland": "github.com/NearDeFi/burrowland",
+      "github.com/noirwallet/noir-wallet": "github.com/NoirWallet/noir-wallet",
+      "github.com/noirwallet/noir-wallet-sdk": "github.com/NoirWallet/noir-wallet-sdk",
+      "github.com/noirwallet/zcash-wallet-adapter": "github.com/NoirWallet/zcash-wallet-adapter",
+      "github.com/noirwallet/zcash-wallet-wasm": "github.com/NoirWallet/zcash-wallet-wasm",
+      "github.com/openzeppelin/openzeppelin-contracts": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "github.com/openzeppelin/openzeppelin-contracts-upgradeable": "github.com/OpenZeppelin/openzeppelin-contracts-upgradeable",
+      "github.com/opynfinance/gammaprotocol": "github.com/opynfinance/GammaProtocol",
+      "github.com/peggyjv/cellar-contracts": "github.com/PeggyJV/cellar-contracts",
+      "github.com/raydium-io/raydium-amm-v3": "github.com/raydium-io/raydium-clmm",
+      "github.com/snowfork/snowbridge": "github.com/Snowfork/snowbridge",
+      "github.com/squads-protocol/v4": "github.com/Squads-Protocol/v4",
+      "github.com/sui-volo/volo-smart-contracts": "github.com/Sui-Volo/volo-smart-contracts",
+      "github.com/uniswap/v4-core": "github.com/Uniswap/v4-core",
+      "github.com/zynklabs/zynk-protocol-solana-programs.public": "github.com/Zynklabs/zynk-protocol-solana-programs.public",
+      "github.com/solana-foundation/anchor": "github.com/otter-sec/anchor",
+      "github.com/uxdprotocol/uxd-program": "github.com/UXDProtocol/uxd-program",
+      "github.com/frankcastleauditor/solana-audit-arena": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "github.com/instadapp/fluid-solana-programs": "github.com/Instadapp/fluid-solana-programs",
+      "github.com/keel-fi/solana-psm": "github.com/ElodinLTD/solana-psm"
+    },
+    "role_changes": [],
+    "exposed_set": [
+      "github.com/0dotxyz/marginfi-v2",
+      "github.com/anza-xyz/pinocchio",
+      "github.com/drift-labs/protocol-v2",
+      "github.com/kamino-finance/klend",
+      "github.com/m0-platform/solana-m-extensions",
+      "github.com/marinade-finance/liquid-staking-program",
+      "github.com/meteoraag/damm-v2",
+      "github.com/mrgnlabs/marginfi-v2",
+      "github.com/onre-finance/onre-sol",
+      "github.com/orca-so/whirlpools",
+      "github.com/raydium-io/raydium-clmm",
+      "github.com/raydium-io/raydium-cp-swap",
+      "github.com/solana-labs/solana-program-library",
+      "github.com/squads-protocol/v4",
+      "github.com/tensor-foundation/marketplace",
+      "github.com/velocity-exchange/protocol-v2"
+    ],
+    "unresolved": [],
+    "not_found": [
+      "github.com/khomdev/near-intent-sc-r5-ap4-poc",
+      "github.com/near/threshold-signatures"
+    ]
+  }
 }

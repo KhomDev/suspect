@@ -1,0 +1,84 @@
+{
+  "schema": "suspect.corpus/v1",
+  "corpus_id": "recall-sol-v3",
+  "language": "solana",
+  "created": "2026-12-02",
+  "salt": "17c49af886d998fa4a8e4d86ea331417",
+  "split_rule": "int(sha256((salt + '|' + unit_id).encode()).hexdigest()[:8], 16) % 100: 0-39 DEV, 40-59 V1, 60-74 V2, 75-99 FINAL",
+  "tiers": {
+    "J": "judged in a contest or bounty, published platform/sponsor outcome (H/M valid)",
+    "A": "auditor finding with sponsor status fixed/resolved and a findable fix commit",
+    "ADV": "public security advisory (GHSA/RustSec/OSV) with a patch commit",
+    "X": "real incident with a public post-mortem and a locatable vulnerable commit",
+    "S": "synthetic insecure/secure pairs (DEV only)",
+    "N": "negative control (same codebase at fix_commit; clean audited program)"
+  },
+  "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split and cluster only (prompt 3.4 step 6). mechanism/gt_spans/confirmation/severity for non-DEV units live in the private labels file and are published only when that slice opens. DEV labels are readable by rule (prompt 0.3). Labels for V and FINAL units in this corpus were written privately before anyone ran suspect on them.",
+  "strata": {
+    "below-threshold": {
+      "count": 0,
+      "rule": "source severity below Medium (or the source's equivalent); excluded from the primary set",
+      "units": []
+    },
+    "judged-unconfirmed": {
+      "count": 0,
+      "rule": "tier J unit whose finding the platform's final report does not list; no published judged outcome; excluded from the primary set",
+      "units": []
+    }
+  },
+  "framework_variants": [
+    "anchor-v1",
+    "anchor-v2",
+    "native",
+    "pinocchio"
+  ],
+  "extra_fields": "R3 adds per unit: severity_at_source (verbatim), framework_variant, canonical_repo, late_sealed (bool), gt_source (fix|writeup-permalink|writeup), reader_kappa_ref, exposure (none or the exposure reason).",
+  "units": [
+    {
+      "unit_id": "sol-sec3-keelpsm-m01",
+      "tier": "A",
+      "cluster": "sec3-keel-psm",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-native",
+      "framework_variant": "native",
+      "repo": "https://github.com/keel-fi/solana-psm",
+      "canonical_repo": "github.com/ElodinLTD/solana-psm",
+      "vuln_commit": "de3823a2d2f2ecbbe61eecdd4d7341c373f8ab96",
+      "fix_commit": "35f9c63c1046c9c9677b482ccb0728e5182670c1",
+      "gt_source": "fix",
+      "severity_at_source": "Medium",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none",
+      "loc": 534,
+      "split": "V2",
+      "tree_sha1": "87feb2b66122bdbb6f6e4a3e6367d9a725f742f6",
+      "labels_sealed": true,
+      "repo_url_note": "keel-fi/solana-psm redirects to ElodinLTD/solana-psm (GitHub full_name)"
+    },
+    {
+      "unit_id": "sol-sec3-keelpsm-m02",
+      "tier": "A",
+      "cluster": "sec3-keel-psm",
+      "licence": "pointer-only",
+      "language": "solana",
+      "framework": "solana-native",
+      "framework_variant": "native",
+      "repo": "https://github.com/keel-fi/solana-psm",
+      "canonical_repo": "github.com/ElodinLTD/solana-psm",
+      "vuln_commit": "de3823a2d2f2ecbbe61eecdd4d7341c373f8ab96",
+      "fix_commit": "35f9c63c1046c9c9677b482ccb0728e5182670c1",
+      "gt_source": "fix",
+      "severity_at_source": "Medium",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none",
+      "loc": 141,
+      "split": "FINAL",
+      "tree_sha1": "87feb2b66122bdbb6f6e4a3e6367d9a725f742f6",
+      "labels_sealed": true,
+      "repo_url_note": "keel-fi/solana-psm redirects to ElodinLTD/solana-psm (GitHub full_name)"
+    }
+  ]
+}

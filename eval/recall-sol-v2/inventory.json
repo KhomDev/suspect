@@ -14,6 +14,18 @@
     "N": "negative control (same codebase at fix_commit; clean audited program)"
   },
   "labels_policy": "Sealed slices are committed as ids, pins, tree hashes, split and cluster only (prompt 3.4 step 6). mechanism/gt_spans/confirmation for non-DEV units live in the private labels file and are published only when that slice opens. DEV labels are readable by rule (prompt 0.3).",
+  "strata": {
+    "below-threshold": {
+      "count": 0,
+      "rule": "source severity below Medium; excluded from the primary set. Rechecked in R3 for all 26 units: none qualifies (see ERRATA.md)",
+      "units": []
+    },
+    "judged-unconfirmed": {
+      "count": 0,
+      "rule": "as in recall-sol-v1",
+      "units": []
+    }
+  },
   "units": [
     {
       "unit_id": "sol-sec3-helium-h51",
@@ -29,7 +41,12 @@
       "loc": 125,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/helium/helium-program-library",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-pashov-pumpscience-h01",
@@ -45,7 +62,12 @@
       "loc": 378,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "52b993d058f2d7d7a321376f2708f6dfbb36eabc"
+      "tree_sha1": "52b993d058f2d7d7a321376f2708f6dfbb36eabc",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-c4-pumpscience-h01",
@@ -60,7 +82,12 @@
       "loc": 244,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2"
+      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-arena-franksol-140",
@@ -88,7 +115,12 @@
       "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/140",
       "severity_at_source": "medium",
       "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. Cited utils.rs:20-24; enclosing function span at the arena pin.",
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-c4-jupiterlend-m01",
@@ -103,7 +135,12 @@
       "loc": 514,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d"
+      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/Instadapp/fluid-solana-programs",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-woofi-h2",
@@ -118,7 +155,12 @@
       "loc": 226,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sec3-helium-h53",
@@ -134,7 +176,12 @@
       "loc": 96,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "3459c0b0eb3e1f58f27238ab91e66ab997f58476"
+      "tree_sha1": "3459c0b0eb3e1f58f27238ab91e66ab997f58476",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/helium/helium-program-library",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-pashov-pumpscience-h03",
@@ -163,7 +210,12 @@
       "confirmation_url": "https://github.com/code-423n4/2025-01-pump-science/blob/main/audits/PumpScience%20-%20Pashov%20audit.pdf",
       "severity_at_source": "high",
       "notes": "Pashov audit, [H-03] High Resolved. Fix 8ec830c replaces the empty-ATA lock with a freeze-authority revocation in create_pool; gt span is the enclosing handler at fix^.",
-      "tree_sha1": "72cddaa6b6ea4c3de25c76620d3a2c94e6718859"
+      "tree_sha1": "72cddaa6b6ea4c3de25c76620d3a2c94e6718859",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-c4-pumpscience-h02",
@@ -178,7 +230,12 @@
       "loc": 161,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2"
+      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-arena-franksol-141",
@@ -212,7 +269,12 @@
       "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/141",
       "severity_at_source": "medium",
       "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. Named functions deposit and deploy_to_yield; both enclosing handlers are gt spans.",
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-c4-jupiterlend-m02",
@@ -227,7 +289,12 @@
       "loc": 661,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d"
+      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/Instadapp/fluid-solana-programs",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sec3-helium-m71",
@@ -243,7 +310,12 @@
       "loc": 240,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "3459c0b0eb3e1f58f27238ab91e66ab997f58476"
+      "tree_sha1": "3459c0b0eb3e1f58f27238ab91e66ab997f58476",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/helium/helium-program-library",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-pashov-pumpscience-m01",
@@ -259,7 +331,12 @@
       "loc": 217,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "4555afcbfcf139aed8cebc68d49f69e0f9d8dd86"
+      "tree_sha1": "4555afcbfcf139aed8cebc68d49f69e0f9d8dd86",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-c4-pumpscience-m01",
@@ -274,7 +351,12 @@
       "loc": 377,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2"
+      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-arena-franksol-142",
@@ -289,7 +371,12 @@
       "loc": 138,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-c4-jupiterlend-m03",
@@ -304,7 +391,12 @@
       "loc": 904,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d"
+      "tree_sha1": "88682164555a38cad1bc27bb55b169d01d4b383d",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/Instadapp/fluid-solana-programs",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sec3-helium-c61",
@@ -320,7 +412,14 @@
       "loc": 28,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f",
+      "severity_at_source": "critical",
+      "severity_erratum": "R3 D4: recorded medium from the R2 private record; the source rates it critical",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/helium/helium-program-library",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-pashov-pumpscience-c01",
@@ -336,7 +435,12 @@
       "loc": 214,
       "split": "V2",
       "labels_sealed": true,
-      "tree_sha1": "de6e776b20b2986644c97f912f7f519dc514d65f"
+      "tree_sha1": "de6e776b20b2986644c97f912f7f519dc514d65f",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-c4-pumpscience-m03",
@@ -364,7 +468,12 @@
       "confirmation_url": "https://code4rena.com/reports/2025-01-pump-science",
       "severity_at_source": "medium",
       "notes": "Code4rena 2025-01 pump-science, M-03. Report cites curve.rs:31-41; the enclosing calculate_fee function is the gt span.",
-      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2"
+      "tree_sha1": "7056821f93bab9a8f73caa061e6fbdca41feb5e2",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-arena-franksol-144",
@@ -379,7 +488,12 @@
       "loc": 84,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-arena-franksol-149",
@@ -394,7 +508,12 @@
       "loc": 113,
       "split": "FINAL",
       "labels_sealed": true,
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sec3-helium-m51",
@@ -423,7 +542,12 @@
       "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_helium_program_library_report.pdf",
       "severity_at_source": "medium",
       "notes": "Sec3 Helium, [M-5-1] Medium Resolved. The fix stores token_account_acc.mint in the duplicate-NFT set instead of the token account key; gt span is resolve_vote_weight at fix^.",
-      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/helium/helium-program-library",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-sec3-helium-m61",
@@ -450,9 +574,15 @@
       ],
       "confirmation": "Validate recipient current_config_version when distributing rewards",
       "confirmation_url": "https://github.com/sec3-service/reports/blob/master/reports/sec3_helium_program_library_report.pdf",
-      "severity_at_source": "low",
+      "severity_at_source": "medium",
       "notes": "Sec3 Helium, [M-6-1] Low Resolved. The fix clears current_rewards and resets the version when distributor and recipient versions differ; gt span is distribute_impl at fix^.",
-      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f"
+      "tree_sha1": "dcbc42697c2bb143fb7dece8d15fb6d29ad2622f",
+      "severity_erratum": "R3 D4: recorded low from the R2 private record; the source rates it medium",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/helium/helium-program-library",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "r3-d10"
     },
     {
       "unit_id": "sol-arena-franksol-150",
@@ -486,7 +616,12 @@
       "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/150",
       "severity_at_source": "medium",
       "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. Both initialize handlers create the vault PDA with CreateAccount after only a data_len check; both handlers are gt spans.",
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-arena-franksol-162",
@@ -514,7 +649,12 @@
       "confirmation_url": "https://github.com/Frankcastleauditor/Solana-Audit-Arena/issues/162",
       "severity_at_source": "medium",
       "notes": "Solana Audit Arena Week 4, maintainer-validated Medium. destination_vault is an UncheckedAccount; the withdraw handler is the gt span at the arena pin.",
-      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68"
+      "tree_sha1": "a18538fbb1c5f2d75fa361bbb6d1102eb6804b68",
+      "framework_variant": "anchor-v2",
+      "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+      "late_sealed": true,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     },
     {
       "unit_id": "sol-sherlock-woofi-m1",
@@ -529,7 +669,12 @@
       "loc": 60,
       "split": "V1",
       "labels_sealed": true,
-      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9"
+      "tree_sha1": "36aa9c0704ade995bb5473e030b05a9dc100b4a9",
+      "framework_variant": "anchor-v1",
+      "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+      "late_sealed": false,
+      "exposure": "none",
+      "reader_kappa_ref": "none"
     }
   ]
 }
