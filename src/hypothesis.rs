@@ -79,7 +79,9 @@ pub struct Evidence {
 pub struct Prior {
     pub name: String,
     pub value: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
+    // `default` so a prior with no note reads back from our own JSON: the field
+    // is skipped when empty, and a skipped field must still deserialise.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
 }
 

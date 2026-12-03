@@ -43,7 +43,45 @@ const MAX_CALLEE_DEPTH: usize = 5;
 const MAX_DETAIL: usize = 140;
 
 /// Parse a set of (repo-relative path, source) files into a [`Program`].
+///
+/// A file nested past [`crate::frontend::parse::MAX_NESTING`] is refused as an
+/// `Unknown` before it reaches the recursive parser, and the parse runs on a
+/// large stack: pathological nesting is reported, never a process abort.
 pub fn parse_files(
+    files: &[(String, String)],
+    framework: Framework,
+    anchor_version: Option<String>,
+) -> Program {
+    let (files, too_deep): (Vec<_>, Vec<_>) = files
+        .iter()
+        .cloned()
+        .partition(|(_, src)| !crate::frontend::parse::nesting_too_deep(src));
+
+    let owned = files.clone();
+    let mut program = crate::frontend::parse::on_big_stack(move || {
+        parse_on_this_stack(&owned, framework, anchor_version)
+    })
+    .unwrap_or_else(|| {
+        crate::frontend::parse::aborted_program(
+            framework,
+            &files,
+            "parse aborted: the parse thread could not be started; no entry point was examined",
+        )
+    });
+    program.sources = files.clone();
+    for (path, _) in &too_deep {
+        program.unknowns.push(Unknown::at(
+            format!(
+                "{path}: nesting exceeds {} levels; not parsed (reported, never guessed)",
+                crate::frontend::parse::MAX_NESTING
+            ),
+            Span::new(path, 1, 1),
+        ));
+    }
+    program
+}
+
+fn parse_on_this_stack(
     files: &[(String, String)],
     framework: Framework,
     anchor_version: Option<String>,

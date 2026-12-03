@@ -219,6 +219,12 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
     }
 
     if coverage_only {
+        if args.json {
+            let mut s = serde_json::to_string_pretty(&run.coverage)?;
+            s.push('\n');
+            print!("{s}");
+            return Ok(());
+        }
         println!("{}", run.coverage.summary);
         for row in &run.coverage.rows {
             let state = if let Some(r) = &row.not_examined_reason {
