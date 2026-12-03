@@ -1,13 +1,14 @@
 # Changelog
 
 All notable changes to `suspect`. The format follows Keep a Changelog; the
-version is the crate version. Nothing here is released: 0.1.0 is a release
-candidate.
+version is the crate version.
 
-## [0.1.0] - 2026-12-02 (release candidate; unreleased)
+## [0.1.0] - 2026-12-03
 
-The first version whose **account-constraint map** is measured. Every generator
-is off by default and labelled experimental.
+The first release. Its **account-constraint map** is the measured product; every
+generator is off by default and labelled experimental, because none has passed
+the 50% construction-precision gate. The recall verdict is **NOT YET**: no
+V1/V2/FINAL round has run and no held-out number is claimed.
 
 ### R5 additions
 

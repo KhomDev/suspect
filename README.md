@@ -160,9 +160,10 @@ documented end to end in `docs/pipeline.md`.
 
 ## Status
 
-**In development. 0.1.0 is a release candidate, not a release.** The measured
-part is the account-constraint map; the generators are experimental and
-disabled by default. `CHANGELOG.md` records what changed.
+**0.1.0.** The measured part is the account-constraint map; the generators are
+experimental and disabled by default. The recall verdict is **NOT YET**: no
+held-out round has run, so this release claims no recall number. `CHANGELOG.md`
+records what changed.
 
 ## Licence
 
