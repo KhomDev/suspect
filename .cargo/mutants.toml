@@ -109,7 +109,7 @@ exclude_re = [
     # entered, and an Accounts-impl method is only ever entered as
     # `Ctx::AccountsMethod`. Not exercised by any reachable input; if an Accounts
     # method could be entered under another `Ctx` this pin must be removed.
-    '^src/frontend/anchor\.rs:1676:50: replace == with != in Scan<.a>::record_write$',
+    '^src/frontend/anchor\.rs:1710:50: replace == with != in Scan<.a>::record_write$',
 
     # `i += 1` -> `i *= 1` in the word scan: `i` starts at 0, so the loop never
     # advances and never ends. No test can fail on it, only hang until `--timeout`
