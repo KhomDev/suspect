@@ -51,7 +51,7 @@ exclude_re = [
     # receiver inside an `impl` on an Accounts struct (`impl_is_accounts`), and
     # only such a frame is ever expanded with `Ctx::AccountsMethod`; the arm is
     # therefore dead and its deletion changes nothing.
-    "^src/frontend/anchor\\.rs:753:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
+    "^src/frontend/anchor\\.rs:787:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
 
     # `then_text` is `to_token_stream().to_string()`, and that Display puts a
     # space before every token that does not follow a *joint* punct, so a macro
@@ -63,28 +63,28 @@ exclude_re = [
     # string literal — where the original already records a guard for a branch
     # that cannot reject. Excluding them keeps that misclassification unpinned;
     # the re-gluing of a macro name to its `!` would make them killable and this
-    # comment wrong. Sibling `1630:17` (`err!`) stays tested.
-    "^src/frontend/anchor\\.rs:1631:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
-    "^src/frontend/anchor\\.rs:1632:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    # comment wrong. Sibling `1664:17` (`err!`) stays tested.
+    "^src/frontend/anchor\\.rs:1665:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    "^src/frontend/anchor\\.rs:1666:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
 
     # R5 E2 `attach_cpi_args`: the preceding-struct fallback filters
     # `c.line < s.span.start`. A struct on the call's own line is already taken
     # by the inline branch (same `named` filter, `c.line >= s.span.start`), so
     # the fallback is never asked about `c.line == s.span.start` and `<=`
     # computes the same function.
-    "^src/frontend/anchor\\.rs:2554:36: replace < with <= in attach_cpi_args$",
+    "^src/frontend/anchor\\.rs:2588:36: replace < with <= in attach_cpi_args$",
 
     # A trait path always has at least one segment, so `name` (its last
     # segment) is never empty and the guard is vacuous.
-    '^src/frontend/native\.rs:188:24: delete ! in collect_impl_traits$',
+    '^src/frontend/native\.rs:226:24: delete ! in collect_impl_traits$',
     # `Some(i) if i != cur` -> `if true`: a self-call sets `cur` to itself, and
     # the next loop iteration hits the `seen` check and returns the same
     # `(None, f)` the original returns immediately.
-    '^src/frontend/native\.rs:569:24: replace match guard i != cur with true in follow_wrappers$',
+    '^src/frontend/native\.rs:607:24: replace match guard i != cur with true in follow_wrappers$',
     # Both call sites of `field_chain` require a field after the base, so the
     # extra `Some((first_segment, []))` the guard admits is discarded exactly
     # like the `None` it replaces.
-    '^src/frontend/native\.rs:1031:34: replace match guard p\.path\.segments\.len\(\) == 1 with true in FxScan<.a>::field_chain$',
+    '^src/frontend/native\.rs:1069:34: replace match guard p\.path\.segments\.len\(\) == 1 with true in FxScan<.a>::field_chain$',
 
     # `A || B || C` where `ty == "Pubkey"` implies `starts_with("Pubkey")`
     # implies `contains("Pubkey")`: both readings reduce to `contains`.
