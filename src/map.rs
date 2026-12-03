@@ -838,6 +838,59 @@ pub struct Go<'info> { pub payer: Signer<'info> }
     }
 
     #[test]
+    fn only_writable_non_init_accounts_count_as_writers_in_a_disagreement() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn guarded(ctx: Context<Guarded>) -> Result<()> { ctx.accounts.vault.total = 1; Ok(()) }
+    pub fn unguarded(ctx: Context<Unguarded>) -> Result<()> { ctx.accounts.vault.total = 2; Ok(()) }
+    pub fn reader(ctx: Context<Reader>) -> Result<()> { Ok(()) }
+    pub fn creator(ctx: Context<Creator>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Guarded<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct Unguarded<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct Reader<'info> {
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct Creator<'info> {
+    #[account(init, payer = authority, space = 64)]
+    pub vault: Account<'info, Vault>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+#[account]
+pub struct Vault { pub total: u64, pub authority: Pubkey }
+"#;
+        let p = crate::frontend::anchor::parse_files(
+            &[("src/lib.rs".to_string(), src.to_string())],
+            None,
+        );
+        let rels = relations::build(&p);
+        let d = disagreements(&p, &rels);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert_eq!(d[0].state_type, "Vault");
+        assert_eq!(d[0].enforced_in, vec!["guarded".to_string()]);
+        // The read-only instruction and the init instruction are not writers.
+        assert_eq!(d[0].missing_in, vec!["unguarded".to_string()]);
+    }
+
+    #[test]
     fn every_sink_has_its_own_stable_name() {
         let names = [
             (SinkKind::TokenTransfer, "token-transfer"),
