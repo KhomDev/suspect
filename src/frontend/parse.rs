@@ -141,6 +141,47 @@ mod tests {
     }
 
     #[test]
+    fn closers_bring_the_depth_back_down() {
+        // Kills "delete match arm b')' | b']' | b'}'": without the closer arm the
+        // depth only ever climbs, so this balanced sequence would be refused.
+        let src = "()".repeat(MAX_NESTING * 4);
+        assert!(
+            !nesting_too_deep(&src),
+            "a long balanced sequence nests only one level deep"
+        );
+        // The same holds for the other two kinds, and for a mixed sequence.
+        assert!(!nesting_too_deep(&"[]".repeat(MAX_NESTING * 4)));
+        assert!(!nesting_too_deep(&"{}".repeat(MAX_NESTING * 4)));
+        assert!(!nesting_too_deep(&"([{()}])([{()}])".repeat(MAX_NESTING)));
+    }
+
+    #[test]
+    fn a_balanced_sequence_still_refuses_real_depth() {
+        // The converse: closers do not hide a genuinely deep run.
+        let deep = format!(
+            "{}{}",
+            "(".repeat(MAX_NESTING + 1),
+            ")".repeat(MAX_NESTING + 1)
+        );
+        assert!(nesting_too_deep(&deep));
+    }
+
+    #[test]
+    fn the_parse_stack_is_large_enough_to_be_the_guard_it_claims() {
+        // The whole point of the thread is headroom. If the arithmetic that
+        // builds PARSE_STACK_BYTES is ever wrong (`*` becoming `+` yields ~2 KiB),
+        // the guard silently stops guarding, so pin the magnitude rather than
+        // only exercising the recursion below the limit.
+        //
+        // A `const` block, not `assert!`, so this is checked at compile time and
+        // clippy does not read it as a runtime assertion on a constant.
+        const _: () = assert!(
+            PARSE_STACK_BYTES >= 32 * 1024 * 1024,
+            "PARSE_STACK_BYTES is too small; the parse guard needs at least 32 MiB"
+        );
+    }
+
+    #[test]
     fn a_deep_recursion_succeeds_on_the_big_stack() {
         fn depth(n: u32) -> u32 {
             if n == 0 { 0 } else { 1 + depth(n - 1) }
