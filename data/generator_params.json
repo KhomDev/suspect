@@ -1,0 +1,207 @@
+{
+  "schema": "suspect.generator_params/v1",
+  "updated": "2026-12-02",
+  "round": "R3",
+  "notes": [
+    "Every filter a generator applies that can plausibly trade recall against precision is named here (R3 B2.2).",
+    "The values below are the starting point. An operating point in data/operating_points.json is a named setting of these same parameters.",
+    "A scan reads them from --param name=value (repeatable) or --params file.json. Nothing reads the environment or the clock, so a scan stays offline and deterministic for a given set.",
+    "SX01.sibling_share_min, SX01.require_sink and SX01.max_per_group default to the R2 behaviour; SX02.untyped_value_path is the R3 B1/B2 addition (on)."
+  ],
+  "parameters": [
+    {
+      "name": "SX01.sibling_share_min",
+      "generator": "SX01",
+      "default": 0.0,
+      "kind": "rate",
+      "meaning": "Emit a cross-instruction omission only when at least this share of the same-role sibling instructions enforce the relation. 0.0 keeps every sibling; 0.5 keeps the majority."
+    },
+    {
+      "name": "SX01.require_target_present",
+      "generator": "SX01",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Require the relation target to be one of the instruction's own accounts (R1 review)."
+    },
+    {
+      "name": "SX01.require_sink",
+      "generator": "SX01",
+      "default": 0.0,
+      "kind": "toggle",
+      "meaning": "Require a value sink to be reachable from the writing instruction."
+    },
+    {
+      "name": "SX01.max_per_group",
+      "generator": "SX01",
+      "default": 0.0,
+      "kind": "count",
+      "meaning": "Cap the hypotheses emitted per state type. 0 means no cap."
+    },
+    {
+      "name": "SX02.untyped_value_path",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-owner-unchecked for a writable UncheckedAccount/AccountInfo whose only constraint is `mut` on an entry point that reaches a value sink (the withdraw-destination shape of R2-D7)."
+    },
+    {
+      "name": "SX02.caller_bump",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit pda-noncanonical-bump for a bump taken from an instruction parameter."
+    },
+    {
+      "name": "SX02.authority_field_binding",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-relation-unchecked when a touched authority field is not bound to the present signer."
+    },
+    {
+      "name": "SX02.exclude_seed_bound",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Treat a seed that includes the relation target as a binding."
+    },
+    {
+      "name": "SX02.exclude_address_bound",
+      "generator": "SX02",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Treat `address =` as a binding."
+    },
+    {
+      "name": "SX06.min_support",
+      "generator": "SX06",
+      "default": 3.0,
+      "kind": "count",
+      "meaning": "Minimum number of entry points that write the antecedent field before a co-update rule is used (Engler et al.: >= 3)."
+    },
+    {
+      "name": "SX06.min_confidence",
+      "generator": "SX06",
+      "default": 0.75,
+      "kind": "rate",
+      "meaning": "Minimum share of antecedent writers that also write the consequent field before the deviant writer is reported."
+    },
+    {
+      "name": "SX21.authority_write",
+      "generator": "SX21",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit signer-missing when an instruction rewrites a privileged (authority-named) identity field with no signer bound to the stored value."
+    },
+    {
+      "name": "SX21.identity_only",
+      "generator": "SX21",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Restrict SX21 rule 1 to key-typed fields; off widens it to numeric config fields."
+    },
+    {
+      "name": "SX21.mint_lifecycle",
+      "generator": "SX21",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit signer-missing for a creation path that leaves a mint/freeze authority set where a sibling instruction revokes one."
+    },
+    {
+      "name": "SX07.div_before_mul",
+      "generator": "SX07",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit rounding-precision for a division whose truncated quotient is multiplied afterwards (`(a / b) * c`, or `x.checked_div(d)?.checked_mul(m)?`). Off leaves only the narrowing-cast shape."
+    },
+    {
+      "name": "SX07.narrowing_cast",
+      "generator": "SX07",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit rounding-precision for a division result narrowed with an unchecked `as uN` cast (`as u8`..`as u64`). Off leaves only the divide-before-multiply shape."
+    },
+    {
+      "name": "SX07.require_sink",
+      "generator": "SX07",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Require the entry point that carries the rounding site to reach a value sink. Off admits the site as a parked hypothesis instead of skipping it."
+    },
+    {
+      "name": "SX07.max_per_entry",
+      "generator": "SX07",
+      "default": 0.0,
+      "kind": "count",
+      "meaning": "Cap the rounding sites reported per entry point, in source order. 0 means no cap."
+    },
+    {
+      "name": "SX22.write_without_mut",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-mutability when the body writes a field of an account the instruction declares without `mut` (writes through `init`/`close`/`realloc` accounts are excluded: those imply `mut`)."
+    },
+    {
+      "name": "SX22.cpi_readonly_for_mut",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-mutability when a `mut` account is passed to a CPI through the immutable anchor-v2 handle (`cpi_handle()`) while the same account set uses the mutable handle elsewhere."
+    },
+    {
+      "name": "SX22.cpi_writable_for_readonly",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-mutability (the mirror) when an account declared without `mut` is passed to a CPI through the mutable handle (`cpi_handle_mut()`)."
+    },
+    {
+      "name": "SX22.min_sibling_mut_handles",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "count",
+      "meaning": "Minimum number of other accounts of the same instruction that must use the mutable CPI handle before a read-only handle on a `mut` account counts as the deviant shape. 0 reports every read-only handle on a `mut` account."
+    },
+    {
+      "name": "SX22.require_sink",
+      "generator": "SX22",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Require the entry point to reach a value sink before a mutability shape is reported. Off admits it as a parked hypothesis."
+    },
+    {
+      "name": "SX08.init_if_needed",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-revival for an init_if_needed account."
+    },
+    {
+      "name": "SX08.prefunded_init",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit initialisation for init on a PDA whose lamports are not constrained."
+    },
+    {
+      "name": "SX08.close_reinit",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-revival when a close without a body write is paired with an init of the same state type."
+    },
+    {
+      "name": "SX08.realloc",
+      "generator": "SX08",
+      "default": 1.0,
+      "kind": "toggle",
+      "meaning": "Emit account-revival for a realloc with no write in the same instruction."
+    }
+  ],
+  "provenance": {
+    "file_commit": "recorded in data/operating_points.json provenance and in _orchestration/SUSPECT_STATUS.md",
+    "sweep": "eval/results/operating-point-sweep.json",
+    "sweep_script": "eval/tools/sweep_operating_points.py"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KhomDev/suspect/schemas/v1/run.schema.json",
+  "title": "suspect.run/v1",
+  "description": "One deterministic, offline run: tool version, input hashes, hypotheses, coverage and the blind-spot footer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tool", "inputs", "budget", "hypotheses", "parked", "loc", "hypotheses_total", "hypotheses_beyond_budget", "hypotheses_per_kloc", "coverage", "blind_spots"],
+  "properties": {
+    "schema": { "const": "suspect.run/v1" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256", "lines"],
+        "properties": {
+          "path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "lines": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "budget": { "type": "integer", "minimum": 0 },
+    "hypotheses": {
+      "type": "array",
+      "items": { "$ref": "https://github.com/KhomDev/suspect/schemas/v1/hypothesis.schema.json" }
+    },
+    "parked": {
+      "type": "array",
+      "items": { "$ref": "https://github.com/KhomDev/suspect/schemas/v1/hypothesis.schema.json" }
+    },
+    "loc": { "type": "integer", "minimum": 0 },
+    "hypotheses_total": { "type": "integer", "minimum": 0 },
+    "hypotheses_beyond_budget": { "type": "integer", "minimum": 0 },
+    "hypotheses_per_kloc": { "type": "number", "minimum": 0 },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cells_total", "cells_not_examined", "rows", "summary"],
+      "properties": {
+        "cells_total": { "type": "integer", "minimum": 0 },
+        "cells_not_examined": { "type": "integer", "minimum": 0 },
+        "summary": { "type": "string" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entry_point", "span", "parked", "mechanisms"],
+            "properties": {
+              "entry_point": { "type": "string" },
+              "span": {
+                "type": "object",
+                "required": ["file", "start", "end"],
+                "properties": {
+                  "file": { "type": "string" },
+                  "start": { "type": "integer" },
+                  "end": { "type": "integer" }
+                }
+              },
+              "parked": { "type": "boolean" },
+              "not_examined_reason": { "type": "string" },
+              "mechanisms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["mechanism", "examined"],
+                  "properties": {
+                    "mechanism": { "type": "string" },
+                    "examined": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "blind_spots": { "type": "array", "items": { "type": "string" } }
+  }
+}

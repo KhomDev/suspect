@@ -1,0 +1,1173 @@
+{
+ "schema": "suspect.repo_canonical/v1",
+ "resolved_at": "2026-12-02",
+ "method": "gh api repos/<owner>/<name> --jq .full_name",
+ "entries": {
+  "github.com/0xca1x/sherlock-audit-current-finance-2026": {
+   "canonical": "github.com/0xca1x/sherlock-audit-current-finance-2026",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/1inch/aqua": {
+   "canonical": "github.com/1inch/aqua",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/1inch/solidity-utils": {
+   "canonical": "github.com/1inch/solidity-utils",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/1inch/swap-vm": {
+   "canonical": "github.com/1inch/swap-vm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/3flabs/grunt": {
+   "canonical": "github.com/3FLabs/grunt",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/ace-defi/ace-contracts-public": {
+   "canonical": "github.com/ace-defi/ace-contracts-public",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/adi-foundation-labs/adi-stack-contracts": {
+   "canonical": "github.com/ADI-Foundation-Labs/ADI-Stack-Contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/anza-xyz/pinocchio": {
+   "canonical": "github.com/anza-xyz/pinocchio",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/arcadia-finance/accounts-v2": {
+   "canonical": "github.com/arcadia-finance/accounts-v2",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/arcadia-finance/asset-managers": {
+   "canonical": "github.com/arcadia-finance/asset-managers",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/arcadia-finance/lending-v2": {
+   "canonical": "github.com/arcadia-finance/lending-v2",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/argentlabs/argent-contracts-starknet": {
+   "canonical": "github.com/argentlabs/argent-contracts-starknet",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/aurora-is-near/aurora-engine": {
+   "canonical": "github.com/aurora-is-near/aurora-engine",
+   "archived": false,
+   "fork": false,
+   "default_branch": "develop",
+   "status": "ok"
+  },
+  "github.com/aurora-is-near/bridge-assets": {
+   "canonical": "github.com/aurora-is-near/bridge-assets",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/aurora-is-near/sputnikvm": {
+   "canonical": "github.com/aurora-is-near/aurora-evm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/bonzo-labs/bonzo-finance-contracts": {
+   "canonical": "github.com/Bonzo-Labs/bonzo-finance-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/cetusprotocol/audit": {
+   "canonical": "github.com/CetusProtocol/Audit",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/cetusprotocol/cetus-contracts": {
+   "canonical": "github.com/CetusProtocol/cetus-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/chainwayxyz/citrea": {
+   "canonical": "github.com/chainwayxyz/citrea",
+   "archived": false,
+   "fork": false,
+   "default_branch": "nightly",
+   "status": "ok"
+  },
+  "github.com/chainwayxyz/clementine": {
+   "canonical": "github.com/chainwayxyz/clementine",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/chainwayxyz/clementine-cli": {
+   "canonical": "github.com/chainwayxyz/clementine-cli",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/chainwayxyz/token-bridge": {
+   "canonical": "github.com/chainwayxyz/token-bridge",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/current-finance/contract-interface": {
+   "canonical": "github.com/current-finance/contract-interface",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/defuse-protocol/sdk-monorepo": {
+   "canonical": "github.com/defuse-protocol/sdk-monorepo",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/devervalue/evervaluecoin": {
+   "canonical": "github.com/devervalue/evervaluecoin",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/devofcredit/ref-contracts": {
+   "canonical": "github.com/DevOfCredit/ref-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/dexalot/contracts": {
+   "canonical": "github.com/Dexalot/contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/dexe-network/dexe-protocol": {
+   "canonical": "github.com/dexe-network/DeXe-Protocol",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/dolomite-exchange/dolomite-margin": {
+   "canonical": "github.com/dolomite-exchange/dolomite-margin",
+   "archived": false,
+   "fork": true,
+   "default_branch": "v2",
+   "status": "ok"
+  },
+  "github.com/dolomite-exchange/dolomite-margin-modules": {
+   "canonical": "github.com/dolomite-exchange/dolomite-margin-modules",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/drift-labs/protocol-v2": {
+   "canonical": "github.com/velocity-exchange/protocol-v2",
+   "archived": true,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/ember-protocol/ember-vaults": {
+   "canonical": "github.com/ember-protocol/Ember-Vaults",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/ember-protocol/ember-vaults-evm": {
+   "canonical": "github.com/ember-protocol/Ember-Vaults-EVM",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/enhanced-finance/contracts": {
+   "canonical": "github.com/Enhanced-Finance/contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/eth-infinitism/account-abstraction": {
+   "canonical": "github.com/eth-infinitism/account-abstraction",
+   "archived": false,
+   "fork": false,
+   "default_branch": "develop",
+   "status": "ok"
+  },
+  "github.com/ethereumjs/ethereumjs-abi": {
+   "canonical": "github.com/ethereumjs/ethereumjs-abi",
+   "archived": true,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/fireflyprotocol/bluefin-spot-contracts-public": {
+   "canonical": "github.com/fireflyprotocol/bluefin-spot-contracts-public",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/flexmeow/flex-allocator": {
+   "canonical": "github.com/flexmeow/flex-allocator",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/flexmeow/flex-contracts": {
+   "canonical": "github.com/flexmeow/flex-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/forest-road-company/forest-road-vault": {
+   "canonical": "github.com/Forest-Road-Company/forest-road-vault",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/foundry-rs/forge-std": {
+   "canonical": "github.com/foundry-rs/forge-std",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/gmsol-labs/gmx-solana": {
+   "canonical": "github.com/gmsol-labs/gmx-solana",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/gmsol-labs/gmx-solana-audits": {
+   "canonical": "github.com/gmsol-labs/gmx-solana-audits",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/bluefin-spot-contracts": {
+   "canonical": "github.com/hackenproof-public/bluefin-spot-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/boost-farm": {
+   "canonical": "github.com/hackenproof-public/boost-farm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/bucket-protocol": {
+   "canonical": "github.com/hackenproof-public/bucket-protocol",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/burrowland": {
+   "canonical": "github.com/hackenproof-public/burrowland",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/cetus-clmm": {
+   "canonical": "github.com/hackenproof-public/cetus-contract-bounty",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/dreamx-hodl-bonds-contracts": {
+   "canonical": "github.com/hackenproof-public/dreamx-hodl-bonds-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/mmt-v3-core": {
+   "canonical": "github.com/hackenproof-public/mmt-v3-core",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/predictstreet-dd": {
+   "canonical": "github.com/hackenproof-public/predictstreet-dd",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/rhea-contracts": {
+   "canonical": "github.com/hackenproof-public/rhea-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/rnear-contract": {
+   "canonical": "github.com/hackenproof-public/rnear-contract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/sweepstakes": {
+   "canonical": "github.com/hackenproof-public/sweepstakes",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hackenproof-public/turbos-clmm-public": {
+   "canonical": "github.com/hackenproof-public/turbos-clmm-public",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hinkal-protocol/hinkal-contracts-circuits": {
+   "canonical": "github.com/Hinkal-Protocol/Hinkal-Contracts-Circuits",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/hooknomics/swinghook-smartcontract": {
+   "canonical": "github.com/Hooknomics/swinghook-smartcontract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/humairar301-droid/boost-farm": {
+   "canonical": "github.com/humairar301-droid/boost-farm",
+   "archived": false,
+   "fork": true,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/inversefinance/firm": {
+   "canonical": "github.com/InverseFinance/FiRM",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/kamino-finance/klend": {
+   "canonical": "github.com/Kamino-Finance/klend",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/khomdev/aurora-declaredamount-poc-221022": {
+   "canonical": "github.com/KhomDev/aurora-declaredamount-poc-221022",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/aurora-l2-invariants-221022": {
+   "canonical": "github.com/KhomDev/aurora-l2-invariants-221022",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/aurora-poc-f1-221021": {
+   "canonical": "github.com/KhomDev/aurora-poc-f1-221021",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/aurora-poc-f2-221021": {
+   "canonical": "github.com/KhomDev/aurora-poc-f2-221021",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/aurora-poc-f4-mpnat-differential-221021": {
+   "canonical": "github.com/KhomDev/aurora-poc-f4-mpnat-differential-221021",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/aurora-relayertip-poc-221022": {
+   "canonical": "github.com/KhomDev/aurora-relayertip-poc-221022",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/citrea-r3-ci-221022": {
+   "canonical": "github.com/KhomDev/citrea-r3-ci-221022",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/erc-aa-r1-ci": {
+   "canonical": "github.com/KhomDev/erc-aa-r1-ci",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/harness-scratch-2026-10": {
+   "canonical": "github.com/KhomDev/harness-scratch-2026-10",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/khomdev/near-intent-sc-r5-ap4-poc": {
+   "canonical": null,
+   "status": "404",
+   "error": "gh: Not Found (HTTP 404)"
+  },
+  "github.com/khomdev/poc-bluefin-spot-r3": {
+   "canonical": "github.com/KhomDev/poc-bluefin-spot-r3",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/khomdev/poc-bluefin-spot-r4": {
+   "canonical": "github.com/KhomDev/poc-bluefin-spot-r4",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/snowbridge-r2-ci": {
+   "canonical": "github.com/KhomDev/snowbridge-r2-ci",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/khomdev/starknet-caller0-poc": {
+   "canonical": "github.com/KhomDev/starknet-caller0-poc",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/khomdev/triagepay": {
+   "canonical": "github.com/KhomDev/TriagePay",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/ledgitylabs/ledgity-v2-contracts": {
+   "canonical": "github.com/LedgityLabs/ledgity-v2-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "dev",
+   "status": "ok"
+  },
+  "github.com/liquity/bold": {
+   "canonical": "github.com/liquity/bold",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/m0-foundation/solana-m-extensions": {
+   "canonical": "github.com/m0-platform/solana-m-extensions",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/marinade-finance/liquid-staking-program": {
+   "canonical": "github.com/marinade-finance/liquid-staking-program",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/meteoraag/damm-v2": {
+   "canonical": "github.com/MeteoraAg/damm-v2",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/meteoraag/dlmm-sdk": {
+   "canonical": "github.com/MeteoraAg/dlmm-sdk",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/mrgnlabs/marginfi-v2": {
+   "canonical": "github.com/0dotxyz/marginfi-v2",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/nadohq/nado-contracts": {
+   "canonical": "github.com/nadohq/nado-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/naviprotocol/astros-contracts": {
+   "canonical": "github.com/naviprotocol/astros-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/naviprotocol/navi-smart-contracts": {
+   "canonical": "github.com/naviprotocol/navi-smart-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near-daos/sputnik-dao-contract": {
+   "canonical": "github.com/near-daos/sputnik-dao-contract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near-one/aurora-eth-connector": {
+   "canonical": "github.com/Near-One/aurora-eth-connector",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/near-one/bridge-sdk-rs": {
+   "canonical": "github.com/Near-One/bridge-sdk-rs",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near-one/btc-bridge": {
+   "canonical": "github.com/Near-One/btc-bridge",
+   "archived": false,
+   "fork": true,
+   "default_branch": "omni-main",
+   "status": "ok"
+  },
+  "github.com/near-one/btc-light-client-contract": {
+   "canonical": "github.com/Near-One/btc-light-client-contract",
+   "archived": true,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near-one/omni-bridge": {
+   "canonical": "github.com/Near-One/omni-bridge",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near-one/omni-utils": {
+   "canonical": "github.com/Near-One/omni-utils",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near/core-contracts": {
+   "canonical": "github.com/near/core-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/near/intents": {
+   "canonical": "github.com/near/intents",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near/mpc": {
+   "canonical": "github.com/near/mpc",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/near/nearcore": {
+   "canonical": "github.com/near/nearcore",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/near/threshold-signatures": {
+   "canonical": null,
+   "status": "404",
+   "error": "gh: Not Found (HTTP 404)"
+  },
+  "github.com/neardefi/burrowland": {
+   "canonical": "github.com/NearDeFi/burrowland",
+   "archived": true,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/noirwallet/noir-wallet": {
+   "canonical": "github.com/NoirWallet/noir-wallet",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/noirwallet/noir-wallet-sdk": {
+   "canonical": "github.com/NoirWallet/noir-wallet-sdk",
+   "archived": true,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/noirwallet/zcash-wallet-adapter": {
+   "canonical": "github.com/NoirWallet/zcash-wallet-adapter",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/noirwallet/zcash-wallet-wasm": {
+   "canonical": "github.com/NoirWallet/zcash-wallet-wasm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/onre-finance/onre-sol": {
+   "canonical": "github.com/onre-finance/onre-sol",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/openzeppelin/openzeppelin-contracts": {
+   "canonical": "github.com/OpenZeppelin/openzeppelin-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/openzeppelin/openzeppelin-contracts-upgradeable": {
+   "canonical": "github.com/OpenZeppelin/openzeppelin-contracts-upgradeable",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/opynfinance/gammaprotocol": {
+   "canonical": "github.com/opynfinance/GammaProtocol",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/orca-so/whirlpools": {
+   "canonical": "github.com/orca-so/whirlpools",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/orca-so/xorca": {
+   "canonical": "github.com/orca-so/xorca",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/paritytech/polkadot-sdk": {
+   "canonical": "github.com/paritytech/polkadot-sdk",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/cross-chain-contracts": {
+   "canonical": "github.com/paxosglobal/cross-chain-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/paxos-gold-contract": {
+   "canonical": "github.com/paxosglobal/paxos-gold-contract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/paxos-token-contracts": {
+   "canonical": "github.com/paxosglobal/paxos-token-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/pyusd-contract": {
+   "canonical": "github.com/paxosglobal/pyusd-contract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/solana-programs": {
+   "canonical": "github.com/paxosglobal/solana-programs",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/usdg-contract": {
+   "canonical": "github.com/paxosglobal/usdg-contract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/paxosglobal/usdp-contracts": {
+   "canonical": "github.com/paxosglobal/usdp-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/peggyjv/cellar-contracts": {
+   "canonical": "github.com/PeggyJV/cellar-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/polytope-labs/hyperbridge": {
+   "canonical": "github.com/polytope-labs/hyperbridge",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/polytope-labs/solidity-merkle-trees": {
+   "canonical": "github.com/polytope-labs/solidity-merkle-trees",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/raydium-io/raydium-amm": {
+   "canonical": "github.com/raydium-io/raydium-amm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/raydium-io/raydium-amm-v3": {
+   "canonical": "github.com/raydium-io/raydium-clmm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/raydium-io/raydium-clmm": {
+   "canonical": "github.com/raydium-io/raydium-clmm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/raydium-io/raydium-cp-swap": {
+   "canonical": "github.com/raydium-io/raydium-cp-swap",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/redstone-finance/redstone-oracles-monorepo": {
+   "canonical": "github.com/redstone-finance/redstone-oracles-monorepo",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/redstone-finance/redstone-public-contracts": {
+   "canonical": "github.com/redstone-finance/redstone-public-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/redstone-finance/rust-sdk": {
+   "canonical": "github.com/redstone-finance/rust-sdk",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/ref-finance/burrowland": {
+   "canonical": "github.com/ref-finance/burrowland",
+   "archived": false,
+   "fork": true,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/ref-finance/rnear-contract": {
+   "canonical": "github.com/ref-finance/rnear-contract",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/rhea-finance/rnear-sdk": {
+   "canonical": "github.com/rhea-finance/rnear-sdk",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/sinajalilian01-x1/muse-swarm": {
+   "canonical": "github.com/sinajalilian01-x1/muse-swarm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/sinajalilian01-x1/retr0-academy-near": {
+   "canonical": "github.com/sinajalilian01-x1/retr0-academy-near",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/snowfork/snowbridge": {
+   "canonical": "github.com/Snowfork/snowbridge",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/solana-labs/solana-program-library": {
+   "canonical": "github.com/solana-labs/solana-program-library",
+   "archived": true,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/squads-protocol/v4": {
+   "canonical": "github.com/Squads-Protocol/v4",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/starknet-io/starkgate-contracts": {
+   "canonical": "github.com/starknet-io/starkgate-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "SN-v0.14.2",
+   "status": "ok"
+  },
+  "github.com/starknet-io/starkgate-frontend": {
+   "canonical": "github.com/starknet-io/starkgate-frontend",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/starkware-libs/cairo-lang": {
+   "canonical": "github.com/starkware-libs/cairo-lang",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/starkware-libs/sequencer": {
+   "canonical": "github.com/starkware-libs/sequencer",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/starkware-libs/starknet-staking": {
+   "canonical": "github.com/starkware-libs/starknet-staking",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/streamflow-finance/streamflow-program": {
+   "canonical": "github.com/streamflow-finance/streamflow-program",
+   "archived": true,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/sui-volo/volo-smart-contracts": {
+   "canonical": "github.com/Sui-Volo/volo-smart-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/tensor-foundation/marketplace": {
+   "canonical": "github.com/tensor-foundation/marketplace",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/transmissions11/solmate": {
+   "canonical": "github.com/transmissions11/solmate",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/uniswap/v4-core": {
+   "canonical": "github.com/Uniswap/v4-core",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/whitechain-labs/bridge-contracts": {
+   "canonical": "github.com/whitechain-labs/bridge-contracts",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/whitechain-labs/whitechain-bootstrap": {
+   "canonical": "github.com/whitechain-labs/whitechain-bootstrap",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/whitechain-labs/whitechain-state-migration": {
+   "canonical": "github.com/whitechain-labs/whitechain-state-migration",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/zynklabs/zynk-protocol-solana-programs.public": {
+   "canonical": "github.com/Zynklabs/zynk-protocol-solana-programs.public",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "gitlab.com/dubadu-portal-llc-group/contracts": {
+   "canonical": null,
+   "status": "not-github"
+  },
+  "gitlab.com/europeum/public/core": {
+   "canonical": null,
+   "status": "not-github"
+  },
+  "github.com/solana-foundation/anchor": {
+   "canonical": "github.com/otter-sec/anchor",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/metaplex-foundation/metaplex-program-library": {
+   "canonical": "github.com/metaplex-foundation/metaplex-program-library",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/uxdprotocol/uxd-program": {
+   "canonical": "github.com/UXDProtocol/uxd-program",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/sherlock-audit/2024-09-orderly-network-solana-contract": {
+   "canonical": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
+   "archived": true,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/sherlock-audit/2024-08-woofi-solana-deployment": {
+   "canonical": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
+   "archived": true,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/helium/helium-program-library": {
+   "canonical": "github.com/helium/helium-program-library",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/code-423n4/2025-01-pump-science": {
+   "canonical": "github.com/code-423n4/2025-01-pump-science",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/frankcastleauditor/solana-audit-arena": {
+   "canonical": "github.com/Frankcastleauditor/Solana-Audit-Arena",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/instadapp/fluid-solana-programs": {
+   "canonical": "github.com/Instadapp/fluid-solana-programs",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/keel-fi/solana-psm": {
+   "canonical": "github.com/ElodinLTD/solana-psm",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/openbook-dex/openbook-v2": {
+   "canonical": "github.com/openbook-dex/openbook-v2",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/clockwork-xyz/clockwork": {
+   "canonical": "github.com/clockwork-xyz/clockwork",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/saber-hq/stable-swap": {
+   "canonical": "github.com/saber-hq/stable-swap",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/lightprotocol/light-protocol": {
+   "canonical": "github.com/Lightprotocol/light-protocol",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/codehawks-contests/2025-03-rustfund": {
+   "canonical": "github.com/codehawks-contests/2025-03-rustfund",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/codehawks-contests/2025-05-ssswap": {
+   "canonical": "github.com/codehawks-contests/2025-05-ssswap",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/m0-platform/solana-m": {
+   "canonical": "github.com/m0-platform/solana-m",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/m0-foundation/solana-m": {
+   "canonical": "github.com/m0-platform/solana-m",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  }
+ }
+}

@@ -1,0 +1,21 @@
+{
+  "schema": "suspect.relabel-hashes/v1",
+  "note": "sha256(reader_a + '|' + reader_b + '|' + adjudicated) per unit; the labels themselves stay in _orchestration/private/suspect-labels/relabel-r3.json",
+  "n": 12,
+  "agreement": 8,
+  "kappa": 0.5826,
+  "hashes": {
+    "sol-arena-franksol-144": "f84d2dbd12a68ff294f827e2fb3a1bc2fbe1c9f3a1195fc71457a6e4dd855a05",
+    "sol-c4-jupiterlend-m01": "8a36850143840b115be8f7a681138da1598d763257aeae25dd8c0e1d0113003e",
+    "sol-c4-jupiterlend-m02": "f84d2dbd12a68ff294f827e2fb3a1bc2fbe1c9f3a1195fc71457a6e4dd855a05",
+    "sol-c4-jupiterlend-m03": "f84d2dbd12a68ff294f827e2fb3a1bc2fbe1c9f3a1195fc71457a6e4dd855a05",
+    "sol-c4-pumpscience-h02": "a1f058abd613123bb52b6c61a344701bec00d01b15a8b84a6cef556f1f282242",
+    "sol-c4-pumpscience-m01": "5c7a3fbb4f0e10a43f23077b9de046a9bbdc3437a7f30477d8785a93bd8a4e6f",
+    "sol-pashov-pumpscience-c01": "756383a023e2a5d727a14f0b7fe06704587ac3f084c12a89651a9bed3ab3656f",
+    "sol-pashov-pumpscience-h01": "26454db302cac000844c6cf80df40a8f70fae2c7d70fa0dcdb6500dfe6f3d343",
+    "sol-pashov-pumpscience-m01": "ef65da1dda0698d63a700a33fb23f774a70589516adcf8ea41fbbb680eff40f8",
+    "sol-sec3-helium-h51": "f84d2dbd12a68ff294f827e2fb3a1bc2fbe1c9f3a1195fc71457a6e4dd855a05",
+    "sol-sec3-helium-h53": "4772e4291782407315834cc6411da509111ac17f782ce386aad7433de843a7ab",
+    "sol-sec3-helium-m71": "3228c8121aa5f77032149de5c72902f60bd44d2f29e9ef8e476b1173c454666c"
+  }
+}

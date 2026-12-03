@@ -1,0 +1,102 @@
+{
+  "schema": "suspect.tie-share/v1",
+  "note": "In-sample TUNE/DEV. Rank-score distribution only; no hypothesis text.",
+  "binary": "target/debug/suspect.exe",
+  "rows": {
+    "arena-140": {
+      "hypotheses": 50,
+      "per_generator": {
+        "SX01": 1,
+        "SX02": 5,
+        "SX06": 1,
+        "SX07": 14,
+        "SX08": 25,
+        "SX21": 1,
+        "SX22": 3
+      },
+      "tie_k25": {
+        "n": 25,
+        "largest": 4,
+        "share": 0.16,
+        "distinct": 14
+      },
+      "tie_k50": {
+        "n": 50,
+        "largest": 5,
+        "share": 0.1,
+        "distinct": 26
+      },
+      "coverage": "21 of 560 cells not examined"
+    },
+    "arena-162": {
+      "hypotheses": 50,
+      "per_generator": {
+        "SX01": 1,
+        "SX02": 5,
+        "SX06": 1,
+        "SX07": 14,
+        "SX08": 25,
+        "SX21": 1,
+        "SX22": 3
+      },
+      "tie_k25": {
+        "n": 25,
+        "largest": 4,
+        "share": 0.16,
+        "distinct": 14
+      },
+      "tie_k50": {
+        "n": 50,
+        "largest": 5,
+        "share": 0.1,
+        "distinct": 26
+      },
+      "coverage": "21 of 560 cells not examined"
+    },
+    "squads-v4": {
+      "hypotheses": 21,
+      "per_generator": {
+        "SX02": 3,
+        "SX08": 17,
+        "SX21": 1
+      },
+      "tie_k25": {
+        "n": 21,
+        "largest": 3,
+        "share": 0.1429,
+        "distinct": 16
+      },
+      "tie_k50": {
+        "n": 21,
+        "largest": 3,
+        "share": 0.1429,
+        "distinct": 16
+      },
+      "coverage": "7 of 252 cells not examined"
+    },
+    "raydium-clmm": {
+      "hypotheses": 42,
+      "per_generator": {
+        "SX01": 2,
+        "SX02": 4,
+        "SX06": 9,
+        "SX07": 7,
+        "SX08": 19,
+        "SX21": 1
+      },
+      "tie_k25": {
+        "n": 25,
+        "largest": 4,
+        "share": 0.16,
+        "distinct": 19
+      },
+      "tie_k50": {
+        "n": 42,
+        "largest": 6,
+        "share": 0.1429,
+        "distinct": 28
+      },
+      "coverage": "7 of 259 cells not examined"
+    }
+  }
+}

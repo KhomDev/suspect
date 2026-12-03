@@ -1,0 +1,55 @@
+{
+  "schema": "suspect.measure.fixture/v1",
+  "note": "Hand-computed rows for eval/tools/test_measure.py. One unsupported unit, one scan failure, one not-fetched unit and one ordinary hit.",
+  "rows": [
+    {
+      "unit_id": "fx-ok",
+      "status": "ok",
+      "cluster": "fx-a",
+      "framework": "solana-anchor",
+      "suspect_hit": true,
+      "b1_hit": true,
+      "b2_hit": false,
+      "suspect_rank": 3,
+      "b1_rank": 12,
+      "b2_rank": null
+    },
+    {
+      "unit_id": "fx-unsupported",
+      "status": "unsupported framework",
+      "cluster": "fx-b",
+      "framework": "solana-native",
+      "suspect_hit": false,
+      "b1_hit": false,
+      "b2_hit": false,
+      "suspect_rank": null,
+      "b1_rank": null,
+      "b2_rank": null
+    },
+    {
+      "unit_id": "fx-scan-failed",
+      "status": "scan failed: exit 101",
+      "cluster": "fx-c",
+      "framework": "solana-anchor",
+      "suspect_hit": false,
+      "b1_hit": false,
+      "b2_hit": false,
+      "suspect_rank": null,
+      "b1_rank": null,
+      "b2_rank": null
+    },
+    {
+      "unit_id": "fx-not-fetched",
+      "status": "not fetched",
+      "cluster": "fx-d"
+    }
+  ],
+  "expected_summary": {
+    "n": 3,
+    "suspect": {"k": 1, "n": 3},
+    "b1": {"k": 1, "n": 3},
+    "unsupported_framework_n": 1,
+    "scan_failed_n": 1,
+    "not_fetched": ["fx-not-fetched"]
+  }
+}

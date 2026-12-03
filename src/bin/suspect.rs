@@ -1,7 +1,5 @@
-//! `suspect` CLI. Scaffold binary: prints the banner until the real command
-//! tree lands. See `src/cli/` for the implemented commands.
+//! `suspect` CLI entry point. See `src/cli.rs` for the command tree.
 
 fn main() -> std::process::ExitCode {
-    println!("{}", suspect::banner());
-    std::process::ExitCode::SUCCESS
+    suspect::cli::main_entry()
 }

@@ -1,0 +1,919 @@
+{
+  "schema": "suspect.planted_at_scale/v1",
+  "slice": {
+    "id": "plant-tune-r5-production",
+    "seed": 20261206,
+    "sample": 320,
+    "roles": "TUNE only",
+    "operators": [
+      "account_to_unchecked",
+      "boxed_account_to_unchecked",
+      "bump_from_literal",
+      "cpi_authority_swap",
+      "drop_account_mut",
+      "drop_address",
+      "drop_close",
+      "drop_constraint_key_eq",
+      "drop_has_one",
+      "drop_require_cmp",
+      "drop_require_keys_eq",
+      "drop_seeds",
+      "drop_token_authority",
+      "drop_token_mint",
+      "init_to_init_if_needed",
+      "loader_to_unchecked",
+      "reverse_mul_div",
+      "signer_to_unchecked"
+    ]
+  },
+  "provenance": [
+    {
+      "repo_id": "kamino-klend",
+      "repo": "github.com/kamino-finance/klend",
+      "role": "TUNE",
+      "pin": "686913ee421e0c5f3dc44c4c8344461ee0e4fb89",
+      "mutants": 740,
+      "manifest_sha256": "4d64b790e4544588b424e335a6b1666dcac27c8206790ae2e5a4c79e690e4528",
+      "per_operator": {
+        "account_to_unchecked": 5,
+        "bump_from_literal": 29,
+        "drop_account_mut": 184,
+        "drop_address": 113,
+        "drop_close": 3,
+        "drop_has_one": 68,
+        "drop_require_cmp": 2,
+        "drop_require_keys_eq": 18,
+        "drop_seeds": 53,
+        "drop_token_authority": 26,
+        "drop_token_mint": 29,
+        "init_to_init_if_needed": 9,
+        "loader_to_unchecked": 143,
+        "reverse_mul_div": 2,
+        "signer_to_unchecked": 56
+      }
+    },
+    {
+      "repo_id": "meteora-damm-v2",
+      "repo": "github.com/meteoraag/damm-v2",
+      "role": "TUNE",
+      "pin": "ca5cc75a691520751e0942808a2ec02602ce5380",
+      "mutants": 364,
+      "manifest_sha256": "4f0b4ae231b3df8f5a3a3366b9f0aea46ffd19640297899105a542618c37b055",
+      "per_operator": {
+        "bump_from_literal": 22,
+        "cpi_authority_swap": 1,
+        "drop_account_mut": 88,
+        "drop_address": 17,
+        "drop_close": 5,
+        "drop_has_one": 19,
+        "drop_require_cmp": 7,
+        "drop_seeds": 22,
+        "drop_token_authority": 16,
+        "drop_token_mint": 24,
+        "init_to_init_if_needed": 27,
+        "loader_to_unchecked": 68,
+        "reverse_mul_div": 5,
+        "signer_to_unchecked": 43
+      }
+    },
+    {
+      "repo_id": "squads-v4",
+      "repo": "github.com/squads-protocol/v4",
+      "role": "TUNE",
+      "pin": "3a39735d0c56249bf2ce4b16b3229d7be87ad55f",
+      "mutants": 283,
+      "manifest_sha256": "0b89e46d373ea4661df173ac263a16be8658936a733e2ee8a5994ea859f531f2",
+      "per_operator": {
+        "account_to_unchecked": 52,
+        "boxed_account_to_unchecked": 4,
+        "bump_from_literal": 51,
+        "cpi_authority_swap": 1,
+        "drop_account_mut": 43,
+        "drop_address": 6,
+        "drop_close": 7,
+        "drop_has_one": 5,
+        "drop_require_cmp": 2,
+        "drop_require_keys_eq": 17,
+        "drop_seeds": 51,
+        "drop_token_authority": 2,
+        "drop_token_mint": 2,
+        "init_to_init_if_needed": 9,
+        "signer_to_unchecked": 31
+      }
+    },
+    {
+      "repo_id": "marginfi-v2",
+      "repo": "github.com/mrgnlabs/marginfi-v2",
+      "role": "TUNE",
+      "pin": "8665b8d1afc4d39bf7e575a85c663580e35c6314",
+      "mutants": 1429,
+      "manifest_sha256": "1bef8956b5ffcd85d5411c49078d49de07fb79e8d89cdc3ecdea1e4d659c5344",
+      "per_operator": {
+        "account_to_unchecked": 11,
+        "boxed_account_to_unchecked": 2,
+        "bump_from_literal": 110,
+        "cpi_authority_swap": 18,
+        "drop_account_mut": 382,
+        "drop_address": 86,
+        "drop_close": 10,
+        "drop_has_one": 109,
+        "drop_require_keys_eq": 45,
+        "drop_seeds": 111,
+        "drop_token_authority": 35,
+        "drop_token_mint": 36,
+        "init_to_init_if_needed": 52,
+        "loader_to_unchecked": 287,
+        "reverse_mul_div": 6,
+        "signer_to_unchecked": 129
+      }
+    },
+    {
+      "repo_id": "marinade-liquid-staking",
+      "repo": "github.com/marinade-finance/liquid-staking-program",
+      "role": "TUNE",
+      "pin": "6909edc329dbf3fefcb0e6605b852c2d5f9ca8fe",
+      "mutants": 322,
+      "manifest_sha256": "1cf11c7221847da7bcf790541b19e3b3b78f52c2ddbd5323b38ca87c464f9add",
+      "per_operator": {
+        "account_to_unchecked": 45,
+        "boxed_account_to_unchecked": 46,
+        "bump_from_literal": 3,
+        "cpi_authority_swap": 5,
+        "drop_account_mut": 111,
+        "drop_address": 44,
+        "drop_close": 1,
+        "drop_has_one": 11,
+        "drop_require_keys_eq": 12,
+        "drop_seeds": 3,
+        "drop_token_mint": 9,
+        "init_to_init_if_needed": 5,
+        "signer_to_unchecked": 27
+      }
+    },
+    {
+      "repo_id": "orca-whirlpools",
+      "repo": "github.com/orca-so/whirlpools",
+      "role": "TUNE",
+      "pin": "cc683ec92acb5e7606caa3d8e514d9383e9c7c11",
+      "mutants": 757,
+      "manifest_sha256": "c8660fc6bb8f007a676ce1e0dc7f64e9fe20a25bd06a3f601b21c398950c7656",
+      "per_operator": {
+        "account_to_unchecked": 131,
+        "boxed_account_to_unchecked": 85,
+        "bump_from_literal": 34,
+        "cpi_authority_swap": 2,
+        "drop_account_mut": 179,
+        "drop_address": 112,
+        "drop_close": 5,
+        "drop_has_one": 33,
+        "drop_seeds": 34,
+        "drop_token_authority": 4,
+        "drop_token_mint": 4,
+        "init_to_init_if_needed": 25,
+        "loader_to_unchecked": 3,
+        "signer_to_unchecked": 106
+      }
+    },
+    {
+      "repo_id": "raydium-clmm",
+      "repo": "github.com/raydium-io/raydium-clmm",
+      "role": "TUNE",
+      "pin": "6d7a0f82d2f293c553c69aaf943377367c6c4cc6",
+      "mutants": 597,
+      "manifest_sha256": "5cb52575a4f8af192ddc41217dd0f173d3219b7d7f1ede46e9313e31eea8d709",
+      "per_operator": {
+        "account_to_unchecked": 23,
+        "boxed_account_to_unchecked": 48,
+        "bump_from_literal": 53,
+        "cpi_authority_swap": 8,
+        "drop_account_mut": 143,
+        "drop_address": 45,
+        "drop_close": 3,
+        "drop_constraint_key_eq": 2,
+        "drop_require_cmp": 4,
+        "drop_require_keys_eq": 23,
+        "drop_seeds": 52,
+        "drop_token_authority": 16,
+        "drop_token_mint": 29,
+        "init_to_init_if_needed": 21,
+        "loader_to_unchecked": 78,
+        "signer_to_unchecked": 49
+      }
+    },
+    {
+      "repo_id": "tensor-marketplace",
+      "repo": "github.com/tensor-foundation/marketplace",
+      "role": "TUNE",
+      "pin": "8be7f2c3d60c18871e0913b5f837408eeb69047d",
+      "mutants": 610,
+      "manifest_sha256": "b8d0b7cb6c60a07a292d2b428aaf25f7d88ca15cac55e55983eef7011c1ae950",
+      "per_operator": {
+        "account_to_unchecked": 2,
+        "boxed_account_to_unchecked": 34,
+        "bump_from_literal": 52,
+        "cpi_authority_swap": 17,
+        "drop_account_mut": 203,
+        "drop_address": 18,
+        "drop_close": 22,
+        "drop_has_one": 28,
+        "drop_require_cmp": 37,
+        "drop_seeds": 25,
+        "drop_token_authority": 54,
+        "drop_token_mint": 55,
+        "init_to_init_if_needed": 5,
+        "signer_to_unchecked": 58
+      }
+    }
+  ],
+  "sample_ids": [
+    "account_to_unchecked-062e11a10c0e",
+    "account_to_unchecked-1e98e4b05b30",
+    "account_to_unchecked-23934036c9d8",
+    "account_to_unchecked-28906cb7217c",
+    "account_to_unchecked-3def946f612a",
+    "account_to_unchecked-500917526e7b",
+    "account_to_unchecked-594153ea6246",
+    "account_to_unchecked-61eaaf1bbe67",
+    "account_to_unchecked-62cdb7c200cc",
+    "account_to_unchecked-6b6ccd3e4a74",
+    "account_to_unchecked-79e3e64cb146",
+    "account_to_unchecked-9da202322f15",
+    "account_to_unchecked-9eb8f8cfa78f",
+    "account_to_unchecked-a3a512b7b407",
+    "account_to_unchecked-add242b26034",
+    "account_to_unchecked-b6f03edc1485",
+    "account_to_unchecked-c11cbc20634e",
+    "account_to_unchecked-c53bec923019",
+    "account_to_unchecked-ca8fdf666d2d",
+    "account_to_unchecked-f9771747aedc",
+    "boxed_account_to_unchecked-10ac019cf4e2",
+    "boxed_account_to_unchecked-14c4084d4c6a",
+    "boxed_account_to_unchecked-398574d78170",
+    "boxed_account_to_unchecked-54b659dc6019",
+    "boxed_account_to_unchecked-5d86f77e7035",
+    "boxed_account_to_unchecked-67d1c2e39569",
+    "boxed_account_to_unchecked-8a72f980b8ad",
+    "boxed_account_to_unchecked-a8547010fab8",
+    "boxed_account_to_unchecked-b13d3b73b92d",
+    "boxed_account_to_unchecked-b4b367c4dd52",
+    "boxed_account_to_unchecked-cce64b03e4bc",
+    "boxed_account_to_unchecked-e025681e54df",
+    "boxed_account_to_unchecked-e3962e4379f8",
+    "boxed_account_to_unchecked-f4254789ea11",
+    "boxed_account_to_unchecked-f5d81979aa46",
+    "boxed_account_to_unchecked-fa0554496a4c",
+    "bump_from_literal-0bef4aaa416f",
+    "bump_from_literal-190dc1593b60",
+    "bump_from_literal-1cfa1b455d00",
+    "bump_from_literal-262a415a2bc2",
+    "bump_from_literal-286147df5484",
+    "bump_from_literal-3b3dd648ff70",
+    "bump_from_literal-62a5b9a82da5",
+    "bump_from_literal-6936b8aeb436",
+    "bump_from_literal-6c8284d3c7ff",
+    "bump_from_literal-6d53b9e704c2",
+    "bump_from_literal-75c8df82af74",
+    "bump_from_literal-783466358306",
+    "bump_from_literal-7e305b6a7c69",
+    "bump_from_literal-82e45d7163d4",
+    "bump_from_literal-8e163ff80fe2",
+    "bump_from_literal-8ea58f72e98b",
+    "bump_from_literal-99590faa4003",
+    "bump_from_literal-9e92c87b56ec",
+    "bump_from_literal-a37b8fd36cc6",
+    "bump_from_literal-b56c0281f9a6",
+    "bump_from_literal-c4f1d9ffde11",
+    "bump_from_literal-d138cfe0474c",
+    "bump_from_literal-e764a93c9923",
+    "cpi_authority_swap-15715e529331",
+    "cpi_authority_swap-1be37f9e1e7a",
+    "cpi_authority_swap-44bc48fcff7c",
+    "cpi_authority_swap-55742f75090f",
+    "cpi_authority_swap-5ae56cc02b21",
+    "cpi_authority_swap-5ffb4004b8c8",
+    "cpi_authority_swap-6484b143e243",
+    "cpi_authority_swap-64d58d211735",
+    "cpi_authority_swap-6dc35224a2ea",
+    "cpi_authority_swap-949351c8c20f",
+    "cpi_authority_swap-958919e4666d",
+    "cpi_authority_swap-cae9676d0923",
+    "cpi_authority_swap-d59298f6f3f8",
+    "cpi_authority_swap-e7722b314b3f",
+    "cpi_authority_swap-f510675d9ee8",
+    "drop_account_mut-024d0ceb605b",
+    "drop_account_mut-07671b78365a",
+    "drop_account_mut-078509552aa5",
+    "drop_account_mut-0dbf348aa3b1",
+    "drop_account_mut-1520241b8458",
+    "drop_account_mut-1e681db8cbf0",
+    "drop_account_mut-272e867e1f9b",
+    "drop_account_mut-3a241186fb34",
+    "drop_account_mut-439113480210",
+    "drop_account_mut-607a4793e5d1",
+    "drop_account_mut-6acad4ce1982",
+    "drop_account_mut-7098914166aa",
+    "drop_account_mut-791c1c3a51d3",
+    "drop_account_mut-87916d1dcc7e",
+    "drop_account_mut-8e3736db4cb3",
+    "drop_account_mut-96e5580446b7",
+    "drop_account_mut-a95c3ca00e28",
+    "drop_account_mut-ad339304a4dc",
+    "drop_account_mut-c2c7bcfed7ef",
+    "drop_account_mut-c6f6e0d42eb7",
+    "drop_account_mut-de0220b74365",
+    "drop_account_mut-f6d0c039ce4e",
+    "drop_account_mut-f71623c2013e",
+    "drop_address-0b938feebf20",
+    "drop_address-120ae24b5c49",
+    "drop_address-22141c86ba19",
+    "drop_address-2580fccb7302",
+    "drop_address-39db3ae8c817",
+    "drop_address-68dac7820326",
+    "drop_address-6bfc7fceed74",
+    "drop_address-6c3e4ef91e80",
+    "drop_address-6ebf52d8b2e0",
+    "drop_address-85d073ca9580",
+    "drop_address-8976b6783d6a",
+    "drop_address-973a292aeb50",
+    "drop_address-98ddc0fe9180",
+    "drop_address-a24799e6d1dc",
+    "drop_address-a2b8641c15e9",
+    "drop_address-b1d996d5c226",
+    "drop_address-b638dac4d50b",
+    "drop_address-b6b9cdef4cec",
+    "drop_address-c0b0028fa9b7",
+    "drop_address-e0c36cec8d55",
+    "drop_address-ecfd8e41ad8c",
+    "drop_address-f4b687580baa",
+    "drop_address-f6c059364ce1",
+    "drop_close-0cc03253d5ce",
+    "drop_close-185e356a79e4",
+    "drop_close-208c48849192",
+    "drop_close-2a3e52a894b2",
+    "drop_close-35413bde0803",
+    "drop_close-37f19b5329fd",
+    "drop_close-3f7f0f824a0c",
+    "drop_close-41249cda3cca",
+    "drop_close-46a5c97a684b",
+    "drop_close-488ade54054b",
+    "drop_close-4e95f6f7ede1",
+    "drop_close-55853528541f",
+    "drop_close-601411601515",
+    "drop_close-759a1dfd33f9",
+    "drop_close-8193fe9c8d52",
+    "drop_close-93c9361ebb4c",
+    "drop_close-c77bf85b0885",
+    "drop_close-ebcc9cae3c02",
+    "drop_close-f180f733aea4",
+    "drop_close-f1da1f22b482",
+    "drop_close-ff3677c8772b",
+    "drop_constraint_key_eq-478eb6477efa",
+    "drop_constraint_key_eq-c2ce5de3ead1",
+    "drop_has_one-1453c7f46b51",
+    "drop_has_one-16e8405371b3",
+    "drop_has_one-17dc011b0821",
+    "drop_has_one-1f879f1ca3b6",
+    "drop_has_one-2e341f35e022",
+    "drop_has_one-2fce6d33e130",
+    "drop_has_one-34a538ca0b0a",
+    "drop_has_one-462a710e857e",
+    "drop_has_one-569551003829",
+    "drop_has_one-5c0c433e9a9c",
+    "drop_has_one-775a06dd4471",
+    "drop_has_one-8a841e24dec0",
+    "drop_has_one-8c0455da766a",
+    "drop_has_one-c3a8a36f33dd",
+    "drop_has_one-d2f1b76f87b4",
+    "drop_has_one-d3f32ab9a03c",
+    "drop_has_one-d68caba77879",
+    "drop_has_one-dade693d1f05",
+    "drop_has_one-e5ce1cb23d8c",
+    "drop_has_one-fbe4ffc35fa3",
+    "drop_require_cmp-15a649463280",
+    "drop_require_cmp-1a8194b22309",
+    "drop_require_cmp-2f06c7f87ba1",
+    "drop_require_cmp-3bf2ccd62a22",
+    "drop_require_cmp-3dfc770a655a",
+    "drop_require_cmp-406e24002f8c",
+    "drop_require_cmp-4becb7d88b9b",
+    "drop_require_cmp-788f0afb95f9",
+    "drop_require_cmp-9a6d794dea81",
+    "drop_require_cmp-a75cf5cee99c",
+    "drop_require_cmp-b95433b9f075",
+    "drop_require_cmp-cd915750b0ad",
+    "drop_require_keys_eq-1740d35ad6e1",
+    "drop_require_keys_eq-2082fe29ebfb",
+    "drop_require_keys_eq-3d0bf2aef03f",
+    "drop_require_keys_eq-40b24a9b5bae",
+    "drop_require_keys_eq-5853b30736ff",
+    "drop_require_keys_eq-66bb15849a3a",
+    "drop_require_keys_eq-6eb20788f4f7",
+    "drop_require_keys_eq-73fdefba567b",
+    "drop_require_keys_eq-8a45378194bd",
+    "drop_require_keys_eq-90bfc2cb8845",
+    "drop_require_keys_eq-bc8201488d76",
+    "drop_require_keys_eq-c209bb64ceea",
+    "drop_require_keys_eq-e304803afd07",
+    "drop_require_keys_eq-e516b78ff34b",
+    "drop_require_keys_eq-fb2976cef433",
+    "drop_seeds-0311061edb44",
+    "drop_seeds-0389e3575e1f",
+    "drop_seeds-0a97d3f52084",
+    "drop_seeds-1423ff303157",
+    "drop_seeds-2388076a3232",
+    "drop_seeds-29838b164b8f",
+    "drop_seeds-35ad8e1c4019",
+    "drop_seeds-49858438d2f1",
+    "drop_seeds-49f71986090c",
+    "drop_seeds-55abbe01a346",
+    "drop_seeds-6f5ddf2686bf",
+    "drop_seeds-a95fc0a22bc8",
+    "drop_seeds-b05bfa6b846b",
+    "drop_seeds-b9e7c397ca9f",
+    "drop_seeds-bcf45ce2146a",
+    "drop_seeds-d29e53194cb6",
+    "drop_seeds-d8c65bf01e79",
+    "drop_seeds-da337877bdbc",
+    "drop_seeds-e25a5e442b11",
+    "drop_seeds-e5b4148aa19a",
+    "drop_seeds-f76c98f7597f",
+    "drop_seeds-fd2ae3fe0ec0",
+    "drop_token_authority-0e8e2e2ce123",
+    "drop_token_authority-229dfa586867",
+    "drop_token_authority-267da8a599a3",
+    "drop_token_authority-34121598d970",
+    "drop_token_authority-46ab1219fba2",
+    "drop_token_authority-4898b1656597",
+    "drop_token_authority-4c99011dd440",
+    "drop_token_authority-57336d5bdf7b",
+    "drop_token_authority-57c1ada24aa3",
+    "drop_token_authority-80b7da2d7f49",
+    "drop_token_authority-951eeb7a4ded",
+    "drop_token_authority-99cbc95200b3",
+    "drop_token_authority-99fcbcd94eee",
+    "drop_token_authority-a411e16bf99f",
+    "drop_token_authority-a8d517541269",
+    "drop_token_authority-c6df93e50c8f",
+    "drop_token_authority-d14eebdbdc35",
+    "drop_token_authority-d17df2f95d1e",
+    "drop_token_authority-e6da1881a716",
+    "drop_token_mint-0670740f543b",
+    "drop_token_mint-1eaf86cf3005",
+    "drop_token_mint-298c448d753c",
+    "drop_token_mint-342094fbbd1c",
+    "drop_token_mint-37da224de5a8",
+    "drop_token_mint-4d160e98bb25",
+    "drop_token_mint-4d7a13583a4f",
+    "drop_token_mint-4f0991d43d4e",
+    "drop_token_mint-5822009618e4",
+    "drop_token_mint-5a50dda6f2ff",
+    "drop_token_mint-5aab6542d62b",
+    "drop_token_mint-5b6e6c6e995e",
+    "drop_token_mint-5f67d2c2faf4",
+    "drop_token_mint-6df5d4c168b9",
+    "drop_token_mint-74806ad641e5",
+    "drop_token_mint-8c4a3b498341",
+    "drop_token_mint-98e0d65f13f1",
+    "drop_token_mint-9957c4975a84",
+    "drop_token_mint-a79de1fbef83",
+    "drop_token_mint-b6247abe0277",
+    "drop_token_mint-bdb587a00ae0",
+    "drop_token_mint-e5cb7c432f4c",
+    "init_to_init_if_needed-0e1baff8e641",
+    "init_to_init_if_needed-2bd8e0a77225",
+    "init_to_init_if_needed-351ba4ec07b6",
+    "init_to_init_if_needed-3bbcf7e3ecd7",
+    "init_to_init_if_needed-3d5473aca091",
+    "init_to_init_if_needed-4a73e5b8a01d",
+    "init_to_init_if_needed-4eb101514389",
+    "init_to_init_if_needed-5ee7c4efde58",
+    "init_to_init_if_needed-689cc1d95739",
+    "init_to_init_if_needed-6c2f39168239",
+    "init_to_init_if_needed-745486e2c09f",
+    "init_to_init_if_needed-8378bdc85a79",
+    "init_to_init_if_needed-8d2f4ce24e95",
+    "init_to_init_if_needed-9234a14fe1c7",
+    "init_to_init_if_needed-95661ae44731",
+    "init_to_init_if_needed-a03268a5cea8",
+    "init_to_init_if_needed-a1fb3b9df729",
+    "init_to_init_if_needed-b6584b23b687",
+    "init_to_init_if_needed-c7620de5c551",
+    "init_to_init_if_needed-db53cba967d2",
+    "init_to_init_if_needed-ea554f3f7da1",
+    "init_to_init_if_needed-fdf27f5dadfa",
+    "loader_to_unchecked-21a848a5f8a9",
+    "loader_to_unchecked-37ac9494016b",
+    "loader_to_unchecked-3df860f02fa5",
+    "loader_to_unchecked-50dd153a0357",
+    "loader_to_unchecked-522d827f56f3",
+    "loader_to_unchecked-5f0f8ff7e307",
+    "loader_to_unchecked-7bb2f208cf5d",
+    "loader_to_unchecked-7f7764fc5884",
+    "loader_to_unchecked-8a7bac757583",
+    "loader_to_unchecked-8af01140c49c",
+    "loader_to_unchecked-c055d3f87d21",
+    "loader_to_unchecked-c1cf37ba53cd",
+    "loader_to_unchecked-e84749c7540c",
+    "loader_to_unchecked-ed5ebdb8dbf9",
+    "loader_to_unchecked-fcc6d89b6a12",
+    "reverse_mul_div-0c7ae2de0243",
+    "reverse_mul_div-0d06f415ce47",
+    "reverse_mul_div-5c5d48e7b2cf",
+    "reverse_mul_div-980623f5cb99",
+    "reverse_mul_div-9a99074e875a",
+    "reverse_mul_div-b6599f869a61",
+    "reverse_mul_div-f9f811550b2d",
+    "reverse_mul_div-ffc6452788a8",
+    "signer_to_unchecked-01930f405930",
+    "signer_to_unchecked-08d94f102c80",
+    "signer_to_unchecked-1c4e70c68c0e",
+    "signer_to_unchecked-29b650446193",
+    "signer_to_unchecked-335fb76f3aeb",
+    "signer_to_unchecked-46c2afb746e7",
+    "signer_to_unchecked-6928508e00de",
+    "signer_to_unchecked-6adad4d782b5",
+    "signer_to_unchecked-774bf2a3a023",
+    "signer_to_unchecked-7fb3abb8bb9e",
+    "signer_to_unchecked-8230d26d55c9",
+    "signer_to_unchecked-aa696ad9aede",
+    "signer_to_unchecked-b24de61a4928",
+    "signer_to_unchecked-b55032402bd5",
+    "signer_to_unchecked-b67374f1c9b2",
+    "signer_to_unchecked-bf5eb84748c1",
+    "signer_to_unchecked-c94f57a39e56",
+    "signer_to_unchecked-c9d8ab26fb73",
+    "signer_to_unchecked-cb5c8a3d365d",
+    "signer_to_unchecked-dd3c8d5ddc4e",
+    "signer_to_unchecked-e6fbf9aa5a84",
+    "signer_to_unchecked-e99d44209039"
+  ],
+  "planted": {
+    "n": 320,
+    "k": 25,
+    "per_operator": {
+      "account_to_unchecked": {
+        "k": 0,
+        "n": 20,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.16112515805281938
+        ]
+      },
+      "boxed_account_to_unchecked": {
+        "k": 0,
+        "n": 16,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.1936076805344365
+        ]
+      },
+      "bump_from_literal": {
+        "k": 0,
+        "n": 23,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14311661845042686
+        ]
+      },
+      "cpi_authority_swap": {
+        "k": 0,
+        "n": 15,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.20388330103584862
+        ]
+      },
+      "drop_account_mut": {
+        "k": 5,
+        "n": 23,
+        "rate": 0.21739130434782608,
+        "wilson": [
+          0.09663978026586204,
+          0.4190348301626401
+        ]
+      },
+      "drop_address": {
+        "k": 0,
+        "n": 23,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14311661845042686
+        ]
+      },
+      "drop_close": {
+        "k": 0,
+        "n": 21,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.154639018924847
+        ]
+      },
+      "drop_constraint_key_eq": {
+        "k": 0,
+        "n": 2,
+        "rate": 0.0,
+        "wilson": null
+      },
+      "drop_has_one": {
+        "k": 0,
+        "n": 20,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.16112515805281938
+        ]
+      },
+      "drop_require_cmp": {
+        "k": 0,
+        "n": 12,
+        "rate": 0.0,
+        "wilson": [
+          2.7755575615628914e-17,
+          0.24249400665524085
+        ]
+      },
+      "drop_require_keys_eq": {
+        "k": 0,
+        "n": 15,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.20388330103584862
+        ]
+      },
+      "drop_seeds": {
+        "k": 0,
+        "n": 22,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14865487460862087
+        ]
+      },
+      "drop_token_authority": {
+        "k": 0,
+        "n": 19,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.16817922405261626
+        ]
+      },
+      "drop_token_mint": {
+        "k": 0,
+        "n": 22,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14865487460862087
+        ]
+      },
+      "init_to_init_if_needed": {
+        "k": 5,
+        "n": 22,
+        "rate": 0.22727272727272727,
+        "wilson": [
+          0.10123039985248516,
+          0.4343995317522171
+        ]
+      },
+      "loader_to_unchecked": {
+        "k": 0,
+        "n": 15,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.20388330103584862
+        ]
+      },
+      "reverse_mul_div": {
+        "k": 0,
+        "n": 8,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.32440756488388023
+        ]
+      },
+      "signer_to_unchecked": {
+        "k": 0,
+        "n": 22,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14865487460862087
+        ]
+      }
+    },
+    "per_class": {
+      "account-mutability": {
+        "k": 5,
+        "n": 23,
+        "rate": 0.21739130434782608,
+        "wilson": [
+          0.09663978026586204,
+          0.4190348301626401
+        ]
+      },
+      "account-owner-unchecked": {
+        "k": 0,
+        "n": 51,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.07004661989853143
+        ]
+      },
+      "account-relation-unchecked": {
+        "k": 0,
+        "n": 128,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.029136956273508416
+        ]
+      },
+      "account-revival": {
+        "k": 5,
+        "n": 43,
+        "rate": 0.11627906976744186,
+        "wilson": [
+          0.05070427739804166,
+          0.24479161810082128
+        ]
+      },
+      "pda-noncanonical-bump": {
+        "k": 0,
+        "n": 23,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14311661845042686
+        ]
+      },
+      "pda-seed-collision": {
+        "k": 0,
+        "n": 22,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14865487460862087
+        ]
+      },
+      "rounding-precision": {
+        "k": 0,
+        "n": 8,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.32440756488388023
+        ]
+      },
+      "signer-missing": {
+        "k": 0,
+        "n": 22,
+        "rate": 0.0,
+        "wilson": [
+          0.0,
+          0.14865487460862087
+        ]
+      }
+    },
+    "detections_by_generator": {
+      "SX08": 6,
+      "SX22": 5
+    },
+    "no_new_hypothesis": {
+      "k": 161,
+      "n": 320,
+      "rate": 0.503125
+    },
+    "mutant_specificity": {
+      "mean_new_hypotheses": 1.246875,
+      "with_new_hypothesis": 137,
+      "n": 320
+    }
+  },
+  "coverage": {
+    "kamino-klend": {
+      "cells_total": 476,
+      "cells_not_examined": 35,
+      "examined_share": 0.9264705882352942,
+      "hypotheses_total": 45,
+      "loc": 40314
+    },
+    "marginfi-v2": {
+      "cells_total": 938,
+      "cells_not_examined": 154,
+      "examined_share": 0.835820895522388,
+      "hypotheses_total": 93,
+      "loc": 148919
+    },
+    "marinade-liquid-staking": {
+      "cells_total": 203,
+      "cells_not_examined": 0,
+      "examined_share": 1.0,
+      "hypotheses_total": 11,
+      "loc": 7977
+    },
+    "meteora-damm-v2": {
+      "cells_total": 280,
+      "cells_not_examined": 35,
+      "examined_share": 0.875,
+      "hypotheses_total": 32,
+      "loc": 16379
+    },
+    "orca-whirlpools": {
+      "cells_total": 455,
+      "cells_not_examined": 70,
+      "examined_share": 0.8461538461538461,
+      "hypotheses_total": 61,
+      "loc": 111072
+    },
+    "raydium-clmm": {
+      "cells_total": 259,
+      "cells_not_examined": 7,
+      "examined_share": 0.972972972972973,
+      "hypotheses_total": 42,
+      "loc": 32457
+    },
+    "squads-v4": {
+      "cells_total": 252,
+      "cells_not_examined": 7,
+      "examined_share": 0.9722222222222222,
+      "hypotheses_total": 21,
+      "loc": 11725
+    },
+    "tensor-marketplace": {
+      "cells_total": 259,
+      "cells_not_examined": 7,
+      "examined_share": 0.972972972972973,
+      "hypotheses_total": 169,
+      "loc": 47351
+    }
+  },
+  "miss_reasons": {
+    "detected": 10,
+    "no-generator": 38,
+    "rank": 101,
+    "rule-too-strict": 171
+  },
+  "per_repo": {
+    "kamino-klend": {
+      "detected": 4,
+      "no-generator": 3,
+      "rank": 8,
+      "rule-too-strict": 28
+    },
+    "marginfi-v2": {
+      "no-generator": 6,
+      "rank": 14,
+      "rule-too-strict": 27
+    },
+    "marinade-liquid-staking": {
+      "no-generator": 4,
+      "rank": 12,
+      "rule-too-strict": 21
+    },
+    "meteora-damm-v2": {
+      "detected": 1,
+      "no-generator": 6,
+      "rank": 12,
+      "rule-too-strict": 21
+    },
+    "orca-whirlpools": {
+      "detected": 3,
+      "no-generator": 4,
+      "rank": 13,
+      "rule-too-strict": 21
+    },
+    "raydium-clmm": {
+      "detected": 1,
+      "no-generator": 6,
+      "rank": 15,
+      "rule-too-strict": 25
+    },
+    "squads-v4": {
+      "detected": 1,
+      "no-generator": 5,
+      "rank": 14,
+      "rule-too-strict": 17
+    },
+    "tensor-marketplace": {
+      "no-generator": 4,
+      "rank": 13,
+      "rule-too-strict": 11
+    }
+  },
+  "notes": [
+    "PLANT-TUNE detection, never real-bug recall (Amendment 2 A2.4).",
+    "The sample is operator-and-repo stratified; the seed and size were fixed before the run.",
+    "A 'detected' mutant needs a new hypothesis of the operator's class overlapping the edit."
+  ]
+}

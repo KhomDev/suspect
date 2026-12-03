@@ -392,6 +392,7 @@ dependencies = [
  "clap",
  "proc-macro2",
  "proptest",
+ "quote",
  "serde",
  "serde_json",
  "syn 2.0.119",

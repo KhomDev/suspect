@@ -1,0 +1,127 @@
+{
+  "schema": "suspect.generator_gate/v1",
+  "updated": "2026-12-02",
+  "threshold": {
+    "statistic": "wilson_lower_bound",
+    "comparison": ">=",
+    "value": 0.5
+  },
+  "gate_sets": [
+    {
+      "id": "panel-tune-r1",
+      "commit": "9774d22",
+      "seed": 20261202,
+      "readers": "two blinded AI readers (C, D), labels are AI, not human",
+      "kappa": 0.802,
+      "sample": 23
+    },
+    {
+      "id": "gate-sol-r3",
+      "commit": "6142cd2",
+      "seed": 20261204,
+      "readers": "two independent AI passes (same model) over blind packets; labels are AI, not human; A-vs-B kappa is undefined (all items landed in one class, a degenerate table), recorded as 0.0; labels at 03cf47c",
+      "kappa": 0.0,
+      "sample": 35
+    }
+  ],
+  "generators": [
+    {
+      "id": "SX01",
+      "enabled": false,
+      "gate_set": "gate-sol-r3",
+      "seed": 20261204,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "insufficient",
+      "note": "R3 GATE set gate-sol-r3: nothing emitted on the six GATE programs, so nothing could be drawn. n=0 is counts only and a generator with n<5 is never enabled by default (Amendment 1 M1.5)."
+    },
+    {
+      "id": "SX02",
+      "enabled": false,
+      "gate_set": "gate-sol-r3",
+      "seed": 20261204,
+      "n": 2,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "insufficient",
+      "note": "R3 GATE set gate-sol-r3: 2 drawn, 0 real by construction; both citations are arms of a dispatch match, not instructions. n<5 is counts only (M1.5)."
+    },
+    {
+      "id": "SX06",
+      "enabled": false,
+      "gate_set": "gate-sol-r3",
+      "seed": 20261204,
+      "n": 1,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "insufficient",
+      "note": "R3 GATE set gate-sol-r3: 1 drawn, 0 real; the cited function does co-update the pair. n<5 is counts only (M1.5)."
+    },
+    {
+      "id": "SX07",
+      "enabled": false,
+      "gate_set": "none-yet",
+      "seed": 0,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "none",
+      "note": "No fresh GATE sample exists for SX07. The R3 GATE set (gate-sol-r3) was drawn and labelled before this generator existed, so nothing in it can be read as a decision for SX07. decision: none gates it off in both modes (docs/generators.md)."
+    },
+    {
+      "id": "SX22",
+      "enabled": false,
+      "gate_set": "none-yet",
+      "seed": 0,
+      "n": 0,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "none",
+      "note": "No fresh GATE sample exists for SX22. The R3 GATE set (gate-sol-r3) was drawn and labelled before this generator existed, so nothing in it can be read as a decision for SX22. decision: none gates it off in both modes (docs/generators.md)."
+    },
+    {
+      "id": "SX08",
+      "enabled": false,
+      "gate_set": "gate-sol-r3",
+      "seed": 20261204,
+      "n": 30,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": 0.0,
+      "wilson_high": 0.114,
+      "kappa": 0.0,
+      "decision": "fail",
+      "note": "R3 GATE set gate-sol-r3: 0/30 real by construction, Wilson lower 0.0 < 0.5. The rule fires on the presence of a creation call rather than an unguarded one-time assumption, and four of the thirty items cite the same span. Gated off."
+    },
+    {
+      "id": "SX21",
+      "enabled": false,
+      "gate_set": "gate-sol-r3",
+      "seed": 20261204,
+      "n": 2,
+      "real": 0,
+      "rate": 0.0,
+      "wilson_low": null,
+      "wilson_high": null,
+      "kappa": 0.0,
+      "decision": "insufficient",
+      "note": "R3 GATE set gate-sol-r3: 2 drawn, 0 real; both authorities are bound to a signer by a relation or key-equality constraint. n<5 is counts only (M1.5)."
+    }
+  ]
+}

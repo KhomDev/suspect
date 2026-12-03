@@ -1,0 +1,32 @@
+suspect map - account-constraint map (suspect 0.1.0)
+framework: anchor; 2 instructions; 6 accounts; 2 unbound; 92 LOC
+
+instruction initialize
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:59]
+      constraint: init                                     [programs/pool/src/lib.rs:59] at attribute
+      constraint: payer = payer                            [programs/pool/src/lib.rs:59] at attribute
+      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:59] at attribute
+  payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:61]
+      constraint: mut                                      [programs/pool/src/lib.rs:61] at attribute
+  system_program           Program<System>              read-only  [programs/pool/src/lib.rs:63]
+      bound to:   nothing
+  accounts with no binding to anything: system_program
+
+instruction stake
+  pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:68]
+      constraint: mut                                      [programs/pool/src/lib.rs:68] at attribute
+  user                     Signer                       writable, signer  [programs/pool/src/lib.rs:70]
+      constraint: mut                                      [programs/pool/src/lib.rs:70] at attribute
+  vault                    SystemAccount                writable  [programs/pool/src/lib.rs:72]
+      constraint: mut                                      [programs/pool/src/lib.rs:72] at attribute
+      bound to:   nothing
+  accounts with no binding to anything: vault
+
+cross-instruction disagreements
+  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+
+coverage: 14 of 14 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: 2 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted

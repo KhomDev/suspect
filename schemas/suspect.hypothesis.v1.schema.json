@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KhomDev/suspect/schemas/v1/hypothesis.schema.json",
+  "title": "suspect.hypothesis/v1",
+  "description": "One falsifiable hypothesis. No severity, no 'vulnerable' verdict and no exploitability score appear here by design (prompt §0.1, §6.2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "generator", "mechanism", "assumption", "inversion", "where",
+    "entry_points", "attacker_capability", "sink", "evidence", "falsifier",
+    "kill_conditions", "priors", "rank_score", "rank_features", "rank_position",
+    "within_budget", "filters", "status"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^SX[0-9]{2}-[0-9a-f]{16}$" },
+    "generator": { "type": "string", "pattern": "^SX[0-9]{2}$" },
+    "mechanism": { "type": "string", "minLength": 1 },
+    "assumption": { "type": "string", "minLength": 1 },
+    "inversion": { "type": "string", "minLength": 1 },
+    "where": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/span" }
+    },
+    "entry_points": { "type": "array", "items": { "type": "string" } },
+    "attacker_capability": { "type": "string" },
+    "sink": { "$ref": "#/$defs/sink" },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "span"],
+        "properties": {
+          "claim": { "type": "string" },
+          "span": { "$ref": "#/$defs/span" }
+        }
+      }
+    },
+    "falsifier": { "type": "string", "minLength": 1 },
+    "kill_conditions": { "type": "array", "items": { "type": "string" } },
+    "priors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "value"],
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "rank_score": { "type": "number" },
+    "rank_features": {
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "rank_position": { "type": "integer", "minimum": 0 },
+    "within_budget": { "type": "boolean" },
+    "filters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "reason"],
+        "properties": {
+          "kind": { "type": "string" },
+          "reason": { "type": "string" },
+          "cite": { "type": "string" }
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["open", "killed-by-design", "killed-unreachable", "killed-out-of-scope", "killed-duplicate", "promoted"]
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "start", "end"],
+      "properties": {
+        "file": { "type": "string" },
+        "start": { "type": "integer", "minimum": 1 },
+        "end": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "sink": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "entry_point", "kind", "target"],
+          "properties": {
+            "state": { "const": "reached" },
+            "entry_point": { "type": "string" },
+            "kind": { "type": "string" },
+            "target": { "type": "string" },
+            "span": { "$ref": "#/$defs/span" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "reason"],
+          "properties": {
+            "state": { "const": "parked" },
+            "reason": { "type": "string" }
+          }
+        }
+      ]
+    }
+  }
+}

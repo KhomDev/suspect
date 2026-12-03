@@ -1,0 +1,19 @@
+[package]
+name = "suspect-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+suspect = { path = ".." }
+
+[[bin]]
+name = "anchor_parse"
+path = "fuzz_targets/anchor_parse.rs"
+test = false
+doc = false
+bench = false

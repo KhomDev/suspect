@@ -10,6 +10,11 @@ description = "Which assumption can an attacker break? Ranked, falsifiable hypot
 readme = "README.md"
 keywords = ["solana", "anchor", "solidity", "security", "hypothesis"]
 categories = ["command-line-utilities", "development-tools::testing"]
+# The benchmark harness is repository material, not part of the published
+# library: `eval/` holds corpus tooling and per-round measurement scripts, and
+# the corpus itself is cloned at run time into a gitignored directory. Keeping it
+# out of the package also keeps `cargo package --list` free of non-crate files.
+exclude = ["eval/", "worktrees/", "mutants.out/", ".commandcode/", "gh-runs.txt"]
 
 # One published crate, two binaries. Unpublished helpers (fuzz, eval tooling)
 # live under [workspace] members and are never packaged.
@@ -29,6 +34,7 @@ path = "src/bin/suspect-mcp.rs"
 anyhow = "1"
 clap = { version = "4.6.7", features = ["derive"] }
 proc-macro2 = { version = "1.0.107", default-features = false, features = ["span-locations"] }
+quote = "1.0.40"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 syn = { version = "2.0.119", features = ["full", "parsing", "printing", "extra-traits", "visit", "visit-mut"] }
@@ -42,6 +48,7 @@ tempfile = "3.27.0"
 [workspace]
 resolver = "3"
 members = []
+exclude = ["fuzz"]
 
 [profile.release]
 opt-level = 3

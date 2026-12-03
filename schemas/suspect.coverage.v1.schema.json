@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KhomDev/suspect/schemas/v1/coverage.schema.json",
+  "title": "suspect.coverage/v1",
+  "description": "The coverage matrix: every entry point x mechanism cell, what was examined, and the fixed-word summary. Emitted by `suspect coverage --json`. Never 'no issues found': a cell no generator examined is counted and named.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tool", "coverage"],
+  "properties": {
+    "schema": { "const": "suspect.coverage/v1" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cells_total", "cells_not_examined", "rows", "summary"],
+      "properties": {
+        "cells_total": { "type": "integer", "minimum": 0 },
+        "cells_not_examined": { "type": "integer", "minimum": 0 },
+        "summary": { "type": "string" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entry_point", "span", "parked", "mechanisms"],
+            "properties": {
+              "entry_point": { "type": "string" },
+              "span": { "$ref": "#/$defs/span" },
+              "parked": { "type": "boolean" },
+              "not_examined_reason": { "type": "string" },
+              "mechanisms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["mechanism", "examined", "enabled"],
+                  "properties": {
+                    "mechanism": { "type": "string" },
+                    "examined": { "type": "boolean" },
+                    "enabled": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "start", "end"],
+      "properties": {
+        "file": { "type": "string" },
+        "start": { "type": "integer", "minimum": 1 },
+        "end": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

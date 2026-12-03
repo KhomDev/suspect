@@ -12,3 +12,14 @@ fuzz/corpus/**/crash-*
 # local scratch
 /tmp
 *.local.md
+
+# python tooling
+__pycache__/
+
+# cargo-mutants output
+/mutants.out
+
+# session scratch (never part of the crate or the repo)
+/.commandcode/
+gh-runs.txt
+/worktrees/

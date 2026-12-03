@@ -1,0 +1,589 @@
+{
+  "golden": [
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/0-signer-authorization/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "e61d05c4bc5dac2698cb9d6b7c97f8752474f407e1bd0c2325314d58a6d87aaa",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/0-signer-authorization/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "d0c075a0108679496e54453a89425e551455fc8ded23950b4dda6b40499def65",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/0-signer-authorization/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "f66f66c753459d1b01235e0a4d23669088fd4fd07c5e18c8fc268a83da693753",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/1-account-data-matching/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "3029e0231be7bd1b37e32a6768025e066edff06c49d82f00c2805aac11bb2e98",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/1-account-data-matching/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "0efbc4515109ee6c33c2709ab8a3a8c73ddba6fb2b5f9df2b19c95762ddbc8ed",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/1-account-data-matching/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "ccb332cca9b8058aaa30684ebfadb094a0ba9829661a1e0f4cd9a82076539770",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/10-sysvar-address-checking/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "73645b3966485c2d8d396ac2bd8660f594194308d697ef3f16f20929ee31aa09",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/10-sysvar-address-checking/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "d83854e92fc79b122234f6ad6bc53c7a2884fdbad3eec2d34ef6101dc7c7b576",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/10-sysvar-address-checking/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "0e0e1353609ba89c1cddb84901e55fc9cab6340dab25b0b7800a4a27305bd5bc",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/2-owner-checks/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "264fd2ad59bb0f24e5c943f93b1c8c3aabc285bc77814ea9946e44ba15c7fc10",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/2-owner-checks/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "0efbc4515109ee6c33c2709ab8a3a8c73ddba6fb2b5f9df2b19c95762ddbc8ed",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/2-owner-checks/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "6f498784212003902ca5c495c978a593f8139c2626b5666ae749a95647a9f39c",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/3-type-cosplay/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "cd8f6f923b4c96571fc39b849ad8d71f63b818c01820c9a1351f624802761876",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/3-type-cosplay/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "d113ec086a2c6c65a10181af5f7f4d5227111141cf726e95b97a63a3f244f1af",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/3-type-cosplay/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "538db1881f638d19fef46edbfc2f6e02bf4f233a8602fa1fe68caf8db8edff41",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/4-initialization/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "1f12fc1b3b7b3723fbb1646b865f7d9060d2dea9bcfb16c9159f702b2ffbb195",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 3,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/4-initialization/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "0161319ad8d5d504441e64ff0a8816033564e63d49ebdca8621c169ebd364a64",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/4-initialization/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "8c0c6385746713bfc8da28f40975a5aff48a8402737676b06be6555e03beaf4d",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/5-arbitrary-cpi/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "4f3bf22c2d285021d96b66e1919be313bfc23981539c2c82fbc19a5cbabba091",
+      "unbound_accounts": 4
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/5-arbitrary-cpi/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "e91c66497258ecf9750c76186a20454c8ce7c4c028ba76dab152f851177c1b88",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/5-arbitrary-cpi/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "ad7b9d5780bdbb42051869ad2e72542ce81ffe314600487855555983733cc92e",
+      "unbound_accounts": 4
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/6-duplicate-mutable-accounts/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "59f29a59353d3bc986f35115b01d499105b15f0bb3dea8e930feae38af1e8aed",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/6-duplicate-mutable-accounts/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "7ae95ccc2e4a1d6ba3258ad411ba2188f7623b3748fe43fc7ae02e265ee5fbae",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/6-duplicate-mutable-accounts/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "454cc4ffab40d7fe82a35970573f61bed0f0ae881f965de08e1c8a0e59745e8d",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/7-bump-seed-canonicalization/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "e2c8826a89a92b7c1b256faa4562f081673f47d85c299b5291d970f0cf5836ee",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/7-bump-seed-canonicalization/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "3fa360872fb6925738917a977f0e41b9fba8f47003534c7cbf3ed978e6251d01",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/7-bump-seed-canonicalization/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "b38c9d55b31cbccf839e70f38e540f01a19d20c59730ff64263013ca9c8842f2",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 5,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/8-pda-sharing/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "6493fe99bdceca1fc9cf835e7c2b818ebdfdf3676f36056bd50a7403c0e38331",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 5,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/8-pda-sharing/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "730752b117d7a213dd50af3d4b5a5e75237f9b3e806845d8369436cad1f10e18",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 5,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/8-pda-sharing/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "698a3e3d213f4b56078005b02bd9ed5852dbd472dbfc598f4d0466817dd9a87f",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/9-closing-accounts/insecure",
+      "repo": "sealevel-attacks",
+      "sha256": "d231c7e320449d0557c140764ce234aed7e0ac523b3e7fdbe0b92968db756ea0",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/9-closing-accounts/insecure-still",
+      "repo": "sealevel-attacks",
+      "sha256": "314ea1536f464ad1456c2fbbd34b4ed72f40c448a9b6174762b2600ca07ae7cf",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/9-closing-accounts/insecure-still-still",
+      "repo": "sealevel-attacks",
+      "sha256": "d8879fd1ec6863ba1ff6af6eaf9a10b875bb2443ae0a10634a79fb4dfb3f1651",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "programs/9-closing-accounts/recommended",
+      "repo": "sealevel-attacks",
+      "sha256": "c90e4f2ff4c5d0aab1bc0ee3ec6d4949cbf15c0c5a5e4ff93808aba54b8d6346",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "programs/9-closing-accounts/secure",
+      "repo": "sealevel-attacks",
+      "sha256": "4ff742931ecabf2cc2498bcb3cb9fc9826abd53757f44679d77ccfc8da7ec559",
+      "unbound_accounts": 3
+    },
+    {
+      "accounts": 3,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/account-data/anchor/programs/anchor-program-example",
+      "repo": "program-examples",
+      "sha256": "8b3721bfe282dc493a742729ac48e2203a9ff3b4bb42c9d361587614d39dd238",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/checking-accounts/anchor/programs/anchor-program-example",
+      "repo": "program-examples",
+      "sha256": "c2afcffc75802dff21d820cbe88cacdf83695f5478d58cc1d2c9b42927ffd217",
+      "unbound_accounts": 2
+    },
+    {
+      "accounts": 5,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "basics/close-account/anchor/programs/close-account",
+      "repo": "program-examples",
+      "sha256": "ac915454375e43499ea50e43bf3872fa075b5aab5887ccf8dda546d5849dd5ec",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "basics/counter/anchor/programs/counter_anchor",
+      "repo": "program-examples",
+      "sha256": "7360877ccd8f6d15224cc819d8f6ac810e9c334aaffb407fbb7d9b5e293b3005",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 3,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/create-account/anchor/programs/create-system-account",
+      "repo": "program-examples",
+      "sha256": "10e66b3a6fc5d075f16e7b2fab189a1b21fb781c5c8199417005548f59f93d77",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 2,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/cross-program-invocation/anchor/programs/hand",
+      "repo": "program-examples",
+      "sha256": "4b86f489cf9a1b60534cf10cf80bb5c63dcf145ef87d2b2ce282920d911bd331",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 4,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "basics/cross-program-invocation/anchor/programs/lever",
+      "repo": "program-examples",
+      "sha256": "50cf95bda44bb8007a0c40bbc62b09f4a65e09826b1e113a7f6198d586b5e79c",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 3,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/favorites/anchor/programs/favorites",
+      "repo": "program-examples",
+      "sha256": "e7a0c246f6aa0f2d4fc612a5bb99a84a5656f62fa72bf4f6ff954311621fdd3f",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 0,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/hello-solana/anchor/programs/hello-solana",
+      "repo": "program-examples",
+      "sha256": "42c93584d949472a8176ca64e230e5253bcf425aa41ccf311f60d2149149672a",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 6,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "basics/pda-rent-payer/anchor/programs/anchor-program-example",
+      "repo": "program-examples",
+      "sha256": "815503963114f9de6315b49deb370758380b56d3e635b93bfdd0ad7859256de4",
+      "unbound_accounts": 2
+    },
+    {
+      "accounts": 0,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "basics/processing-instructions/anchor/programs/processing-instructions",
+      "repo": "program-examples",
+      "sha256": "06a150b63bc4ff42dd6fc09e107eacae4faf42fdb94b6d98fa40cf0a16f5db9e",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 5,
+      "disagreements": 1,
+      "instructions": 2,
+      "path": "basics/program-derived-addresses/anchor/programs/anchor-program-example",
+      "repo": "program-examples",
+      "sha256": "d3d37973d7fa5e68c1246b848359ec58fec69d5efb446e1a402dfd43e9095237",
+      "unbound_accounts": 1
+    },
+    {
+      "accounts": 6,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "basics/realloc/anchor/programs/anchor-realloc",
+      "repo": "program-examples",
+      "sha256": "283c9c52cc50735e33e32d9b94e588f6f946a6205b9096953cc26b66bfe92fcb",
+      "unbound_accounts": 2
+    },
+    {
+      "accounts": 3,
+      "disagreements": 0,
+      "instructions": 3,
+      "path": "basics/repository-layout/anchor/programs/carnival",
+      "repo": "program-examples",
+      "sha256": "3ccc146c9643bcdc8d37c6199b07ffa1872df532fdab5e9a80ba575eb5008b21",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 5,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "basics/transfer-sol/anchor/programs/transfer-sol",
+      "repo": "program-examples",
+      "sha256": "8bd4f83dbe6579dba56bc9649fca86423143668c0ccd27343b5a9cd37996a283",
+      "unbound_accounts": 3
+    },
+    {
+      "accounts": 7,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "compression/cnft-burn/anchor/programs/cnft-burn",
+      "repo": "program-examples",
+      "sha256": "e2eacc488d198be8327b1b87c324878f17d98687d7a2e8c22d3616e44e7fcada",
+      "unbound_accounts": 4
+    },
+    {
+      "accounts": 19,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "compression/cnft-vault/anchor/programs/cnft-vault",
+      "repo": "program-examples",
+      "sha256": "481f87668dedfd21d3611884ca91cdc28f3a4b0a8bed7f60f72e1a17977ec1da",
+      "unbound_accounts": 11
+    },
+    {
+      "accounts": 21,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "compression/cutils/anchor/programs/cutils",
+      "repo": "program-examples",
+      "sha256": "777cd12112d80f383c41817c96bd483e533ef41ee7b60710965dfbe6e9551060",
+      "unbound_accounts": 15
+    },
+    {
+      "accounts": 1,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "oracles/pyth/anchor/programs/pythexample",
+      "repo": "program-examples",
+      "sha256": "d89d283bdb1c658869cc5fe3bf7ed7925136ad502718184f5180bb940ac284cd",
+      "unbound_accounts": 0
+    },
+    {
+      "accounts": 7,
+      "disagreements": 0,
+      "instructions": 1,
+      "path": "tokens/create-token/anchor/programs/create-token",
+      "repo": "program-examples",
+      "sha256": "5784b0f0940306f90b8f949c04e1a8788462c02cf093956e4f8e800aa534b5e5",
+      "unbound_accounts": 2
+    },
+    {
+      "accounts": 27,
+      "disagreements": 1,
+      "instructions": 3,
+      "path": "tokens/escrow/anchor/programs/escrow",
+      "repo": "program-examples",
+      "sha256": "6dbfc3a633d6b9b35dfee55fdfee43c88e3c48d5b8e2ed70ed2ea0e6b15cb67e",
+      "unbound_accounts": 4
+    },
+    {
+      "accounts": 17,
+      "disagreements": 0,
+      "instructions": 4,
+      "path": "tokens/external-delegate-token-master/anchor/programs/external-delegate-token-master",
+      "repo": "program-examples",
+      "sha256": "7bb30be8762cc8e95fc43c2110da9ed3641d5ac0fa16393889fd8e6375ff7c4b",
+      "unbound_accounts": 3
+    },
+    {
+      "accounts": 19,
+      "disagreements": 1,
+      "instructions": 3,
+      "path": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer",
+      "repo": "program-examples",
+      "sha256": "4bfff9789f3037ad14a5a097bf489770d54810debcea2ac610fd3db3c146b280",
+      "unbound_accounts": 6
+    },
+    {
+      "accounts": 31,
+      "disagreements": 0,
+      "instructions": 3,
+      "path": "tokens/nft-operations/anchor/programs/mint-nft",
+      "repo": "program-examples",
+      "sha256": "6cd3a5d50c04d7effcbcd5e16d84acb2b9181ca3926836455aa3639858666ec7",
+      "unbound_accounts": 14
+    },
+    {
+      "accounts": 15,
+      "disagreements": 0,
+      "instructions": 2,
+      "path": "tokens/pda-mint-authority/anchor/programs/token-minter",
+      "repo": "program-examples",
+      "sha256": "3feeb7e9c135e0518d8b70291198784d718828aa8b7dfa93b6dea2c52ff76844",
+      "unbound_accounts": 5
+    },
+    {
+      "accounts": 32,
+      "disagreements": 1,
+      "instructions": 4,
+      "path": "tokens/token-fundraiser/anchor/programs/fundraiser",
+      "repo": "program-examples",
+      "sha256": "480d6be58bd199cec5722e365351330a470cba20c900cfc38a8b5b139cdd1e7e",
+      "unbound_accounts": 10
+    },
+    {
+      "accounts": 61,
+      "disagreements": 0,
+      "instructions": 5,
+      "path": "tokens/token-swap/anchor/programs/token-swap",
+      "repo": "program-examples",
+      "sha256": "b888fbd97bc185b32c1282dcd55fbbc6dd2d11da9ab1ab141137b221dee47524",
+      "unbound_accounts": 13
+    },
+    {
+      "accounts": 22,
+      "disagreements": 0,
+      "instructions": 3,
+      "path": "tokens/transfer-tokens/anchor/programs/transfer-tokens",
+      "repo": "program-examples",
+      "sha256": "6131d82a83a898c2892bcf129b336d2041eb0c1aba89a23f7887c4fa19ec8cc8",
+      "unbound_accounts": 8
+    }
+  ],
+  "note": "R5 §3.4 (R4-D6). Public, non-bounty teaching repositories, pinned by URL and commit. Pointer plus hash only: no third-party text or code is committed. `golden` lists, per program directory, the SHA-256 of `suspect map` text and the map's counts. Regenerate with `UPDATE_GOLDEN=1 SUSPECT_PUBLIC_CORPUS=<dir> cargo test --test map_public`.",
+  "repos": [
+    {
+      "commit": "24555d044802db4022112a94d6d70e74291a4b6d",
+      "glob_depth": "programs/*/*",
+      "licence": "none declared (pointer and hash only)",
+      "name": "sealevel-attacks",
+      "url": "https://github.com/coral-xyz/sealevel-attacks"
+    },
+    {
+      "commit": "b8eec21190a91a652921e6b2a74c321151852044",
+      "glob_depth": "*/*/anchor/programs/*",
+      "licence": "MIT",
+      "name": "program-examples",
+      "url": "https://github.com/solana-developers/program-examples"
+    }
+  ],
+  "schema": "suspect.public_map_pins/v1"
+}

@@ -1,0 +1,968 @@
+//! The scan pipeline: target tree -> IR -> facts -> hypotheses -> run.
+//!
+//! Offline and deterministic. No network, no LLM, no wall-clock field.
+
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use walkdir::WalkDir;
+
+use crate::coverage;
+use crate::facts::Facts;
+use crate::frontend::{anchor, native};
+use crate::generators;
+use crate::ir::{Framework, Program};
+use crate::rank;
+use crate::run::{Input, Run, Tool};
+
+const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+/// A repo-relative source file: (path, contents).
+type SourceFile = (String, String);
+/// A (subject, message) warning collected while reading the target.
+type Warning = (String, String);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameworkChoice {
+    Auto,
+    Anchor,
+    Native,
+    Pinocchio,
+    Solidity,
+}
+
+impl FrameworkChoice {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "auto" => Self::Auto,
+            "anchor" => Self::Anchor,
+            "native" => Self::Native,
+            "pinocchio" => Self::Pinocchio,
+            "solidity" | "sol" => Self::Solidity,
+            _ => return None,
+        })
+    }
+}
+
+/// Read the target tree into (repo-relative path, source) pairs plus warnings.
+fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
+    let root = target
+        .canonicalize()
+        .with_context(|| format!("cannot read target {}", target.display()))?;
+    let mut files = Vec::new();
+    let mut warnings = Vec::new();
+
+    for entry in WalkDir::new(&root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !is_skipped_dir(e.path()))
+    {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                warnings.push(("walk".into(), e.to_string()));
+                continue;
+            }
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if ext != "rs" && ext != "sol" {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
+            warnings.push((
+                rel(&root, path),
+                "file exceeds the size cap; skipped".into(),
+            ));
+            continue;
+        }
+        match std::fs::read_to_string(path) {
+            Ok(src) => files.push((rel(&root, path), src)),
+            Err(e) => warnings.push((rel(&root, path), format!("not read as UTF-8: {e}"))),
+        }
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok((files, warnings))
+}
+
+fn is_skipped_dir(p: &Path) -> bool {
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    matches!(
+        name,
+        "target" | ".git" | ".corpus" | "node_modules" | "vendor" | ".github"
+    )
+}
+
+fn rel(root: &Path, p: &Path) -> String {
+    p.strip_prefix(root)
+        .unwrap_or(p)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Every Cargo.toml in the target tree, repo-relative (R3 B1). `collect()`
+/// keeps only `.rs` and `.sol` sources, so the manifest is read separately.
+fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
+    let Ok(root) = target.canonicalize() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in WalkDir::new(&root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !is_skipped_dir(e.path()))
+        .flatten()
+    {
+        if !entry.file_type().is_file() || entry.file_name() != "Cargo.toml" {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(entry.path()) {
+            out.push((rel(&root, entry.path()), text));
+        }
+        if out.len() >= 64 {
+            break;
+        }
+    }
+    out.sort_by(|a: &(String, String), b: &(String, String)| a.0.cmp(&b.0));
+    out
+}
+
+/// The `anchor-lang` version requirement from any Cargo.toml in the tree
+/// (R3 B1). Reads `anchor-lang = "0.31"`, `anchor-lang = { version = "2" }` and
+/// `anchor-lang.version = "..."`. Returns the raw requirement text; the caller
+/// derives the variant (`anchor` vs `anchor-v2`) from its major number.
+fn anchor_version_from(files: &[(String, String)]) -> Option<String> {
+    // A tree may hold several programs; a v2 dependency anywhere makes the
+    // tree v2, because the frontend must read the newest syntax it meets.
+    let mut found: Option<(bool, String)> = None;
+    for (path, text) in files {
+        if path.rsplit('/').next() != Some("Cargo.toml") {
+            continue;
+        }
+        for line in text.lines() {
+            let l = line.trim();
+            if l.starts_with('#') {
+                continue;
+            }
+            let Some(rest) = l.strip_prefix("anchor-lang") else {
+                continue;
+            };
+            let is_v2 = rest.starts_with("-v2");
+            let rest = rest.trim_start_matches("-v2").trim_start();
+            let Some(rest) = rest.strip_prefix('=') else {
+                continue;
+            };
+            let tail = match rest.find("version") {
+                Some(i) => &rest[i..],
+                None => rest,
+            };
+            let version = match first_quoted(tail) {
+                Some(v) if looks_like_a_version(&v) => v,
+                _ if is_v2 => "2".to_string(),
+                _ => String::new(),
+            };
+            if version.is_empty() {
+                continue;
+            }
+            let better = match &found {
+                None => true,
+                Some((had_v2, _)) => is_v2 && !had_v2,
+            };
+            if better {
+                found = Some((is_v2, version));
+            }
+        }
+    }
+    found.map(|(_, v)| v)
+}
+
+fn first_quoted(s: &str) -> Option<String> {
+    let start = s.find('"')? + 1;
+    let rest = &s[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+/// A version requirement, not a git URL or a feature list.
+fn looks_like_a_version(s: &str) -> bool {
+    !s.contains("://")
+        && s.chars()
+            .next()
+            .map(|c| c.is_ascii_digit() || c == '^' || c == '~' || c == '=' || c == '*')
+            .unwrap_or(false)
+        && s.chars().any(|c| c.is_ascii_digit())
+}
+
+/// Load the target into a [`Program`], choosing the framework.
+pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
+    let (files, warnings) = collect(target)?;
+    let manifests = cargo_manifests(target);
+    let has_anchor = files
+        .iter()
+        .any(|(_, s)| s.contains("#[program]") || s.contains("anchor_lang"));
+    let has_sol = files.iter().any(|(p, _)| p.ends_with(".sol"));
+    // R3 B4: Pinocchio programs use `program_entrypoint!`/`AccountView` and no
+    // Anchor macro, so they would otherwise be labelled native.
+    let has_pinocchio = files.iter().any(|(_, s)| {
+        s.contains("program_entrypoint")
+            || s.contains("AccountView")
+            || s.contains("solana_account_view")
+    });
+
+    let framework = match choice {
+        FrameworkChoice::Auto => {
+            if has_anchor {
+                Framework::Anchor
+            } else if has_sol {
+                Framework::Solidity
+            } else if has_pinocchio {
+                Framework::Pinocchio
+            } else {
+                Framework::Native
+            }
+        }
+        FrameworkChoice::Anchor => Framework::Anchor,
+        FrameworkChoice::Native => Framework::Native,
+        FrameworkChoice::Pinocchio => Framework::Pinocchio,
+        FrameworkChoice::Solidity => Framework::Solidity,
+    };
+
+    let program = match framework {
+        Framework::Anchor => {
+            let version = anchor_version_from(&manifests);
+            let rs: Vec<(String, String)> = files
+                .iter()
+                .filter(|(p, _)| p.ends_with(".rs"))
+                .cloned()
+                .collect();
+            let mut p = anchor::parse_files(&rs, version.clone());
+            p.framework_variant = version.as_deref().map(|v| {
+                let major = v
+                    .trim_start_matches(|c: char| !c.is_ascii_digit())
+                    .split(|c: char| !c.is_ascii_digit())
+                    .next()
+                    .unwrap_or("");
+                if major.parse::<u32>().unwrap_or(1) >= 2 {
+                    "anchor-v2".to_string()
+                } else {
+                    "anchor".to_string()
+                }
+            });
+            // A mixed tree (metaplex: Anchor bubblegum plus the native
+            // token-metadata processor) is read by both frontends. Entry points
+            // the Anchor frontend already resolved are not duplicated.
+            if tree_has_native_entrypoint(&rs) {
+                let native = native::parse_files(&rs, Framework::Native, None);
+                for ep in native.entry_points {
+                    if !p.entry_points.iter().any(|e| e.span == ep.span) {
+                        p.entry_points.push(ep);
+                    }
+                }
+                for st in native.state_types {
+                    if !p.state_types.iter().any(|s| s.name == st.name) {
+                        p.state_types.push(st);
+                    }
+                }
+                p.unknowns.extend(native.unknowns);
+                p.entry_points.sort_by(|a, b| {
+                    (&a.span.file, a.span.start, &a.name).cmp(&(
+                        &b.span.file,
+                        b.span.start,
+                        &b.name,
+                    ))
+                });
+            }
+            p
+        }
+        Framework::Native | Framework::Pinocchio => {
+            let rs: Vec<(String, String)> = files
+                .iter()
+                .filter(|(p, _)| p.ends_with(".rs"))
+                .cloned()
+                .collect();
+            native::parse_files(&rs, framework, None)
+        }
+        other => {
+            let mut p = Program::empty(other);
+            p.files = files.iter().map(|(f, _)| f.clone()).collect();
+            p.sources = files.clone();
+            p.loc = files.iter().map(|(_, s)| s.lines().count()).sum();
+            p.unknowns.push(crate::ir::Unknown::new(format!(
+                "framework {other:?} is not supported in this build; no entry point was examined"
+            )));
+            p
+        }
+    };
+    Ok((program, warnings))
+}
+
+/// Whether the tree declares a native/Pinocchio entry point (R3 B4).
+fn tree_has_native_entrypoint(files: &[(String, String)]) -> bool {
+    files.iter().any(|(_, s)| {
+        s.contains("entrypoint!(process_instruction")
+            || s.contains("entrypoint!(")
+            || s.contains("program_entrypoint!")
+    })
+}
+
+/// Build a [`Run`] from a parsed program with the default gate policy
+/// (only generators enabled in `data/generator_gate.json` are emitted).
+pub fn build_run(program: Program, budget: usize) -> Run {
+    build_run_with(program, budget, false)
+}
+
+/// Build a [`Run`]. With `experimental == false`, hypotheses from generators
+/// that are not enabled in the committed gate file are dropped (E1). With
+/// `experimental == true`, they are kept and each carries `experimental: true`
+/// plus its gate numbers.
+pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Run {
+    let facts = Facts::build(&program);
+    let mut all = generators::run_all(&program, &facts);
+    if experimental {
+        for h in &mut all {
+            crate::gate::annotate(h);
+        }
+    } else {
+        all.retain(|h| crate::gate::is_enabled(&h.generator));
+    }
+    rank::enrich(&program, &mut all);
+    rank::apply(&rank::DEFAULT, &mut all);
+    let (mut reached, mut parked): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|h| h.sink.is_reached());
+    rank::rank_reached(&mut reached, budget);
+    parked.sort_by(|a, b| a.id.cmp(&b.id));
+    let cov = coverage::build_with(&program, &facts, experimental);
+
+    let inputs: Vec<Input> = if program.sources.is_empty() {
+        program
+            .files
+            .iter()
+            .map(|f| Input::of(f.clone(), f.as_bytes()))
+            .collect()
+    } else {
+        program
+            .sources
+            .iter()
+            .map(|(f, src)| Input::of(f.clone(), src.as_bytes()))
+            .collect()
+    };
+
+    let loc = program.loc;
+    let hypotheses_total = reached.len();
+    let hypotheses_beyond_budget = reached.iter().filter(|h| !h.within_budget).count();
+    let per_kloc = if loc > 0 {
+        ((hypotheses_total as f64) * 1000.0 / loc as f64 * 1000.0).round() / 1000.0
+    } else {
+        0.0
+    };
+
+    let mut blind_spots = vec![
+        "hypotheses, not findings: no severity, no exploitability verdict, no score beyond the rank".into(),
+        "offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible".into(),
+        "deterministic and offline: no network, no LLM, no wall-clock field".into(),
+    ];
+    if cov.cells_not_examined > 0 {
+        blind_spots.push(cov.summary.clone());
+    }
+    if program.all_unknowns().next().is_some() {
+        let n = program.all_unknowns().count();
+        blind_spots.push(format!(
+            "{n} IR Unknown(s): resolution failed and is reported, never guessed"
+        ));
+    }
+    if !crate::facts::is_supported(program.framework) {
+        blind_spots.push(format!(
+            "framework {:?} is not supported in this build",
+            program.framework
+        ));
+    }
+    let disabled: Vec<&str> = generators::implemented_ids()
+        .iter()
+        .copied()
+        .filter(|id| !crate::gate::is_enabled(id))
+        .collect();
+    if experimental {
+        if !disabled.is_empty() {
+            blind_spots.push(format!(
+                "experimental: {} generator(s) are gated off by default; their hypotheses carry `experimental: true` and their construction-precision numbers (--experimental)",
+                disabled.join(", ")
+            ));
+        }
+    } else if !disabled.is_empty() {
+        blind_spots.push(format!(
+            "{} generator(s) are gated off by default (construction precision below the 50% gate); --experimental includes them with their numbers",
+            disabled.join(", ")
+        ));
+    }
+
+    Run {
+        schema: Run::schema_id().to_string(),
+        tool: Tool {
+            name: "suspect".into(),
+            version: crate::VERSION.to_string(),
+        },
+        inputs,
+        budget,
+        hypotheses: reached,
+        parked,
+        loc,
+        hypotheses_total,
+        hypotheses_beyond_budget,
+        hypotheses_per_kloc: per_kloc,
+        coverage: cov,
+        blind_spots,
+    }
+}
+
+/// Full scan: parse, generate, rank, cover. Default gate policy.
+pub fn scan(
+    target: &Path,
+    choice: FrameworkChoice,
+    budget: usize,
+) -> Result<(Run, Program, Vec<Warning>)> {
+    scan_with(target, choice, budget, false)
+}
+
+/// Full scan with an explicit gate policy (`experimental` adds gated-off
+/// generators; item E1).
+pub fn scan_with(
+    target: &Path,
+    choice: FrameworkChoice,
+    budget: usize,
+    experimental: bool,
+) -> Result<(Run, Program, Vec<Warning>)> {
+    let (program, warnings) = load_program(target, choice)?;
+    let run = build_run_with(program.clone(), budget, experimental);
+    Ok((run, program, warnings))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn scans_a_tiny_anchor_tree() {
+        let dir = tempdir().unwrap();
+        let src = r#"
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let v = &mut ctx.accounts.vault;
+        v.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+        fs::write(dir.path().join("lib.rs"), src).unwrap();
+        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Anchor);
+        assert_eq!(
+            run.hypotheses.len(),
+            run.hypotheses.iter().filter(|h| !h.id.is_empty()).count()
+        );
+        assert_eq!(run.schema, "suspect.run/v1");
+    }
+
+    #[test]
+    fn unsupported_framework_is_honest() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("Vault.sol"), "contract V {}").unwrap();
+        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Solidity);
+        assert!(run.hypotheses.is_empty());
+        assert!(run.blind_spots.iter().any(|s| s.contains("not supported")));
+    }
+}
+
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn framework_choice_parses_every_variant() {
+        assert_eq!(FrameworkChoice::parse("auto"), Some(FrameworkChoice::Auto));
+        assert_eq!(
+            FrameworkChoice::parse("anchor"),
+            Some(FrameworkChoice::Anchor)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("native"),
+            Some(FrameworkChoice::Native)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("pinocchio"),
+            Some(FrameworkChoice::Pinocchio)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("solidity"),
+            Some(FrameworkChoice::Solidity)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("sol"),
+            Some(FrameworkChoice::Solidity)
+        );
+        assert_eq!(FrameworkChoice::parse("cobol"), None);
+    }
+
+    #[test]
+    fn empty_target_has_zero_loc_and_per_kloc() {
+        let dir = tempdir().unwrap();
+        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.loc, 0);
+        assert_eq!(run.hypotheses_per_kloc, 0.0);
+        assert_eq!(run.loc, 0);
+    }
+
+    #[test]
+    fn skipped_directories_are_not_walked() {
+        assert!(is_skipped_dir(std::path::Path::new("target")));
+        assert!(is_skipped_dir(std::path::Path::new(".git")));
+        assert!(is_skipped_dir(std::path::Path::new("node_modules")));
+        assert!(!is_skipped_dir(std::path::Path::new("src")));
+    }
+
+    #[test]
+    fn oversized_file_is_skipped_with_a_warning() {
+        let dir = tempdir().unwrap();
+        let big = "a".repeat((MAX_FILE_BYTES + 1) as usize);
+        fs::write(dir.path().join("big.rs"), big).unwrap();
+        fs::write(dir.path().join("ok.rs"), "pub fn f() {}").unwrap();
+        let (_run, program, warnings) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.files, vec!["ok.rs".to_string()]);
+        assert!(
+            warnings
+                .iter()
+                .any(|(p, m)| p == "big.rs" && m.contains("size cap"))
+        );
+    }
+
+    #[test]
+    fn a_file_exactly_at_the_cap_is_kept() {
+        // Kills a `>` -> `>=` flip on the size cap.
+        let dir = tempdir().unwrap();
+        let pad = (MAX_FILE_BYTES as usize).saturating_sub(2);
+        let exact = format!("//{}", "a".repeat(pad));
+        assert_eq!(exact.len() as u64, MAX_FILE_BYTES);
+        fs::write(dir.path().join("exact.rs"), exact).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.files, vec!["exact.rs".to_string()]);
+    }
+
+    #[test]
+    fn a_large_but_under_cap_file_is_read() {
+        // 1.1 MB: under the 2 MB cap, above any plausible mutation of the
+        // `2 * 1024 * 1024` constant.
+        let dir = tempdir().unwrap();
+        let body = format!("//{}", "a".repeat(1_100_000));
+        fs::write(dir.path().join("big.rs"), body).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.files, vec!["big.rs".to_string()]);
+    }
+
+    #[test]
+    fn only_rust_and_solidity_sources_are_collected() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "not source").unwrap();
+        fs::write(dir.path().join("b.rs"), "pub fn f() {}").unwrap();
+        fs::write(dir.path().join("C.sol"), "contract C {}").unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert!(program.files.contains(&"b.rs".to_string()));
+        assert!(program.files.contains(&"C.sol".to_string()));
+        assert!(!program.files.iter().any(|f| f.ends_with(".txt")));
+    }
+
+    #[test]
+    fn every_skipped_directory_name_is_recognised() {
+        for name in [
+            "target",
+            ".git",
+            ".corpus",
+            "node_modules",
+            "vendor",
+            ".github",
+        ] {
+            assert!(is_skipped_dir(std::path::Path::new(name)), "{name}");
+        }
+        assert!(!is_skipped_dir(std::path::Path::new("programs")));
+    }
+
+    #[test]
+    fn non_utf8_source_is_reported_not_read() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("bad.rs"), [0xff, 0xfe, 0x00]).unwrap();
+        let (_run, program, warnings) = scan(dir.path(), FrameworkChoice::Anchor, 25).unwrap();
+        assert!(program.files.is_empty());
+        assert!(
+            warnings
+                .iter()
+                .any(|(p, m)| p == "bad.rs" && m.contains("UTF-8"))
+        );
+    }
+
+    // R3 B1: the framework variant comes from Cargo.toml, and the frontend it
+    // describes (a reference context, lifetime-less types) still resolves.
+    const V2_TREE_LIB: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: &mut Context<Go>) -> Result<()> {
+        ctx.accounts.vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go {
+    #[account(mut)]
+    pub vault: Account<Vault>,
+    pub authority: Signer,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn anchor_version_comes_from_cargo_toml() {
+        let files = vec![
+            (
+                "programs/demo/Cargo.toml".to_string(),
+                "[dependencies]\nanchor-lang = { version = \"2.0.0\", features = [\"idl\"] }\n"
+                    .to_string(),
+            ),
+            (
+                "programs/demo/src/lib.rs".to_string(),
+                V2_TREE_LIB.to_string(),
+            ),
+        ];
+        assert_eq!(anchor_version_from(&files).as_deref(), Some("2.0.0"));
+        let plain = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\nanchor-lang = \"0.31.1\"\n".to_string(),
+        )];
+        assert_eq!(anchor_version_from(&plain).as_deref(), Some("0.31.1"));
+        assert_eq!(
+            anchor_version_from(&[(
+                "Cargo.toml".to_string(),
+                "[package]\nname = \"x\"\n".to_string()
+            )]),
+            None
+        );
+    }
+
+    #[test]
+    fn cargo_manifests_reads_only_files_named_cargo_toml() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("Cargo.toml"),
+            "[dependencies]\nanchor-lang = \"0.31.1\"\n",
+        )
+        .unwrap();
+        fs::write(dir.path().join("package.toml"), "name = \"x\"\n").unwrap();
+        let manifests = cargo_manifests(dir.path());
+        assert_eq!(
+            manifests
+                .iter()
+                .map(|(p, _)| p.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Cargo.toml"]
+        );
+    }
+
+    #[test]
+    fn every_manifest_under_the_cap_is_collected() {
+        let dir = tempdir().unwrap();
+        for crate_dir in ["alpha", "beta"] {
+            fs::create_dir_all(dir.path().join(crate_dir)).unwrap();
+            fs::write(
+                dir.path().join(crate_dir).join("Cargo.toml"),
+                "[package]\nname = \"x\"\n",
+            )
+            .unwrap();
+        }
+        let manifests = cargo_manifests(dir.path());
+        assert_eq!(manifests.len(), 2);
+        assert_eq!(manifests[0].0, "alpha/Cargo.toml");
+        assert_eq!(manifests[1].0, "beta/Cargo.toml");
+    }
+
+    #[test]
+    fn a_manifest_exactly_at_the_cap_is_read() {
+        let dir = tempdir().unwrap();
+        let head = "[dependencies]\nanchor-lang = \"2.0.0\"\n";
+        let text = format!("{head}{}", "#".repeat(MAX_FILE_BYTES as usize - head.len()));
+        assert_eq!(text.len() as u64, MAX_FILE_BYTES);
+        fs::write(dir.path().join("Cargo.toml"), &text).unwrap();
+        let manifests = cargo_manifests(dir.path());
+        assert_eq!(manifests.len(), 1);
+        assert_eq!(anchor_version_from(&manifests).as_deref(), Some("2.0.0"));
+    }
+
+    #[test]
+    fn an_oversized_manifest_is_skipped() {
+        let dir = tempdir().unwrap();
+        let text = format!(
+            "[dependencies]\nanchor-lang = \"2.0.0\"\n{}",
+            "#".repeat(MAX_FILE_BYTES as usize)
+        );
+        assert!(text.len() as u64 > MAX_FILE_BYTES);
+        fs::write(dir.path().join("Cargo.toml"), &text).unwrap();
+        assert!(cargo_manifests(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn a_v2_requirement_wins_over_a_git_url() {
+        let files = vec![(
+            "programs/a/Cargo.toml".to_string(),
+            "[dependencies]\nanchor-lang-v2 = { git = \"https://example.invalid/anchor\" }\n"
+                .to_string(),
+        )];
+        assert_eq!(anchor_version_from(&files).as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn a_git_requirement_is_not_a_version() {
+        let files = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\nanchor-lang = { git = \"https://example.invalid/anchor\" }\n"
+                .to_string(),
+        )];
+        assert_eq!(anchor_version_from(&files), None);
+    }
+
+    #[test]
+    fn the_first_plain_requirement_wins() {
+        let files = vec![
+            (
+                "a/Cargo.toml".to_string(),
+                "[dependencies]\nanchor-lang = \"0.31.1\"\n".to_string(),
+            ),
+            (
+                "b/Cargo.toml".to_string(),
+                "[dependencies]\nanchor-lang = \"0.29.0\"\n".to_string(),
+            ),
+        ];
+        assert_eq!(anchor_version_from(&files).as_deref(), Some("0.31.1"));
+    }
+
+    #[test]
+    fn a_version_requirement_starts_with_a_digit_or_a_range_operator() {
+        for v in ["0.31.1", "^0.31", "~1.2", "=1.2", "*1.2"] {
+            assert!(looks_like_a_version(v), "{v}");
+        }
+        for v in ["abc", "v0.31", "", "git+https://example.invalid/x"] {
+            assert!(!looks_like_a_version(v), "{v}");
+        }
+    }
+
+    const PAYOUT_TREE: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+        token_interface::transfer_checked(ctx.accounts.withdraw_ctx(), amount, 6)?;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Withdraw<'info> {
+    #[account(mut)]
+    pub state: Account<'info, State>,
+    #[account(mut)]
+    pub destination: UncheckedAccount<'info>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+#[account]
+pub struct State { pub authority: Pubkey, pub dest: Pubkey, pub total: u64 }
+"#;
+
+    #[test]
+    fn a_scanned_tree_reports_hypotheses_per_kloc() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("lib.rs"), PAYOUT_TREE).unwrap();
+        let (run, program, _w) = scan_with(dir.path(), FrameworkChoice::Auto, 25, true).unwrap();
+        assert!(program.loc > 0);
+        assert!(!run.hypotheses.is_empty());
+        assert!(run.hypotheses_per_kloc > 0.0);
+    }
+
+    #[test]
+    fn v2_tree_records_the_variant_and_resolves_the_instruction() {
+        let dir = tempdir().unwrap();
+        let prog = dir.path().join("programs/demo");
+        fs::create_dir_all(prog.join("src")).unwrap();
+        fs::write(
+            prog.join("Cargo.toml"),
+            "[package]\nname = \"demo\"\n[dependencies]\nanchor-lang = \"2.0.0\"\n",
+        )
+        .unwrap();
+        fs::write(prog.join("src/lib.rs"), V2_TREE_LIB).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Anchor);
+        assert_eq!(program.anchor_version.as_deref(), Some("2.0.0"));
+        assert_eq!(program.framework_variant.as_deref(), Some("anchor-v2"));
+        let ep = &program.entry_points[0];
+        assert_eq!(ep.accounts_type.as_deref(), Some("Go"));
+        assert_eq!(ep.accounts.len(), 2);
+    }
+
+    // ------------------------------------------------------------------
+    // R3 B6: the survivors of run `46886848519` (shard 3, this file)
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn tree_has_native_entrypoint_reads_each_marker() {
+        let files = |s: &str| vec![("a.rs".to_string(), s.to_string())];
+        assert!(tree_has_native_entrypoint(&files(
+            "entrypoint!(process_instruction);"
+        )));
+        assert!(tree_has_native_entrypoint(&files("entrypoint!(run);")));
+        assert!(tree_has_native_entrypoint(&files(
+            "program_entrypoint!(run);"
+        )));
+        assert!(!tree_has_native_entrypoint(&files("fn main() {}")));
+        assert!(!tree_has_native_entrypoint(&[]));
+    }
+
+    const ANCHOR_HALF: &str = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        let vault = &mut ctx.accounts.vault;
+        vault.total = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#;
+
+    const NATIVE_HALF: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, pubkey::Pubkey, entrypoint::ProgramResult};
+entrypoint!(process_instruction);
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault = next_account_info(iter)?;
+    **vault.try_borrow_mut_lamports()? -= 1;
+    Ok(())
+}
+#[repr(C)]
+pub struct NativeState { pub total: u64 }
+"#;
+
+    #[test]
+    fn a_mixed_tree_merges_the_native_entry_point_and_state() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("anchor.rs"), ANCHOR_HALF).unwrap();
+        fs::write(dir.path().join("native.rs"), NATIVE_HALF).unwrap();
+        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(program.framework, Framework::Anchor);
+        let names: Vec<&str> = program
+            .entry_points
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert!(names.contains(&"go"), "{names:?}");
+        assert!(
+            names.contains(&"process_instruction"),
+            "the native entry point is merged in: {names:?}"
+        );
+        assert_eq!(names.len(), 2, "no duplicates: {names:?}");
+        assert_eq!(
+            program
+                .state_types
+                .iter()
+                .filter(|s| s.name == "NativeState")
+                .count(),
+            1,
+            "{:?}",
+            program.state_types
+        );
+    }
+
+    #[test]
+    fn a_pinocchio_marker_alone_selects_the_pinocchio_framework() {
+        let view = tempdir().unwrap();
+        fs::write(
+            view.path().join("lib.rs"),
+            "pub fn f(a: &AccountView) { let _ = a; }",
+        )
+        .unwrap();
+        let (_run, program, _w) = scan(view.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(
+            program.framework,
+            Framework::Pinocchio,
+            "`AccountView` alone is a Pinocchio marker"
+        );
+
+        let entry = tempdir().unwrap();
+        fs::write(
+            entry.path().join("lib.rs"),
+            "program_entrypoint!(process_instruction);",
+        )
+        .unwrap();
+        let (_run, program, _w) = scan(entry.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(
+            program.framework,
+            Framework::Pinocchio,
+            "`program_entrypoint!` alone is a Pinocchio marker"
+        );
+    }
+
+    #[test]
+    fn an_unexamined_cell_is_named_in_the_blind_spots() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("lib.rs"),
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> {
+        mystery_helper(ctx.accounts.vault.to_account_info())
+    }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        )
+        .unwrap();
+        let (run, _program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert!(
+            run.blind_spots.iter().any(|s| s.contains("cells read")),
+            "{:?}",
+            run.blind_spots
+        );
+    }
+}

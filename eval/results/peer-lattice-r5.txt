@@ -1,0 +1,22 @@
+operator n detected(at account line) no_new new_in_same_file
+account_to_unchecked 20 0 12 8 
+boxed_account_to_unchecked 16 2 8 8 
+bump_from_literal 23 0 23 0 
+cpi_authority_swap 15 0 15 0 (handler-level)
+drop_account_mut 23 0 19 4 
+drop_address 23 4 6 17 
+drop_close 21 0 15 6 
+drop_constraint_key_eq 2 0 2 0 
+drop_has_one 20 7 10 10 
+drop_require_cmp 12 0 7 5 (handler-level)
+drop_require_keys_eq 15 0 13 2 (handler-level)
+drop_seeds 22 9 7 15 
+drop_token_authority 19 0 11 8 
+drop_token_mint 22 1 15 7 
+init_to_init_if_needed 22 0 22 0 
+loader_to_unchecked 15 0 5 9 
+reverse_mul_div 8 0 8 0 (handler-level)
+signer_to_unchecked 22 5 4 17 
+attribute-level 270 28
+all 320 28
+any new deviation in the same file: 116 any new anywhere: 118

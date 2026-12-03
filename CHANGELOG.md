@@ -1,0 +1,111 @@
+# Changelog
+
+All notable changes to `suspect`. The format follows Keep a Changelog; the
+version is the crate version.
+
+## [0.1.0] - 2026-12-03
+
+The first release. Its **account-constraint map** is the measured product; every
+generator is off by default and labelled experimental, because none has passed
+the 50% construction-precision gate. The recall verdict is **NOT YET**: no
+V1/V2/FINAL round has run and no held-out number is claimed.
+
+### R5 additions
+
+- E2 callee contracts for CPI (`data/cpi_contracts.json`, `eval/tools/cpi_contracts_build.py`) and E3 field-binding
+  provenance in the map ("declared on X", no self-binding); goldens and 63 public pins updated.
+- Seven production planting operators, `plant_scale.py --jobs`, a production panel, and `peer_lattice.py` (a measurement
+  prototype). T1 baseline 10/320 (3.1%); `SUSPECT_CEILING_R5.md` records the stop rule.
+- Mutation-kill tests for `anchor.rs`, `native.rs`, `relations.rs`, `map.rs`; `.cargo/mutants.toml` pins each equivalent
+  mutant with its reason.
+- DEV recall with the v5 production units (`eval/results/dev-r5-v5.json`), GATE-candidate emission counts, the labeller
+  construction check, and the v4 additive-fields erratum (`docs/benchmark.md`).
+- Fixed: clippy `chunks_exact_to_as_chunks` in `sha256.rs`.
+
+### Added
+
+
+- **`suspect map <target>`**: the account-constraint map. Per instruction: every
+  account with its kind and writability; the constraints and guards bound to it
+  with spans and where each was enforced (attribute / handler / helper); the
+  accounts with no binding to anything; the cross-instruction disagreements
+  ("your code disagrees with itself here"); and the coverage map. Text and JSON,
+  deterministic, with `suspect.map/v1` (`schemas/suspect.map.v1.schema.json`).
+- `docs/map.md`, and a README that leads with what is measured.
+- Ranking features with variance: `guard_count` and `input_variance`
+  (`rank::enrich`). The largest single-score share of the top 25 on the arena
+  tree falls from 92% to 16%.
+- `eval/tools/panel_counts.py`: per-generator panel emission and the tie share,
+  from committed fixtures only.
+- `eval/PREREGISTRATION_AMENDMENT_4.md`: `gt-unmapped` units are misses in the
+  primary number; one global cluster cap on the primary unit set; an exposed
+  repository's unit is DEV.
+- `docs/d3-ci-design.md`: the public-repo-only D3 design (D3 itself is not run).
+- `measure.py --allow-subset`: a run that measures fewer than every sealed corpus
+  is an error unless the flag is given, and the flag is recorded in the output.
+
+### Changed
+
+- `measure.py` discovers `eval/recall-*/inventory.json` and refuses a partial
+  DEV number (R3-D2). The committed DEV number is now n=16 across all four
+  sealed corpora.
+- `fetch.py` implements Amendment 4's cap rule: the cap that governs is global,
+  per language, on the primary unit set; per-corpus shares are reported, not
+  enforced; the DEV cap is enforced at n ≥ 20. `--all` and repeatable
+  `--inventory` replace the single-inventory form.
+- SX01 no longer treats a name coincidence (`owner.key() == amm_config.owner`)
+  as a state relation every writer must re-check. A field relation is recorded
+  only when the constraint reads that field of that account.
+- `contamination_check.py` also fails a doc line that puts a count of suspect's
+  own output next to a live program's name (the R3-D8 class).
+- SX08 is documented as disabled in the enabled build path (`data/generator_gate.json`
+  already gates it): on its own gate set it emitted 30 hypotheses of which 0 were
+  real, and it took 44.7% of panel volume.
+
+### Measured (in-sample DEV only; the full table with every round is `docs/benchmark.md` § Rounds)
+
+| round | DEV units n | suspect | B1 checklist | B2 shuffled | file |
+|---|---|---|---|---|---|
+| R0 (M4) | 3 | 0/3 (0.0%) | 1/3 (33.3%) | 0/3 (0.0%) | `eval/results/dev-dry-run.json` |
+| R3 (B4) | 11 | 2/11 (18.2%) | 2/11 (18.2%) | 1/11 (9.1%) | `eval/results/dev-dry-run-r3b4.json` |
+| R3 (C) | 11 | 3/11 (27.3%) | 2/11 (18.2%) | 2/11 (18.2%) | `eval/results/dev-dry-run-r3c.json` |
+| R4 | 16 | 3/16 (18.8%, Wilson 6.6–43.0%) | 2/16 (12.5%) | 2/16 (12.5%) | `eval/results/dev-dry-run-r4.json` |
+| R5 (p0) | 26 | 4/26 (15.4%) | 4/26 (15.4%) | 3/26 (11.5%) | `eval/results/dev-r5-p0.json` |
+| R5 (v5) | 39 | 5/39 (12.8%) | 6/39 (15.4%) | 3/39 (7.7%) | `eval/results/dev-r5-v5.json` |
+
+R5 (v5) strata: production-code units suspect 0/17, B1 3/17; six pooled units
+are `gt-unmapped` and count as misses. Ranking tie share at K=25 on the arena
+tree: 92% → 16% (`eval/results/rank-tie-r4.json`). **No V1/V2/FINAL round has
+run; no held-out number exists; the §11 FINAL minimum is not met.** Verdict:
+NOT YET.
+
+### Verification (this release)
+
+| what | value |
+|---|---|
+| `cargo test --all-targets` | 501 tests, all passing |
+| line coverage (`cargo llvm-cov --all-targets`) | 97.13% (was 96.87% before this release's tests) |
+| region coverage | 96.77% (was 96.44%) |
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --all-targets -- -D warnings` | clean |
+| mutants (CI, 12 shards) | 0 missed, 2,051 mutants tested |
+
+Three defects were found and fixed while adding this release's tests:
+- `coverage --json` was parsed and then ignored; it printed the text view. It now
+  emits a versioned `suspect.coverage/v1` document with a committed schema
+  (`schemas/suspect.coverage.v1.schema.json`), the same envelope as `run` and
+  `map`.
+- `Prior.note` was skipped when empty but had no `#[serde(default)]`, so a run
+  emitted by `scan --json` could not be read back by the tool's own `Run` type.
+  Every emitted document now round-trips (`tests/output_contract.rs`).
+- Scanning untrusted source could abort the process: `syn::parse_file` recurses
+  on nesting, and ~250 nested parentheses overflowed the stack. The frontends
+  now refuse a file nested past 256 levels as an `Unknown`, and parse on a large
+  stack (`src/frontend/parse.rs`, `tests/adversarial.rs`).
+
+
+### Not in this version
+
+Solidity frontend and EVM generators; the MCP server; the kill ledger;
+SX03/04/05/09/10/11/13/14/15/16/17/18/19/20; the fitted ranker; D3 at scale. All
+generators remain below the 50% precision gate and are disabled by default.

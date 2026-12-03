@@ -15,6 +15,28 @@
 
 #![forbid(unsafe_code)]
 
+pub mod cli;
+pub mod coverage;
+pub mod cpi_contracts;
+pub mod facts;
+pub mod falsify;
+pub mod frontend;
+pub mod gate;
+pub mod generators;
+pub mod hypothesis;
+pub mod ir;
+pub mod map;
+pub mod params;
+pub mod pretty;
+pub mod rank;
+pub mod relations;
+pub mod render;
+pub mod run;
+pub mod scan;
+pub mod sha256;
+pub mod span;
+pub mod vocab;
+
 /// The crate version, as reported to consumers and in run manifests.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -34,5 +56,7 @@ mod tests {
         let b = super::banner();
         assert!(b.starts_with("suspect "));
         assert!(b.contains(super::VERSION));
+        assert!(b.contains("contract v"));
+        assert!(b.contains("in development"));
     }
 }

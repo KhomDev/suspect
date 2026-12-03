@@ -1,0 +1,125 @@
+{
+ "schema": "suspect.gate_candidate_emission/v1",
+ "date": "2026-12-02",
+ "binary": "suspect (s/build-r5), release build",
+ "what": "Aggregate emission counts only, per generator, at the default operating point (all generators gated off) and with --experimental (--budget 500). No hypothesis text was read. Scanning exposes a repo, so every repo here is TUNE-or-GATE at research's choice, never both.",
+ "rows": {
+  "Clone-Protocol__clone-protocol": {
+   "loc_non_test_rs": 6528,
+   "default": 0,
+   "experimental": 8,
+   "experimental_by_generator": {
+    "SX08": 5,
+    "SX02": 1,
+    "SX22": 2
+   }
+  },
+  "GokiProtocol__goki": {
+   "loc_non_test_rs": 1104,
+   "default": 0,
+   "experimental": 5,
+   "experimental_by_generator": {
+    "SX01": 2,
+    "SX08": 3
+   }
+  },
+  "Privacy-Cash__privacy-cash": {
+   "loc_non_test_rs": 1746,
+   "default": 0,
+   "experimental": 20,
+   "experimental_by_generator": {
+    "SX08": 9,
+    "SX02": 3,
+    "SX07": 8
+   }
+  },
+  "QuarryProtocol__quarry": {
+   "loc_non_test_rs": 6291,
+   "default": 0,
+   "experimental": 24,
+   "experimental_by_generator": {
+    "SX06": 2,
+    "SX02": 2,
+    "SX21": 1,
+    "SX22": 2,
+    "SX08": 17
+   }
+  },
+  "coral-xyz__xnft": {
+   "loc_non_test_rs": 3338,
+   "default": 0,
+   "experimental": 20,
+   "experimental_by_generator": {
+    "SX08": 12,
+    "SX02": 7,
+    "SX21": 1
+   }
+  },
+  "jito-foundation__jito-programs": {
+   "loc_non_test_rs": 4511,
+   "default": 0,
+   "experimental": 34,
+   "experimental_by_generator": {
+    "SX21": 1,
+    "SX08": 17,
+    "SX02": 16
+   }
+  },
+  "jito-foundation__stakenet": {
+   "loc_non_test_rs": 43422,
+   "default": 0,
+   "experimental": 30,
+   "experimental_by_generator": {
+    "SX01": 1,
+    "SX08": 9,
+    "SX02": 19,
+    "SX21": 1
+   }
+  },
+  "magicblock-labs__delegation-program": {
+   "loc_non_test_rs": 19911,
+   "default": 0,
+   "experimental": 4,
+   "experimental_by_generator": {
+    "SX02": 4
+   }
+  },
+  "solana-labs__governance-program-library": {
+   "loc_non_test_rs": 7636,
+   "default": 0,
+   "experimental": 26,
+   "experimental_by_generator": {
+    "SX02": 1,
+    "SX08": 25
+   }
+  },
+  "zeta-chain__protocol-contracts-solana": {
+   "loc_non_test_rs": 2553,
+   "default": 0,
+   "experimental": 11,
+   "experimental_by_generator": {
+    "SX08": 5,
+    "SX02": 6
+   }
+  }
+ },
+ "totals": {
+  "loc": 97040,
+  "default": 0,
+  "experimental_by_generator": {
+   "SX08": 102,
+   "SX02": 59,
+   "SX22": 4,
+   "SX01": 3,
+   "SX07": 8,
+   "SX06": 2,
+   "SX21": 4
+  },
+  "experimental": 182,
+  "experimental_per_kloc": 1.88
+ },
+ "sufficient_for_a_30_item_gate_sample": [
+  "SX08",
+  "SX02"
+ ]
+}
