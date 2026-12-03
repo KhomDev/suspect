@@ -220,7 +220,14 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
 
     if coverage_only {
         if args.json {
-            let mut s = serde_json::to_string_pretty(&run.coverage)?;
+            // Same envelope as `run` and `map`, so every document this tool
+            // prints names its own contract version.
+            let doc = serde_json::json!({
+                "schema": crate::coverage::SCHEMA,
+                "tool": { "name": "suspect", "version": crate::VERSION },
+                "coverage": run.coverage,
+            });
+            let mut s = serde_json::to_string_pretty(&doc)?;
             s.push('\n');
             print!("{s}");
             return Ok(());

@@ -38,14 +38,17 @@ fn stderr(o: &Output) -> String {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn coverage_json_is_json_not_text() {
+fn coverage_json_is_a_versioned_document_not_text() {
     let out = run(&["coverage", &f(), "--json"]);
     assert!(out.status.success(), "{}", stderr(&out));
     let v: serde_json::Value =
         serde_json::from_slice(&out.stdout).expect("coverage --json must emit JSON");
-    assert_eq!(v["cells_total"].as_u64().unwrap(), 35);
-    assert!(v["summary"].as_str().unwrap().contains("35 of 35"));
-    assert!(v["rows"].as_array().unwrap().len() >= 4);
+    assert_eq!(v["schema"], "suspect.coverage/v1");
+    assert_eq!(v["tool"]["name"], "suspect");
+    let cov = &v["coverage"];
+    assert_eq!(cov["cells_total"].as_u64().unwrap(), 35);
+    assert!(cov["summary"].as_str().unwrap().contains("35 of 35"));
+    assert!(cov["rows"].as_array().unwrap().len() >= 4);
     // It must be the document, not the human-readable listing.
     assert!(
         stdout(&out).trim_start().starts_with('{'),
@@ -58,7 +61,7 @@ fn coverage_text_and_json_agree_on_the_cell_total() {
     let text = stdout(&run(&["coverage", &f()]));
     let json: serde_json::Value =
         serde_json::from_slice(&run(&["coverage", &f(), "--json"]).stdout).unwrap();
-    let total = json["cells_total"].as_u64().unwrap();
+    let total = json["coverage"]["cells_total"].as_u64().unwrap();
     assert!(
         text.contains(&format!("{total} of {total} cells read")),
         "text summary: {text}"

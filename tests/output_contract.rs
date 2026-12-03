@@ -122,6 +122,52 @@ fn the_run_matches_the_committed_schema() {
     }
 }
 
+/// Every `suspect.*/v1` document the tool emits has a committed schema, and the
+/// schema's `required` list is covered by the emitted document. A new document
+/// without a schema is a contract gap, so this test guards the set.
+#[test]
+fn every_emitted_document_has_a_committed_schema() {
+    let schemas = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas");
+    let ids = [
+        ("suspect.run/v1", "suspect.run.v1.schema.json"),
+        ("suspect.map/v1", "suspect.map.v1.schema.json"),
+        ("suspect.coverage/v1", "suspect.coverage.v1.schema.json"),
+        ("suspect.hypothesis/v1", "suspect.hypothesis.v1.schema.json"),
+    ];
+    for (id, file) in ids {
+        let text =
+            std::fs::read_to_string(schemas.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let schema: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(schema["title"], id, "{file}: title must be the contract id");
+    }
+
+    // The coverage document is the one new in this release; check it against
+    // its schema's required keys.
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/vault-anchor");
+    let (run, _p, _w) = scan_with(&dir, FrameworkChoice::Auto, 25, false).unwrap();
+    let doc = serde_json::json!({
+        "schema": suspect::coverage::SCHEMA,
+        "tool": { "name": "suspect", "version": suspect::VERSION },
+        "coverage": run.coverage,
+    });
+    let schema_text =
+        std::fs::read_to_string(schemas.join("suspect.coverage.v1.schema.json")).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(&schema_text).unwrap();
+    assert_eq!(doc["schema"], schema["properties"]["schema"]["const"]);
+    for key in schema["required"].as_array().unwrap() {
+        let key = key.as_str().unwrap();
+        assert!(doc.get(key).is_some(), "missing required key {key}");
+    }
+    let cov_schema = &schema["properties"]["coverage"];
+    for key in cov_schema["required"].as_array().unwrap() {
+        let key = key.as_str().unwrap();
+        assert!(
+            doc["coverage"].get(key).is_some(),
+            "coverage missing required key {key}"
+        );
+    }
+}
+
 #[test]
 fn the_map_matches_the_committed_schema() {
     let schema_text = std::fs::read_to_string(

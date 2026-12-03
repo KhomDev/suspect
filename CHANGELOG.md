@@ -91,7 +91,9 @@ NOT YET.
 
 Three defects were found and fixed while adding this release's tests:
 - `coverage --json` was parsed and then ignored; it printed the text view. It now
-  emits `suspect.coverage` JSON.
+  emits a versioned `suspect.coverage/v1` document with a committed schema
+  (`schemas/suspect.coverage.v1.schema.json`), the same envelope as `run` and
+  `map`.
 - `Prior.note` was skipped when empty but had no `#[serde(default)]`, so a run
   emitted by `scan --json` could not be read back by the tool's own `Run` type.
   Every emitted document now round-trips (`tests/output_contract.rs`).

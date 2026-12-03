@@ -19,6 +19,9 @@ use crate::generators::implemented_ids;
 use crate::ir::Program;
 use crate::span::Span;
 
+/// The JSON contract id of the `suspect coverage --json` document.
+pub const SCHEMA: &str = "suspect.coverage/v1";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Coverage {
     pub cells_total: usize,
