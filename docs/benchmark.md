@@ -141,12 +141,51 @@ the salted hash is kept in `split_by_hash`.
 
 ### Rounds
 
-| Round | Slice | Status |
-|---|---|---|
-| Round 0 (DEV smoke) | DEV + S | RUN: see M4 above (below B1) |
-| Round 1 | V1 (Solana) | NOT RUN — blocked by the M4 stopping rule |
-| Round 2 | V2 | NOT RUN |
-| Final | FINAL | NOT RUN |
+Every round below is DEV (in-sample). None is a recall claim: the stopping rule
+(`eval/PREREGISTRATION*.md` §11) opens a V1 slice only if DEV clears the B1
+baseline, and no round has. The unit count grows between rounds because units
+were added to the corpora, not because rows were dropped; a smaller `n` later in
+the table would be a defect, and there is none.
+
+| Round | Slice | DEV units n | suspect | B1 checklist | B2 shuffled | File | Status |
+|---|---|---|---|---|---|---|---|
+| R0 (M4) | DEV + S | 3 | 0/3 (0.0%) | 1/3 (33.3%) | 0/3 (0.0%) | `dev-dry-run.json` | RUN — below B1 |
+| R3 (B4) | DEV | 11 | 2/11 (18.2%) | 2/11 (18.2%) | 1/11 (9.1%) | `dev-dry-run-r3b4.json` | RUN — tied with B1 |
+| R3 (C) | DEV | 11 | 3/11 (27.3%) | 2/11 (18.2%) | 2/11 (18.2%) | `dev-dry-run-r3c.json` | RUN — first that clears B1 |
+| R4 | DEV, all corpora | 16 | 3/16 (18.8%) | 2/16 (12.5%) | 2/16 (12.5%) | `dev-dry-run-r4.json` | RUN — clears B1 |
+| R5 (p0) | DEV, v4 units | 26 | 4/26 (15.4%) | 4/26 (15.4%) | 3/26 (11.5%) | `dev-r5-p0.json` | RUN — tied with B1 |
+| R5 (v5) | DEV, v5 production | 39 | 5/39 (12.8%) | 6/39 (15.4%) | 3/39 (7.7%) | `dev-r5-v5.json` | RUN — below B1 |
+| V1 | V1 (Solana) | — | — | — | — | — | NOT RUN — blocked by the DEV stopping rule |
+| V2 | V2 | — | — | — | — | — | NOT RUN |
+| FINAL | FINAL | — | — | — | — | — | NOT RUN — 50-unit minimum not met |
+
+**Reading the table.** Three separate effects move the rate and they must not be
+conflated:
+
+1. **The denominator grows.** R0 tested 3 DEV units, R5 (v5) tests 39, drawn
+   across five sealed corpora (R4 amendment: every DEV number covers every
+   sealed corpus). A larger, less curated denominator is expected to lower a
+   rate whose numerator is roughly stable — and it did.
+2. **The production stratum is harder.** When the 17 production-code units are
+   separated out (R5), suspect scores 0/17 and B1 3/17. The non-production
+   units are where suspect's hits are. This is measured, not inferred
+   (`dev-r5-v5.json`, `strata`).
+3. **Units were reclassified.** Six pooled R5 units are `gt-unmapped`: their
+   ground-truth span never maps to any instruction the frontend resolves, so
+   they count as misses in the primary number (Amendment 4 A4.1) rather than
+   being excluded.
+
+**What no round shows.** No round has opened V1, V2 or FINAL; no held-out
+number exists; no round reaches the §11 FINAL minimum. The only claim the DEV
+rows support is that `suspect` clears the B1 checklist on the R3 (C) and R4
+slices and does not on R5 (v5) — a mixed, sample-dependent result consistent
+with a tool whose mechanism coverage, not prominence, is the binding constant.
+
+**Tie share at K=25 (R4 E4).** Ranking features with variance (`guard_count`,
+`input_variance`, `src/rank.rs`) bring the largest single-score share of the top
+25 on the arena tree from 92% to 16% (`rank-tie-r4.json`). This is a ranking
+quality measurement, not recall.
+
 
 ## Baselines
 

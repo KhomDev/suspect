@@ -22,11 +22,23 @@ The 52-entry list this batch was given came from the shard 0, 2 and 3 logs of
 `46872558014`; shard 1 was red as well and was not in the list. See
 "Unresolved" below for the measured state after the batch.
 
-**Current state (fourth pass, `s/integration` after `20227b8`):** the 402
-`MISSED` mutants of `46886848519` are all closed — 389 killed by a test, 13
-excluded with a written proof — and nothing is open, so all four shards should go
-green. The last row above is the measurement *before* those passes; there is no
-new CI run id yet.
+**Current state (R5, `s/build-r5` = `6516cd8`, CI run `47000236314`):** all
+twelve mutant shards are green. Every shard's summary reads `caught` and
+`unviable` only — no `MISSED` and no `TIMEOUT` line appears in the run log
+(2,051 mutants tested). This is the first complete run that supports the "0
+open" claim, and it covers the successors of the 402 mutants below.
+
+Reading order matters here. The R3 section below ends with "0 open", then the R4
+section at the end of this file shows a complete run contradicting it (32 open on
+`17afb7e`), and the R5 work finally closes that gap. The R4 correction is kept
+rather than deleted: it is the record of a claim that outran its evidence, and
+the measured run that settled it is named on both sides.
+
+**Superseded (fourth pass, `s/integration` after `20227b8`):** the 402 `MISSED`
+mutants of `46886848519` were all closed — 389 killed by a test, 13 excluded with
+a written proof — and nothing appeared open at that commit. That intermediate
+claim was not supported by a complete run (see the R4 correction); the green R5
+run above is the measurement of record.
 
 The ordinary jobs at `424331c` are green: tests on ubuntu/macos/windows, MSRV,
 coverage (`--fail-under-lines 85`), real-code panel, planted smoke.

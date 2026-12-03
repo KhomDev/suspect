@@ -28,7 +28,9 @@ suspect (generate) -> PoC (falsify) -> realism-gate check -> priorart check
 
 Every number below is in-sample (DEV/TUNE) and reproducible from the committed
 file named with it. In-sample means "this is the data the work was tuned on"; no
-held-out number is claimed.
+held-out number is claimed. The table below is the current round; the complete
+round-by-round progression (R0 through R5, with the unit count and every
+baseline at each step) is in `docs/benchmark.md` § Rounds.
 
 | what | value | file |
 |---|---|---|

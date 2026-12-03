@@ -61,13 +61,45 @@ is off by default and labelled experimental.
   already gates it): on its own gate set it emitted 30 hypotheses of which 0 were
   real, and it took 44.7% of panel volume.
 
-### Measured (in-sample; see `docs/benchmark.md` and `eval/results/`)
+### Measured (in-sample DEV only; the full table with every round is `docs/benchmark.md` § Rounds)
 
-| what | value | file |
-|---|---|---|
-| DEV mechanism recall@25, n=16, all corpora | 3/16 (18.8%, Wilson 6.6-43.0%) | `eval/results/dev-dry-run-r4.json` |
-| B1 checklist / B2 shuffled | 2/16 / 2/16; paired suspect−B1 [−0.30, +0.37] | same |
-| tie share at K=25, arena tree | 92% → 16% | `eval/results/rank-tie-r4.json` |
+| round | DEV units n | suspect | B1 checklist | B2 shuffled | file |
+|---|---|---|---|---|---|
+| R0 (M4) | 3 | 0/3 (0.0%) | 1/3 (33.3%) | 0/3 (0.0%) | `eval/results/dev-dry-run.json` |
+| R3 (B4) | 11 | 2/11 (18.2%) | 2/11 (18.2%) | 1/11 (9.1%) | `eval/results/dev-dry-run-r3b4.json` |
+| R3 (C) | 11 | 3/11 (27.3%) | 2/11 (18.2%) | 2/11 (18.2%) | `eval/results/dev-dry-run-r3c.json` |
+| R4 | 16 | 3/16 (18.8%, Wilson 6.6–43.0%) | 2/16 (12.5%) | 2/16 (12.5%) | `eval/results/dev-dry-run-r4.json` |
+| R5 (p0) | 26 | 4/26 (15.4%) | 4/26 (15.4%) | 3/26 (11.5%) | `eval/results/dev-r5-p0.json` |
+| R5 (v5) | 39 | 5/39 (12.8%) | 6/39 (15.4%) | 3/39 (7.7%) | `eval/results/dev-r5-v5.json` |
+
+R5 (v5) strata: production-code units suspect 0/17, B1 3/17; six pooled units
+are `gt-unmapped` and count as misses. Ranking tie share at K=25 on the arena
+tree: 92% → 16% (`eval/results/rank-tie-r4.json`). **No V1/V2/FINAL round has
+run; no held-out number exists; the §11 FINAL minimum is not met.** Verdict:
+NOT YET.
+
+### Verification (this release)
+
+| what | value |
+|---|---|
+| `cargo test --all-targets` | 501 tests, all passing |
+| line coverage (`cargo llvm-cov --all-targets`) | 97.13% (was 96.87% before this release's tests) |
+| region coverage | 96.77% (was 96.44%) |
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --all-targets -- -D warnings` | clean |
+| mutants (CI, 12 shards) | 0 missed, 2,051 mutants tested |
+
+Three defects were found and fixed while adding this release's tests:
+- `coverage --json` was parsed and then ignored; it printed the text view. It now
+  emits `suspect.coverage` JSON.
+- `Prior.note` was skipped when empty but had no `#[serde(default)]`, so a run
+  emitted by `scan --json` could not be read back by the tool's own `Run` type.
+  Every emitted document now round-trips (`tests/output_contract.rs`).
+- Scanning untrusted source could abort the process: `syn::parse_file` recurses
+  on nesting, and ~250 nested parentheses overflowed the stack. The frontends
+  now refuse a file nested past 256 levels as an `Unknown`, and parse on a large
+  stack (`src/frontend/parse.rs`, `tests/adversarial.rs`).
+
 
 ### Not in this version
 
