@@ -4,6 +4,12 @@ on:
   push:
     branches: ["s/**"]
   workflow_dispatch:
+    inputs:
+      mutants_mode:
+        description: "diff = mutate src files changed against origin/main; full = mutate every src file (use on main)"
+        type: choice
+        options: [diff, full]
+        default: diff
 
 permissions:
   contents: read
@@ -98,7 +104,7 @@ jobs:
       - run: cargo llvm-cov --all-targets --fail-under-lines 85
 
   mutants:
-    name: mutants (changed files, shard ${{ matrix.shard }} of 12)
+    name: mutants (${{ github.event.inputs.mutants_mode || 'diff' }}, shard ${{ matrix.shard }} of 12)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -113,9 +119,18 @@ jobs:
       - uses: taiki-e/install-action@cargo-mutants
       - name: Mutate a slice of the changed files
         run: |
-          git fetch origin main
-          git diff --name-only origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' \
-            > /tmp/changed.txt || true
+          # Push to s/**: diff mode (only files changed against origin/main).
+          # Manual dispatch with mutants_mode=full: every tracked src file, so a
+          # run on main (where the diff is empty) gives a complete verdict.
+          MODE="${{ github.event.inputs.mutants_mode || 'diff' }}"
+          echo "mutants mode: $MODE"
+          if [ "$MODE" = "full" ]; then
+            git ls-files 'src/*.rs' > /tmp/changed.txt
+          else
+            git fetch origin main
+            git diff --name-only origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' \
+              > /tmp/changed.txt || true
+          fi
           : > /tmp/files.txt
           while IFS= read -r f; do
             if [ -n "$f" ]; then
