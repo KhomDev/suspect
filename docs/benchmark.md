@@ -117,7 +117,7 @@ section 11 verdict. PLANT-TEST was not generated or read.
 Everything here is DEV or TUNE data, never held out. V1, V2, FINAL, GATE and PLANT-TEST were not used.
 
 - **DEV recall@25, pooled n=39** (`eval/results/dev-r5-v5.json`): suspect 5/39 (12.8%), B1 6/39 (15.4%), B2 3/39 (7.7%).
-  The 13 `recall-sol-v5` DEV units (six `gamma-swap` units forced DEV by lineage) are all production code and share three
+  The 13 `recall-sol-v5` DEV units (six `target-05` units forced DEV by lineage) are all production code and share three
   trees: six units cannot be read as six independent trials. Production stratum: suspect 0/17, B1 3/17.
   Six pooled units are `gt-unmapped`.
 - **Planted mutants on production code** (`eval/results/plant-tune-r5-baseline-e2.json`, 320 mutants, 8 programs, 18 operators):
@@ -136,7 +136,7 @@ Everything here is DEV or TUNE data, never held out. V1, V2, FINAL, GATE and PLA
 
 **Erratum (R5).** R5 added the public label fields `mechanism` and `confirmation` to the 10 `recall-sol-v4` DEV units that
 lacked them (DEV labels are readable by rule). The change is additive: no unit, pin, tree hash, ground-truth span or split
-was changed, and no sealed unit carries either field. `gamma-swap` stays forced DEV (a fork of a forced-DEV repo);
+was changed, and no sealed unit carries either field. `target-05` stays forced DEV (a fork of a forced-DEV repo);
 the salted hash is kept in `split_by_hash`.
 
 ### Rounds
