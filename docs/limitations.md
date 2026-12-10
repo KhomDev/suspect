@@ -4,9 +4,11 @@ Honest scope of this build (0.1.0, in development).
 
 ## What it examines
 
-- Anchor programs only (SX-A1). Native/Pinocchio and Solidity are not
-  implemented; a scan of such a tree reports the framework as unsupported and
-  marks every cell "not examined".
+- Anchor programs (SX-A1) and native Solana programs (`src/frontend/native.rs`).
+  Pinocchio is resolved on fixtures only: no real Pinocchio program with an
+  entry point was available to test it. Solidity is not implemented; a scan of
+  such a tree reports the framework as unsupported and marks every cell "not
+  examined".
 - The intra-crate call graph: free handlers (`instructions::deposit::handler`),
   associated functions on an `Accounts` struct (`ProgramConfigInit::init`) and
   `impl` methods on `Accounts` structs and `#[account]` state types, including
@@ -73,7 +75,7 @@ Honest scope of this build (0.1.0, in development).
 
 ## Not implemented
 
-SX03-SX20 (except 01, 02, 06), the native/Pinocchio and Solidity frontends, the
+SX03/04/05/09/10/11/13/14/15/16/17/18/19/20, the Solidity frontend, the
 MCP server, the kill ledger, dossier and upstream priors, mutation mode, the
 skeleton compile matrix and the three-tool integration against pinned binaries. Fuzz targets exist for the Anchor parser
 and run weekly in CI; they are not run on this Windows host.

@@ -15,8 +15,9 @@ the IR resolved, and nothing beyond it.
    - `attribute` — an `#[account(...)]` constraint;
    - `handler` — a check in the instruction function body;
    - `helper` — a check in a resolved callee body;
-   - `cpi-callee` — reserved for the committed CPI callee table, which this
-     build does not have (see `docs/limitations.md`). Nothing emits it today.
+   - `cpi-callee` — a check the called program enforces, from the committed
+     callee table `data/cpi_contracts.json`; the span is the call site
+     (`src/map.rs`, `tests/cpi_callee.rs`).
 3. **The accounts with no binding to anything**: no own check, no relation, and
    no implicit framework check (a typed account's owner + discriminator, a
    signer, a token account or a sysvar are implicit checks and are not listed as
