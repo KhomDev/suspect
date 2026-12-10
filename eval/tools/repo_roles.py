@@ -31,7 +31,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROLES = {"TUNE", "GATE", "PLANT-TEST", "UNIT-SOURCE", "OUT"}
+# MAP-PUBLIC (R6, Amendment 6): public, licensed, audited, inactive programs whose map may be committed.
+ROLES = {"TUNE", "GATE", "PLANT-TEST", "UNIT-SOURCE", "OUT", "MAP-PUBLIC"}
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 AUDIT_MSG = re.compile(
     r"\b(audit|advisory|security|vuln|exploit|(?:H|M|C|L)-\d{1,3}|"
