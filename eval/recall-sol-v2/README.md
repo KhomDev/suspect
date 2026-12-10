@@ -12,8 +12,8 @@ the R2 collection round, before any generator code changed in R2.
 `recall-sol-v1` holds 15 units from 5 clusters. Amendment 1 raised the Solana
 target to ~200 non-S units, which needs a corpus that is sealed before the
 second collection round. Units that no `suspect` session has read are sealed
-here; the ones exposed to a prior session (Raydium cp-swap, OnRe, M extensions,
-Orca whirlpools, Raydium CLMM) are **forced DEV** and are never V2/FINAL.
+here; the ones exposed to a prior session (target-03, target-08, M extensions,
+target-01, target-07) are **forced DEV** and are never V2/FINAL.
 
 ## Tiers and targets (prompt §3.2/§3.3)
 
@@ -34,7 +34,7 @@ Identical to `eval/recall-sol-v1/README.md`, plus:
 
 - Every unit records `repo_roles`-compatible role checks: a repo in `TUNE`,
   `GATE` or `PLANT-TEST` may not become a unit of this corpus.
-- Units from a repo the R1 review exposed (Raydium cp-swap, OnRe, M extensions,
-  Orca whirlpools, Raydium CLMM) are forced `DEV`.
+- Units from a repo the R1 review exposed (target-03, target-08, M extensions,
+  target-01, target-07) are forced `DEV`.
 - Commit and push every 5 units; the last collection session lost work to a
   crash.

@@ -44,7 +44,7 @@ extracted this round. Verdict per report, with what the text names:
 **Taken from this source: 0.** The remaining Sec3 Solana surface is now *exhausted* rather than
 unworked: for every report with a Critical/High/Medium finding, either the report names no public
 repository at all (`lulo`, `carrot`, `defenders`, `hedge`, `huma` ×2, `invariant`), or the client is
-a panel program (`kamino`), a private repository (`monaco`) or a non-Solana language (`tearex`).
+a panel program (target-02), a private repository (`monaco`) or a non-Solana language (`tearex`).
 
 ## B. Local `UNIT-SOURCE` Solana checkouts — scanned, not assumed
 
@@ -59,9 +59,9 @@ with an `audits/` folder are only these:
 | `paxosglobal/solana-programs` | Zellic Mint Controller + patch | rejected:below-threshold — all findings Informational (R3 row); re-checked: still none at Medium or above |
 | `dexalot/contracts` (`solana/`) | 5 SCAudit reports (2021-2022) | rejected:no-status-locatable-fix — the reports list findings but no commit and no post-audit revision; the public repo's history does not contain a reviewable fix for any of them |
 | `orca-so/xorca` | Sec3 2025-09-24 | rejected:unusable-gt — one High, whole-program remediation commit (R3 row, not re-opened) |
-| `zynk-protocol-solana-programs.public` | no `audits/` folder; no published report located (`gh api` search for a Zynk audit returns nothing) | rejected:no-report |
+| `zynk-protocol-solana-programs.public` | no `audits/` folder; no published report located (`gh api` search for a target-09 audit returns nothing) | rejected:no-report |
 | `onre-finance/onre-sol` | no `audits/` folder, no published report located | rejected:no-report |
-| `raydium-io/raydium-amm`, `raydium-cp-swap` | no `audits/` folder in the checkout | rejected:exposed-panel-family — the Raydium family is a panel/exposed program family |
+| `raydium-io/raydium-amm`, `raydium-cp-swap` | no `audits/` folder in the checkout | rejected:exposed-panel-family — the target-03 family is a panel/exposed program family |
 | GMTRADE / gmtrade-* checkouts | same audit archive as GMX | rejected:duplicate-source |
 
 The m0 folders also carry the audit material for a **second** m0 repository, which is why the portal
