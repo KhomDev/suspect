@@ -2156,6 +2156,56 @@
    "reason": "salted hash assignment (rule 3)",
    "canonical": null,
    "canonical_status": "not-github"
+  },
+  {
+   "repo": "github.com/Lightprotocol/light-protocol-v1",
+   "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; ISC licence file; audit report in the repo Audit directory and linked from the README; last push 2022-11-23"
+  },
+  {
+   "repo": "github.com/Squads-Protocol/squads-mpl",
+   "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; AGPL-3.0 licence file; audit PDFs in the repo from OtterSec, Bramah and Neodyme; archived, last push 2024-07-07"
+  },
+  {
+   "repo": "github.com/open-clockwork/clockwork",
+   "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; AGPL-3.0 licence file; audits directory in the repo, README names OtterSec and Sec3; last push 2024-06-10"
+  },
+  {
+   "repo": "github.com/Bonfida/token-vesting",
+   "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; Apache-2.0 licence text (GitHub shows NOASSERTION); audit directory in the repo, README names Kudelski; last push 2024-06-25"
+  },
+  {
+   "repo": "github.com/solana-labs/perpetuals",
+   "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; Apache-2.0 licence text (GitHub shows NOASSERTION); audit directory in the repo; archived, last push 2023-10-26; auditor not named in metadata checked"
   }
  ],
  "canonicalised": {
