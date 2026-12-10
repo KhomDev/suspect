@@ -56,7 +56,7 @@ Measured, in-sample, on `eval/recall-sol-v2/.corpus/sol-arena-franksol-140`
 | top-50 largest single-score share | 48/50 = 96% | 5/50 = 10% |
 | distinct scores in the top 25 | 3 | **14** |
 
-Other targets, after: squads-v4 3/21 (14.3%), raydium-clmm 4/25 (16%), panel
+Other targets, after: squads-v4 3/21 (14.3%), target-07 4/25 (16%), panel
 pooled 9/25 (36% → see `eval/results/panel-counts-r4-after.json`). Files:
 `eval/results/rank-tie-r4.json`.
 

@@ -62,7 +62,7 @@ R5 evidence work on the map:
 vulnerable commit, the fix commit and a tree hash. Splits are by `sha256(salt | unit_id)`: 0 to 39 DEV, 40 to 59 V1, 60 to 74
 V2, 75 to 99 FINAL; the salt is committed before any unit is collected. A unit from an exposed repository is forced to DEV
 (Amendment 4). R5 added 28 production units from 11 clusters (on branch `s/research-r5`, not in the v0.1.0 tree: Jito restaking, Solido/Anker, Mango v3, Wormhole core and NTT,
-Phoenix, MetaDAO, Cashio, 1inch cross-chain, Pyth Lazer, Gamma Swap) from audits by OtterSec, Certora, Neodyme, Zellic,
+Phoenix, MetaDAO, Cashio, target-04, Pyth Lazer, target-05) from audits by OtterSec, Certora, Neodyme, Zellic,
 Offside Labs and MadShield and two incident post-mortems. All 28 are production code; none is a training tree (arena,
 CodeHawks, CTF). Search log: `eval/recall-sol-v5/SEARCH_LOG.md`. Shortfalls against the pre-registered size are
 documented there (99 primary against 110; FINAL 28 against 50).
@@ -102,14 +102,14 @@ tuning on V1, V2, FINAL, GATE or PLANT-TEST data, ever. Gates are committed befo
 | production stratum, n=17 | **0** | 3 (17.6%) | 0 |
 | paired suspect minus B1, pooled | -2.6 points, bootstrap [-25, +18] | | |
 
-Six of the 39 units are `gt-unmapped`. The 13 v5 DEV units share three source trees (six are Gamma Swap), so they are not
+Six of the 39 units are `gt-unmapped`. The 13 v5 DEV units share three source trees (six are target-05), so they are not
 13 independent trials. Targets T3 (production recall at least 15 points over B1 with a positive paired-bootstrap lower bound,
 overall DEV at least 35%) are **missed**. History: R4 measured 3/16 against B1 2/16, two of three hits from one deliberately
 vulnerable training tree.
 
 ### 4.2 Planted mutants on production code (T1; `eval/results/plant-tune-r5-baseline-e2.json`)
 
-320 mutants, 8 production programs (Kamino klend, marginfi, Marinade, Meteora DAMM v2, Orca Whirlpools, Raydium CLMM, Squads
+320 mutants, 8 production programs (target-02, marginfi, Marinade, Meteora DAMM v2, target-01, target-07, Squads
 v4, Tensor marketplace; 416 kLOC), 18 operators, K=25: **10 detected (3.1%)** against a 60% target. Misses: 171 the rule
 class exists but nothing new is reported, 101 something new appears elsewhere in the file, 38 no generator for the class. At
 least 53% of mutants produce nothing the tool reports (target: at most 25%). All 10 detections come from two operators: `drop_account_mut` 5/23 (21.7%) and `init_to_init_if_needed` 5/22 (22.7%); the other 16 operators detect 0. A peer-consistency lattice prototype (compare an
@@ -178,7 +178,7 @@ general; a mechanism-specific semantic model might detect more, at a precision c
   number is claimed or exists.
 - Planted mutants measure sensitivity to removed protections in programs that were not audited for that edit. They are not
   real bugs, and I chose the operators.
-- DEV production units cluster (Gamma Swap six, Jito five); the effective n is smaller than 17.
+- DEV production units cluster (target-05 six, Jito five); the effective n is smaller than 17.
 - AI readers, not human experts, produced the precision labels in R3 and R4 and the construction labels in R5. Two readers
   from the same model family are not independent.
 - The runnable-test census is a text search.
