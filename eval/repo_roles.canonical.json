@@ -1168,6 +1168,83 @@
    "fork": false,
    "default_branch": "main",
    "status": "ok"
+  },
+  "github.com/jito-foundation/restaking": {
+   "canonical": "github.com/jito-foundation/restaking",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/ellipsis-labs/phoenix-v1": {
+   "canonical": "github.com/Ellipsis-Labs/phoenix-v1",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/wormhole-foundation/native-token-transfers": {
+   "canonical": "github.com/wormhole-foundation/native-token-transfers",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/pyth-network/pyth-crosschain": {
+   "canonical": "github.com/pyth-network/pyth-crosschain",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/wormhole-foundation/wormhole": {
+   "canonical": "github.com/wormhole-foundation/wormhole",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/cashioapp/cashio": {
+   "canonical": "github.com/cashioapp/cashio",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/chorusone/solido": {
+   "canonical": "github.com/ChorusOne/solido",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/blockworks-foundation/mango-v3": {
+   "canonical": "github.com/blockworks-foundation/mango-v3",
+   "archived": false,
+   "fork": false,
+   "default_branch": "main",
+   "status": "ok"
+  },
+  "github.com/metadaoproject/programs": {
+   "canonical": "github.com/metaDAOproject/programs",
+   "archived": false,
+   "fork": false,
+   "default_branch": "develop",
+   "status": "ok"
+  },
+  "github.com/1inch/solana-crosschain-protocol": {
+   "canonical": "github.com/1inch/solana-crosschain-protocol",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
+  },
+  "github.com/goosefx1/gamma-swap": {
+   "canonical": "github.com/GooseFX1/gamma-swap",
+   "archived": false,
+   "fork": false,
+   "default_branch": "master",
+   "status": "ok"
   }
  }
 }

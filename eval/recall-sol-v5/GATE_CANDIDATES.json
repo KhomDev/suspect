@@ -1,0 +1,72 @@
+[
+ {
+  "canonical_repo": "github.com/jito-foundation/stakenet",
+  "pin": "cad5228658cd5530a6039c5b3534175613ecb7a8",
+  "domain": "staking",
+  "archived": false,
+  "pushed": "2026-12-02"
+ },
+ {
+  "canonical_repo": "github.com/jito-foundation/jito-programs",
+  "pin": "2bac56d030eda2d138235b9916813d7df7b7bba8",
+  "domain": "MEV tip payment",
+  "archived": false,
+  "pushed": "2026-12-02"
+ },
+ {
+  "canonical_repo": "github.com/zeta-chain/protocol-contracts-solana",
+  "pin": "0ee7e43827292efc5a098a5b1bebc44f6c2fb1cc",
+  "domain": "bridge",
+  "archived": false,
+  "pushed": "2026-07-01"
+ },
+ {
+  "canonical_repo": "github.com/Clone-Protocol/clone-protocol",
+  "pin": "bd0f5353e9626dd2089f479de9428c1bbed21ca6",
+  "domain": "synthetics/perps",
+  "archived": false,
+  "pushed": "2024-07-05"
+ },
+ {
+  "canonical_repo": "github.com/Privacy-Cash/privacy-cash",
+  "pin": "f79b82ffccdbdc086da80dc18a3d99f43b5aa52c",
+  "domain": "payments (ZK privacy)",
+  "archived": false,
+  "pushed": "2026-09-29"
+ },
+ {
+  "canonical_repo": "github.com/solana-labs/governance-program-library",
+  "pin": "c7a49fa2a663c9bdf1260827c0d9b15790ebf24b",
+  "domain": "governance",
+  "archived": true,
+  "pushed": "2025-02-09"
+ },
+ {
+  "canonical_repo": "github.com/coral-xyz/xnft",
+  "pin": "232865c7d88aa89ec780e2a35b53f41cb071abd4",
+  "domain": "NFT (executable NFT and marketplace)",
+  "archived": false,
+  "pushed": "2023-12-06"
+ },
+ {
+  "canonical_repo": "github.com/QuarryProtocol/quarry",
+  "pin": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+  "domain": "staking rewards / liquidity mining",
+  "archived": false,
+  "pushed": "2024-05-09"
+ },
+ {
+  "canonical_repo": "github.com/magicblock-labs/delegation-program",
+  "pin": "7f3017e0c1384cbcf2b9b7ea6592333f0d9fb0f7",
+  "domain": "infrastructure (rollup delegation)",
+  "archived": false,
+  "pushed": "2026-12-01"
+ },
+ {
+  "canonical_repo": "github.com/GokiProtocol/goki",
+  "pin": "87aff0569301acd16f3bdcbfec09cae6ba3e62cc",
+  "domain": "wallet / multisig",
+  "archived": false,
+  "pushed": "2023-03-06"
+ }
+]

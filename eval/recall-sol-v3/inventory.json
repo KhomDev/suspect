@@ -55,7 +55,14 @@
       "split": "V2",
       "tree_sha1": "87feb2b66122bdbb6f6e4a3e6367d9a725f742f6",
       "labels_sealed": true,
-      "repo_url_note": "keel-fi/solana-psm redirects to ElodinLTD/solana-psm (GitHub full_name)"
+      "repo_url_note": "keel-fi/solana-psm redirects to ElodinLTD/solana-psm (GitHub full_name)",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "program/src/processor.rs",
+      "toolchain_hint": {
+        "solana_program": "2.1.0",
+        "solana_program_test": "2.1.11"
+      }
     },
     {
       "unit_id": "sol-sec3-keelpsm-m02",
@@ -78,7 +85,14 @@
       "split": "FINAL",
       "tree_sha1": "87feb2b66122bdbb6f6e4a3e6367d9a725f742f6",
       "labels_sealed": true,
-      "repo_url_note": "keel-fi/solana-psm redirects to ElodinLTD/solana-psm (GitHub full_name)"
+      "repo_url_note": "keel-fi/solana-psm redirects to ElodinLTD/solana-psm (GitHub full_name)",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "program/src/processor.rs",
+      "toolchain_hint": {
+        "solana_program": "2.1.0",
+        "solana_program_test": "2.1.11"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2506-c1",
@@ -100,7 +114,15 @@
       "loc": 140,
       "split": "V2",
       "tree_sha1": "b7dd599bbf5e2751b341691bb0975807e1d56ce6",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.31.1",
+        "solana_version": "2.1.21",
+        "anchor_lang": "0.31.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2506-h1",
@@ -122,7 +144,15 @@
       "loc": 667,
       "split": "V2",
       "tree_sha1": "40d6707c98c9ecac2a409cdc0c5b0eb4614feebc",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.31.1",
+        "solana_version": "2.1.21",
+        "anchor_lang": "0.31.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2506-h2",
@@ -144,7 +174,15 @@
       "loc": 973,
       "split": "V1",
       "tree_sha1": "1a71bd57b7b1331cfb9732c18ba88dfa72d77cd2",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "crates/solana-utils/src/transaction_group.rs",
+      "toolchain_hint": {
+        "anchor_version": "0.31.1",
+        "solana_version": "2.1.21",
+        "anchor_lang": "0.31.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2506-m2",
@@ -178,7 +216,15 @@
       ],
       "confirmation": "update_order() never checks for v2 callbacks",
       "confirmation_url": "https://github.com/gmsol-labs/gmx-solana-audits/blob/89d79a135c37ab09564aa75972949fb51e20f9ad/GMX_Solana_Audit_Report_June_19_2025_Zenith.pdf",
-      "notes": "Fix validates that no callback is set when update_order rewrites an order, so a stale v2 callback cannot be inherited."
+      "notes": "Fix validates that no callback is set when update_order rewrites an order, so a stale v2 callback cannot be inherited.",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "crates/sdk/src/builders/order/update.rs",
+      "toolchain_hint": {
+        "anchor_version": "0.31.1",
+        "solana_version": "2.1.21",
+        "anchor_lang": "0.31.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2507-m2",
@@ -200,7 +246,15 @@
       "loc": 933,
       "split": "FINAL",
       "tree_sha1": "86c0592736ca875b31f64cbc401678d89b9b22fb",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.31.1",
+        "solana_version": "2.1.21",
+        "anchor_lang": "0.31.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2507-m1",
@@ -222,7 +276,15 @@
       "loc": 3371,
       "split": "FINAL",
       "tree_sha1": "ded9dd4b523b39cedfff17978a93a37ec55af135",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "crates/sdk/tests/anchor_test/setup.rs",
+      "toolchain_hint": {
+        "anchor_version": "0.31.1",
+        "solana_version": "2.1.21",
+        "anchor_lang": "0.31.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-h3",
@@ -244,7 +306,15 @@
       "loc": 2634,
       "split": "FINAL",
       "tree_sha1": "1c14704f1821e1afe8b65628dfc437f1ec66634b",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-h5",
@@ -278,7 +348,15 @@
       ],
       "confirmation": "Missing feed ID verification in case of Switchboard provider",
       "confirmation_url": "https://github.com/gmsol-labs/gmx-solana-audits/blob/89d79a135c37ab09564aa75972949fb51e20f9ad/GMX_Solana_Audit_Report_Mar_7_2025_Zenith.pdf",
-      "notes": "Fix adds switchboard feed address validation where the vuln side never compared the feed id."
+      "notes": "Fix adds switchboard feed address validation where the vuln side never compared the feed id.",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-h6",
@@ -300,7 +378,15 @@
       "loc": 527,
       "split": "FINAL",
       "tree_sha1": "b88c6a754c772f9e159c6ea4c8a9de1a895f4e28",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-h9",
@@ -322,7 +408,15 @@
       "loc": 1529,
       "split": "FINAL",
       "tree_sha1": "9bc062fb282d469aaccfc9e509bbfbc75e30431f",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-m12",
@@ -356,7 +450,15 @@
       ],
       "confirmation": "Funding calculation might not revert when total_open_interest is zero",
       "confirmation_url": "https://github.com/gmsol-labs/gmx-solana-audits/blob/89d79a135c37ab09564aa75972949fb51e20f9ad/GMX_Solana_Audit_Report_Mar_7_2025_Zenith.pdf",
-      "notes": "Fix throws on empty open interest instead of computing a funding factor from zero OI."
+      "notes": "Fix throws on empty open interest instead of computing a funding factor from zero OI.",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-m13",
@@ -378,7 +480,15 @@
       "loc": 171,
       "split": "V1",
       "tree_sha1": "4d4cd32b8339bcae97acf0514b6278f3d7a8e0e0",
-      "labels_sealed": true
+      "labels_sealed": true,
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-m15",
@@ -460,7 +570,15 @@
       ],
       "confirmation": "Malicious TIMELOCK_KEEPER can set is_signer for another TIMELOCK_KEEPER's account",
       "confirmation_url": "https://github.com/gmsol-labs/gmx-solana-audits/blob/89d79a135c37ab09564aa75972949fb51e20f9ad/GMX_Solana_Audit_Report_Mar_7_2025_Zenith.pdf",
-      "notes": "Fix restricts the signer set to the executor wallet actually used, so a keeper cannot set is_signer on another keeper account."
+      "notes": "Fix restricts the signer set to the executor wallet actually used, so a keeper cannot set is_signer on another keeper account.",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "crates/gmsol/tests/anchor_test/setup.rs",
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     },
     {
       "unit_id": "sol-zenith-gmx-2503-m19",
@@ -494,7 +612,15 @@
       ],
       "confirmation": "GLV shifts could be blocked by a high spread",
       "confirmation_url": "https://github.com/gmsol-labs/gmx-solana-audits/blob/89d79a135c37ab09564aa75972949fb51e20f9ad/GMX_Solana_Audit_Report_Mar_7_2025_Zenith.pdf",
-      "notes": "Fix validates shift price impact against maximized values, so a high spread can no longer block a legitimate shift."
+      "notes": "Fix validates shift price impact against maximized values, so a high spread can no longer block a legitimate shift.",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.30.1",
+        "solana_version": "1.18.26",
+        "anchor_lang": "0.30.1"
+      }
     }
   ]
 }
