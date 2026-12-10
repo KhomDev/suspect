@@ -2206,26 +2206,6 @@
    "commits": null,
    "audit_history": null,
    "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; Apache-2.0 licence text (GitHub shows NOASSERTION); audit directory in the repo; archived, last push 2023-10-26; auditor not named in metadata checked"
-  },
-  {
-   "repo": "github.com/Convergent-Finance/convergent-program-v1",
-   "commit": "857e44b960f1a405955e0ec247cadf77906c5878",
-   "role": "MAP-PUBLIC",
-   "language": "solana",
-   "framework": "not-read",
-   "commits": null,
-   "audit_history": null,
-   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; Business Source License 1.1 licence file (source-available, not open source); OtterSec audit PDF in the repo and linked from the README; last push 2024-08-30"
-  },
-  {
-   "repo": "github.com/swim-io/pool",
-   "commit": "ea719b48c1f6def0a596fe2f8c6d6d7459158517",
-   "role": "MAP-PUBLIC",
-   "language": "solana",
-   "framework": "not-read",
-   "commits": null,
-   "audit_history": null,
-   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; Business Source License 1.1 licence file (source-available, not open source); Kudelski audit linked from the README; last push 2023-03-06"
   }
  ],
  "canonicalised": {
