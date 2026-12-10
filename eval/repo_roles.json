@@ -665,7 +665,7 @@
    "framework": "solana-anchor",
    "commits": 185,
    "audit_history": true,
-   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5; forced DEV by lineage (fork of raydium-cp-swap)",
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5; forced DEV by lineage (fork of a forced-DEV repo)",
    "canonical": "github.com/GooseFX1/gamma-swap",
    "canonical_status": "ok"
   },

@@ -15,7 +15,7 @@ Ten fresh production Anchor programs, each canonicalised by `gh api` full_name, 
 | 9 | github.com/magicblock-labs/delegation-program | `7f3017e0c1384cbcf2b9b7ea6592333f0d9fb0f7` | infrastructure (rollup delegation) | 0.30.0 and 0.31.1; active |
 | 10 | github.com/GokiProtocol/goki | `87aff0569301acd16f3bdcbfec09cae6ba3e62cc` | wallet / multisig | 0.22-0.24 (Anchor.toml 0.24.2); Saber team |
 
-**Domain gaps:** no lending (Jet 404, Solend 404, Port native, Kamino/marginfi panel), no AMM (Invariant was named by a v3/v4 search log), no perps beyond Clone. Five of the ten sit in the Anchor 0.22-0.26 range; the corpus window is 0.24-0.31.
+**Domain gaps:** no lending (Jet 404, Solend 404, Port native, target-02/marginfi panel), no AMM (Invariant was named by a v3/v4 search log), no perps beyond Clone. Five of the ten sit in the Anchor 0.22-0.26 range; the corpus window is 0.24-0.31.
 
 ## Role assignment
 

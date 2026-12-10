@@ -17,10 +17,10 @@ Format as v4: date, query or source, URL, verdict, licence, note. Verdicts: `tak
 | Neodyme Anker 2022-04 (in-repo PDF) | ChorusOne/solido | taken:2 | Critical PR#512, High PR#511 |
 | Neodyme Mango v3 | blockworks-foundation/mango-v3 | taken:3 | Critical, High, Medium; public fix commits |
 | Neodyme MetaDAO AMM peer review | metaDAOproject/programs | taken:2 | M1, M2 |
-| Offside Labs 1inch Solana cross-chain | 1inch/solana-crosschain-protocol | taken:3 | High + 2 Medium |
-| Offside Labs GooseFX Gamma Swap | GooseFX1/gamma-swap | taken:6 | High + 5 Medium; forced DEV by lineage (fork of raydium-cp-swap, in the forced_dev ledger) |
+| Offside Labs target-04 | target-04 | taken:3 | High + 2 Medium |
+| Offside Labs target-05-org target-05 | target-05-org/target-05 | taken:6 | High + 5 Medium; forced DEV by lineage (fork of target-03, in the forced_dev ledger) |
 
-Artefact check before taking (rg over `_orchestration/`, `eval/`, suspect docs): `jito-foundation/restaking` appeared only as a rejected GATE screening candidate in R3 logs (never scanned); Wormhole and Pyth appeared only in the v1 log as rejected leads; Phoenix, Cashio, NTT, Solido, MetaDAO programs, 1inch, GooseFX gamma-swap appeared nowhere; `mango-v3` appears only as a URL inside UXD commit JSON (incidental).
+Artefact check before taking (rg over `_orchestration/`, `eval/`, suspect docs): `jito-foundation/restaking` appeared only as a rejected GATE screening candidate in R3 logs (never scanned); Wormhole and Pyth appeared only in the v1 log as rejected leads; Phoenix, Cashio, NTT, Solido, MetaDAO programs, target-04, target-05-org target-05 appeared nowhere; `mango-v3` appears only as a URL inside UXD commit JSON (incidental).
 
 ## B. Rejected or open (reasons)
 

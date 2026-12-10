@@ -27,15 +27,15 @@ Each check fetched the primary source on 2026-12-02 and matched the unit's confi
 | 17 | `sol-mango3-bankruptcy-vault` | https://www.neodyme.io/reports/Mango-V3.pdf | 2026-12-02 | ✓ |
 | 18 | `sol-metadao-metadata-manip` | https://neodyme.io/reports/MetaDAO.pdf | 2026-12-02 | ✓ |
 | 19 | `sol-metadao-proposal-settle` | https://neodyme.io/reports/MetaDAO.pdf | 2026-12-02 | ✓ |
-| 20 | `sol-inch-escrow-amount` | https://github.com/1inch/1inch-audits/blob/master/Solana%20cross-chain%20v1/Solana%20cross-chain%20v1.0_OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 21 | `sol-inch-mint-validation` | https://github.com/1inch/1inch-audits/blob/master/Solana%20cross-chain%20v1/Solana%20cross-chain%20v1.0_OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 22 | `sol-inch-dst-amount` | https://github.com/1inch/1inch-audits/blob/master/Solana%20cross-chain%20v1/Solana%20cross-chain%20v1.0_OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 23 | `sol-gamma-freq-swap-dos` | https://github.com/GooseFX1/gamma-swap/blob/master/.audit/11-05-2024_OffsideLabs/GooseFX-GammaSwap-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 24 | `sol-gamma-lp-lock` | https://github.com/GooseFX1/gamma-swap/blob/master/.audit/11-05-2024_OffsideLabs/GooseFX-GammaSwap-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 25 | `sol-gamma-open-time` | https://github.com/GooseFX1/gamma-swap/blob/master/.audit/11-05-2024_OffsideLabs/GooseFX-GammaSwap-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 26 | `sol-gamma-vol-index` | https://github.com/GooseFX1/gamma-swap/blob/master/.audit/11-05-2024_OffsideLabs/GooseFX-GammaSwap-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 27 | `sol-gamma-vol-bypass` | https://github.com/GooseFX1/gamma-swap/blob/master/.audit/11-05-2024_OffsideLabs/GooseFX-GammaSwap-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
-| 28 | `sol-gamma-cum-price` | https://github.com/GooseFX1/gamma-swap/blob/master/.audit/11-05-2024_OffsideLabs/GooseFX-GammaSwap-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 20 | `sol-inch-escrow-amount` | https://github.com/target-04target-04audits/blob/master/Solana%20cross-chain%20v1/Solana%20cross-chain%20v1.0_OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 21 | `sol-inch-mint-validation` | https://github.com/target-04target-04audits/blob/master/Solana%20cross-chain%20v1/Solana%20cross-chain%20v1.0_OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 22 | `sol-inch-dst-amount` | https://github.com/target-04target-04audits/blob/master/Solana%20cross-chain%20v1/Solana%20cross-chain%20v1.0_OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 23 | `sol-gamma-freq-swap-dos` | https://github.com/target-05-org/target-05/blob/master/.audit/11-05-2024_OffsideLabs/target-05-org-target-05-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 24 | `sol-gamma-lp-lock` | https://github.com/target-05-org/target-05/blob/master/.audit/11-05-2024_OffsideLabs/target-05-org-target-05-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 25 | `sol-gamma-open-time` | https://github.com/target-05-org/target-05/blob/master/.audit/11-05-2024_OffsideLabs/target-05-org-target-05-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 26 | `sol-gamma-vol-index` | https://github.com/target-05-org/target-05/blob/master/.audit/11-05-2024_OffsideLabs/target-05-org-target-05-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 27 | `sol-gamma-vol-bypass` | https://github.com/target-05-org/target-05/blob/master/.audit/11-05-2024_OffsideLabs/target-05-org-target-05-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
+| 28 | `sol-gamma-cum-price` | https://github.com/target-05-org/target-05/blob/master/.audit/11-05-2024_OffsideLabs/target-05-org-target-05-Oct-2024-OffsideLabs.pdf | 2026-12-02 | ✓ |
 
 ## Pin re-fetch
 
@@ -47,8 +47,8 @@ Every new unit's severity was read in the primary source at the same time as the
 
 ## Split and caps
 
-- Split recomputed for all 28 units from the committed salt (`fetch.py --check` recomputes it too). Forced DEV only for the six `gamma-swap` units.
-- Cluster caps under Amendment 4 (pooled primary set, n=99): largest clusters [['gmx-zenith', 14, 14.1], ['arena-franksol', 12, 12.1], ['sec3-helium', 6, 6.1]]; Solana global cap 30% - pass. DEV (n=38, so the DEV cap is enforced): largest DEV clusters [['gamma-swap', 6, 15.8], ['arena-franksol', 5, 13.2], ['gmx-zenith', 5, 13.2]] - pass at a 30% DEV cap.
+- Split recomputed for all 28 units from the committed salt (`fetch.py --check` recomputes it too). Forced DEV only for the six `target-05` units.
+- Cluster caps under Amendment 4 (pooled primary set, n=99): largest clusters [['gmx-zenith', 14, 14.1], ['arena-franksol', 12, 12.1], ['sec3-helium', 6, 6.1]]; Solana global cap 30% - pass. DEV (n=38, so the DEV cap is enforced): largest DEV clusters [['target-05', 6, 15.8], ['arena-franksol', 5, 13.2], ['gmx-zenith', 5, 13.2]] - pass at a 30% DEV cap.
 - Canonical names: every `canonical_repo` is the `full_name` returned by `gh api repos/<owner>/<repo>` on 2026-12-02 (the NTT repo was renamed from `example-native-token-transfers`; `ChorusOne/solido` is the origin of `lidofinance/solido`, which is an archived fork).
 
 ## Counts

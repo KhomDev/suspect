@@ -8,10 +8,10 @@ Private labels (GT spans; mechanism and confirmation of every non-DEV unit) live
 ## What is in it
 
 - 28 units, all `program_kind = production`, all `late_sealed`, tiers: {'A': 26, 'X': 2}.
-- Clusters (11): jito-restaking (5), phoenix-v1 (2), wormhole-ntt (1), pyth-lazer (1), wormhole-core-2022 (1), cashio (1), chorusone-solido (3), mango-v3 (3), metadao-futarchy (2), inch-solana-crosschain (3), gamma-swap (6).
-- Splits (after forced DEV): {'V2': 5, 'DEV': 13, 'FINAL': 6, 'V1': 4}. Six `gamma-swap` units are forced DEV by lineage (fork of a forced-DEV repo); `split_by_hash` records what the salt gave.
+- Clusters (11): jito-restaking (5), phoenix-v1 (2), wormhole-ntt (1), pyth-lazer (1), wormhole-core-2022 (1), cashio (1), chorusone-solido (3), mango-v3 (3), metadao-futarchy (2), inch-solana-crosschain (3), target-05 (6).
+- Splits (after forced DEV): {'V2': 5, 'DEV': 13, 'FINAL': 6, 'V1': 4}. Six `target-05` units are forced DEV by lineage (fork of a forced-DEV repo); `split_by_hash` records what the salt gave.
 - Every unit carries R5's new fields: `runnable_tests` (yes/no/unknown, heuristic token grep, see BACKFILL_R5.md), `runnable_test_path`, `toolchain_hint`, `instruction_level` (recorded before any run), `program_kind`.
-- Sources: OtterSec (Jito x3, NTT x1), Certora (Jito x2), MadShield (Phoenix x2), Zellic (Pyth Lazer x1), Neodyme (Solido x3, Mango v3 x3, MetaDAO x2), Offside Labs (1inch Solana cross-chain x3, GooseFX Gamma Swap x6), two incident post-mortems with a public fix commit (Wormhole 2022, Cashio 2022).
+- Sources: OtterSec (Jito x3, NTT x1), Certora (Jito x2), MadShield (Phoenix x2), Zellic (Pyth Lazer x1), Neodyme (Solido x3, Mango v3 x3, MetaDAO x2), Offside Labs (target-04 x3, target-05-org target-05 x6), two incident post-mortems with a public fix commit (Wormhole 2022, Cashio 2022).
 - No training (arena, CodeHawks, CTF) units: 0% of this round's additions (cap 20%).
 
 Files: `inventory.json`, `SEARCH_LOG.md`, `VERIFICATION.md`, `KAPPA_R5.md`, `SEVERITY_AND_STRATA.md`, `BACKFILL_R5.md`, `RUNNABLE_BACKFILL.json`, `GATE_CANDIDATES.md`, `FIRMS.md`.
@@ -41,9 +41,9 @@ Files: `inventory.json`, `SEARCH_LOG.md`, `VERIFICATION.md`, `KAPPA_R5.md`, `SEV
 | `sol-inch-escrow-amount` | inch-solana-crosschain | A | FINAL | production | true | yes | High (Offside Labs finding 01) |
 | `sol-inch-mint-validation` | inch-solana-crosschain | A | V1 | production | true | yes | Medium (Offside Labs finding 03) |
 | `sol-inch-dst-amount` | inch-solana-crosschain | A | V1 | production | true | yes | Medium (Offside Labs finding 04) |
-| `sol-gamma-freq-swap-dos` | gamma-swap | A | DEV | production | false | yes | High (Offside Labs finding 01) |
-| `sol-gamma-lp-lock` | gamma-swap | A | DEV | production | true | yes | Medium (Offside Labs finding 02) |
-| `sol-gamma-open-time` | gamma-swap | A | DEV | production | true | yes | Medium (Offside Labs finding 03) |
-| `sol-gamma-vol-index` | gamma-swap | A | DEV | production | false | yes | Medium (Offside Labs finding 04) |
-| `sol-gamma-vol-bypass` | gamma-swap | A | DEV | production | false | yes | Medium (Offside Labs finding 05) |
-| `sol-gamma-cum-price` | gamma-swap | A | DEV | production | true | yes | Medium (Offside Labs finding 06) |
+| `sol-gamma-freq-swap-dos` | target-05 | A | DEV | production | false | yes | High (Offside Labs finding 01) |
+| `sol-gamma-lp-lock` | target-05 | A | DEV | production | true | yes | Medium (Offside Labs finding 02) |
+| `sol-gamma-open-time` | target-05 | A | DEV | production | true | yes | Medium (Offside Labs finding 03) |
+| `sol-gamma-vol-index` | target-05 | A | DEV | production | false | yes | Medium (Offside Labs finding 04) |
+| `sol-gamma-vol-bypass` | target-05 | A | DEV | production | false | yes | Medium (Offside Labs finding 05) |
+| `sol-gamma-cum-price` | target-05 | A | DEV | production | true | yes | Medium (Offside Labs finding 06) |
