@@ -52,7 +52,13 @@
       "canonical_repo": "github.com/solana-foundation/anchor",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "cli/src/lib.rs",
+      "toolchain_hint": {
+        "solana_program": "3.0.0"
+      }
     },
     {
       "unit_id": "sol-ghsa-anchor-2",
@@ -74,7 +80,13 @@
       "canonical_repo": "github.com/solana-foundation/anchor",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "solana_program": "3.0.0"
+      }
     },
     {
       "unit_id": "sol-ghsa-metaplex-1",
@@ -96,7 +108,14 @@
       "canonical_repo": "github.com/metaplex-foundation/metaplex-program-library",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "token-metadata/program/tests/lock.rs",
+      "toolchain_hint": {
+        "solana_program": "1.14",
+        "solana_program_test": "1.14"
+      }
     },
     {
       "unit_id": "sol-ghsa-metaplex-2",
@@ -118,7 +137,15 @@
       "canonical_repo": "github.com/metaplex-foundation/metaplex-program-library",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "candy-machine/program/tests/utils/helper_transactions.rs",
+      "toolchain_hint": {
+        "anchor_lang": "0.25.0",
+        "solana_program": "1.10",
+        "solana_program_test": "1.10"
+      }
     },
     {
       "unit_id": "sol-ghsa-metaplex-3",
@@ -218,7 +245,15 @@
       "canonical_repo": "github.com/metaplex-foundation/metaplex-program-library",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "yes",
+      "runnable_test_path": "bubblegum/program/tests/simple.rs",
+      "toolchain_hint": {
+        "anchor_lang": "0.25.0",
+        "solana_program": "1.10.29",
+        "solana_program_test": "1.10.29"
+      }
     },
     {
       "unit_id": "sol-sec3-uxd-1",
@@ -240,7 +275,14 @@
       "canonical_repo": "github.com/UXDProtocol/uxd-program",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.21.0",
+        "solana_program": "^1.9.7"
+      }
     },
     {
       "unit_id": "sol-sec3-uxd-2",
@@ -262,7 +304,14 @@
       "canonical_repo": "github.com/UXDProtocol/uxd-program",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.24.2",
+        "solana_program": "^1.8.0"
+      }
     },
     {
       "unit_id": "sol-sherlock-orderly-1",
@@ -295,7 +344,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-orderly-2",
@@ -316,7 +372,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-orderly-3",
@@ -338,7 +401,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-orderly-4",
@@ -378,7 +448,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-09-orderly-network-solana-contract",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-woofi-1",
@@ -400,7 +477,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "=0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-woofi-2",
@@ -421,7 +505,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "=0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-woofi-3",
@@ -443,7 +534,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "=0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sherlock-woofi-4",
@@ -464,7 +562,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "=0.29.0",
+        "solana_program": "=1.17.31"
+      }
     }
   ]
 }

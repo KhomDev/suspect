@@ -46,7 +46,15 @@
       "canonical_repo": "github.com/helium/helium-program-library",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.26.0",
+        "solana_program": "1.14.10",
+        "solana_program_test": "1.14.10"
+      }
     },
     {
       "unit_id": "sol-pashov-pumpscience-h01",
@@ -67,7 +75,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-c4-pumpscience-h01",
@@ -87,7 +101,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-140",
@@ -120,7 +140,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-c4-jupiterlend-m01",
@@ -140,7 +167,16 @@
       "canonical_repo": "github.com/Instadapp/fluid-solana-programs",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.32.0",
+        "solana_version": "2.3.0",
+        "rust": "1.89.0",
+        "anchor_lang": "=0.32.0"
+      }
     },
     {
       "unit_id": "sol-sherlock-woofi-h2",
@@ -160,7 +196,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "=0.29.0",
+        "solana_program": "=1.17.31"
+      }
     },
     {
       "unit_id": "sol-sec3-helium-h53",
@@ -181,7 +224,15 @@
       "canonical_repo": "github.com/helium/helium-program-library",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.26.0",
+        "solana_program": "1.14.10",
+        "solana_program_test": "1.14.10"
+      }
     },
     {
       "unit_id": "sol-pashov-pumpscience-h03",
@@ -215,7 +266,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-c4-pumpscience-h02",
@@ -235,7 +292,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-141",
@@ -274,7 +337,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "yes",
+      "runnable_test_path": "FrankSol/programs/yield_generator/tests/test_yield_generator.rs",
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-c4-jupiterlend-m02",
@@ -294,7 +364,16 @@
       "canonical_repo": "github.com/Instadapp/fluid-solana-programs",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.32.0",
+        "solana_version": "2.3.0",
+        "rust": "1.89.0",
+        "anchor_lang": "=0.32.0"
+      }
     },
     {
       "unit_id": "sol-sec3-helium-m71",
@@ -315,7 +394,13 @@
       "canonical_repo": "github.com/helium/helium-program-library",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.26.0"
+      }
     },
     {
       "unit_id": "sol-pashov-pumpscience-m01",
@@ -336,7 +421,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-c4-pumpscience-m01",
@@ -356,7 +447,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-142",
@@ -376,7 +473,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-c4-jupiterlend-m03",
@@ -396,7 +500,16 @@
       "canonical_repo": "github.com/Instadapp/fluid-solana-programs",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_version": "0.32.0",
+        "solana_version": "2.3.0",
+        "rust": "1.89.0",
+        "anchor_lang": "=0.32.0"
+      }
     },
     {
       "unit_id": "sol-sec3-helium-c61",
@@ -419,7 +532,13 @@
       "canonical_repo": "github.com/helium/helium-program-library",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.26.0"
+      }
     },
     {
       "unit_id": "sol-pashov-pumpscience-c01",
@@ -440,7 +559,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-c4-pumpscience-m03",
@@ -473,7 +598,13 @@
       "canonical_repo": "github.com/code-423n4/2025-01-pump-science",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.29.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-144",
@@ -493,7 +624,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-149",
@@ -513,7 +651,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "no",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-sec3-helium-m51",
@@ -547,7 +692,15 @@
       "canonical_repo": "github.com/helium/helium-program-library",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.26.0",
+        "solana_program": "1.14.10",
+        "solana_program_test": "1.14.10"
+      }
     },
     {
       "unit_id": "sol-sec3-helium-m61",
@@ -582,7 +735,13 @@
       "canonical_repo": "github.com/helium/helium-program-library",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "r3-d10"
+      "reader_kappa_ref": "r3-d10",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "0.26.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-150",
@@ -621,7 +780,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "yes",
+      "runnable_test_path": "FrankSol/programs/yield_generator/tests/test_yield_generator.rs",
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-arena-franksol-162",
@@ -654,7 +820,14 @@
       "canonical_repo": "github.com/Frankcastleauditor/Solana-Audit-Arena",
       "late_sealed": true,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "training",
+      "runnable_tests": "yes",
+      "runnable_test_path": "FrankSol/programs/yield_generator/tests/test_yield_generator.rs",
+      "toolchain_hint": {
+        "pinocchio": "0.11",
+        "litesvm": "0.11.0"
+      }
     },
     {
       "unit_id": "sol-sherlock-woofi-m1",
@@ -674,7 +847,14 @@
       "canonical_repo": "github.com/sherlock-audit/2024-08-woofi-solana-deployment",
       "late_sealed": false,
       "exposure": "none",
-      "reader_kappa_ref": "none"
+      "reader_kappa_ref": "none",
+      "program_kind": "production",
+      "runnable_tests": "unknown",
+      "runnable_test_path": null,
+      "toolchain_hint": {
+        "anchor_lang": "=0.29.0",
+        "solana_program": "=1.17.31"
+      }
     }
   ]
 }

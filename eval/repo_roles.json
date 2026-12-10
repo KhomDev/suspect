@@ -17,7 +17,8 @@
   "github.com/raydium-io/raydium-cp-swap",
   "github.com/solana-labs/solana-program-library",
   "github.com/squads-protocol/v4",
-  "github.com/tensor-foundation/marketplace"
+  "github.com/tensor-foundation/marketplace",
+  "github.com/goosefx1/gamma-swap"
  ],
  "repos": [
   {
@@ -42,6 +43,18 @@
    "audit_history": true,
    "reason": "salted hash assignment (rule 3)",
    "canonical": "github.com/1inch/aqua",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/1inch/solana-crosschain-protocol",
+   "commit": "57ec9206c8e9a560f5159c9a1658a6cc9f6e8a96",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-anchor",
+   "commits": 781,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/1inch/solana-crosschain-protocol",
    "canonical_status": "ok"
   },
   {
@@ -201,6 +214,18 @@
    "canonical_status": "ok"
   },
   {
+   "repo": "github.com/blockworks-foundation/mango-v3",
+   "commit": "ed5777b3d0d6ae1699cb2f48a0e44c03affa2430",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-native",
+   "commits": 1150,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/blockworks-foundation/mango-v3",
+   "canonical_status": "ok"
+  },
+  {
    "repo": "github.com/bonzo-labs/bonzo-finance-contracts",
    "commit": "38441b697a51c22bef6a9fb660bea46aa429c11c",
    "role": "PLANT-TEST",
@@ -210,6 +235,18 @@
    "audit_history": true,
    "reason": "salted hash assignment (rule 3)",
    "canonical": "github.com/Bonzo-Labs/bonzo-finance-contracts",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/cashioapp/cashio",
+   "commit": "a51c3c59d544a5763b64abb4a8d82c49b0abd6d0",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-anchor",
+   "commits": 71,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/cashioapp/cashio",
    "canonical_status": "ok"
   },
   {
@@ -282,6 +319,18 @@
    "audit_history": true,
    "reason": "salted hash assignment (rule 3)",
    "canonical": "github.com/chainwayxyz/token-bridge",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/chorusone/solido",
+   "commit": "b9d16770d4432fef7d976b42129d9fef26df05dd",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-native",
+   "commits": 2074,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/ChorusOne/solido",
    "canonical_status": "ok"
   },
   {
@@ -441,6 +490,18 @@
    "canonical_status": "ok"
   },
   {
+   "repo": "github.com/ellipsis-labs/phoenix-v1",
+   "commit": "74ddb5b5472336737fbd2a01ff3a0829b7340bba",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-native",
+   "commits": 81,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/Ellipsis-Labs/phoenix-v1",
+   "canonical_status": "ok"
+  },
+  {
    "repo": "github.com/ember-protocol/ember-vaults",
    "commit": "0b883fbe055fb5c43388afd03a80e72424c55f98",
    "role": "OUT",
@@ -594,6 +655,18 @@
    "audit_history": true,
    "reason": "out of scope language: other",
    "canonical": "github.com/gmsol-labs/gmx-solana-audits",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/goosefx1/gamma-swap",
+   "commit": "3b8b3415d1111606fcd9e7d6596d5e66e7760f0d",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-anchor",
+   "commits": 185,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5; forced DEV by lineage (fork of a forced-DEV repo)",
+   "canonical": "github.com/GooseFX1/gamma-swap",
    "canonical_status": "ok"
   },
   {
@@ -810,6 +883,18 @@
    "audit_history": true,
    "reason": "salted hash assignment (rule 3)",
    "canonical": "github.com/InverseFinance/FiRM",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/jito-foundation/restaking",
+   "commit": "f2cad7bd07420bfb23b381d7c293ea2c034df473",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-native",
+   "commits": 372,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/jito-foundation/restaking",
    "canonical_status": "ok"
   },
   {
@@ -1086,6 +1171,18 @@
    "audit_history": true,
    "reason": "panel or exposed repo (decision 1c): free to tune on",
    "canonical": "github.com/marinade-finance/liquid-staking-program",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/metadaoproject/programs",
+   "commit": "615b5d036f49d8ca1c6b3928e57ebe1b59caefa2",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-anchor",
+   "commits": 2345,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/metaDAOproject/programs",
    "canonical_status": "ok"
   },
   {
@@ -1593,6 +1690,18 @@
    "canonical_status": "ok"
   },
   {
+   "repo": "github.com/pyth-network/pyth-crosschain",
+   "commit": "afcb1320292385d5c8c67da691b7834985824347",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-anchor",
+   "commits": 12287,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/pyth-network/pyth-crosschain",
+   "canonical_status": "ok"
+  },
+  {
    "repo": "github.com/raydium-io/raydium-amm",
    "commit": "d26944bfb76fb5fa8f91e5d440c2050ed358ef81",
    "role": "UNIT-SOURCE",
@@ -1986,6 +2095,30 @@
    "audit_history": true,
    "reason": "out of scope language: other",
    "canonical": "github.com/whitechain-labs/whitechain-state-migration",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/wormhole-foundation/native-token-transfers",
+   "commit": "5781d36537d88acd019bacb8cf51bd5f24a42715",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-anchor",
+   "commits": 699,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/wormhole-foundation/native-token-transfers",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/wormhole-foundation/wormhole",
+   "commit": "79ab522f802ccc5ba34278d3c648fa62e06f4f1c",
+   "role": "UNIT-SOURCE",
+   "language": "solana",
+   "framework": "solana-native",
+   "commits": 5157,
+   "audit_history": true,
+   "reason": "R5 research: Solana repo with audit-fix history, unit source for recall-sol-v5",
+   "canonical": "github.com/wormhole-foundation/wormhole",
    "canonical_status": "ok"
   },
   {
