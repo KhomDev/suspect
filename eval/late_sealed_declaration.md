@@ -38,7 +38,7 @@ Command, run in the repo:
 Result: **0 matches for every pattern.** The code, vocabulary, fixtures, tests,
 schemas and data file at the last commit before collection do not mention any
 of these repos or commits. The panel and the R1 review's exposed programs
-(Orca whirlpools, Raydium CLMM, Raydium cp-swap, OnRe, M extensions) are a
+(target-01, target-07, target-03, target-08, M extensions) are a
 disjoint set.
 
 ## Erratum 1 (R3, 2026-12-02): true count, and the vocabulary change of `cc7b391`

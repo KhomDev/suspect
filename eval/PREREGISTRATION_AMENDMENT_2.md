@@ -68,9 +68,9 @@ Assignment order is fixed in `eval/repo_roles.json`:
    30-59 `PLANT-TEST`, 60-99 `UNIT-SOURCE` (Solidity) or `PLANT-TEST` (Solana
    without history). The salt was committed in the ledger's first commit.
 
-**Exposure list (forced DEV for any unit; never V/FINAL):** Raydium cp-swap,
-OnRe (`onre-finance/onre-sol`), M extensions (`m0-foundation/solana-m-extensions`),
-Orca whirlpools (`orca-so/whirlpools`), Raydium CLMM (`raydium-io/raydium-clmm`).
+**Exposure list (forced DEV for any unit; never V/FINAL):** target-03,
+target-08 (`onre-finance/onre-sol`), M extensions (`m0-foundation/solana-m-extensions`),
+target-01 (`orca-so/whirlpools`), target-07 (`raydium-io/raydium-clmm`).
 The R1 review ran a `suspect` binary on all five.
 
 **Unscanned panel clones.** `.corpus/panel/` holds `drift-protocol-v2`,

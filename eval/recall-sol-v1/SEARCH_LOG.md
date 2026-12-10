@@ -48,7 +48,7 @@ All clones ran under `_orchestration/tools/serial.sh`.
 | 2026-12-01 | WebFetch web.archive.org CDX API | https://web.archive.org/cdx/search/cdx?... | rejected:blocked | - | "Claude Code is unable to fetch from web.archive.org" |
 | 2026-12-01 | WebFetch neodyme wormhole incident report | https://neodyme.io/blog/wormhole_incident_report/ | rejected:404 | - | page does not exist |
 | 2026-12-01 | WebFetch Medium profiles (wormholecrypto, wormholefoundation) | https://wormholecrypto.medium.com/ | rejected:403 | - | Medium blocks the fetcher |
-| 2026-12-01 | WebFetch neodyme public reports index | https://neodyme.io/en/reports/ | rejected:deferred | pointer-only | 35 public PDFs (Orca, Marinade, Squads v4, Drift, Streamflow, Sanctum, Metaplex, Jito, deBridge, ...); finding-to-commit mapping did not fit the remaining budget |
+| 2026-12-01 | WebFetch neodyme public reports index | https://neodyme.io/en/reports/ | rejected:deferred | pointer-only | 35 public PDFs (target-01, Marinade, Squads v4, Drift, Streamflow, Sanctum, Metaplex, Jito, deBridge, ...); finding-to-commit mapping did not fit the remaining budget |
 | 2026-12-01 | gh api repos/Zellic/publications/contents | https://github.com/Zellic/publications | rejected:deferred | pointer-only | reports are PDFs; same finding-to-commit mapping cost as Neodyme; deferred |
 | 2026-12-01 | gh api search/repositories q=org:code-423n4+solana | https://github.com/code-423n4/2025-08-solana-foundation | rejected:no-published-findings | - | contest repo exists but the judged findings repo is 404; the only report present is automated, not judged |
 | 2026-12-01 | gh api search/repositories q=org:cantinaxyz+solana | - | rejected:not-found | - | HTTP 422; no such org/repos reachable |
