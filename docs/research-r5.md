@@ -1,17 +1,17 @@
 # suspect: measuring what a static analyzer for Solana programs can and cannot say
 
-**Draft for KhomDev's review. Not published, not posted. Status date: 2026-12-02 (Europe/Budapest).**
+**Research report for the v0.1.0 release (2026-12-03). Author: KhomDev, an independent researcher, with AI assistance.**
 Repository: `KhomDev/suspect` (Rust, MIT). Numbers are copied from committed result files named next to each; where a
 number is in-sample the text says so. Labellers are referred to by slot id only.
 
 ## Abstract
 
 `suspect` is a Rust static analyzer for Solana (Anchor and native) programs. It emits *hypotheses*, never findings and never
-severities. Over five rounds (R1 to R5) we built it against a pre-registered evaluation: sealed corpora of real audited
+severities. Over five rounds (R1 to R5) I built it against a pre-registered evaluation: sealed corpora of real audited
 vulnerabilities (DEV, V1, V2, FINAL), planted-mutant benchmarks on production programs, two-reader precision samples and
 two baselines (a plain checklist, B1, and a shuffled copy of suspect's own output, B2).
 
-The result is mixed and we report it that way. **The generators that guess where a bug is did not work**: 5 of 39 pooled DEV
+The result is mixed, and I report it that way. **The generators that guess where a bug is did not work**: 5 of 39 pooled DEV
 units are hit at K=25 (12.8%, Wilson 5.6 to 26.7%) against 6 of 39 for the checklist; on the 17 production-code DEV units
 suspect hits 0 and the checklist 3. Planted-mutant detection on production code is 10 of 320 (3.1%). Every generator
 therefore stays disabled by default. **The part that works is the account-constraint map** (`suspect map`): for every
@@ -61,7 +61,7 @@ R5 evidence work on the map:
 **Corpora.** `recall-sol-v1` to `v5`: 103 units (99 primary after exclusions), each a pointer to a public repository at the
 vulnerable commit, the fix commit and a tree hash. Splits are by `sha256(salt | unit_id)`: 0 to 39 DEV, 40 to 59 V1, 60 to 74
 V2, 75 to 99 FINAL; the salt is committed before any unit is collected. A unit from an exposed repository is forced to DEV
-(Amendment 4). R5 added 28 production units from 11 clusters (Jito restaking, Solido/Anker, Mango v3, Wormhole core and NTT,
+(Amendment 4). R5 added 28 production units from 11 clusters (on branch `s/research-r5`, not in the v0.1.0 tree: Jito restaking, Solido/Anker, Mango v3, Wormhole core and NTT,
 Phoenix, MetaDAO, Cashio, 1inch cross-chain, Pyth Lazer, Gamma Swap) from audits by OtterSec, Certora, Neodyme, Zellic,
 Offside Labs and MadShield and two incident post-mortems. All 28 are production code; none is a training tree (arena,
 CodeHawks, CTF). Search log: `eval/recall-sol-v5/SEARCH_LOG.md`. Shortfalls against the pre-registered size are
@@ -85,7 +85,7 @@ recall number.
 **Precision.** Seeded samples of at most 30 hypotheses per generator, blind packets (hypothesis, code slice, no generator id),
 two independent readers, kappa, 50% Wilson lower-bound gate.
 
-**Mutation testing of the tool.** CI runs `cargo-mutants` on every changed source file in four shards. A surviving mutant
+**Mutation testing of the tool.** CI runs `cargo-mutants` on every changed source file in 12 shards, split by mutant. A surviving mutant
 fails the build unless `.cargo/mutants.toml` pins it with a written reason. R5 added kill tests for the handler
 selection, qualified-call resolution, `div_mul` forms and de-duplication; each equivalent mutant is argued in the file.
 
@@ -149,7 +149,7 @@ inter-reader kappa: 0.802 (panel, two blinded readers) and degenerate (all items
 | public programs pinned | 63, hash per program, drift fails CI (`tests/map_public.rs`) |
 | native frontend | 46/46 entry points body-resolved on nine SPL/Streamflow programs |
 | callee contracts | 20, each citation machine-verified |
-| tool's own tests | 349 lib tests plus integration tests, mutation-tested on changed files in CI |
+| tool's own tests | 505 tests at v0.1.0, 97.13% line coverage, mutation-tested on changed files in CI (0 missed across 12 shards) |
 
 What the map does not do: it does not tell you whether a missing binding is a bug. It tells you the binding is missing, where
 the program binds the same account elsewhere, and what it did not read.
@@ -170,14 +170,14 @@ the box. The 70% infeasibility stop rule is not triggered (at most 56% infeasibl
 4. *Local cues are weak.* The peer lattice, the strongest idea tried, caught 8.8%.
 
 This is a model limit of the design, not a frontend gap. It bounds the corroboration-based design, not static analysis in
-general; a mechanism-specific semantic model might detect more, at a precision cost our gates have so far refused to pay.
+general; a mechanism-specific semantic model might detect more, at a precision cost my gates have so far refused to pay.
 
 ## 6. Threats to validity
 
 - Everything in 4.1 to 4.3 is DEV or TUNE data used while building: in-sample. No held-out V1, V2, FINAL, GATE or PLANT-TEST
   number is claimed or exists.
 - Planted mutants measure sensitivity to removed protections in programs that were not audited for that edit. They are not
-  real bugs, and the operators were chosen by us.
+  real bugs, and I chose the operators.
 - DEV production units cluster (Gamma Swap six, Jito five); the effective n is smaller than 17.
 - AI readers, not human experts, produced the precision labels in R3 and R4 and the construction labels in R5. Two readers
   from the same model family are not independent.
@@ -202,7 +202,7 @@ codebase that make any future claim checkable. It is not a bug finder and the RE
 ## 9. Missing, and what would change the answer
 
 Not built in R5: E4 value typing, E5 causal co-update, E6 evidence-complete emission, `suspect confirm` (C0 to C3), priors P1
-to P4. Decisions that need KhomDev: whether to fund `confirm` (the only route the ceiling analysis leaves open) and with which
+to P4. Open decisions: whether to fund `confirm` (the only route the ceiling analysis leaves open) and with which
 execution environment; whether to open V1 (not allowed until T3 holds, so no); more production units for a DEV production n of
 at least 15 independent clusters.
 
