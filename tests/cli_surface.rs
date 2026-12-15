@@ -383,3 +383,21 @@ fn a_very_large_budget_keeps_every_hypothesis_within_budget() {
         assert_eq!(h["within_budget"], true);
     }
 }
+
+/// R6 P0.4: the full mutants run `48668789555` (main `43ff10f`) reported
+/// `src/bin/suspect-mcp.rs: replace main -> std::process::ExitCode with
+/// Default::default()` as MISSED. `ExitCode::default()` is `SUCCESS`, so the
+/// exit status cannot separate the two; the scaffold's stderr notice can.
+#[test]
+fn the_mcp_scaffold_says_it_registers_no_tools_and_exits_zero() {
+    let out = Command::new(env!("CARGO_BIN_EXE_suspect-mcp"))
+        .output()
+        .expect("spawn suspect-mcp");
+    assert!(out.status.success(), "{}", stderr(&out));
+    let err = stderr(&out);
+    assert!(
+        err.contains("suspect-mcp: scaffold, no tools registered yet"),
+        "{err}"
+    );
+    assert!(out.stdout.is_empty(), "{}", stdout(&out));
+}
