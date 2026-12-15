@@ -28,6 +28,8 @@ pub enum Cmd {
     Explain { id: String },
     /// Emit the falsifier and the realism-gate/priorart hand-off for a hypothesis.
     Falsify(FalsifyArgs),
+    /// Run the experiment a hypothesis names (Route L). Never a verdict.
+    Confirm(ConfirmArgs),
     /// Print a bounded question card for a hypothesis.
     Card(CardArgs),
     /// Kill ledger (local, append-only). Not implemented in this build.
@@ -100,6 +102,32 @@ pub struct ScanArgs {
 }
 
 #[derive(Args)]
+pub struct ConfirmArgs {
+    /// Hypothesis id from a run.
+    pub id: String,
+    /// Program tree to rescan.
+    #[arg(long, default_value = ".")]
+    pub program: PathBuf,
+    /// Built program binary (.so). When omitted, target/deploy/*.so is tried.
+    #[arg(long)]
+    pub so: Option<PathBuf>,
+    /// Directory for the generated harness and the JSON result.
+    #[arg(long)]
+    pub emit: PathBuf,
+    /// Where confirmation may run: public-ci | local (fail-closed).
+    #[arg(long)]
+    pub location: String,
+    #[arg(long, default_value_t = 200)]
+    pub budget: usize,
+    /// Include gated-off generators when resolving the hypothesis id.
+    #[arg(long, default_value_t = true)]
+    pub experimental: bool,
+    /// Write the harness but do not compile or run it.
+    #[arg(long)]
+    pub emit_only: bool,
+}
+
+#[derive(Args)]
 pub struct FalsifyArgs {
     /// Hypothesis id from a run.
     pub id: String,
@@ -163,6 +191,7 @@ fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Cmd::Falsify(args) => cmd_falsify(args),
+        Cmd::Confirm(args) => cmd_confirm(args),
         Cmd::Card(args) => cmd_card(args),
         Cmd::Map(args) => cmd_map(args),
         Cmd::Ledger { cmd } => cmd_ledger(cmd),
@@ -260,6 +289,27 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
         render::text(&run)
     };
     print!("{out}");
+    Ok(())
+}
+
+fn cmd_confirm(args: ConfirmArgs) -> Result<()> {
+    let location = crate::confirm::Location::parse(&args.location)?;
+    let result = crate::confirm::confirm(crate::confirm::ConfirmArgs {
+        id: args.id,
+        program: args.program,
+        so: args.so,
+        emit: args.emit.clone(),
+        location,
+        budget: args.budget,
+        experimental: args.experimental,
+        emit_only: args.emit_only,
+    })?;
+    std::fs::create_dir_all(&args.emit)?;
+    let path = args.emit.join("confirm.json");
+    let mut s = serde_json::to_string_pretty(&result)?;
+    s.push('\n');
+    std::fs::write(&path, &s)?;
+    print!("{s}");
     Ok(())
 }
 

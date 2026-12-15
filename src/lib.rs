@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cli;
+pub mod confirm;
 pub mod coverage;
 pub mod cpi_contracts;
 pub mod facts;
