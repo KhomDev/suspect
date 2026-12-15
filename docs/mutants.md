@@ -54,6 +54,12 @@ then `gh api repos/KhomDev/suspect/actions/jobs/<id>/logs` per shard and the
 `mutants tested` summary line. A full run on the merge commit of this change is
 what makes "0 open" true again; until it is green, the claim is **not** made.
 
+**R6 P0.4 met (main `0155053`, CI run `49444163856`, `mutants_mode=full`):** all twelve
+shards green. 2,089 mutants tested: 1,864 caught, 225 unviable, **0 missed, 0
+timeouts**. Shard 0 now reads 175 tested / 151 caught / 24 unviable; shards 1-11
+are unchanged from `48668789555`. Same commands as above, with run id
+`49444163856`.
+
 **Current state (R5, `s/build-r5` = `6516cd8`, CI run `47000236314`):** all
 twelve mutant shards are green. Every shard's summary reads `caught` and
 `unviable` only — no `MISSED` and no `TIMEOUT` line appears in the run log
