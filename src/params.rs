@@ -166,9 +166,9 @@ pub const DEFAULTS: &[(&str, f64, &str, &str)] = &[
     ),
     (
         "SX08.prefunded_init",
-        1.0,
+        0.0,
         "toggle",
-        "Emit `initialisation` for `init` on a PDA whose lamports are not constrained (the account can be pre-funded by anyone).",
+        "Emit `initialisation` for `init` on a PDA whose lamports are not constrained (the account can be pre-funded by anyone). Off by default since R6: Anchor `init` funds, allocates and assigns an already-funded account instead of failing, and the Route L run under Amendment 10 refuted this shape on its own fixture (eval/results/confirm-a10-fixtures-r6.json).",
     ),
     (
         "SX08.close_reinit",
