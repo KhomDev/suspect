@@ -2206,6 +2206,30 @@
    "commits": null,
    "audit_history": null,
    "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from git ls-remote on 2026-12-10; Apache-2.0 licence text (GitHub shows NOASSERTION); audit directory in the repo; archived, last push 2023-10-26; auditor not named in metadata checked"
+  },
+  {
+   "repo": "github.com/coral-xyz/multisig",
+   "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from GitHub API on 2026-12-15; Apache-2.0 licence; SECURITY_AUDIT_REPORT.pdf at repo root; last push 2023-08-07",
+   "canonical": "github.com/coral-xyz/multisig",
+   "canonical_status": "ok"
+  },
+  {
+   "repo": "github.com/QuarryProtocol/quarry",
+   "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+   "role": "MAP-PUBLIC",
+   "language": "solana",
+   "framework": "not-read",
+   "commits": null,
+   "audit_history": null,
+   "reason": "MAP-PUBLIC (R6 C1, Amendment 6): public, licensed, publicly audited, inactive; not a live bounty target; chosen on public metadata only (licence file, audit evidence, last push), source not read before this assignment; commit = default-branch HEAD from GitHub API on 2026-12-15; AGPL-3.0 licence; audit/quantstamp.pdf in the repo; last push 2024-05-09",
+   "canonical": "github.com/QuarryProtocol/quarry",
+   "canonical_status": "ok"
   }
  ],
  "canonicalised": {
