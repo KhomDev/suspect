@@ -1,9 +1,9 @@
-# PREREGISTRATION AMENDMENT 8: Phase B, `suspect confirm` (DRAFT, needs KhomDev's approval before merge)
+# PREREGISTRATION AMENDMENT 8: Phase B, `suspect confirm` (approved by KhomDev on 2026-12-15; merged in #14 before any Phase B run)
 
 Completes the A6.5 placeholder of Amendment 6. It is committed before any
 `suspect confirm` code runs on a DEV unit. Until this file is on `main`, no
 Phase B number exists. Decisions marked **(operator)** are the defaults proposed
-in `docs/confirm.md` section 9; KhomDev confirms or changes them before merge.
+in `docs/confirm.md` section 9; KhomDev approved them unchanged on 2026-12-15.
 
 ## A8.1 Hypothesis
 
