@@ -1,0 +1,870 @@
+{
+ "schema": "suspect.c0-exec/v1",
+ "preregistration": [
+  "eval/PREREGISTRATION_AMENDMENT_6.md A6.3",
+  "eval/PREREGISTRATION_AMENDMENT_6_ADDENDUM_A1.md"
+ ],
+ "n": 39,
+ "n_public_benchmark": 29,
+ "n_deferred_live": 10,
+ "E": {
+  "k": 13,
+  "n": 39,
+  "rate": 0.3333333333333333,
+  "wilson95": [
+   0.20632956108003392,
+   0.4902260572517306
+  ]
+ },
+ "E_public_secondary": {
+  "k": 13,
+  "n": 29,
+  "rate": 0.4482758620689655,
+  "wilson95": [
+   0.28413167912771287,
+   0.6245203691615131
+  ]
+ },
+ "builds": {
+  "k": 11,
+  "n": 39,
+  "wilson95": [
+   0.16543492017128975,
+   0.43775319610871005
+  ]
+ },
+ "tests_pass": {
+  "k": 12,
+  "n": 39,
+  "wilson95": [
+   0.1856593223013319,
+   0.46421254500455034
+  ]
+ },
+ "decision_rule": "E < 30% -> Phase B targets LiteSVM/Mollusk harnesses (A6.3)",
+ "decision": "repos' own tests where they run",
+ "grep_census": {
+  "yes": 17,
+  "no": 9,
+  "unknown": 13
+ },
+ "rows": [
+  {
+   "unit_id": "sol-ghsa-metaplex-3",
+   "corpus": "recall-sol-v1",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "solana 1.10.29 installer not available",
+   "wall_s": 43.8,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.10.29",
+    "anchor": null,
+    "source": {
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.25.0",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-sherlock-orderly-1",
+   "corpus": "recall-sol-v1",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 25.4,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.17.31",
+    "anchor": null,
+    "source": {
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.29.0",
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-sherlock-orderly-4",
+   "corpus": "recall-sol-v1",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 28.0,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.17.31",
+    "anchor": null,
+    "source": {
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.29.0",
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-arena-franksol-140",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 26.1,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": null,
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-pashov-pumpscience-h03",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "no result row (CI job failed or missing)",
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-arena-franksol-141",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "no result row (CI job failed or missing)",
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-c4-pumpscience-m03",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "no test executed end to end",
+   "wall_s": 436.7,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.29.0",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-sec3-helium-m51",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "solana 1.14.10 installer not available",
+   "wall_s": 41.7,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.14.10",
+    "anchor": null,
+    "source": {
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.26.0",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-sec3-helium-m61",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 88.1,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.26.0",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-arena-franksol-150",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 40.4,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": null,
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-arena-franksol-162",
+   "corpus": "recall-sol-v2",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 34.0,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": null,
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2506-m2",
+   "corpus": "recall-sol-v3",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": true,
+   "tests_pass": false,
+   "tests_passed": 8,
+   "tests_failed": 1,
+   "reason": "build failed",
+   "wall_s": 383.8,
+   "toolchain": {
+    "rust": null,
+    "solana": "2.1.21",
+    "anchor": "0.31.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "Anchor.toml"
+    },
+    "anchor_lang": "0.31.1",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-h5",
+   "corpus": "recall-sol-v3",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 9,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 996.9,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": "0.30.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "Anchor.toml"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-m12",
+   "corpus": "recall-sol-v3",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 9,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 664.7,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": "0.30.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "Anchor.toml"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-m15",
+   "corpus": "recall-sol-v3",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 9,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 902.1,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": "0.30.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "Anchor.toml"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-m19",
+   "corpus": "recall-sol-v3",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 9,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 720.5,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": "0.30.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "Anchor.toml"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-ch36-withdraw",
+   "corpus": "recall-sol-v4",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 1,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 126.3,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-ch36-contribute",
+   "corpus": "recall-sol-v4",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 1,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 117.7,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-ch41-provide-liquidity",
+   "corpus": "recall-sol-v4",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 1,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 231.6,
+   "toolchain": {
+    "rust": null,
+    "solana": "2.1.21",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.31.1",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-ch41-initialize-accounts",
+   "corpus": "recall-sol-v4",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 1,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 155.9,
+   "toolchain": {
+    "rust": null,
+    "solana": "2.1.21",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.31.1",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-ch41-remove-liquidity",
+   "corpus": "recall-sol-v4",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 1,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 153.1,
+   "toolchain": {
+    "rust": null,
+    "solana": "2.1.21",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.31.1",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-m0ext-adv00",
+   "corpus": "recall-sol-v4",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-m0ext-adv01",
+   "corpus": "recall-sol-v4",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-m0ext-setfee",
+   "corpus": "recall-sol-v4",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-m0portal-redeem-ratelimit",
+   "corpus": "recall-sol-v4",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-arena-165",
+   "corpus": "recall-sol-v4",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "build failed",
+   "wall_s": 36.3,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": null,
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-jito-share-inflation",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 2,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 361.0,
+   "toolchain": {
+    "rust": "1.80.0",
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "rust": "rust-toolchain.toml",
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": false,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-jito-certora-epochs",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 2,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 352.4,
+   "toolchain": {
+    "rust": "1.80.0",
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "rust": "rust-toolchain.toml",
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.30.1",
+    "has_anchor_toml": false,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-phx-seat-market-binding",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "solana 1.14.9 installer not available",
+   "wall_s": 65.0,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.14.9",
+    "anchor": null,
+    "source": {
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": null,
+    "has_anchor_toml": false,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-cashio-print-cash-bank",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "solana 1.9.9 installer not available",
+   "wall_s": 307.9,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.9.9",
+    "anchor": "0.22.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "Anchor.toml"
+    },
+    "anchor_lang": "0.22.0",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "not-executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-mango3-orderbook-sides",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "solana 1.8.1 installer not available",
+   "wall_s": 87.0,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.8.1",
+    "anchor": "0.18.0",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.18.0",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-mango3-bankruptcy-vault",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "tests_passed": 0,
+   "tests_failed": 0,
+   "reason": "solana 1.8.1 installer not available",
+   "wall_s": 16.2,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.8.1",
+    "anchor": "0.20.1",
+    "source": {
+     "anchor": "Anchor.toml",
+     "solana": "inventory hint solana_program"
+    },
+    "anchor_lang": "0.20.1",
+    "has_anchor_toml": true,
+    "has_package_json": false
+   },
+   "status": "not-executed",
+   "grep_census": "no"
+  },
+  {
+   "unit_id": "sol-metadao-proposal-settle",
+   "corpus": "recall-sol-v5",
+   "class": "public-benchmark",
+   "builds": true,
+   "tests_run": true,
+   "tests_pass": true,
+   "tests_passed": 8,
+   "tests_failed": 0,
+   "reason": null,
+   "wall_s": 450.8,
+   "toolchain": {
+    "rust": null,
+    "solana": "1.18.26",
+    "anchor": null,
+    "source": {
+     "solana": "default (repo pins none)"
+    },
+    "anchor_lang": "0.29.0",
+    "has_anchor_toml": true,
+    "has_package_json": true
+   },
+   "status": "executed",
+   "grep_census": "unknown"
+  },
+  {
+   "unit_id": "sol-gamma-freq-swap-dos",
+   "corpus": "recall-sol-v5",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-gamma-lp-lock",
+   "corpus": "recall-sol-v5",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-gamma-open-time",
+   "corpus": "recall-sol-v5",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-gamma-vol-index",
+   "corpus": "recall-sol-v5",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-gamma-vol-bypass",
+   "corpus": "recall-sol-v5",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "yes"
+  },
+  {
+   "unit_id": "sol-gamma-cum-price",
+   "corpus": "recall-sol-v5",
+   "class": "live",
+   "status": "deferred-live",
+   "builds": false,
+   "tests_run": false,
+   "tests_pass": false,
+   "reason": "deferred-live: not run on public CI (A1 addendum)",
+   "grep_census": "yes"
+  }
+ ]
+}
