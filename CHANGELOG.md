@@ -83,7 +83,7 @@ NOT YET.
 
 | what | value |
 |---|---|
-| `cargo test --all-targets` | 501 tests, all passing |
+| `cargo test --all-targets` | 505 tests, all passing |
 | line coverage (`cargo llvm-cov --all-targets`) | 97.13% (was 96.87% before this release's tests) |
 | region coverage | 96.77% (was 96.44%) |
 | `cargo fmt --all --check` | clean |
