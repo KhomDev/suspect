@@ -13,8 +13,11 @@ fn sx08() -> PathBuf {
 }
 
 fn run(args: &[&str]) -> std::process::Output {
+    // Hermetic PATH: a realism-gate or cargo installed on the developer's
+    // machine must not change these results (fake_tools covers those paths).
     Command::new(bin())
         .args(args)
+        .env("PATH", "/usr/bin:/bin")
         .output()
         .expect("spawn suspect")
 }
