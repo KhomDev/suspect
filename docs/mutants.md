@@ -22,6 +22,38 @@ The 52-entry list this batch was given came from the shard 0, 2 and 3 logs of
 `46872558014`; shard 1 was red as well and was not in the list. See
 "Unresolved" below for the measured state after the batch.
 
+**R6 P0.4 (full mode, main `43ff10f`, CI run `48668789555`, dispatched with
+`mutants_mode=full`):** all twelve shards finished. 2,089 mutants tested: 1,863 caught,
+225 unviable, **1 missed**, 0 timeouts. Shards 1-11 are green; shard 0 is red on
+one survivor:
+
+| shard | tested | caught | unviable | missed |
+|---|---|---|---|---|
+| 0 | 175 | 150 | 24 | 1 |
+| 1 | 175 | 172 | 3 | 0 |
+| 2 | 175 | 158 | 17 | 0 |
+| 3 | 175 | 150 | 25 | 0 |
+| 4 | 175 | 166 | 9 | 0 |
+| 5 | 175 | 159 | 16 | 0 |
+| 6 | 175 | 137 | 38 | 0 |
+| 7 | 175 | 158 | 17 | 0 |
+| 8 | 175 | 158 | 17 | 0 |
+| 9 | 175 | 150 | 25 | 0 |
+| 10 | 175 | 161 | 14 | 0 |
+| 11 | 164 | 144 | 20 | 0 |
+
+The survivor is `src/bin/suspect-mcp.rs:4:5: replace main -> std::process::ExitCode
+with Default::default()`. It is not equivalent: `ExitCode::default()` is
+`SUCCESS`, so the exit status is the same, but the mutant drops the scaffold's
+stderr notice. `tests/cli_surface.rs::the_mcp_scaffold_says_it_registers_no_tools_and_exits_zero`
+asserts that notice and kills it. Measured locally with cargo-mutants 27.1.0:
+`cargo mutants -f src/bin/suspect-mcp.rs` reports `1 missed` without the test and
+`1 caught` with it. The counts come from the shard job logs (the run has no
+mutants artifact): `gh run view 48668789555 --repo KhomDev/suspect --json jobs`,
+then `gh api repos/KhomDev/suspect/actions/jobs/<id>/logs` per shard and the
+`mutants tested` summary line. A full run on the merge commit of this change is
+what makes "0 open" true again; until it is green, the claim is **not** made.
+
 **Current state (R5, `s/build-r5` = `6516cd8`, CI run `47000236314`):** all
 twelve mutant shards are green. Every shard's summary reads `caught` and
 `unviable` only — no `MISSED` and no `TIMEOUT` line appears in the run log
