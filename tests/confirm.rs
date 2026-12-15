@@ -475,3 +475,28 @@ fn confirm_finds_the_so_in_target_deploy_and_ignores_other_files() {
         r["so"]
     );
 }
+
+#[test]
+fn confirm_emitted_harness_is_valid_rust_text_and_prefunds_rent_exempt() {
+    let id = scan_init_id();
+    let emit = tempfile::tempdir().unwrap();
+    let out = run(&[
+        "confirm",
+        &id,
+        "--program",
+        sx08().to_str().unwrap(),
+        "--emit",
+        emit.path().to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let h = std::fs::read_to_string(emit.path().join("route_l_initialisation.rs")).unwrap();
+    assert!(!h.contains("{{"), "doubled braces in harness");
+    assert!(h.contains(r#"println!("control={control}");"#));
+    assert!(h.contains("minimum_balance_for_rent_exemption(0)"));
+    let m = std::fs::read_to_string(emit.path().join("runner/Cargo.toml")).unwrap();
+    assert!(m.contains(r#"solana-sdk = "=2.2.1""#), "{m}");
+    assert!(m.contains("[workspace]"));
+}

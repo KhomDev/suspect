@@ -353,27 +353,27 @@ fn render_initialisation_harness(
     out.push_str(&format!("    let disc: [u8; 8] = [{disc_list}];\n"));
     out.push_str("    let control = run_once(&program_id, &so, &disc, false);\n");
     out.push_str("    let attack = run_once(&program_id, &so, &disc, true);\n");
-    out.push_str("    println!(\"control={{control}}\");\n");
-    out.push_str("    println!(\"attack={{attack}}\");\n");
+    out.push_str("    println!(\"control={control}\");\n");
+    out.push_str("    println!(\"attack={attack}\");\n");
     out.push_str("}\n\n");
     out.push_str("fn run_once(program_id: &Pubkey, so: &PathBuf, disc: &[u8; 8], prefund: bool) -> String {\n");
     out.push_str("    let mut svm = LiteSVM::new();\n");
     out.push_str("    if let Err(e) = svm.add_program_from_file(*program_id, so) {\n");
-    out.push_str("        return format!(\"err:load:{{e:?}}\");\n");
+    out.push_str("        return format!(\"err:load:{e:?}\");\n");
     out.push_str("    }\n");
     out.push_str("    let payer = Keypair::new();\n");
     out.push_str("    if let Err(e) = svm.airdrop(&payer.pubkey(), 10_000_000_000) {\n");
-    out.push_str("        return format!(\"err:airdrop:{{e:?}}\");\n");
+    out.push_str("        return format!(\"err:airdrop:{e:?}\");\n");
     out.push_str("    }\n");
     out.push_str(&format!(
         "    let (pda, _bump) = Pubkey::find_program_address(&[b\"{seed}\"], program_id);\n"
     ));
     out.push_str("    if prefund {\n");
-    out.push_str("        let fund = system_instruction::transfer(&payer.pubkey(), &pda, 1);\n");
+    out.push_str("        // A10.2: the runtime rejects a 1-lamport transfer to a new account (rent),\n        // so the attacker pre-funds the rent-exempt minimum for a 0-byte account.\n        let lamports = svm.minimum_balance_for_rent_exemption(0);\n        let fund = system_instruction::transfer(&payer.pubkey(), &pda, lamports);\n");
     out.push_str("        let bh = svm.latest_blockhash();\n");
     out.push_str("        let tx = Transaction::new_signed_with_payer(&[fund], Some(&payer.pubkey()), &[&payer], bh);\n");
     out.push_str("        if let Err(e) = svm.send_transaction(tx) {\n");
-    out.push_str("            return format!(\"err:prefund:{{e:?}}\");\n");
+    out.push_str("            return format!(\"err:prefund:{e:?}\");\n");
     out.push_str("        }\n");
     out.push_str("    }\n");
     out.push_str("    let ix = Instruction {\n");
@@ -390,7 +390,7 @@ fn render_initialisation_harness(
     out.push_str("    let tx = Transaction::new_signed_with_payer(&[ix], Some(&payer.pubkey()), &[&payer], bh);\n");
     out.push_str("    match svm.send_transaction(tx) {\n");
     out.push_str("        Ok(_) => \"ok\".into(),\n");
-    out.push_str("        Err(e) => format!(\"err:{{:?}}\", e.err),\n");
+    out.push_str("        Err(e) => format!(\"err:{:?}\", e.err),\n");
     out.push_str("    }\n");
     out.push_str("}\n");
     out
@@ -407,7 +407,10 @@ fn write_runner_manifest(emit: &Path) -> Result<()> {
         "publish = false\n\n",
         "[dependencies]\n",
         "litesvm = \"=0.6.1\"\n",
-        "solana-sdk = \"=2.1.21\"\n",
+        // litesvm 0.6.1 is built on the solana 2.2 crates; a 2.1 solana-sdk
+        // would give mismatched Pubkey/Transaction types.
+        "solana-sdk = \"=2.2.1\"\n\n",
+        "[workspace]\n",
     );
     fs::write(proj.join("Cargo.toml"), manifest)?;
     Ok(())
@@ -476,6 +479,18 @@ pub(crate) fn interpret_initialisation(
     let control = line_val(&out.stdout, "control=");
     let attack = line_val(&out.stdout, "attack=");
     result.observed = Some(format!("control={control}; attack={attack}"));
+    let setup_err = |v: &str| {
+        v.starts_with("err:load") || v.starts_with("err:airdrop") || v.starts_with("err:prefund")
+    };
+    if setup_err(&control) || setup_err(&attack) {
+        return Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::InconclusiveEffect),
+            "harness setup step failed (load, airdrop or pre-fund); not interpreted",
+            t0,
+        ));
+    }
     if control.starts_with("err") {
         result.error_code = Some(control.clone());
         return Ok(finish(
@@ -778,5 +793,22 @@ mod tests {
             literal_seed(&[String::from(r#"b"a-b""#)]),
             Some("a-b".into())
         );
+    }
+
+    #[test]
+    fn interpret_setup_errors_are_inconclusive_on_either_line() {
+        for p in ["err:load:x", "err:airdrop:x", "err:prefund:x"] {
+            let out = HarnessOut {
+                stdout: format!("control={p}\nattack=ok\n"),
+            };
+            let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
+            assert_eq!(r.reason, Some(UnconfirmedReason::InconclusiveEffect), "{p}");
+            let out = HarnessOut {
+                stdout: format!("control=ok\nattack={p}\n"),
+            };
+            let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
+            assert_eq!(r.status, ConfirmStatus::Unconfirmed, "{p}");
+            assert_eq!(r.reason, Some(UnconfirmedReason::InconclusiveEffect), "{p}");
+        }
     }
 }
