@@ -188,9 +188,9 @@ fn confirm_missing_so_without_emit_only_is_build_failed_or_toolchain() {
     let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(r["status"], "unconfirmed");
     let reason = r["reason"].as_str().unwrap();
-    assert!(
-        reason == "build-failed" || reason == "toolchain-unavailable",
-        "got {reason}"
+    assert_eq!(
+        reason, "build-failed",
+        "without --emit-only a missing .so must be build-failed, got {reason}"
     );
 }
 

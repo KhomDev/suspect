@@ -616,8 +616,10 @@ fn now_ms() -> u128 {
 }
 
 #[cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn literal_seed_reads_b_string() {
         assert_eq!(
@@ -633,12 +635,24 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn literal_seed_each_prefix_byte_matters() {
+        assert_eq!(literal_seed(&[String::from("b\"")]), None);
+        assert_eq!(literal_seed(&[String::from("\"x\"")]), None);
+        assert_eq!(literal_seed(&[String::from("b\"x")]), None);
+        assert_eq!(literal_seed(&[String::from("b\"\"")]), None);
+        assert_eq!(literal_seed(&[String::from("b\"ok\"")]), Some("ok".into()));
+        assert_eq!(literal_seed(&[String::from("b\"p o\"")]), None);
+    }
+
     #[test]
     fn discriminator_is_eight_bytes_and_stable() {
         let a = anchor_discriminator("create_pool");
         assert_eq!(a, anchor_discriminator("create_pool"));
         assert_ne!(a, anchor_discriminator("deposit"));
     }
+
     #[test]
     fn location_parser_is_fail_closed() {
         assert!(Location::parse("public-ci").is_ok());
@@ -662,11 +676,12 @@ mod tests {
         assert_eq!(line_val("control=ok\nattack=err:x\n", "control="), "ok");
         assert_eq!(line_val("control=ok\nattack=err:x\n", "attack="), "err:x");
         assert_eq!(line_val("nope\n", "control="), "missing");
+        assert_ne!(line_val("control=ok\n", "control="), "");
+        assert_ne!(line_val("control=ok\n", "control="), "xyzzy");
     }
 
-    #[test]
-    fn interpret_confirmed_requires_gate() {
-        let mut base = ConfirmResult {
+    fn sample_result(gate: &str) -> ConfirmResult {
+        ConfirmResult {
             schema: SCHEMA.into(),
             tool: Default::default(),
             hypothesis_id: "h".into(),
@@ -682,80 +697,64 @@ mod tests {
             observed: None,
             error_code: None,
             gate: GateRecord {
-                state: "unavailable".into(),
+                state: gate.into(),
                 detail: None,
             },
             wall_ms: 0,
             note: String::new(),
-        };
+        }
+    }
+
+    #[test]
+    fn interpret_confirmed_requires_gate() {
         let out = HarnessOut {
             stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
         };
-        let r = interpret_initialisation(base.clone(), out, true, 0).unwrap();
+        let r = interpret_initialisation(sample_result("unavailable"), out, true, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Unconfirmed);
         assert_eq!(r.reason, Some(UnconfirmedReason::HarnessGateFailed));
 
-        base.gate.state = "passed".into();
         let out = HarnessOut {
             stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
         };
-        let r = interpret_initialisation(base.clone(), out, false, 0).unwrap();
+        let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Confirmed);
 
         let out = HarnessOut {
             stdout: "control=ok\nattack=ok\n".into(),
         };
-        let r = interpret_initialisation(base.clone(), out, false, 0).unwrap();
+        let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Refuted);
 
         let out = HarnessOut {
             stdout: "control=err:x\nattack=ok\n".into(),
         };
-        let r = interpret_initialisation(base, out, false, 0).unwrap();
+        let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Unconfirmed);
         assert_eq!(r.reason, Some(UnconfirmedReason::ControlFailed));
     }
 
     #[test]
     fn interpret_refutes_on_lamport_or_constraint_text() {
-        let base = ConfirmResult {
-            schema: SCHEMA.into(),
-            tool: Default::default(),
-            hypothesis_id: "h".into(),
-            generator: "SX08".into(),
-            mechanism: "initialisation".into(),
-            status: ConfirmStatus::Unconfirmed,
-            reason: None,
-            method: Method::RouteL,
-            location: Location::Local,
-            program: ".".into(),
-            so: None,
-            harness: None,
-            observed: None,
-            error_code: None,
-            gate: GateRecord {
-                state: "passed".into(),
-                detail: None,
-            },
-            wall_ms: 0,
-            note: String::new(),
-        };
         let out = HarnessOut {
             stdout: "control=ok\nattack=err:lamports constraint\n".into(),
         };
-        let r = interpret_initialisation(base.clone(), out, false, 0).unwrap();
+        let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Refuted);
         let out = HarnessOut {
             stdout: "control=ok\nattack=err:ConstraintRaw\n".into(),
         };
-        let r = interpret_initialisation(base, out, false, 0).unwrap();
+        let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Refuted);
     }
 
     #[test]
-    fn literal_seed_rejects_short_and_non_ascii() {
-        assert_eq!(literal_seed(&[String::from("b\"\"")]), None);
-        assert_eq!(literal_seed(&[String::from("pool")]), None);
-        assert_eq!(literal_seed(&[String::from("b\"p o\"")]), None);
+    fn interpret_inconclusive_is_unconfirmed() {
+        let out = HarnessOut {
+            stdout: "control=ok\nattack=weird\n".into(),
+        };
+        let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Unconfirmed);
+        assert_eq!(r.reason, Some(UnconfirmedReason::InconclusiveEffect));
     }
 }

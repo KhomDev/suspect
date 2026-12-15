@@ -123,4 +123,7 @@ exclude_re = [
     # R6 confirm: realism-gate is not on PATH in CI; both guards collapse to unavailable.
     '^src/confirm\.rs:532:18: replace match guard o\.status\.success\(\) with (true|false) in run_gate$',
     '^src/confirm\.rs:537:26: replace match guard c\.status\.success\(\) with (true|false) in run_gate$',
+
+    # R6 confirm: without a working LiteSVM runner, run_harness always Errs.
+    '^src/confirm\.rs:463:8: delete ! in run_harness$',
 ]
