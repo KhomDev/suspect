@@ -496,6 +496,7 @@ fn confirm_emitted_harness_is_valid_rust_text_and_prefunds_rent_exempt() {
     assert!(!h.contains("{{"), "doubled braces in harness");
     assert!(h.contains(r#"println!("control={control}");"#));
     assert!(h.contains("minimum_balance_for_rent_exemption(0)"));
+    assert!(h.contains("#[test]\nfn route_l_initialisation_prefunded_pda()"));
     let m = std::fs::read_to_string(emit.path().join("runner/Cargo.toml")).unwrap();
     assert!(m.contains(r#"solana-sdk = "=2.2.1""#), "{m}");
     assert!(m.contains("[workspace]"));

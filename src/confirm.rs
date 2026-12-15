@@ -356,6 +356,22 @@ fn render_initialisation_harness(
     out.push_str("    println!(\"control={control}\");\n");
     out.push_str("    println!(\"attack={attack}\");\n");
     out.push_str("}\n\n");
+    // The same experiment as a #[test], so realism-gate (which reads tests,
+    // not binaries) has a suite to check. suspect confirm itself runs main().
+    out.push_str("#[test]\n");
+    out.push_str("fn route_l_initialisation_prefunded_pda() {\n");
+    out.push_str(&format!(
+        "    let program_id: Pubkey = \"{program_id}\".parse().expect(\"program id\");\n"
+    ));
+    out.push_str(&format!("    let so = PathBuf::from(r\"{so_display}\");\n"));
+    out.push_str(&format!("    let disc: [u8; 8] = [{disc_list}];\n"));
+    out.push_str("    let control = run_once(&program_id, &so, &disc, false);\n");
+    out.push_str("    assert_eq!(control, \"ok\", \"control init must succeed\");\n");
+    out.push_str("    let attack = run_once(&program_id, &so, &disc, true);\n");
+    out.push_str(
+        "    assert!(attack.starts_with(\"err:\"), \"pre-funded init must fail: {attack}\");\n",
+    );
+    out.push_str("}\n\n");
     out.push_str("fn run_once(program_id: &Pubkey, so: &PathBuf, disc: &[u8; 8], prefund: bool) -> String {\n");
     out.push_str("    let mut svm = LiteSVM::new();\n");
     out.push_str("    if let Err(e) = svm.add_program_from_file(*program_id, so) {\n");
