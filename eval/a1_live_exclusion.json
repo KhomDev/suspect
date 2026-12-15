@@ -1,0 +1,205 @@
+{
+ "schema": "suspect.a1-live-exclusion/v1",
+ "amendment": "eval/PREREGISTRATION_AMENDMENT_6_ADDENDUM_A1.md",
+ "rule": "A6.1/A1 addendum: a DEV unit whose repo or canonical_repo matches the operator's private live-target list is deferred-live and is not executed on public CI",
+ "n_dev": 39,
+ "n_public_benchmark": 29,
+ "n_deferred_live": 10,
+ "units": [
+  {
+   "corpus": "recall-sol-v1",
+   "unit_id": "sol-ghsa-metaplex-3",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v1",
+   "unit_id": "sol-sherlock-orderly-1",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v1",
+   "unit_id": "sol-sherlock-orderly-4",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-arena-franksol-140",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-pashov-pumpscience-h03",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-arena-franksol-141",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-c4-pumpscience-m03",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-sec3-helium-m51",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-sec3-helium-m61",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-arena-franksol-150",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v2",
+   "unit_id": "sol-arena-franksol-162",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v3",
+   "unit_id": "sol-zenith-gmx-2506-m2",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v3",
+   "unit_id": "sol-zenith-gmx-2503-h5",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v3",
+   "unit_id": "sol-zenith-gmx-2503-m12",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v3",
+   "unit_id": "sol-zenith-gmx-2503-m15",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v3",
+   "unit_id": "sol-zenith-gmx-2503-m19",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-ch36-withdraw",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-ch36-contribute",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-ch41-provide-liquidity",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-ch41-initialize-accounts",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-ch41-remove-liquidity",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-m0ext-adv00",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-m0ext-adv01",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-m0ext-setfee",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-m0portal-redeem-ratelimit",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v4",
+   "unit_id": "sol-arena-165",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-jito-share-inflation",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-jito-certora-epochs",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-phx-seat-market-binding",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-cashio-print-cash-bank",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-mango3-orderbook-sides",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-mango3-bankruptcy-vault",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-metadao-proposal-settle",
+   "class": "public-benchmark"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-gamma-freq-swap-dos",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-gamma-lp-lock",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-gamma-open-time",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-gamma-vol-index",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-gamma-vol-bypass",
+   "class": "live"
+  },
+  {
+   "corpus": "recall-sol-v5",
+   "unit_id": "sol-gamma-cum-price",
+   "class": "live"
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+name: a1-exec
+
+# R6 Phase A1 execution census (Amendment 6 A6.3 and its A1 addendum).
+# Public-benchmark DEV units only; deferred-live units are never run here.
+# No secrets, no private labels. Result: artifact c0-exec-r6 (eval/results/c0-exec-r6.json),
+# committed later by hand.
+on:
+  push:
+    branches: ["s/r6-a1-exec"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      units: ${{ steps.plan.outputs.units }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: python3 eval/tools/a1_exec.py plan --github-output
+
+  unit:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        unit: ${{ fromJSON(needs.plan.outputs.units) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update -q && sudo apt-get install -y -q libudev-dev pkg-config libssl-dev
+      - name: Build and test the unit at its pinned commit
+        run: python3 eval/tools/a1_exec.py run --unit "${{ matrix.unit }}" --workdir "$RUNNER_TEMP/units" --out "rows/${{ matrix.unit }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a1-row-${{ matrix.unit }}
+          path: rows/
+          if-no-files-found: warn
+
+  aggregate:
+    needs: unit
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: a1-row-*
+          path: rows
+      - run: python3 eval/tools/a1_exec.py aggregate --rows rows --out eval/results/c0-exec-r6.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c0-exec-r6
+          path: eval/results/c0-exec-r6.json
