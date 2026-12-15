@@ -167,8 +167,13 @@ fn confirm_initialisation(
             t0,
         ));
     };
-    let so = match resolve_so(args)? {
-        Ok(p) => p,
+    let so_resolved = resolve_so(args)?;
+    let so = match so_resolved {
+        Ok(p) => {
+            result.so = Some(p.display().to_string());
+            p
+        }
+        Err(_reason) if args.emit_only => PathBuf::from("MISSING.so"),
         Err(reason) => {
             return Ok(finish(
                 result,
@@ -179,7 +184,6 @@ fn confirm_initialisation(
             ));
         }
     };
-    result.so = Some(so.display().to_string());
     let Some(program_id) = program_id_from(program) else {
         return Ok(finish(
             result,
@@ -303,7 +307,7 @@ fn program_id_from(program: &Program) -> Option<String> {
     None
 }
 
-fn find_declare_id(src: &str) -> Option<String> {
+pub(crate) fn find_declare_id(src: &str) -> Option<String> {
     for line in src.lines() {
         let t = line.trim();
         let Some(rest) = t.strip_prefix("declare_id!(") else {
@@ -408,7 +412,7 @@ fn write_runner_manifest(emit: &Path) -> Result<()> {
     fs::write(proj.join("Cargo.toml"), manifest)?;
     Ok(())
 }
-fn literal_seed(seeds: &[String]) -> Option<String> {
+pub(crate) fn literal_seed(seeds: &[String]) -> Option<String> {
     if seeds.len() != 1 {
         return None;
     }
@@ -418,6 +422,9 @@ fn literal_seed(seeds: &[String]) -> Option<String> {
         return None;
     }
     let inner = &s[2..s.len() - 1];
+    if inner.is_empty() {
+        return None;
+    }
     if inner
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
@@ -436,8 +443,8 @@ fn anchor_discriminator(entry: &str) -> [u8; 8] {
     out
 }
 
-struct HarnessOut {
-    stdout: String,
+pub(crate) struct HarnessOut {
+    pub stdout: String,
 }
 
 fn run_harness(emit: &Path) -> Result<HarnessOut> {
@@ -462,7 +469,7 @@ fn run_harness(emit: &Path) -> Result<HarnessOut> {
     Ok(HarnessOut { stdout })
 }
 
-fn interpret_initialisation(
+pub(crate) fn interpret_initialisation(
     mut result: ConfirmResult,
     out: HarnessOut,
     gate_unavailable: bool,
@@ -512,7 +519,7 @@ fn interpret_initialisation(
     Ok(finish(result, status, None, out.stdout, t0))
 }
 
-fn line_val(stdout: &str, key: &str) -> String {
+pub(crate) fn line_val(stdout: &str, key: &str) -> String {
     stdout
         .lines()
         .find_map(|l| l.strip_prefix(key).map(|s| s.to_string()))
@@ -637,5 +644,82 @@ mod tests {
         assert!(Location::parse("public-ci").is_ok());
         assert!(Location::parse("local").is_ok());
         assert!(Location::parse("ci").is_err());
+    }
+
+    #[test]
+    fn find_declare_id_reads_a_real_line() {
+        let src = "declare_id!(\"SX08MustFire111111111111111111111111111111\");\n";
+        assert_eq!(
+            find_declare_id(src).as_deref(),
+            Some("SX08MustFire111111111111111111111111111111")
+        );
+        assert_eq!(find_declare_id("fn main() {}"), None);
+        assert_eq!(find_declare_id("declare_id!("), None);
+    }
+
+    #[test]
+    fn line_val_reads_prefixed_lines() {
+        assert_eq!(line_val("control=ok\nattack=err:x\n", "control="), "ok");
+        assert_eq!(line_val("control=ok\nattack=err:x\n", "attack="), "err:x");
+        assert_eq!(line_val("nope\n", "control="), "missing");
+    }
+
+    #[test]
+    fn interpret_confirmed_requires_gate() {
+        let mut base = ConfirmResult {
+            schema: SCHEMA.into(),
+            tool: Default::default(),
+            hypothesis_id: "h".into(),
+            generator: "SX08".into(),
+            mechanism: "initialisation".into(),
+            status: ConfirmStatus::Unconfirmed,
+            reason: None,
+            method: Method::RouteL,
+            location: Location::Local,
+            program: ".".into(),
+            so: None,
+            harness: None,
+            observed: None,
+            error_code: None,
+            gate: GateRecord {
+                state: "unavailable".into(),
+                detail: None,
+            },
+            wall_ms: 0,
+            note: String::new(),
+        };
+        let out = HarnessOut {
+            stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
+        };
+        let r = interpret_initialisation(base.clone(), out, true, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Unconfirmed);
+        assert_eq!(r.reason, Some(UnconfirmedReason::HarnessGateFailed));
+
+        base.gate.state = "passed".into();
+        let out = HarnessOut {
+            stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
+        };
+        let r = interpret_initialisation(base.clone(), out, false, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Confirmed);
+
+        let out = HarnessOut {
+            stdout: "control=ok\nattack=ok\n".into(),
+        };
+        let r = interpret_initialisation(base.clone(), out, false, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Refuted);
+
+        let out = HarnessOut {
+            stdout: "control=err:x\nattack=ok\n".into(),
+        };
+        let r = interpret_initialisation(base, out, false, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Unconfirmed);
+        assert_eq!(r.reason, Some(UnconfirmedReason::ControlFailed));
+    }
+
+    #[test]
+    fn literal_seed_rejects_short_and_non_ascii() {
+        assert_eq!(literal_seed(&[String::from("b\"\"")]), None);
+        assert_eq!(literal_seed(&[String::from("pool")]), None);
+        assert_eq!(literal_seed(&[String::from("b\"p o\"")]), None);
     }
 }
