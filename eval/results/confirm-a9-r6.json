@@ -1,0 +1,48 @@
+{
+ "schema": "suspect.confirm-a9/v1",
+ "preregistration": "eval/PREREGISTRATION_AMENDMENT_9_ROUTE_L.md",
+ "D_fix": {
+  "k": null,
+  "n": 2,
+  "note": "NOT MEASURED: no LiteSVM run with program .so; emit-only smoke only",
+  "rows": [
+   {
+    "twin": "insecure",
+    "status": "unconfirmed",
+    "reason": "no-suitable-test",
+    "mechanism": "initialisation",
+    "hypothesis_id": "SX08-18a1e4553523fe52",
+    "gate": {
+     "state": "unavailable",
+     "detail": "realism-gate not on PATH"
+    },
+    "harness_written": true,
+    "note": "emit-only; polarity NOT MEASURED without a .so + realism-gate"
+   },
+   {
+    "twin": "secure",
+    "status": "unconfirmed",
+    "reason": "no-suitable-test",
+    "note": "no initialisation hypothesis"
+   }
+  ]
+ },
+ "polarity": "NOT MEASURED",
+ "D_dev_upper_from_a8": {
+  "k": 1,
+  "n": 13,
+  "rate": 0.07692307692307693,
+  "wilson95": [
+   0.013710421242556586,
+   0.3331395092109959
+  ]
+ },
+ "decision": "A9.6: fixture polarity not measured; do not trust DEV confirmed. Amendment 8 bound still holds: D_dev <= 1/13 < 30%. Phase B R6 remains a miss pending Route L execution + polarity.",
+ "not_measured": [
+  "fixture polarity (needs .so build + LiteSVM + realism-gate)",
+  "D_dev under executed Route L",
+  "confirmed precision (human reader)",
+  "refutation share of addressable K=25",
+  "recall@5 confirmed-first after confirm runs"
+ ]
+}
