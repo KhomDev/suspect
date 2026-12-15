@@ -30,8 +30,8 @@ addendum counts a missing row as not executed). The 10 deferred-live units are c
 executed by rule.
 
 **Provenance of these numbers.** They come from CI run 48665921947 on branch `s/r6-a1-exec`
-(head `cc9057d`), artifact `c0-exec-r6`. `eval/results/c0-exec-r6.json` is deliberately not committed yet, so
-until it is, the A1 numbers above do not reproduce from `main`. Treat them as pending that commit.
+(head `cc9057d`), artifact `c0-exec-r6`. `eval/results/c0-exec-r6.json` is committed (#8); `python3 eval/tools/a1_exec.py aggregate --rows <rows> --out
+eval/results/c0-exec-r6.json` over the run's `a1-row-*` artifacts reproduces it.
 
 What the decision means for the design:
 
@@ -262,7 +262,7 @@ Owner decisions this note depends on:
 1. **Deferred-live units.** Build and confirm the 10 deferred-live units in WSL or on the operator's PC (inputs and results
    private, never committed), or leave them not executed. This changes the Phase B denominator.
 2. **Definition of "harness-only finding"** (section 6), to be written into the Phase B amendment before the first run.
-3. **The A1 result file.** Commit `eval/results/c0-exec-r6.json` (the CI artifact) so the A1 numbers reproduce from `main`.
+3. **The A1 result file.** Done: committed in #8.
 4. **The 2 infrastructure-failed A1 units.** Rerun them or leave them as not executed. The decision rule does not depend on
    them: a rerun can only raise E (to at most 15/39 = 38.5%), so the rule stays on the same side.
 5. **Human reader for `confirmed` precision.** None is available in R6 under A6.4, so the target stays not measured.
