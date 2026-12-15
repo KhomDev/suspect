@@ -115,4 +115,12 @@ exclude_re = [
     # advances and never ends. No test can fail on it, only hang until `--timeout`
     # (a TIMEOUT fails the job like a survivor, see the header).
     '^src/map\.rs:407:11: replace \+= with \*= in mention$',
+
+
+
+    # R6 confirm: wall_ms is observational; status/reason ignore it.
+    '^src/confirm\.rs:611:5: replace now_ms -> u128 with [01]$',
+    # R6 confirm: realism-gate is not on PATH in CI; both guards collapse to unavailable.
+    '^src/confirm\.rs:532:18: replace match guard o\.status\.success\(\) with (true|false) in run_gate$',
+    '^src/confirm\.rs:537:26: replace match guard c\.status\.success\(\) with (true|false) in run_gate$',
 ]

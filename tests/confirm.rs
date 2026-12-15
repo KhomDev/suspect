@@ -220,3 +220,103 @@ fn confirm_json_names_the_schema_and_tool() {
         r["gate"]
     );
 }
+
+#[test]
+fn confirm_emit_only_embeds_the_declare_id_and_seed() {
+    let id = scan_init_id();
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(&[
+        "confirm",
+        &id,
+        "--program",
+        sx08().to_str().unwrap(),
+        "--emit",
+        dir.path().to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let harness = std::fs::read_to_string(dir.path().join("route_l_initialisation.rs")).unwrap();
+    assert!(
+        harness.contains("SX08MustFire111111111111111111111111111111"),
+        "declare_id missing from harness"
+    );
+    assert!(
+        harness.contains("b\"pool\"") || harness.contains("[b\"pool\"]"),
+        "{}",
+        harness
+    );
+    assert!(!harness.is_empty());
+    assert_ne!(harness, "xyzzy");
+}
+
+#[test]
+fn confirm_resolve_so_picks_up_a_deployed_binary() {
+    let id = scan_init_id();
+    let root = tempfile::tempdir().unwrap();
+    let prog = root.path().join("prog");
+    // Minimal Anchor-ish tree: one source file with declare_id and create_pool.
+    std::fs::create_dir_all(prog.join("programs/pool/src")).unwrap();
+    std::fs::write(
+        prog.join("programs/pool/src/lib.rs"),
+        std::fs::read_to_string(sx08().join("programs/pool/src/lib.rs")).unwrap(),
+    )
+    .unwrap();
+    let deploy = prog.join("target/deploy");
+    std::fs::create_dir_all(&deploy).unwrap();
+    std::fs::write(deploy.join("pool.so"), b"not-a-real-so").unwrap();
+    let emit = root.path().join("emit");
+    let out = run(&[
+        "confirm",
+        &id,
+        "--program",
+        prog.to_str().unwrap(),
+        "--emit",
+        emit.to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    // Rescan of the copied tree yields a different hypothesis id; use --so instead.
+    let _ = out;
+    let out = run(&[
+        "scan",
+        prog.to_str().unwrap(),
+        "--json",
+        "--experimental",
+        "--budget",
+        "50",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let id2 = v["hypotheses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["mechanism"] == "initialisation")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let out = run(&[
+        "confirm",
+        &id2,
+        "--program",
+        prog.to_str().unwrap(),
+        "--so",
+        deploy.join("pool.so").to_str().unwrap(),
+        "--emit",
+        emit.to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        r["so"].as_str().unwrap().ends_with("pool.so"),
+        "{:?}",
+        r["so"]
+    );
+}

@@ -717,6 +717,42 @@ mod tests {
     }
 
     #[test]
+    fn interpret_refutes_on_lamport_or_constraint_text() {
+        let base = ConfirmResult {
+            schema: SCHEMA.into(),
+            tool: Default::default(),
+            hypothesis_id: "h".into(),
+            generator: "SX08".into(),
+            mechanism: "initialisation".into(),
+            status: ConfirmStatus::Unconfirmed,
+            reason: None,
+            method: Method::RouteL,
+            location: Location::Local,
+            program: ".".into(),
+            so: None,
+            harness: None,
+            observed: None,
+            error_code: None,
+            gate: GateRecord {
+                state: "passed".into(),
+                detail: None,
+            },
+            wall_ms: 0,
+            note: String::new(),
+        };
+        let out = HarnessOut {
+            stdout: "control=ok\nattack=err:lamports constraint\n".into(),
+        };
+        let r = interpret_initialisation(base.clone(), out, false, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Refuted);
+        let out = HarnessOut {
+            stdout: "control=ok\nattack=err:ConstraintRaw\n".into(),
+        };
+        let r = interpret_initialisation(base, out, false, 0).unwrap();
+        assert_eq!(r.status, ConfirmStatus::Refuted);
+    }
+
+    #[test]
     fn literal_seed_rejects_short_and_non_ascii() {
         assert_eq!(literal_seed(&[String::from("b\"\"")]), None);
         assert_eq!(literal_seed(&[String::from("pool")]), None);
