@@ -418,7 +418,7 @@ fn sx21_must_not_fire_on_the_fixed_twin() {
 }
 
 #[test]
-fn sx08_must_fire_on_all_four_lifecycle_shapes() {
+fn sx08_must_fire_on_the_three_default_lifecycle_shapes() {
     let run = scan_example("sx08-lifecycle");
     let by_ep: Vec<(&str, &str)> = all(&run)
         .iter()
@@ -431,7 +431,6 @@ fn sx08_must_fire_on_all_four_lifecycle_shapes() {
         .collect();
     for (ep, mech) in [
         ("deposit", "account-revival"),
-        ("create_pool", "initialisation"),
         ("close_pool", "account-revival"),
         ("grow", "account-revival"),
     ] {
@@ -440,6 +439,12 @@ fn sx08_must_fire_on_all_four_lifecycle_shapes() {
             "expected SX08 {mech} on {ep}; got {by_ep:?}"
         );
     }
+    // The pre-funded init shape is off by default since R6 (Amendment 10
+    // refuted it on this fixture under Anchor 0.31).
+    assert!(
+        !by_ep.contains(&("create_pool", "initialisation")),
+        "SX08.prefunded_init defaults off; got {by_ep:?}"
+    );
 }
 
 #[test]

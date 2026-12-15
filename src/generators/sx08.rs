@@ -88,10 +88,19 @@ fn init_if_needed(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
 }
 
 /// 2. Pre-funded `init` on a PDA: no lamport constraint.
+///
+/// Off by default since R6 (SX08.prefunded_init = 0): Anchor's init takes a
+/// transfer/allocate/assign path when the address already holds lamports, so
+/// the create does not fail. Route L refuted this shape on the committed
+/// fixture under Amendment 10 (eval/results/confirm-a10-fixtures-r6.json).
 fn prefunded_init(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX08.prefunded_init") {
         return Vec::new();
     }
+    prefunded_init_shapes(program, facts)
+}
+
+fn prefunded_init_shapes(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     let mut out = Vec::new();
     for ep in &program.entry_points {
         for a in &ep.accounts {
@@ -398,18 +407,29 @@ mod tests {
              #[derive(Accounts)]\npub struct Go<'info> {{ #[account(init, payer = payer, space = 16, seeds = [b\"v\"], bump)] pub v: Account<'info, V>, #[account(mut)] pub payer: Signer<'info> }}\n\
              #[account]\npub struct V {{ pub total: u64 }}\n"
         );
-        let out = run(&prefundable);
+        // Off by default (R6, Amendment 10 refutation): the full generator is silent.
+        assert!(
+            run(&prefundable).is_empty(),
+            "SX08.prefunded_init defaults off"
+        );
+
+        let shape = |src: &str| {
+            let p = prog(src);
+            let f = Facts::build(&p);
+            prefunded_init_shapes(&p, &f)
+        };
+        let out = shape(&prefundable);
         assert_eq!(shapes(&out), vec![("go".into(), "prefunded_init".into())]);
 
         let guarded = prefundable.replace("bump)]", "bump, constraint = v.lamports == 0)]");
         assert!(
-            run(&guarded).is_empty(),
+            shape(&guarded).is_empty(),
             "a lamport guard removes the pre-funding shape"
         );
 
         let signed = prefundable.replace(", seeds = [b\"v\"], bump", "");
         assert!(
-            run(&signed).is_empty(),
+            shape(&signed).is_empty(),
             "a keypair-signed account cannot be squatted"
         );
     }
