@@ -320,3 +320,158 @@ fn confirm_resolve_so_picks_up_a_deployed_binary() {
         r["so"]
     );
 }
+
+#[cfg(unix)]
+mod fake_tools {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn script(dir: &std::path::Path, name: &str, body: &str) {
+        let p = dir.join(name);
+        std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
+        let mut perm = std::fs::metadata(&p).unwrap().permissions();
+        perm.set_mode(0o755);
+        std::fs::set_permissions(&p, perm).unwrap();
+    }
+
+    /// Runs confirm (not emit-only) against the insecure fixture with a fake
+    /// .so, a fake `cargo` (prints the harness lines) and an optional fake
+    /// `realism-gate`, all on a private PATH prefix.
+    fn confirm_with(cargo_body: &str, gate_body: Option<&str>) -> serde_json::Value {
+        let id = scan_init_id();
+        let tools = tempfile::tempdir().unwrap();
+        script(tools.path(), "cargo", cargo_body);
+        if let Some(g) = gate_body {
+            script(tools.path(), "realism-gate", g);
+        }
+        let so = tools.path().join("pool.so");
+        std::fs::write(&so, b"fake").unwrap();
+        let emit = tempfile::tempdir().unwrap();
+        // Keep /bin and /usr/bin for sh; drop the rest so a real realism-gate
+        // or cargo cannot leak in.
+        let path = format!("{}:/usr/bin:/bin", tools.path().display());
+        let out = Command::new(bin())
+            .args([
+                "confirm",
+                &id,
+                "--program",
+                sx08().to_str().unwrap(),
+                "--so",
+                so.to_str().unwrap(),
+                "--emit",
+                emit.path().to_str().unwrap(),
+                "--location",
+                "local",
+            ])
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", stderr(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    }
+
+    const ATTACK_FAILS: &str = "echo control=ok; echo attack=err:AccountAlreadyInUse";
+    const ATTACK_OK: &str = "echo control=ok; echo attack=ok";
+    const GATE_PASS: &str = "[ \"$1\" = --version ] && { echo 1.6.0; exit 0; }; echo clean; exit 0";
+    const GATE_FAIL: &str = "[ \"$1\" = --version ] && { echo 1.6.0; exit 0; }; echo RG04; exit 1";
+    const GATE_BROKEN: &str = "exit 2";
+
+    #[test]
+    fn confirmed_needs_a_passing_gate() {
+        let r = confirm_with(ATTACK_FAILS, Some(GATE_PASS));
+        assert_eq!(r["status"], "confirmed", "{r}");
+        assert_eq!(r["gate"]["state"], "passed");
+        assert!(r["observed"].as_str().unwrap().contains("attack=err"));
+    }
+
+    #[test]
+    fn no_gate_on_path_never_confirms() {
+        let r = confirm_with(ATTACK_FAILS, None);
+        assert_eq!(r["status"], "unconfirmed", "{r}");
+        assert_eq!(r["reason"], "harness-gate-failed");
+        assert_eq!(r["gate"]["state"], "unavailable");
+    }
+
+    #[test]
+    fn a_gate_whose_version_probe_fails_is_unavailable() {
+        let r = confirm_with(ATTACK_FAILS, Some(GATE_BROKEN));
+        assert_eq!(r["gate"]["state"], "unavailable", "{r}");
+        assert_eq!(r["reason"], "harness-gate-failed");
+    }
+
+    #[test]
+    fn a_failing_gate_blocks_before_running() {
+        let r = confirm_with(ATTACK_FAILS, Some(GATE_FAIL));
+        assert_eq!(r["status"], "unconfirmed", "{r}");
+        assert_eq!(r["reason"], "harness-gate-failed");
+        assert_eq!(r["gate"]["state"], "failed");
+    }
+
+    #[test]
+    fn attack_success_is_refuted() {
+        let r = confirm_with(ATTACK_OK, Some(GATE_PASS));
+        assert_eq!(r["status"], "refuted", "{r}");
+    }
+
+    #[test]
+    fn a_runner_without_output_is_toolchain_unavailable() {
+        let r = confirm_with("echo nothing useful", Some(GATE_PASS));
+        assert_eq!(r["status"], "unconfirmed", "{r}");
+        assert_eq!(r["reason"], "toolchain-unavailable");
+    }
+}
+
+#[test]
+fn confirm_finds_the_so_in_target_deploy_and_ignores_other_files() {
+    let root = tempfile::tempdir().unwrap();
+    let prog = root.path().join("prog");
+    std::fs::create_dir_all(prog.join("programs/pool/src")).unwrap();
+    std::fs::write(
+        prog.join("programs/pool/src/lib.rs"),
+        std::fs::read_to_string(sx08().join("programs/pool/src/lib.rs")).unwrap(),
+    )
+    .unwrap();
+    let deploy = prog.join("target/deploy");
+    std::fs::create_dir_all(&deploy).unwrap();
+    // "a-keypair.json" sorts before "pool.so": only the extension filter skips it.
+    std::fs::write(deploy.join("a-keypair.json"), b"[]").unwrap();
+    std::fs::write(deploy.join("pool.so"), b"fake").unwrap();
+    let out = run(&[
+        "scan",
+        prog.to_str().unwrap(),
+        "--json",
+        "--experimental",
+        "--budget",
+        "50",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let id = v["hypotheses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["mechanism"] == "initialisation")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let emit = root.path().join("emit");
+    let out = run(&[
+        "confirm",
+        &id,
+        "--program",
+        prog.to_str().unwrap(),
+        "--emit",
+        emit.to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        r["so"].as_str().unwrap().ends_with("pool.so"),
+        "{:?}",
+        r["so"]
+    );
+}

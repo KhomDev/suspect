@@ -418,13 +418,11 @@ pub(crate) fn literal_seed(seeds: &[String]) -> Option<String> {
     }
     let s = seeds[0].trim();
     let bytes = s.as_bytes();
-    if bytes.len() < 3 || bytes[0] != b'b' || bytes[1] != b'"' || bytes[bytes.len() - 1] != b'"' {
+    // Shortest accepted seed is b"x" (4 bytes); b"" is rejected by the length check.
+    if bytes.len() < 4 || bytes[0] != b'b' || bytes[1] != b'"' || bytes[bytes.len() - 1] != b'"' {
         return None;
     }
     let inner = &s[2..s.len() - 1];
-    if inner.is_empty() {
-        return None;
-    }
     if inner
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
@@ -756,5 +754,29 @@ mod tests {
         let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Unconfirmed);
         assert_eq!(r.reason, Some(UnconfirmedReason::InconclusiveEffect));
+    }
+
+    #[test]
+    fn now_ms_is_wall_clock() {
+        // 2023-11-14 in ms; kills constant-return mutants.
+        assert!(now_ms() > 1_700_000_000_000);
+    }
+
+    #[test]
+    fn literal_seed_single_failing_condition_cases() {
+        // exactly one guard condition true each time
+        assert_eq!(literal_seed(&[String::from(r#"b"""#)]), None); // too short only
+        assert_eq!(literal_seed(&[String::from(r#"x"ok""#)]), None); // no b only
+        assert_eq!(literal_seed(&[String::from(r#"bxok""#)]), None); // no opening quote only
+        assert_eq!(literal_seed(&[String::from(r#"b"okx"#)]), None); // no closing quote only
+        assert_eq!(literal_seed(&[String::from(r#"b"x""#)]), Some("x".into())); // shortest ok
+        assert_eq!(
+            literal_seed(&[String::from(r#"b"a_b""#)]),
+            Some("a_b".into())
+        );
+        assert_eq!(
+            literal_seed(&[String::from(r#"b"a-b""#)]),
+            Some("a-b".into())
+        );
     }
 }
