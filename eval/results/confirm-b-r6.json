@@ -1,0 +1,162 @@
+{
+ "schema": "suspect.confirm-bound/v1",
+ "preregistration": "eval/PREREGISTRATION_AMENDMENT_8_CONFIRM.md",
+ "inputs": [
+  "eval/results/c0-exec-r6.json",
+  "eval/results/dev-r5-v5.json"
+ ],
+ "n": 13,
+ "no_checkable_effect": 12,
+ "not_run": 1,
+ "D_lower": {
+  "k": 0,
+  "n": 13,
+  "rate": 0.0,
+  "wilson95": [
+   0.0,
+   0.22809537235419838
+  ]
+ },
+ "D_upper": {
+  "k": 1,
+  "n": 13,
+  "rate": 0.07692307692307693,
+  "wilson95": [
+   0.013710421242556586,
+   0.3331395092109959
+  ]
+ },
+ "decision_rule": "A8.6: D >= 30% keeps Route R; D < 30% builds Route L under a new amendment",
+ "decision": "D < 30% for every outcome of the not-run units: Route L under a new amendment",
+ "recall_at5_baseline": {
+  "suspect": 1,
+  "b1": 0,
+  "n": 13,
+  "note": "from dev-r5-v5.json ranks, before any confirm; counts"
+ },
+ "not_measured": [
+  "confirmed precision (needs a human reader, A8.4)",
+  "refutation share of K=25 hypotheses (needs confirm runs)",
+  "recall@5 with confirmed ranked first (needs confirm runs)"
+ ],
+ "rows": [
+  {
+   "unit_id": "sol-ch36-contribute",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-ch36-withdraw",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-ch41-initialize-accounts",
+   "status": "not-run",
+   "reason": "route-r harness not built (suspect confirm has no code yet)",
+   "dev_status": "ok",
+   "suspect_rank": 4,
+   "hypothesis": "SX08-0b8e86116c46e1ba",
+   "suspect_at5": true,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-ch41-provide-liquidity",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-ch41-remove-liquidity",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-jito-certora-epochs",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-jito-share-inflation",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-metadao-proposal-settle",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-h5",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-m12",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "gt-unmapped",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-m15",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2503-m19",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "gt-unmapped",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  },
+  {
+   "unit_id": "sol-zenith-gmx-2506-m2",
+   "status": "unconfirmed",
+   "reason": "no-checkable-effect",
+   "dev_status": "ok",
+   "suspect_rank": null,
+   "suspect_at5": false,
+   "b1_at5": false
+  }
+ ]
+}
