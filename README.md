@@ -93,7 +93,7 @@ How the three tools fit together is in [docs/pipeline.md](docs/pipeline.md).
 
 ## Status
 
-**0.1.0.** The map is the product. No held-out test has been run, so no recall number is claimed. The Solidity frontend and the MCP server are not implemented. Changes are in [CHANGELOG.md](CHANGELOG.md).
+**0.2.0.** The map is the product. No held-out test has been run, so no recall number is claimed. The Solidity frontend and the MCP server are not implemented. Changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

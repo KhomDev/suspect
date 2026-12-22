@@ -67,7 +67,7 @@ And it is **present** where a signature may still be required:
 ## What the map is not
 
 - It is not a hypothesis list. For ranked, falsifiable hypotheses (every one
-  gated off and labelled experimental in 0.1.0) use `suspect scan
+  gated off and labelled experimental) use `suspect scan
   --experimental`.
 - It does not see deployed state: an admin-set config, a live oracle account, an
   upgrade authority or a deployed program hash is invisible offline, and the
