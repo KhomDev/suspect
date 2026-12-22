@@ -98,7 +98,6 @@ experimental and narrow:
 
 ## Not implemented in this build
 
-- The parts of `suspect confirm` listed under "What `suspect confirm` does today" below as missing.
 - Evidence-complete emission (E4 value typing, E5 causal co-update, E6 emission policy), fork-divergence, risky-history and
   untested-guard priors (P1 to P3), and the fitted ranker (P4) are not implemented.
 - The peer-consistency lattice is a measurement prototype (`eval/tools/peer_lattice.py`), not a generator.
