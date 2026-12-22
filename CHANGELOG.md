@@ -3,6 +3,12 @@
 All notable changes to `suspect`. The format follows Keep a Changelog; the
 version is the crate version.
 
+## [Unreleased]
+
+- README rewritten around `suspect map`, with a generated example (`examples/two-withdraws`). The 0.1.0 summary tables
+  moved unchanged to `docs/benchmark.md`, and the generator example to `docs/generators.md`.
+- `suspect --help` and the crate description no longer name Solidity, which has no frontend.
+
 ## [0.1.0] - 2026-12-03
 
 The first release. Its **account-constraint map** is the measured product; every

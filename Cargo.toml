@@ -6,9 +6,9 @@ rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/KhomDev/suspect"
 homepage = "https://khomdev.org/tools"
-description = "Which assumption can an attacker break? Ranked, falsifiable hypotheses for Solana (Anchor first) and Solidity programs, each with the experiment that kills it. Never a verdict. Offline and deterministic."
+description = "Account-constraint map for Solana programs: what checks each account, and where a program's own instructions disagree. Never a verdict. Offline and deterministic."
 readme = "README.md"
-keywords = ["solana", "anchor", "solidity", "security", "hypothesis"]
+keywords = ["solana", "anchor", "security", "audit", "static-analysis"]
 categories = ["command-line-utilities", "development-tools::testing"]
 # The benchmark harness is repository material, not part of the published
 # library: `eval/` holds corpus tooling and per-round measurement scripts, and

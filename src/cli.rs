@@ -13,7 +13,7 @@ use crate::scan::{self, FrameworkChoice};
 #[command(
     name = "suspect",
     version,
-    about = "Ranked, falsifiable hypotheses for Solana and Solidity programs. Never a verdict."
+    about = "Account-constraint map for Solana programs, plus experimental hypotheses. Never a verdict."
 )]
 pub struct Cli {
     #[command(subcommand)]
