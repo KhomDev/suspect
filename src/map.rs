@@ -96,6 +96,21 @@ pub struct InstructionMap {
     /// Value sinks this instruction reaches (count by kind), for the reader who
     /// wants to know which constraints sit on a path that moves value.
     pub sinks: Vec<String>,
+    /// Set when the instruction moves value, or calls a program that may, and
+    /// no account is declared or checked as a signer. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_signer: Option<NoSigner>,
+}
+
+/// An instruction that moves value while no account has to sign. A fact about
+/// the source, not a finding: anyone may be meant to call it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoSigner {
+    /// The sink the sentence is about, by its name in `sinks`.
+    pub sink: String,
+    pub span: Span,
+    /// Fixed sentence, no severity, no exploitability.
+    pub note: String,
 }
 
 /// One cross-instruction disagreement. Never a finding: the sentence says the
@@ -142,6 +157,13 @@ pub const SCHEMA: &str = "suspect.map/v1";
 pub const DISAGREEMENT_NOTE: &str = "your code disagrees with itself here: at least one instruction enforces this relation and \
      at least one writer of the same state type does not. Both sides are listed; this is not a \
      finding.";
+
+pub const NO_SIGNER_MOVES: &str = "this instruction moves tokens or lamports, and no account is \
+     declared or checked as a signer";
+
+/// For a call whose effect the frontend does not read (`invoke(&ix, ..)`).
+pub const NO_SIGNER_CALLS: &str = "this instruction calls another program, which may move tokens \
+     or lamports, and no account is declared or checked as a signer";
 
 pub fn build(program: &Program) -> Map {
     let rels = relations::build(program);
@@ -279,6 +301,7 @@ pub fn build(program: &Program) -> Map {
             accounts: maps,
             unbound_accounts,
             sinks,
+            no_signer: no_signer(ep),
         });
     }
 
@@ -336,6 +359,44 @@ pub fn build(program: &Program) -> Map {
         disagreements,
         coverage: cov,
         blind_spots,
+    }
+}
+
+/// The value-moving sink of an instruction that nothing has to sign for.
+///
+/// A signer is a `Signer` account, a `signer` constraint, or an `is_signer` read
+/// in the resolved body. The guard's kind is not used: a condition that also
+/// compares a key is filed as a key comparison. An unresolved body is skipped,
+/// because its checks were not read and the map says so already.
+fn no_signer(ep: &EntryPoint) -> Option<NoSigner> {
+    let checked = ep.accounts.iter().any(|a| a.is_signer())
+        || ep.guards.iter().any(|g| mention(&g.detail, "is_signer"));
+    if checked || !ep.body_resolved {
+        return None;
+    }
+    let (sink, note) = match ep.sinks.iter().find(|s| moves_value(s)) {
+        Some(s) => (s, NO_SIGNER_MOVES),
+        None => (ep.sinks.first()?, NO_SIGNER_CALLS),
+    };
+    Some(NoSigner {
+        sink: sink_name(&sink.kind).to_string(),
+        span: sink.span.clone(),
+        note: note.to_string(),
+    })
+}
+
+/// Whether the sink itself moves tokens or lamports. The remaining kinds are
+/// calls to another program.
+fn moves_value(s: &crate::ir::Sink) -> bool {
+    use crate::ir::SinkKind::*;
+    match s.kind {
+        TokenTransfer
+        | TokenTransferChecked
+        | SystemTransfer
+        | CallValue
+        | Erc20Transfer
+        | Other { .. } => true,
+        Invoke | InvokeSigned => false,
     }
 }
 
@@ -690,6 +751,9 @@ pub fn text(map: &Map) -> String {
                 "  accounts with no binding to anything: {}\n",
                 ins.unbound_accounts.join(", ")
             ));
+        }
+        if let Some(n) = &ins.no_signer {
+            s.push_str(&format!("  no signer: {} [{}]\n", n.note, n.span.display()));
         }
     }
     s.push_str("\ncross-instruction disagreements\n");

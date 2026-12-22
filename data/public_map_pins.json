@@ -168,7 +168,7 @@
       "instructions": 1,
       "path": "programs/5-arbitrary-cpi/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "4f3bf22c2d285021d96b66e1919be313bfc23981539c2c82fbc19a5cbabba091",
+      "sha256": "450c57b94a39bbbf020ef6b916fcd14395072b4e1dcfdbbfd159f3d73044c8b0",
       "unbound_accounts": 4
     },
     {
@@ -186,7 +186,7 @@
       "instructions": 1,
       "path": "programs/5-arbitrary-cpi/secure",
       "repo": "sealevel-attacks",
-      "sha256": "ad7b9d5780bdbb42051869ad2e72542ce81ffe314600487855555983733cc92e",
+      "sha256": "483e233d6a76cabc507bd1608edca6eb5277ef8a796f6104188a814a04f38a95",
       "unbound_accounts": 4
     },
     {
@@ -303,7 +303,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "c90e4f2ff4c5d0aab1bc0ee3ec6d4949cbf15c0c5a5e4ff93808aba54b8d6346",
+      "sha256": "05be07875336a819bf3d183ddb8308bcfef8f4ef31c89bf8535409b58b8aaae3",
       "unbound_accounts": 1
     },
     {
@@ -366,7 +366,7 @@
       "instructions": 1,
       "path": "basics/cross-program-invocation/anchor/programs/hand",
       "repo": "program-examples",
-      "sha256": "4b86f489cf9a1b60534cf10cf80bb5c63dcf145ef87d2b2ce282920d911bd331",
+      "sha256": "fb27c6eaec8a14076997f46d6e9944b9df040e29eedc6ce0fc1333d3dc57e44b",
       "unbound_accounts": 1
     },
     {
@@ -465,7 +465,7 @@
       "instructions": 2,
       "path": "compression/cnft-vault/anchor/programs/cnft-vault",
       "repo": "program-examples",
-      "sha256": "481f87668dedfd21d3611884ca91cdc28f3a4b0a8bed7f60f72e1a17977ec1da",
+      "sha256": "47910ac653b6915ccf06f17575a0af2f3235e7cf2853d585eb92411526d71975",
       "unbound_accounts": 11
     },
     {

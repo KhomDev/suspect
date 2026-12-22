@@ -75,7 +75,17 @@
             }
           },
           "unbound_accounts": { "type": "array", "items": { "type": "string" } },
-          "sinks": { "type": "array", "items": { "type": "string" } }
+          "sinks": { "type": "array", "items": { "type": "string" } },
+          "no_signer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sink", "span", "note"],
+            "properties": {
+              "sink": { "type": "string" },
+              "span": { "$ref": "#/$defs/span" },
+              "note": { "type": "string" }
+            }
+          }
         }
       }
     },

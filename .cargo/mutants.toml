@@ -114,5 +114,5 @@ exclude_re = [
     # `i += 1` -> `i *= 1` in the word scan: `i` starts at 0, so the loop never
     # advances and never ends. No test can fail on it, only hang until `--timeout`
     # (a TIMEOUT fails the job like a survivor, see the header).
-    '^src/map\.rs:407:11: replace \+= with \*= in mention$',
+    '^src/map\.rs:468:11: replace \+= with \*= in mention$',
 ]
