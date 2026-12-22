@@ -1,8 +1,13 @@
 # `suspect confirm`: sandbox design note (R6 Phase A2)
 
-Status: **design only**. `suspect confirm` does not exist in this build. Nothing in this note has been
+> **Status, 2026-12-22.** `suspect confirm` exists since #20 and covers a small part of this design: Route L for the
+> `initialisation` mechanism only. What it does, what it was measured on and which rules below it does not enforce yet are
+> in [limitations.md](limitations.md#what-suspect-confirm-does-today). The rest of this note is the design as written
+> before that build, including the sentences that say nothing is built.
+
+Status when written: **design only**. Nothing in this note had been
 implemented, run or measured, and nothing here is a result. It is the contract the Phase B build
-and its pre-registration (Amendment 6 A6.5, still a placeholder) must follow.
+and its pre-registration (Amendment 6 A6.5, then a placeholder) must follow.
 
 `confirm` never produces a verdict. It does not say "vulnerable", "bug" or a severity. `confirmed`
 means exactly: *the experiment the hypothesis named produced the predicted effect in a local
