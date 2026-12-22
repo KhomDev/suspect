@@ -1,6 +1,10 @@
 # suspect: measuring what a static analyzer for Solana programs can and cannot say
 
 **Research report for the v0.1.0 release (2026-12-03). Author: KhomDev, an independent researcher, with AI assistance.**
+
+> **Note added 2026-12-22.** This report describes R5 and is left as written. Where it says `suspect confirm` is not
+> implemented, that was true then. A narrow version was added in R6 (#20); see `docs/limitations.md`.
+
 Repository: `KhomDev/suspect` (Rust, MIT). Numbers are copied from committed result files named next to each; where a
 number is in-sample the text says so. Labellers are referred to by slot id only.
 
