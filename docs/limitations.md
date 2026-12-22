@@ -77,14 +77,27 @@ Honest scope of this build (0.1.0, in development).
 
 SX03/04/05/09/10/11/13/14/15/16/17/18/19/20, the Solidity frontend, the
 MCP server, the kill ledger, dossier and upstream priors, mutation mode, the
-skeleton compile matrix and the three-tool integration against pinned binaries. Fuzz targets exist for the Anchor parser
-and run weekly in CI; they are not run on this Windows host.
+skeleton compile matrix and the three-tool integration against pinned binaries. One fuzz
+target exists, for the Anchor parser. The weekly CI job that should run it failed before
+executing an input on all three scheduled runs (2026-12-07 to 2026-12-21); `.github/workflows/fuzz.yml` was
+repaired on 2026-12-22. It is not run on Windows.
 
-## Not implemented in this build (R5)
+## What `suspect confirm` does today
 
-- `suspect confirm` (test-derived account substitution and arithmetic confirmation) is specified but not implemented. No
-  unit was executed end to end on the box. A heuristic census marks 17 of 39 pooled DEV units as having a test that could
-  run (some pin Solana 1.7.8 to 1.18 toolchains).
+`suspect confirm <hypothesis-id> --program <dir> --emit <dir> --location <local|public-ci>` exists since R6 (#20). It is
+experimental and narrow:
+
+- It runs one mechanism, `initialisation`, for an account with one byte-string seed. Every other mechanism returns
+  `unconfirmed`.
+- It needs a built program (`.so`), a Rust toolchain for the LiteSVM harness, and `realism-gate` on `PATH`. Without
+  `realism-gate` it never reports `confirmed`.
+- It has never confirmed a real bug. On its own two fixtures it settled 1 of 2: the insecure one was refuted and the
+  secure one stopped at the control step (`eval/results/confirm-a10-fixtures-r6.json`). No DEV unit was run.
+- Missing: the repo-test route (Route R), arithmetic confirmation, a time limit on the harness, and the allow-list for
+  `--location public-ci`. That flag is recorded in the result but refuses nothing.
+
+## Not implemented in this build
+
 - Evidence-complete emission (E4 value typing, E5 causal co-update, E6 emission policy), fork-divergence, risky-history and
   untested-guard priors (P1 to P3), and the fitted ranker (P4) are not implemented.
 - The peer-consistency lattice is a measurement prototype (`eval/tools/peer_lattice.py`), not a generator.

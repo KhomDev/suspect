@@ -22,11 +22,16 @@ the IR resolved, and nothing beyond it.
    no implicit framework check (a typed account's owner + discriminator, a
    signer, a token account or a sysvar are implicit checks and are not listed as
    "unbound").
-4. **The cross-instruction disagreements**: for each state type and relation,
+4. **An instruction that moves value and has no signer**: one `no signer:` line
+   when the instruction moves tokens or lamports and no account is declared or
+   checked as a signer. A generic `invoke` gets different words, because the map
+   does not read what it does. It is a fact, not a finding: many instructions
+   are meant to be callable by anyone. See "What the signer line cannot see".
+5. **The cross-instruction disagreements**: for each state type and relation,
    which instructions enforce it and which writers of the same state type do
    not. The sentence is fixed — *"your code disagrees with itself here"* — and
    both sides are named. It is not a finding, and it carries no grade.
-5. **The coverage map**: "N of M cells read; H of M hypothesised over" ("read" means the instruction body was resolved and the map states what it checks; "hypothesised over" means a generator ran on that cell; the map runs no generator), with the reason per row.
+6. **The coverage map**: "N of M cells read; H of M hypothesised over" ("read" means the instruction body was resolved and the map states what it checks; "hypothesised over" means a generator ran on that cell; the map runs no generator), with the reason per row.
 
 ## Output contract
 
@@ -39,6 +44,25 @@ the IR resolved, and nothing beyond it.
   no "vulnerable" wording. `tests/map.rs` enforces that as a substring test over
   every committed fixture, in both renderers, so the guarantee cannot regress
   silently.
+
+## What the signer line cannot see
+
+A signer is a `Signer` account, a `signer` constraint, or an `is_signer` read in
+a resolved body. So the line is **absent** when it might matter:
+
+- some account signs, but not the one that should (a fee payer next to an
+  unchecked `authority: AccountInfo`);
+- the body reads `is_signer` without rejecting on it;
+- the body was not resolved (the map prints that instead);
+- lamports move in a form the frontend does not record, such as
+  `**account.lamports.borrow_mut() -= x` in an Anchor program.
+
+And it is **present** where a signature may still be required:
+
+- the called program checks one itself, as the SPL Token program does for the
+  transfer authority;
+- the check is in code the map could not follow (listed as an `Unknown`), or on
+  an account taken from `remaining_accounts`.
 
 ## What the map is not
 

@@ -8,6 +8,13 @@ version is the crate version.
 - README rewritten around `suspect map`, with a generated example (`examples/two-withdraws`). The 0.1.0 summary tables
   moved unchanged to `docs/benchmark.md`, and the generator example to `docs/generators.md`.
 - `suspect --help` and the crate description no longer name Solidity, which has no frontend.
+- **`suspect map`** prints a `no signer:` line for an instruction that moves tokens or lamports while no account is
+  declared or checked as a signer. JSON gets an optional `no_signer` object; the schema stays `suspect.map/v1`, so a
+  consumer that rejects unknown keys needs the new schema file. `docs/map.md` lists what the check cannot see.
+- **`suspect confirm`** (experimental, #20): runs the experiment an `initialisation` hypothesis names in LiteSVM. Every
+  other mechanism returns `unconfirmed`. `docs/limitations.md` says what it was measured on.
+- Docs: `limitations.md` and `confirm.md` said `confirm` did not exist, and that the parser is fuzzed weekly. The weekly
+  job had never run an input.
 
 ## [0.1.0] - 2026-12-03
 
