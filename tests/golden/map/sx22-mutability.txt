@@ -29,6 +29,7 @@ instruction deploy
   yield_program            UncheckedAccount             read-only  [programs/pool/src/lib.rs:83]
       bound to:   nothing
   accounts with no binding to anything: vault, yield_position, yield_vault, yield_program
+  no signer: this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer [programs/pool/src/lib.rs:36]
 
 instruction set_limit
   config                   Account<Config>              read-only  [programs/pool/src/lib.rs:89]

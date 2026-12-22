@@ -3,6 +3,12 @@
 All notable changes to `suspect`. The format follows Keep a Changelog; the
 version is the crate version.
 
+## [Unreleased]
+
+- **`suspect map`** prints a `no signer:` line for an instruction that moves tokens or lamports while no account is
+  declared or checked as a signer. JSON gets an optional `no_signer` object; the schema stays `suspect.map/v1`, so a
+  consumer that rejects unknown keys needs the new schema file. `docs/map.md` lists what the check cannot see.
+
 ## [0.1.0] - 2026-12-03
 
 The first release. Its **account-constraint map** is the measured product; every
