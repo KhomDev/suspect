@@ -1,5 +1,8 @@
 # suspect: ceiling report (R5)
 
+> **Note added 2026-12-22.** This report describes R5 and is left as written. Its statement that `suspect confirm` is not
+> implemented was true then. A narrow version was added in R6 (#20); see `docs/limitations.md`.
+
 Written under the R5 stop rule: *T1 (planted-mutant detection on production code) is under 30 % after Phase 1.*
 All numbers below were measured on the committed binary of `s/build-r5` and are reproducible with the tools named.
 They are in-sample TUNE/DEV numbers. Nothing here is real-bug recall.

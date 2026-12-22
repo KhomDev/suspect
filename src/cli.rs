@@ -114,7 +114,8 @@ pub struct ConfirmArgs {
     /// Directory for the generated harness and the JSON result.
     #[arg(long)]
     pub emit: PathBuf,
-    /// Where confirmation may run: public-ci | local (fail-closed).
+    /// Where this runs: public-ci | local. Recorded in the result; it does not
+    /// check or restrict the target yet.
     #[arg(long)]
     pub location: String,
     #[arg(long, default_value_t = 200)]

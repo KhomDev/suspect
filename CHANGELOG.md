@@ -3,6 +3,13 @@
 All notable changes to `suspect`. The format follows Keep a Changelog; the
 version is the crate version.
 
+## [Unreleased]
+
+- **`suspect confirm`** (experimental, #20): runs the experiment an `initialisation` hypothesis names in LiteSVM. Every
+  other mechanism returns `unconfirmed`. `docs/limitations.md` says what it was measured on.
+- Docs: `limitations.md` and `confirm.md` said `confirm` did not exist, and that the parser is fuzzed weekly. The weekly
+  job had never run an input.
+
 ## [0.1.0] - 2026-12-03
 
 The first release. Its **account-constraint map** is the measured product; every
