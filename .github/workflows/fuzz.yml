@@ -23,7 +23,11 @@ jobs:
           tool: cargo-fuzz
       - name: Run the seeded corpus for 60 seconds
         working-directory: fuzz
-        run: cargo fuzz run anchor_parse -- -max_total_time=60 -print_final_stats=1
+        # The prebuilt cargo-fuzz is a musl binary and would build for musl, which
+        # this toolchain has no standard library for.
+        run: >-
+          cargo fuzz run --target x86_64-unknown-linux-gnu anchor_parse --
+          -max_total_time=60 -print_final_stats=1
       - name: Upload crash inputs
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
