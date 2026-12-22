@@ -1,6 +1,6 @@
 # Limitations
 
-Honest scope of this build (0.1.0, in development).
+Honest scope of this build (0.2.0, in development).
 
 ## What it examines
 

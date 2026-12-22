@@ -5,6 +5,12 @@ version is the crate version.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+The map is still the product. No held-out test has been run, so no recall
+number is claimed, and every generator stays off by default. On GitHub only;
+not published to crates.io.
+
 - README rewritten around `suspect map`, with a generated example (`examples/two-withdraws`). The 0.1.0 summary tables
   moved unchanged to `docs/benchmark.md`, and the generator example to `docs/generators.md`.
 - `suspect --help` and the crate description no longer name Solidity, which has no frontend.
