@@ -216,7 +216,9 @@ Failure modes:
   the re-initialised fields are not attacker-chosen (a kill condition).
 
 Parameters: `SX08.init_if_needed`, `SX08.prefunded_init`,
-`SX08.close_reinit`, `SX08.realloc` (all default on).
+`SX08.close_reinit`, `SX08.realloc` (all default on except
+`SX08.prefunded_init`, off since R6: Anchor's init accepts an already-funded
+address, and Route L refuted the shape on its own fixture under Amendment 10).
 
 ### SX07 - rounding direction on value paths
 

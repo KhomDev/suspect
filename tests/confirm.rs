@@ -15,8 +15,14 @@ fn sx08() -> PathBuf {
 fn run(args: &[&str]) -> std::process::Output {
     // Hermetic PATH: a realism-gate or cargo installed on the developer's
     // machine must not change these results (fake_tools covers those paths).
+    // SX08.prefunded_init is off by default since R6; these tests exercise
+    // the Route L path for that shape, so they turn it on explicitly.
+    let mut all: Vec<&str> = args.to_vec();
+    if matches!(args.first(), Some(&"scan") | Some(&"confirm")) {
+        all.extend(["--param", "SX08.prefunded_init=1"]);
+    }
     Command::new(bin())
-        .args(args)
+        .args(&all)
         .env("PATH", "/usr/bin:/bin")
         .output()
         .expect("spawn suspect")
@@ -365,6 +371,8 @@ mod fake_tools {
                 emit.path().to_str().unwrap(),
                 "--location",
                 "local",
+                "--param",
+                "SX08.prefunded_init=1",
             ])
             .env("PATH", path)
             .output()

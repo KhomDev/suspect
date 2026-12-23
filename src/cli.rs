@@ -126,6 +126,10 @@ pub struct ConfirmArgs {
     /// Write the harness but do not compile or run it.
     #[arg(long)]
     pub emit_only: bool,
+    /// Generator parameter override, name=value (repeatable), as for scan.
+    /// Needed to resolve ids of shapes that are off by default.
+    #[arg(long = "param", value_name = "NAME=VALUE")]
+    pub param: Vec<String>,
 }
 
 #[derive(Args)]
@@ -294,6 +298,8 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
 }
 
 fn cmd_confirm(args: ConfirmArgs) -> Result<()> {
+    let overrides = crate::params::parse_assignments(&args.param).map_err(|e| anyhow!("{e}"))?;
+    crate::params::install(overrides).map_err(|e| anyhow!("{e}"))?;
     let location = crate::confirm::Location::parse(&args.location)?;
     let result = crate::confirm::confirm(crate::confirm::ConfirmArgs {
         id: args.id,
