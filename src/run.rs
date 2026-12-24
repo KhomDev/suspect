@@ -1,11 +1,3 @@
-//! The run object (`suspect.run/v1`): tool version, input hashes, hypotheses,
-//! parked list, coverage map and the blind-spot footer.
-//!
-//! Reached hypotheses are ranked in `hypotheses`; hypotheses that reach no
-//! value sink are in `parked`, never mixed into the ranked list (review R1-8).
-//! Hypotheses beyond the budget stay in `hypotheses` with `within_budget=false`,
-//! so a capped hypothesis is visible and marked, not silently dropped.
-
 use serde::{Deserialize, Serialize};
 
 use crate::coverage::Coverage;
@@ -18,11 +10,8 @@ pub struct Run {
     pub tool: Tool,
     pub inputs: Vec<Input>,
     pub budget: usize,
-    /// Reached hypotheses in rank order, including those beyond the budget.
     pub hypotheses: Vec<Hypothesis>,
-    /// Examined but no value sink reached.
     pub parked: Vec<Hypothesis>,
-    /// In-scope source lines read (all `.rs`/`.sol` inputs).
     pub loc: usize,
     pub hypotheses_total: usize,
     pub hypotheses_beyond_budget: usize,
@@ -39,11 +28,8 @@ pub struct Tool {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Input {
-    /// Repo-relative path. Never an absolute host path.
     pub path: String,
-    /// SHA-256 of the bytes read (review R1-10).
     pub sha256: String,
-    /// Line count, used for hypotheses-per-kLOC.
     pub lines: usize,
 }
 
@@ -63,7 +49,6 @@ impl Run {
         "suspect.run/v1"
     }
 
-    /// Reached hypotheses within the budget, in rank order.
     pub fn ranked(&self) -> Vec<&Hypothesis> {
         self.hypotheses
             .iter()
@@ -72,7 +57,6 @@ impl Run {
             .collect()
     }
 
-    /// Reached hypotheses that the cap or the budget moved beyond K.
     pub fn beyond_budget(&self) -> Vec<&Hypothesis> {
         self.hypotheses
             .iter()
@@ -80,7 +64,6 @@ impl Run {
             .collect()
     }
 
-    /// Parked hypotheses, deterministic order.
     pub fn parked(&self) -> Vec<&Hypothesis> {
         self.parked.iter().collect()
     }

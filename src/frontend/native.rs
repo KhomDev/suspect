@@ -1,31 +1,3 @@
-//! SX-A1n: the native Solana and Pinocchio frontend (R3 B4).
-//!
-//! Native programs (`solana_program` + `entrypoint!`) and Pinocchio programs
-//! (`program_entrypoint!`, `AccountView`) have no IDL: the instruction set is
-//! the `match` in the dispatcher, the account list is the order of
-//! `next_account_info` / `split_first` calls in the handler, and the checks are
-//! `is_signer` / `owner` / `key` comparisons in the body. This frontend models
-//! exactly those idioms and nothing else:
-//!
-//! - **dispatch**: `entrypoint!(f)` / `program_entrypoint!(f)` (or a free
-//!   `process_instruction(program_id, accounts, data)`), followed through
-//!   wrapper calls to the `match` on an instruction enum
-//!   (`LendingInstruction::unpack(input)`) or on a numeric tag
-//!   (`match data[0] { 0 => … }`). Each arm is one [`EntryPoint`].
-//! - **accounts**: `let x = next_account_info(iter)?` (native),
-//!   `let (x, rest) = rest.split_first()?` (Pinocchio), in call order.
-//! - **value sinks**: `invoke`, `invoke_signed`, `pinocchio::cpi::invoke*`,
-//!   and lamport moves through `try_borrow_mut_lamports`.
-//! - **state**: `X::unpack` / `X::try_from_slice` / `X::load` locals bound to an
-//!   account, `impl Pack for X`, Borsh and `#[repr(C)]` zero-copy structs.
-//! - **checks**: `is_signer`, `owner`, `key` equality, `require!`/`assert!`.
-//!
-//! Resolution is exact or `Unknown` with a reason. A handler that is not
-//! defined in the tree, an arm with no call, and a crate with no entry point at
-//! all are all reported rather than guessed. A crate with no entry point (for
-//! example `anza-xyz/pinocchio` `programs/token`, an instruction/state library)
-//! yields zero entry points and one program-level `Unknown` saying so.
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use proc_macro2::Span as PmSpan;
@@ -42,11 +14,6 @@ const MAX_WRAPPER_HOPS: usize = 4;
 const MAX_CALLEE_DEPTH: usize = 5;
 const MAX_DETAIL: usize = 140;
 
-/// Parse a set of (repo-relative path, source) files into a [`Program`].
-///
-/// A file nested past [`crate::frontend::parse::MAX_NESTING`] is refused as an
-/// `Unknown` before it reaches the recursive parser, and the parse runs on a
-/// large stack: pathological nesting is reported, never a process abort.
 pub fn parse_files(
     files: &[(String, String)],
     framework: Framework,
@@ -154,9 +121,7 @@ fn parse_on_this_stack(
 struct Model {
     fns: Vec<FnDef>,
     states: BTreeMap<String, StateType>,
-    /// Trait names found in `impl <Trait> for <Type>` blocks, per type.
     impl_traits: BTreeMap<String, BTreeSet<String>>,
-    /// Functions named by an `entrypoint!(..)` / `program_entrypoint!(..)` macro.
     entry_macros: Vec<String>,
     files: Vec<String>,
     unknowns: Vec<Unknown>,
@@ -322,9 +287,6 @@ fn make_fn(
     }
 }
 
-/// A struct is program state when the tree says so: `impl Pack`, a `Pack` /
-/// `Borsh*` derive, a `#[repr(C)]` zero-copy layout, or a `state` module. A
-/// plain data struct in `instruction.rs` is not state.
 fn state_struct(path: &str, s: &syn::ItemStruct, model: &Model) -> Option<StateType> {
     let name = s.ident.to_string();
     let module = module_prefix(path);
@@ -433,9 +395,6 @@ fn entry_point_fns(model: &Model) -> Vec<usize> {
     out
 }
 
-/// `unsafe extern "C" fn entrypoint(input: *mut u8) -> u64`: the runtime's
-/// serialised input buffer is deserialised by hand, so there is no dispatch or
-/// account list this frontend can read.
 fn is_raw_entry(f: &FnDef) -> bool {
     (f.name == "entrypoint" && f.params.len() <= 1)
         || f.params
@@ -443,8 +402,6 @@ fn is_raw_entry(f: &FnDef) -> bool {
             .any(|(_, t)| t.contains('*') && t.contains("u8"))
 }
 
-/// `(program_id, accounts, data)`: a byte-slice parameter and an account-slice
-/// parameter, whatever the names.
 fn is_entry_signature(f: &FnDef) -> bool {
     if f.params.len() < 2 {
         return false;
@@ -456,8 +413,6 @@ fn is_entry_signature(f: &FnDef) -> bool {
         })
 }
 
-/// One instruction: a dispatch arm, or the entry function itself when the
-/// program has no dispatch.
 fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
     // A raw C entrypoint deserialises the input by hand; a `match` inside it is
     // a `Result` match, not an instruction dispatch.
@@ -586,9 +541,6 @@ fn entry_point_for(model: &Model, idx: usize, name: String, span: Span) -> Entry
     }
 }
 
-/// Follow `entrypoint!` wrappers (`process_instruction` -> `processor::process`
-/// -> `Self::process_with_constraints`) until a function body with a `match` is
-/// reached. Returns the match and the function that holds it.
 fn follow_wrappers(model: &Model, entry: usize) -> (Option<syn::ExprMatch>, &FnDef) {
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut cur = entry;
@@ -659,7 +611,6 @@ fn is_number(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
 }
 
-/// The label of a match arm: an enum variant name, an integer tag, or `_`.
 fn pat_label(p: &Pat) -> Option<String> {
     match p {
         Pat::Path(pp) => pp.path.segments.last().map(|s| s.ident.to_string()),
@@ -733,9 +684,6 @@ fn first_match(block: &syn::Block) -> Option<syn::ExprMatch> {
     c.found
 }
 
-/// Resolve a call path to a function in the tree. `Self::m` resolves to an
-/// `impl` method of the caller's type; `Ty::m` to a method of `Ty`; a bare name
-/// or a module path to a free fn, preferring a module suffix match.
 fn resolve_call(model: &Model, call: &CallPath, caller_impl: Option<&str>) -> Option<usize> {
     let last = call.segments.last()?;
     let head = call.segments.first()?;
@@ -815,7 +763,6 @@ struct Effects {
     body_missing: bool,
 }
 
-/// Walk the instruction's handler and the local functions it calls.
 fn effects_for(model: &Model, start: usize) -> (Vec<AccountParam>, Effects, Vec<Span>) {
     let mut effects = Effects::default();
     let mut accounts: Vec<AccountParam> = Vec::new();
@@ -970,8 +917,6 @@ fn collect_accounts(f: &FnDef) -> Vec<AccountParam> {
     c.out
 }
 
-/// A local bound to an account (or to a decoded state struct living in one
-/// account): `local -> account name`.
 fn collect_aliases(
     block: &syn::Block,
     accounts: &BTreeMap<String, AccountParam>,

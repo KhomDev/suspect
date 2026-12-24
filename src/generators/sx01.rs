@@ -1,16 +1,3 @@
-//! SX01: constraint lattice, cross-instruction consistency diff (core novelty).
-//!
-//! For each logical account, compute the enforced relation set in every
-//! instruction that touches it (review R1-3's lattice), then diff within a
-//! signer-role group: instruction X enforces `vault.authority == authority`,
-//! sibling instruction Y writes `vault` and does not.
-//!
-//! Relevance (review R1-6): a hypothesis needs the omitted relation's target
-//! account to be present in this instruction. A user instruction is never
-//! compared with an admin-gated sibling, and an account already bound by a
-//! seed that includes the target key is treated as bound. This is what removes
-//! the `wrap`/`sync` and `close_position` classes of false positive.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::facts::Facts;
@@ -319,8 +306,6 @@ fn role_group_size(rels: &[InstructionRelations], i: usize) -> usize {
     rels.iter().filter(|r| r.role == rels[i].role).count()
 }
 
-/// True when the state account is bound by a seed or key equality that already
-/// includes the relation target (review D4: `close_position`).
 fn bound_another_way(r: &InstructionRelations, ty: &str, target: &str) -> bool {
     r.accounts.iter().any(|a| {
         a.state_type.as_deref() == Some(ty)
@@ -333,8 +318,6 @@ fn bound_another_way(r: &InstructionRelations, ty: &str, target: &str) -> bool {
     })
 }
 
-/// `where` includes the instruction span and every resolved handler span so a
-/// ground-truth span in a handler can match (review D7 / Amendment 1).
 pub(crate) fn hypothesis_spans(ep: &crate::ir::EntryPoint) -> Vec<crate::span::Span> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -446,7 +429,6 @@ mod tests {
         generate(&p, &f)
     }
 
-    /// True when some hypothesis names this exact relation.
     fn reports(hs: &[Hypothesis], relation: &str) -> bool {
         hs.iter()
             .any(|h| h.evidence[0].claim.contains(&format!("`{relation}`")))

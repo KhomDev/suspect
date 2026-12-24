@@ -1,12 +1,3 @@
-//! Adversarial tests: the inputs a scanner meets when the target is not
-//! trusted — pathological nesting, non-UTF-8 bytes, enormous files, symlink
-//! loops, directories that are not programs, and encodings that lie about their
-//! size.
-//!
-//! The contract under test is not "parse it correctly". It is:
-//! scan never crashes, always emits a valid document, and every input it could
-//! not examine is named in `unknowns` or `blind_spots` — never silently clean.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

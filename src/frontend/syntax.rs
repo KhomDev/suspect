@@ -1,13 +1,3 @@
-//! Shared syntax helpers over `syn` expressions.
-//!
-//! SX07 asks one question of an arithmetic site: is the *value* of this
-//! expression a truncated quotient, so that multiplying it afterwards scales a
-//! rounded number? "Contains a division somewhere" is not that question — in
-//! `price * (1 + bps / 10_000)` the division is inside an added term, and the
-//! product is not scaling a quotient. The helpers below answer the precise
-//! question, for an AST (a frontend) and for recorded token text (a generator).
-
-/// A method that divides (and therefore truncates).
 pub(crate) fn is_div_method(name: &str) -> bool {
     matches!(
         name,
@@ -15,14 +5,10 @@ pub(crate) fn is_div_method(name: &str) -> bool {
     )
 }
 
-/// A method that multiplies, for the divide-before-multiply shape.
 pub(crate) fn is_mul_method(name: &str) -> bool {
     matches!(name, "checked_mul" | "saturating_mul" | "wrapping_mul")
 }
 
-/// A method that passes its receiver's value through unchanged: `x.checked_div(d)
-/// .ok_or(E)?.checked_mul(m)` still scales the quotient, and the `?`/`ok_or`
-/// wrapper must not hide it.
 pub(crate) fn is_wrapper_method(name: &str) -> bool {
     matches!(
         name,
@@ -30,9 +16,6 @@ pub(crate) fn is_wrapper_method(name: &str) -> bool {
     )
 }
 
-/// Whether the *value* of `e` is a quotient: a `/` or `%` at the top of the
-/// expression, a division method call, or either behind a transparent wrapper
-/// (`?`, parentheses, `ok_or(..)`, a reference).
 pub(crate) fn is_quotient(e: &syn::Expr) -> bool {
     use syn::Expr;
     match e {
@@ -52,8 +35,6 @@ pub(crate) fn is_quotient(e: &syn::Expr) -> bool {
     }
 }
 
-/// [`is_quotient`] over recorded token text. Text that does not parse is not a
-/// quotient: the answer is never a guess.
 pub(crate) fn quotient_in_text(text: &str) -> bool {
     syn::parse_str::<syn::Expr>(text)
         .map(|e| is_quotient(&e))

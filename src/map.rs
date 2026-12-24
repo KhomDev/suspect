@@ -1,24 +1,3 @@
-//! `suspect map`: the account-constraint map (0.1.0's measured product).
-//!
-//! This is not a hypothesis list. It prints, per instruction:
-//!
-//! - every account, its kind and writability;
-//! - the constraints and guards bound to it, with their spans and where each was
-//!   enforced (attribute, handler, helper, CPI callee);
-//! - the accounts with no binding to anything;
-//! - the cross-instruction disagreements (the SX01 lattice diff), labelled as
-//!   "your code disagrees with itself here" and never as a finding;
-//! - the coverage map.
-//!
-//! It carries **no severity and no "vulnerable"** wording, by construction: the
-//! `MapNote` enum is the only free text and its variants are fixed sentences.
-//! Output is deterministic: every collection is a `Vec` in source order or
-//! explicitly sorted, and the JSON is serialised with sorted keys where a map is
-//! unavoidable.
-//!
-//! The range of the map is the IR's, and the summary says so: an account the
-//! frontend did not resolve is listed as `Unknown`, never omitted.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -30,9 +9,6 @@ use crate::relations::{self, Relation};
 use crate::run::{Input, Tool};
 use crate::span::Span;
 
-/// Where a check was enforced. `CpiCallee` is produced only by the committed
-/// callee table (`data/cpi_contracts.json`), for the CPI forms the frontend
-/// models (`token::transfer`, `token::transfer_checked`, system transfer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum EnforcedAt {
@@ -44,10 +20,7 @@ pub enum EnforcedAt {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintFact {
-    /// The constraint kind as the frontend recorded it (`has-one`, `signer`,
-    /// `mut`, `seeds`, `constraint`, `owner`, `address`, `init`, ...).
     pub kind: String,
-    /// Human-readable one-line detail (`has_one = authority`).
     pub detail: String,
     pub span: Span,
     pub enforced_at: EnforcedAt,
@@ -71,10 +44,7 @@ pub struct AccountMap {
     pub span: Span,
     pub constraints: Vec<ConstraintFact>,
     pub guards: Vec<GuardFact>,
-    /// Accounts this account is bound to, by name, and through which check.
     pub bound_to: Vec<Binding>,
-    /// True when nothing binds this account: no own check, no relation, and no
-    /// implicit framework check (typed, signer, token, sysvar).
     pub unbound: bool,
 }
 
@@ -91,40 +61,25 @@ pub struct InstructionMap {
     pub span: Span,
     pub body_resolved: bool,
     pub accounts: Vec<AccountMap>,
-    /// Accounts with no binding to anything, by name, in source order.
     pub unbound_accounts: Vec<String>,
-    /// Value sinks this instruction reaches (count by kind), for the reader who
-    /// wants to know which constraints sit on a path that moves value.
     pub sinks: Vec<String>,
-    /// Set when the instruction moves value, or calls a program that may, and
-    /// no account is declared or checked as a signer. Absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_signer: Option<NoSigner>,
 }
 
-/// An instruction that moves value while no account has to sign. A fact about
-/// the source, not a finding: anyone may be meant to call it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NoSigner {
-    /// The sink the sentence is about, by its name in `sinks`.
     pub sink: String,
     pub span: Span,
-    /// Fixed sentence, no severity, no exploitability.
     pub note: String,
 }
 
-/// One cross-instruction disagreement. Never a finding: the sentence says the
-/// code disagrees with itself and names both sides.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Disagreement {
-    /// The state type whose relation is treated differently.
     pub state_type: String,
     pub relation: String,
-    /// Entry points that enforce the relation.
     pub enforced_in: Vec<String>,
-    /// Entry points that write the state type and do not enforce it.
     pub missing_in: Vec<String>,
-    /// Fixed sentence, no severity, no exploitability.
     pub note: String,
 }
 
@@ -148,7 +103,6 @@ pub struct MapSummary {
     pub accounts: usize,
     pub unbound_accounts: usize,
     pub disagreements: usize,
-    /// "N of M cells read; ...", the same honest phrasing as a run.
     pub coverage: String,
 }
 
@@ -161,7 +115,6 @@ pub const DISAGREEMENT_NOTE: &str = "your code disagrees with itself here: at le
 pub const NO_SIGNER_MOVES: &str = "this instruction moves tokens or lamports, and no account is \
      declared or checked as a signer";
 
-/// For a call whose effect the frontend does not read (`invoke(&ix, ..)`).
 pub const NO_SIGNER_CALLS: &str = "this instruction calls another program, which may move tokens \
      or lamports, and no account is declared or checked as a signer";
 
@@ -362,12 +315,6 @@ pub fn build(program: &Program) -> Map {
     }
 }
 
-/// The value-moving sink of an instruction that nothing has to sign for.
-///
-/// A signer is a `Signer` account, a `signer` constraint, or an `is_signer` read
-/// in the resolved body. The guard's kind is not used: a condition that also
-/// compares a key is filed as a key comparison. An unresolved body is skipped,
-/// because its checks were not read and the map says so already.
 fn no_signer(ep: &EntryPoint) -> Option<NoSigner> {
     let checked = ep.accounts.iter().any(|a| a.is_signer())
         || ep.guards.iter().any(|g| mention(&g.detail, "is_signer"));
@@ -385,8 +332,6 @@ fn no_signer(ep: &EntryPoint) -> Option<NoSigner> {
     })
 }
 
-/// Whether the sink itself moves tokens or lamports. The remaining kinds are
-/// calls to another program.
 fn moves_value(s: &crate::ir::Sink) -> bool {
     use crate::ir::SinkKind::*;
     match s.kind {
@@ -400,8 +345,6 @@ fn moves_value(s: &crate::ir::Sink) -> bool {
     }
 }
 
-/// Which instruction function a guard's span belongs to. A guard whose span is
-/// outside the entry point's own body is attributed to a helper.
 fn enforced_at(ep: &EntryPoint, span: &Span) -> EnforcedAt {
     if span.file == ep.span.file && span.start >= ep.span.start && span.end <= ep.span.end {
         EnforcedAt::Handler
@@ -416,7 +359,6 @@ fn enforced_at(ep: &EntryPoint, span: &Span) -> EnforcedAt {
     }
 }
 
-/// An account whose check is the framework's, not a written constraint.
 fn implicitly_checked(kind: &AccountKind) -> bool {
     matches!(
         kind,
@@ -590,10 +532,6 @@ fn framework_name(f: Framework) -> String {
     .to_string()
 }
 
-/// The SX01 lattice diff, at the class level: for each state type and relation,
-/// which instructions enforce it and which writers of that state do not. Both
-/// sides are named; the sentence is fixed, so the output cannot read as a
-/// finding.
 fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) -> Vec<Disagreement> {
     // (state type, relation) -> (enforced in, missing in)
     let mut enforced: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();

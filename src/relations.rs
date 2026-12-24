@@ -1,39 +1,29 @@
-//! Normalised relation lattice (review item R1-3).
-//!
-//! One relation set per (instruction, account), built from every way the code
-//! can bind an account: `has_one`, `constraint = a.x == b.key()`, `address`,
-//! seeds that include another key, `token::authority`/`token::mint`, and body
-//! guards (`require_keys_eq!`, `require!(a.x == b.key())`, an `if` on a key).
-//!
-//! SX01 and SX02 both consume this instead of re-reading attributes, so a
-//! relation enforced by a different mechanism is not reported as missing. A
-//! relation that the parser cannot normalise is simply absent; the body
-//! `Unknown` accounts for that, and an absent relation is never invented.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ir::{AccountParam, Bump, Constraint, EntryPoint, GuardKind, Program};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Relation {
-    /// `state.field == target.key()` (or `target` for a bare account key).
-    FieldEq { field: String, target: String },
-    /// Two account keys are equal.
-    KeyEq { a: String, b: String },
-    /// A PDA seed includes `target.key()`.
-    SeedsInclude { target: String },
-    /// `token::authority = target`.
-    TokenAuthority { target: String },
-    /// `token::mint = target`.
-    TokenMint { target: String },
-    /// A `constraint = { .. }` block that authorises `target.key()` through a
-    /// helper (`is_signer_authorized(&a, .., authority.key())`). The exact
-    /// state field is inside the helper; treating it as a binding is the
-    /// conservative direction (it suppresses a hypothesis, never invents one).
-    AuthorizedBy { target: String },
-    /// The callee of a CPI this instruction makes validates a relation between
-    /// this account and `other` (`data/cpi_contracts.json`). `text` is the
-    /// table's sentence, `at` the CPI call site.
+    FieldEq {
+        field: String,
+        target: String,
+    },
+    KeyEq {
+        a: String,
+        b: String,
+    },
+    SeedsInclude {
+        target: String,
+    },
+    TokenAuthority {
+        target: String,
+    },
+    TokenMint {
+        target: String,
+    },
+    AuthorizedBy {
+        target: String,
+    },
     CalleeBinds {
         other: String,
         callee: String,
@@ -54,15 +44,8 @@ pub struct AccountRelations {
     pub canonical_bump: bool,
     pub bump_expr: Option<String>,
     pub discriminator: bool,
-    /// Checks: attribute constraints, `require*`, `if` guards.
     pub relations: BTreeSet<Relation>,
-    /// Fields declared with an explicit Anchor `has_one`. SX01 uses this to
-    /// keep its candidates to declared relations, not every body equality
-    /// (review E4: a body `require!(creator == ..)` in one instruction is not
-    /// a relation every writer of the account must re-check).
     pub has_one: BTreeSet<String>,
-    /// Establishments: `state.field = target.key()` in the body. These bind
-    /// for this instruction but are not omissions a sibling must re-check.
     pub established: BTreeSet<Relation>,
 }
 
@@ -87,14 +70,12 @@ impl InstructionRelations {
         self.accounts.iter().any(|a| a.relations.contains(r))
     }
 
-    /// Enforced or established by this instruction.
     pub fn binds(&self, r: &Relation) -> bool {
         self.accounts
             .iter()
             .any(|a| a.relations.contains(r) || a.established.contains(r))
     }
 
-    /// Relations on a state type, with the account that carries them.
     pub fn state_relations(&self, ty: &str) -> Vec<(String, Relation)> {
         let mut out = Vec::new();
         for a in &self.accounts {
@@ -117,7 +98,6 @@ pub fn build(program: &Program) -> Vec<InstructionRelations> {
         .collect()
 }
 
-/// E2: a relation the callee of a modelled CPI enforces binds both accounts.
 fn apply_callee_contracts(ep: &EntryPoint, accounts: &mut [AccountRelations]) {
     for sink in &ep.sinks {
         let Some(contract) = crate::cpi_contracts::contract_for(&sink.kind, &sink.target) else {
@@ -377,10 +357,6 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
     out
 }
 
-/// True when a compact constraint expression reads `field` **of `account`**:
-/// `vault.authority`, `vault.load()?.authority`, `ctx.accounts.vault.authority`.
-/// Used to tell a legitimate `state.field == account.key()` from an equality
-/// that only looks similar because an account and a field share a name.
 fn reads_own_field(compact: &str, account: &str, field: &str) -> bool {
     [
         format!("{account}.{field}"),
@@ -394,10 +370,6 @@ fn reads_own_field(compact: &str, account: &str, field: &str) -> bool {
     .any(|needle| compact.contains(needle))
 }
 
-/// A body guard usually writes `state.field, signer.key()`. Attach the
-/// relation to the state account that owns the field, not to the signer that
-/// happens to be named in it; otherwise the lattice records the binding on the
-/// wrong account and the generators still fire.
 fn guard_attaches(program: &Program, ar: &AccountRelations, r: &Relation) -> bool {
     match r {
         Relation::FieldEq { field, target } => {
@@ -477,9 +449,6 @@ fn role_of(program: &Program, ep: &EntryPoint, accounts: &[AccountRelations]) ->
     Role::User
 }
 
-/// `X.key() == S.load()?.field` or `S.field == X.key()`: the owner account `S`
-/// and the relation it establishes. Used when the state type's fields are not
-/// available because the type lives in another crate.
 fn field_relation_owner(expr: &str, names: &BTreeSet<String>) -> Option<(String, Relation)> {
     let text = strip_annotation(expr);
     let (left, right) = text.split_once("==")?;
@@ -498,10 +467,6 @@ fn field_relation_owner(expr: &str, names: &BTreeSet<String>) -> Option<(String,
     None
 }
 
-/// A constraint that delegates authorisation to a same-crate helper whose name
-/// says so. Deliberately narrow: the helper's body is not read here, so only a
-/// name that states the check counts, and the effect is to suppress (never to
-/// invent) a hypothesis.
 fn looks_like_auth_helper(expr: &str) -> bool {
     let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
     [
@@ -529,7 +494,6 @@ pub fn is_authority_name(name: &str) -> bool {
     )
 }
 
-/// Parse `a.field == b.key()` / `a.key() == b.key()` / `a.field == b`.
 pub fn parse_eq(text: &str, names: &BTreeSet<String>) -> Option<Relation> {
     let text = strip_annotation(text);
     let (left, right) = text.split_once("==")?;
@@ -569,8 +533,6 @@ fn relation_from_sides(
     None
 }
 
-/// `(base, Some(field), key)`: `a.field` -> `(a, Some(field), false)`;
-/// `a.key()` -> `(a, None, true)`; `a` -> `(a, None, false)`.
 fn side(s: &str) -> Option<(String, Option<String>, bool)> {
     let s = s.trim().trim_matches(|c| c == '{' || c == '}').trim();
     // Strip one wrapping paren pair, but never the `()` of `.key()`.
@@ -620,8 +582,6 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
     }
 }
 
-/// `rebalance_record.load()?.executor` -> base `rebalance_record`: strip the
-/// accessor chain that sits between an account and its field.
 fn base_account(base: &str) -> String {
     let mut b = base.trim().to_string();
     loop {
@@ -683,8 +643,6 @@ fn parse_guards(detail: &str, names: &BTreeSet<String>) -> Vec<Relation> {
     out
 }
 
-/// The condition of `require!(cond, Err)`: text before the first comma that is
-/// not inside braces, brackets or parentheses.
 fn before_top_level_comma(s: &str) -> &str {
     let mut depth = 0i32;
     for (i, c) in s.char_indices() {
@@ -709,9 +667,6 @@ fn last_ident(s: &str) -> String {
         .to_string()
 }
 
-/// `config.treasury` and `ctx.accounts.config.treasury` name a field of the
-/// account `config`: the holder is the first segment that is an account.
-/// A `.key()` call or a bare identifier is not a field read.
 fn field_holder(expr: &str, names: &BTreeSet<String>) -> Option<String> {
     let s = expr.trim().trim_start_matches(['&', '*']);
     let s = s.strip_prefix("ctx.accounts.").unwrap_or(s);
@@ -740,8 +695,6 @@ fn ident_target(expr: &str) -> Option<String> {
     if t.is_empty() { None } else { Some(t) }
 }
 
-/// Seed expressions that bind another account: `x.key()`, `x.key().as_ref()`,
-/// or a bare account identifier. Literal byte strings yield None.
 fn seed_target(expr: &str) -> Option<String> {
     let s = expr.replace(' ', "");
     if s.contains("b\"") || s.starts_with('"') {
@@ -758,7 +711,6 @@ fn seed_target(expr: &str) -> Option<String> {
     None
 }
 
-/// Convenience: relations grouped by state type, for generators.
 pub fn by_state_type(rels: &InstructionRelations) -> BTreeMap<String, Vec<(String, Relation)>> {
     let mut out: BTreeMap<String, Vec<(String, Relation)>> = BTreeMap::new();
     for a in &rels.accounts {

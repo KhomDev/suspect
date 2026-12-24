@@ -1,5 +1,3 @@
-//! The `suspect` command tree.
-
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -22,35 +20,35 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    /// Scan a target tree and print ranked hypotheses.
+    #[command(about = "Scan a target tree and print ranked hypotheses")]
     Scan(ScanArgs),
-    /// Explain why a generator exists and how it can be wrong.
+    #[command(about = "Explain why a generator exists and how it can be wrong")]
     Explain { id: String },
-    /// Emit the falsifier and the realism-gate/priorart hand-off for a hypothesis.
+    #[command(about = "Emit the falsifier and the realism-gate/priorart hand-off for a hypothesis")]
     Falsify(FalsifyArgs),
-    /// Run the experiment a hypothesis names (Route L). Never a verdict.
+    #[command(about = "Run the experiment a hypothesis names (Route L). Never a verdict")]
     Confirm(ConfirmArgs),
-    /// Print a bounded question card for a hypothesis.
+    #[command(about = "Print a bounded question card for a hypothesis")]
     Card(CardArgs),
-    /// Kill ledger (local, append-only). Not implemented in this build.
+    #[command(about = "Kill ledger (local, append-only). Not implemented in this build")]
     Ledger {
         #[command(subcommand)]
         cmd: LedgerCmd,
     },
-    /// Print only the coverage map.
+    #[command(about = "Print only the coverage map")]
     Coverage(ScanArgs),
-    /// Print the account-constraint map: every account, the constraints and
-    /// guards bound to it and where each was enforced, the accounts with no
-    /// binding, and the cross-instruction disagreements. Never a verdict.
+    #[command(
+        about = "Print the account-constraint map: every account, the constraints and guards bound to it and where each was enforced, the accounts with no binding, and the cross-instruction disagreements. Never a verdict"
+    )]
     Map(MapArgs),
 }
 
 #[derive(Args)]
 pub struct MapArgs {
-    /// Target directory or file.
+    #[arg(help = "Target directory or file")]
     #[arg(default_value = ".")]
     pub target: PathBuf,
-    /// Framework: auto|anchor|native|pinocchio|solidity.
+    #[arg(help = "Framework: auto|anchor|native|pinocchio|solidity")]
     #[arg(long, default_value = "auto")]
     pub framework: String,
     #[arg(long, group = "format")]
@@ -61,36 +59,38 @@ pub struct MapArgs {
 
 #[derive(Args, Clone)]
 pub struct ScanArgs {
-    /// Target directory or file.
+    #[arg(help = "Target directory or file")]
     #[arg(default_value = ".")]
     pub target: PathBuf,
-    /// Framework: auto|anchor|native|pinocchio|solidity.
+    #[arg(help = "Framework: auto|anchor|native|pinocchio|solidity")]
     #[arg(long, default_value = "auto")]
     pub framework: String,
-    /// Top-K budget.
+    #[arg(help = "Top-K budget")]
     #[arg(long, default_value_t = 25)]
     pub budget: usize,
-    /// Also emit hypotheses from generators that are gated off by default.
-    /// Each such hypothesis carries `experimental: true` and its gate numbers.
+    #[arg(
+        help = "Also emit hypotheses from generators that are gated off by default. Each such hypothesis carries `experimental: true` and its gate numbers"
+    )]
     #[arg(long)]
     pub experimental: bool,
-    /// priorart dossier (suspect.dossier demotion; not read in this build).
+    #[arg(help = "priorart dossier (suspect.dossier demotion; not read in this build)")]
     #[arg(long)]
     pub dossier: Option<PathBuf>,
-    /// Fork-diff prior, `repo@commit` (not used in this build).
+    #[arg(help = "Fork-diff prior, `repo@commit` (not used in this build)")]
     #[arg(long)]
     pub upstream: Option<String>,
-    /// Kill ledger path (not used in this build).
+    #[arg(help = "Kill ledger path (not used in this build)")]
     #[arg(long)]
     pub ledger: Option<PathBuf>,
-    /// Print the IR JSON instead of a run.
+    #[arg(help = "Print the IR JSON instead of a run")]
     #[arg(long = "dump-ir")]
     pub dump_ir: bool,
-    /// Generator parameter override, `name=value` (repeatable). See
-    /// `data/generator_params.json` for the names and their meanings.
+    #[arg(
+        help = "Generator parameter override, `name=value` (repeatable). See `data/generator_params.json` for the names and their meanings"
+    )]
     #[arg(long = "param", value_name = "NAME=VALUE")]
     pub param: Vec<String>,
-    /// A JSON file of generator parameters (`{"SX06.min_support": 5}`).
+    #[arg(help = "A JSON file of generator parameters (`{\"SX06.min_support\": 5}`)")]
     #[arg(long)]
     pub params: Option<PathBuf>,
     #[arg(long, group = "format")]
@@ -103,39 +103,40 @@ pub struct ScanArgs {
 
 #[derive(Args)]
 pub struct ConfirmArgs {
-    /// Hypothesis id from a run.
+    #[arg(help = "Hypothesis id from a run")]
     pub id: String,
-    /// Program tree to rescan.
+    #[arg(help = "Program tree to rescan")]
     #[arg(long, default_value = ".")]
     pub program: PathBuf,
-    /// Built program binary (.so). When omitted, target/deploy/*.so is tried.
+    #[arg(help = "Built program binary (.so). When omitted, target/deploy/*.so is tried")]
     #[arg(long)]
     pub so: Option<PathBuf>,
-    /// Directory for the generated harness and the JSON result.
+    #[arg(help = "Directory for the generated harness and the JSON result")]
     #[arg(long)]
     pub emit: PathBuf,
-    /// Where this runs: public-ci | local. Recorded in the result; it does not
-    /// check or restrict the target yet.
+    #[arg(
+        help = "Where this runs: public-ci | local. Recorded in the result; it does not check or restrict the target yet"
+    )]
     #[arg(long)]
     pub location: String,
     #[arg(long, default_value_t = 200)]
     pub budget: usize,
-    /// Include gated-off generators when resolving the hypothesis id.
+    #[arg(help = "Include gated-off generators when resolving the hypothesis id")]
     #[arg(long, default_value_t = true)]
     pub experimental: bool,
-    /// Write the harness but do not compile or run it.
+    #[arg(help = "Write the harness but do not compile or run it")]
     #[arg(long)]
     pub emit_only: bool,
 }
 
 #[derive(Args)]
 pub struct FalsifyArgs {
-    /// Hypothesis id from a run.
+    #[arg(help = "Hypothesis id from a run")]
     pub id: String,
-    /// Directory to emit FALSIFY.md, claims.yaml, the skeleton and the stub.
+    #[arg(help = "Directory to emit FALSIFY.md, claims.yaml, the skeleton and the stub")]
     #[arg(long)]
     pub emit: PathBuf,
-    /// Target tree to rescan for the hypothesis.
+    #[arg(help = "Target tree to rescan for the hypothesis")]
     #[arg(long, default_value = ".")]
     pub target: PathBuf,
     #[arg(long, default_value = "auto")]
@@ -172,7 +173,6 @@ pub enum LedgerCmd {
     Show,
 }
 
-/// Entry point used by the `suspect` binary. Exit 2 on any usage/input error.
 pub fn main_entry() -> ExitCode {
     match run(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
@@ -356,7 +356,6 @@ fn cmd_ledger(cmd: LedgerCmd) -> Result<()> {
     }
 }
 
-/// `suspect explain <SXnn>`: why the generator exists and how it can be wrong.
 pub fn explain(id: &str) -> Result<String> {
     let text = match id {
         "SX01" => {

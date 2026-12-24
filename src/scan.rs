@@ -1,7 +1,3 @@
-//! The scan pipeline: target tree -> IR -> facts -> hypotheses -> run.
-//!
-//! Offline and deterministic. No network, no LLM, no wall-clock field.
-
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -17,9 +13,7 @@ use crate::run::{Input, Run, Tool};
 
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
-/// A repo-relative source file: (path, contents).
 type SourceFile = (String, String);
-/// A (subject, message) warning collected while reading the target.
 type Warning = (String, String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +38,6 @@ impl FrameworkChoice {
     }
 }
 
-/// Read the target tree into (repo-relative path, source) pairs plus warnings.
 fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
     let root = target
         .canonicalize()
@@ -103,8 +96,6 @@ fn rel(root: &Path, p: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Every Cargo.toml in the target tree, repo-relative (R3 B1). `collect()`
-/// keeps only `.rs` and `.sol` sources, so the manifest is read separately.
 fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
     let Ok(root) = target.canonicalize() else {
         return Vec::new();
@@ -133,10 +124,6 @@ fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
     out
 }
 
-/// The `anchor-lang` version requirement from any Cargo.toml in the tree
-/// (R3 B1). Reads `anchor-lang = "0.31"`, `anchor-lang = { version = "2" }` and
-/// `anchor-lang.version = "..."`. Returns the raw requirement text; the caller
-/// derives the variant (`anchor` vs `anchor-v2`) from its major number.
 fn anchor_version_from(files: &[(String, String)]) -> Option<String> {
     // A tree may hold several programs; a v2 dependency anywhere makes the
     // tree v2, because the frontend must read the newest syntax it meets.
@@ -189,7 +176,6 @@ fn first_quoted(s: &str) -> Option<String> {
     Some(rest[..end].to_string())
 }
 
-/// A version requirement, not a git URL or a feature list.
 fn looks_like_a_version(s: &str) -> bool {
     !s.contains("://")
         && s.chars()
@@ -199,7 +185,6 @@ fn looks_like_a_version(s: &str) -> bool {
         && s.chars().any(|c| c.is_ascii_digit())
 }
 
-/// Load the target into a [`Program`], choosing the framework.
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
     let (files, warnings) = collect(target)?;
     let manifests = cargo_manifests(target);
@@ -302,7 +287,6 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
     Ok((program, warnings))
 }
 
-/// Whether the tree declares a native/Pinocchio entry point (R3 B4).
 fn tree_has_native_entrypoint(files: &[(String, String)]) -> bool {
     files.iter().any(|(_, s)| {
         s.contains("entrypoint!(process_instruction")
@@ -311,16 +295,10 @@ fn tree_has_native_entrypoint(files: &[(String, String)]) -> bool {
     })
 }
 
-/// Build a [`Run`] from a parsed program with the default gate policy
-/// (only generators enabled in `data/generator_gate.json` are emitted).
 pub fn build_run(program: Program, budget: usize) -> Run {
     build_run_with(program, budget, false)
 }
 
-/// Build a [`Run`]. With `experimental == false`, hypotheses from generators
-/// that are not enabled in the committed gate file are dropped (E1). With
-/// `experimental == true`, they are kept and each carries `experimental: true`
-/// plus its gate numbers.
 pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Run {
     let facts = Facts::build(&program);
     let mut all = generators::run_all(&program, &facts);
@@ -420,7 +398,6 @@ pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Ru
     }
 }
 
-/// Full scan: parse, generate, rank, cover. Default gate policy.
 pub fn scan(
     target: &Path,
     choice: FrameworkChoice,
@@ -429,8 +406,6 @@ pub fn scan(
     scan_with(target, choice, budget, false)
 }
 
-/// Full scan with an explicit gate policy (`experimental` adds gated-off
-/// generators; item E1).
 pub fn scan_with(
     target: &Path,
     choice: FrameworkChoice,

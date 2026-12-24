@@ -1,6 +1,3 @@
-//! R5 E2: a relation the CPI callee enforces is a binding in the map, stated as
-//! `enforced in: cpi-callee`, and only for the forms the frontend models.
-
 use std::path::PathBuf;
 
 use serde_json::Value;

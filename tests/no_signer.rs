@@ -1,6 +1,3 @@
-//! `suspect map` says when an instruction moves tokens or lamports and no
-//! account is declared or checked as a signer. A fact, never a verdict.
-
 use serde_json::Value;
 use suspect::frontend::{anchor, native};
 use suspect::ir::{Framework, Program};
@@ -8,8 +5,6 @@ use suspect::map;
 
 const LINE: &str = "no signer: ";
 
-/// An Anchor program with one instruction: `accounts` is the body of its
-/// `Accounts` struct and `body` its statements.
 fn program(accounts: &str, body: &str) -> Program {
     let src = format!(
         "use anchor_lang::prelude::*;\n\
@@ -36,8 +31,6 @@ fn native_program(body: &str) -> Program {
     native::parse_files(&[("src/lib.rs".to_string(), src)], Framework::Native, None)
 }
 
-/// The `no signer` line of the only instruction, from the text output. The
-/// JSON must agree on whether there is one.
 fn line(p: &Program) -> Option<String> {
     let m = map::build(p);
     assert_eq!(m.instructions.len(), 1, "{:?}", m.instructions);

@@ -1,25 +1,3 @@
-//! SX08: lifecycle and initialisation (`initialisation`).
-//!
-//! Three IR-visible lifecycle shapes, one hypothesis each:
-//!
-//! 1. **`init_if_needed` reinitialisation.** An account can be re-initialised
-//!    by a later call; if it holds an authority or a balance, the second call
-//!    resets it.
-//! 2. **Pre-funded `init` (squatting).** `init` on a PDA whose lamports are not
-//!    constrained to zero: anyone can send lamports to the address first, so the
-//!    account exists and the create fails (a griefing lock-out), or a
-//!    program-written `init` overwrites state a squatter funded.
-//! 3. **Close with a live re-init path.** An instruction closes an account and
-//!    another instruction (or the same one) can `init` the same state type in
-//!    the same program, with no body write to the account before the close:
-//!    the classic revival pair. (Anchor >= 0.29 zeroes closed data, which is the
-//!    documented false-negative direction of this rule.)
-//! 4. **`realloc` with no write.** The account grows and the new bytes are
-//!    whatever the runtime left there; the instruction writes nothing.
-//!
-//! Everything here reads account constraints and body write sets. Nothing
-//! guesses a value.
-
 use std::collections::BTreeMap;
 
 use crate::facts::Facts;
@@ -36,7 +14,6 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 1. `init_if_needed`: a second call re-initialises an existing account.
 fn init_if_needed(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX08.init_if_needed") {
         return Vec::new();
@@ -87,7 +64,6 @@ fn init_if_needed(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 2. Pre-funded `init` on a PDA: no lamport constraint.
 fn prefunded_init(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX08.prefunded_init") {
         return Vec::new();
@@ -159,7 +135,6 @@ fn lamports_constrained(a: &AccountParam) -> bool {
     })
 }
 
-/// 3. A close whose state type some instruction can `init`, with no write.
 fn close_with_reinit(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX08.close_reinit") {
         return Vec::new();
@@ -219,7 +194,6 @@ fn close_with_reinit(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 4. `realloc` with no write in the same instruction.
 fn realloc_without_write(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX08.realloc") {
         return Vec::new();
@@ -470,8 +444,6 @@ mod tests {
         assert!(!lamports_constrained(payer));
     }
 
-    /// An account constraint this build does not model by name still carries
-    /// its text, and a lamport guard is recognised on either side of it.
     fn other_constraint(name: &str, value: &str) -> AccountParam {
         AccountParam {
             name: "v".into(),

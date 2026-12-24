@@ -1,17 +1,3 @@
-//! SX-C: the coverage map.
-//!
-//! A matrix of entry point x mechanism class with three states: examined
-//! (hypotheses, or a clean pass), parked (examined, no sink), or not examined
-//! (with the reason). Two different words, never mixed:
-//!
-//! - **read**: the instruction's body was resolved, so the map states what it
-//!   checks and does not check (`suspect map`);
-//! - **hypothesised over**: a generator ran on that cell in this mode.
-//!
-//! The summary says both ("N of M cells read; H of M hypothesised over"), and
-//! never "no issues found". `cells_not_examined` keeps its meaning (a cell no
-//! generator examined in this mode) for machine consumers.
-
 use serde::{Deserialize, Serialize};
 
 use crate::facts::Facts;
@@ -19,7 +5,6 @@ use crate::generators::implemented_ids;
 use crate::ir::Program;
 use crate::span::Span;
 
-/// The JSON contract id of the `suspect coverage --json` document.
 pub const SCHEMA: &str = "suspect.coverage/v1";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,9 +29,6 @@ pub struct CoverageRow {
 pub struct MechanismCell {
     pub mechanism: String,
     pub examined: bool,
-    /// False when the generator is gated off in a default scan (item E1).
-    /// The cell is still "examined" in the IR-resolution sense; this field
-    /// records that the generator did not run for this output.
     pub enabled: bool,
 }
 
@@ -54,8 +36,6 @@ pub fn build(program: &Program, facts: &Facts) -> Coverage {
     build_with(program, facts, true)
 }
 
-/// The coverage the account-constraint map reports: the same cells, but the
-/// map runs no generator, so it says "read" and nothing about hypotheses.
 pub fn build_map(program: &Program, facts: &Facts) -> Coverage {
     let mut cov = build_with(program, facts, true);
     let read = cov

@@ -1,20 +1,9 @@
-//! SX06: deviant co-update mining (core novelty).
-//!
-//! Engler et al., "Bugs as Deviant Behavior" (SOSP 2001), applied to DeFi state:
-//! mine co-update rules from the program's own write sets ("in 9 of 10 entry
-//! points that write `total_shares`, `total_assets` is also written"); the
-//! deviant 10th is a shadow-accounting desync hypothesis. A rule with
-//! support < 3 is not used.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::facts::Facts;
 use crate::hypothesis::{Evidence, Hypothesis, Prior, Status};
 use crate::ir::Program;
 
-/// The active support/confidence (`data/generator_params.json` names them
-/// `SX06.min_support` and `SX06.min_confidence`; R3 B2.2). The defaults are
-/// Engler et al.'s support >= 3 and a 0.75 majority.
 fn min_support() -> usize {
     crate::params::count("SX06.min_support").max(1)
 }
@@ -268,7 +257,6 @@ mod tests {
         p
     }
 
-    /// One entry point that writes `fields` of the state account `state`.
     fn writer(p: &mut Program, name: &str, fields: &[&str]) {
         p.entry_points.push(EntryPoint {
             name: name.into(),

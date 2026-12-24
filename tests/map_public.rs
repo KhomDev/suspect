@@ -1,14 +1,3 @@
-//! R5 §3.4 (R4-D6): golden `suspect map` output on public, non-bounty teaching
-//! programs, pinned by URL and commit in `data/public_map_pins.json`.
-//!
-//! No third-party text is committed: each program directory has a SHA-256 of the
-//! map text and the map's counts. The clones are fetched at run time
-//! (`eval/tools/fetch_public.py .corpus/public`) and are never written to.
-//!
-//! The test is skipped when the clones are absent, unless `SUSPECT_REQUIRE_PUBLIC=1`
-//! (CI sets it after fetching). Regenerate with
-//! `UPDATE_GOLDEN=1 SUSPECT_PUBLIC_CORPUS=<dir> cargo test --test map_public`.
-
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -26,7 +15,6 @@ fn corpus() -> PathBuf {
         .unwrap_or_else(|_| root().join(".corpus/public"))
 }
 
-/// Program directories under `base` matching a `*`-only glob, sorted.
 fn expand(base: &Path, pattern: &str) -> Vec<PathBuf> {
     let mut level = vec![base.to_path_buf()];
     for seg in pattern.split('/') {

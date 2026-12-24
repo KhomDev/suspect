@@ -1,44 +1,9 @@
-//! One guarded entry to `syn`'s recursive-descent parser.
-//!
-//! `syn::parse_file` recurses on expression nesting, so a small input with a
-//! few hundred nested parentheses exhausts the default 8 MiB main-thread stack
-//! and aborts the process (`0xC00000FD` on Windows, `SIGSEGV` elsewhere). The
-//! scan target is third-party source, so an abort is a robustness defect, not
-//! an acceptable failure mode: a frontend must degrade to an `Unknown` and keep
-//! scanning the rest of the tree.
-//!
-//! Two bounds do that, and they are deliberately independent:
-//!
-//! - [`nesting_too_deep`] is a cheap lexical check on the untrusted text. It is
-//!   the boundary validation: a file past [`MAX_NESTING`] is refused before it
-//!   reaches the recursive parser.
-//! - [`on_big_stack`] runs the parse on a large stack, so nesting under the
-//!   lexical cap has generous headroom in a debug build (CI runs `cargo test`
-//!   unoptimised, where frames are larger).
-//!
-//! Both are conservative in the honest direction: a file that trips them is
-//! reported as an `Unknown`, never silently skipped.
-
 use crate::ir::{Program, Unknown};
 
-/// Deepest bracket nesting a source file may have before it is refused.
-///
-/// Ordinary Rust sits well under 20 levels; macro output (a builder chain, a
-/// `vec![]` of `vec![]`) under 40. 256 is far past anything a real program
-/// writes and far below what overflows a large stack, so the two never meet.
 pub(crate) const MAX_NESTING: usize = 256;
 
-/// The stack a parse gets when it runs on its own thread.
 const PARSE_STACK_BYTES: usize = 64 * 1024 * 1024;
 
-/// Whether `src` nests brackets deeper than [`MAX_NESTING`].
-///
-/// The count is lexical: it tracks `(`, `[`, `{` up and their closers down and
-/// records the maximum depth reached, ignoring the difference between bracket
-/// kinds. A string or comment that makes the count *look* deeper than the code
-/// is a false refusal (an `Unknown`, which is honest); an under-count is not
-/// possible for the expression nesting `syn` recurses on, because every level it
-/// descends through is a bracket pair or an operator chain inside one.
 pub(crate) fn nesting_too_deep(src: &str) -> bool {
     let mut depth = 0usize;
     for b in src.bytes() {
@@ -56,8 +21,6 @@ pub(crate) fn nesting_too_deep(src: &str) -> bool {
     false
 }
 
-/// The program a frontend returns when the parse could not run at all: no entry
-/// point, and one `Unknown` that says why.
 pub(crate) fn aborted_program(
     framework: crate::ir::Framework,
     files: &[(String, String)],
@@ -71,11 +34,6 @@ pub(crate) fn aborted_program(
     program
 }
 
-/// Run `f` on a thread with a large stack and return its result.
-///
-/// `None` means the thread could not be spawned. The result type never crosses
-/// the boundary as a `syn` tree: the closure builds and owns it inside the
-/// bigger frame and returns plain data, so nothing non-`Send` has to travel.
 pub(crate) fn on_big_stack<T, F>(f: F) -> Option<T>
 where
     T: Send + 'static,

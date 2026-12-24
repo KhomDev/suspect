@@ -1,10 +1,3 @@
-//! SX-F: the falsifier and the hand-off to realism-gate and priorart.
-//!
-//! `suspect falsify <id> --emit <dir>` writes FALSIFY.md, a test skeleton that
-//! already follows the house PoC-fidelity rules (separate attacker key, a
-//! control test, the victim's balance asserted on both), a `claims.yaml` in
-//! `realism-gate.claims/v1`, and `finding-stub.md` shaped for `priorart check`.
-
 use std::fs;
 use std::path::Path;
 

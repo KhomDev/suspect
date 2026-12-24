@@ -1,11 +1,3 @@
-//! Output-contract tests: every document the tool emits must be readable by the
-//! type that describes it, and must satisfy the committed JSON Schema.
-//!
-//! This is a stronger promise than "the JSON parses": a field that is skipped
-//! when empty but has no `#[serde(default)]` round-trips as invalid, and a
-//! consumer (a dashboard, a diff tool) would choke on our own output. Each test
-//! here deserialises the emitted bytes into the public struct.
-
 use std::path::PathBuf;
 
 use suspect::map::{self, Map};
@@ -122,9 +114,6 @@ fn the_run_matches_the_committed_schema() {
     }
 }
 
-/// Every `suspect.*/v1` document the tool emits has a committed schema, and the
-/// schema's `required` list is covered by the emitted document. A new document
-/// without a schema is a contract gap, so this test guards the set.
 #[test]
 fn every_emitted_document_has_a_committed_schema() {
     let schemas = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas");
