@@ -125,7 +125,7 @@ exclude_re = [
     # only decides whether a second `(account, "lamports")` write is pushed, and
     # `dedup_state` keeps one write per `(account, field)` regardless of span, so
     # the entry point's writes are the same either way.
-    '^src/frontend/anchor\.rs:1812:82: replace == with != in <impl Visit<.ast> for Scan<.>>::visit_expr_method_call$',
+    '^src/frontend/anchor\.rs:1812:82: replace == with != in <impl Visit<.ast> for Scan<'_>>::visit_expr_method_call$',
 
     # `i.module != scope` -> `==` in the import walk: the walk then follows the
     # imports of every other module, resolving their targets relative to the
