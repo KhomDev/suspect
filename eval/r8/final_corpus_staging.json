@@ -1,0 +1,93 @@
+{
+  "schema": "suspect.eval.r8-final-corpus-staging/v1",
+  "generated_at": "2026-12-26",
+  "current_counts": {
+    "total_units": 103,
+    "dev": 39,
+    "v1": 19,
+    "v2": 16,
+    "final": 29,
+    "final_minimum": 50,
+    "final_gap": 21,
+    "final_clusters": 18,
+    "largest_final_cluster": {
+      "name": "gmx-zenith",
+      "count": 5,
+      "share": 0.1724
+    },
+    "largest_global_cluster": {
+      "name": "gmx-zenith",
+      "count": 14,
+      "share": 0.1359
+    }
+  },
+  "blocking_invariant": "eval/PREREGISTRATION.md salted-hash split rule (buckets 75-99 = 25% FINAL yield) enforced by eval/tools/fetch.py --all --check",
+  "max_cluster_cap_target": 0.15,
+  "verified_candidates": [
+    {
+      "cluster": "kudelski-audius",
+      "repo": "github.com/AudiusProject/apps",
+      "former_repo": "github.com/AudiusProject/audius-protocol",
+      "license_spdx": "Apache-2.0",
+      "repo_roles_status": "FREE",
+      "verified_reference": {
+        "pr_url": "https://github.com/AudiusProject/apps/pull/2444",
+        "pr_title": "[AUD-1444] Update instruction loaders",
+        "base_commit": "38cc6961daa42b696796634283cfa1a22c63ce0a",
+        "merge_commit": "2a37bcff1bb1a82efdf187d1723b3457dc0dcb9b",
+        "merged": true
+      },
+      "estimated_units": 5,
+      "framework": "native"
+    },
+    {
+      "cluster": "neodyme-neon-evm",
+      "repo": "github.com/neonlabsorg/neon-evm",
+      "license_spdx": "NOASSERTION",
+      "repo_roles_status": "FREE",
+      "verified_reference": {
+        "default_branch": "develop",
+        "audit_sources": [
+          "Neodyme",
+          "Ackee"
+        ]
+      },
+      "estimated_units": 5,
+      "framework": "native"
+    },
+    {
+      "cluster": "accretion-realms-gpl",
+      "repo": "github.com/solana-labs/governance-program-library",
+      "license_spdx": "NOASSERTION",
+      "repo_roles_status": "FREE",
+      "verified_reference": {
+        "default_branch": "master",
+        "audit_sources": [
+          "Accretion"
+        ]
+      },
+      "estimated_units": 4,
+      "framework": "anchor"
+    },
+    {
+      "cluster": "c4-2025-08-solana-foundation",
+      "repo": "github.com/code-423n4/2025-08-solana-foundation",
+      "license_spdx": null,
+      "repo_roles_status": "FREE",
+      "verified_reference": {
+        "default_branch": "main",
+        "audit_sources": [
+          "Code4rena 2025-08"
+        ]
+      },
+      "estimated_units": 5,
+      "framework": "mixed"
+    }
+  ],
+  "verified_exclusions": [
+    {
+      "repo": "github.com/Kamino-Finance/klend",
+      "reason": "already assigned role TUNE in eval/repo_roles.json"
+    }
+  ]
+}
