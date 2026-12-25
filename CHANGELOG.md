@@ -5,6 +5,8 @@ version is the crate version.
 
 ## [Unreleased]
 
+- The licence is now MITNC-1.1 (MIT + No Capture) instead of MITNC-1.0. The README still said MIT.
+
 ## [0.2.0] - 2026-12-22
 
 The map is still the product. No held-out test has been run, so no recall
