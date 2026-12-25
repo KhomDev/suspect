@@ -1,9 +1,3 @@
-//! `suspect confirm`: run the experiment a hypothesis names (Amendment 9).
-//!
-//! Additive. Never changes scan/map ranking or generators. Output never says
-//! "vulnerable", "bug" or a severity. `confirmed` means the named effect was
-//! observed in a local sandbox.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

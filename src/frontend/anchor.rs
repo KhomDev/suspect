@@ -1,18 +1,3 @@
-//! SX-A1: the Anchor frontend (`syn`).
-//!
-//! Parses `#[program]` modules (instructions), `#[derive(Accounts)]` structs and
-//! their `#[account(...)]` constraints, and `#[account]` state structs. Then it
-//! resolves the intra-crate call graph from each instruction into free handlers
-//! (`instructions::deposit::handler`), `impl` methods on `Accounts` structs
-//! (`ctx.accounts.process(..)`) and `impl` methods on state types
-//! (`vault.deposit(..)`), tracking local aliases (`let v = &mut
-//! ctx.accounts.vault`) so a write through an alias lands on the account.
-//!
-//! Resolution is exact or `Unknown`: a construct this frontend does not model
-//! becomes an [`crate::ir::Unknown`] with a reason, never a guess. An entry
-//! point whose body cannot be resolved is marked `body_resolved = false`; the
-//! coverage map then reports it as not examined instead of silently clean.
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use proc_macro2::Span as PmSpan;
@@ -27,11 +12,6 @@ use crate::span::Span;
 const MAX_DEPTH: usize = 8;
 const MAX_COMPOSITE_DEPTH: usize = 4;
 
-/// Parse a set of (repo-relative path, source) files into a [`Program`].
-///
-/// A file nested past [`crate::frontend::parse::MAX_NESTING`] is refused as an
-/// `Unknown` before it reaches the recursive parser, and the parse runs on a
-/// large stack: pathological nesting is reported, never a process abort.
 pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -> Program {
     let (files, too_deep): (Vec<_>, Vec<_>) = files
         .iter()
@@ -258,9 +238,6 @@ struct RawAccounts {
     fields: Vec<String>,
 }
 
-/// The module path a file contributes, derived from its repo-relative path:
-/// `src/instructions/deposit.rs` -> `["instructions", "deposit"]`;
-/// `programs/x/src/lib.rs` -> `[]`. Inline `mod` blocks append below it.
 fn module_prefix(path: &str) -> Vec<String> {
     let p = path.replace('\\', "/");
     let after_src = if let Some(i) = p.find("/src/") {
@@ -425,8 +402,6 @@ fn make_fn(
 // Expansion: entry point -> call graph
 // ---------------------------------------------------------------------------
 
-/// A struct literal that names the accounts of an Anchor CPI helper
-/// (`Transfer { from, to, authority }`), kept until it is matched to its sink.
 #[derive(Clone)]
 struct CpiStruct {
     name: String,
@@ -434,7 +409,6 @@ struct CpiStruct {
     args: Vec<SinkArg>,
 }
 
-/// The Anchor CPI account structs whose roles `data/cpi_contracts.json` knows.
 const CPI_STRUCTS: [&str; 9] = [
     "Transfer",
     "TransferChecked",
@@ -475,7 +449,6 @@ enum Ctx {
     AccountsMethod,
 }
 
-/// `Context<Self>` in an `impl Accounts` method means the impl type.
 fn effective_accounts_type(def: &FnDef, top: Option<&str>) -> Option<String> {
     match def.ctx_type.as_deref() {
         Some("Self") => def.impl_ty.clone(),
@@ -992,9 +965,7 @@ enum CallSite {
     Free {
         path: Vec<String>,
         span: Span,
-        /// One entry per call argument: the account it resolves to, if any.
         arg_accounts: Vec<Option<String>>,
-        /// For a struct-literal argument, field name -> account it maps to.
         arg_fields: Vec<Vec<(String, String)>>,
     },
     Method {
@@ -1052,8 +1023,6 @@ fn scan_fn<'a>(
     scan.out
 }
 
-/// `#[access_control(ctx.accounts.validate())]` runs a method before the body.
-/// The method is where the binding check lives (Squads v4), so resolve it.
 fn collect_access_control(
     def: &FnDef,
     accounts: &BTreeMap<String, AccountParam>,
@@ -1232,7 +1201,6 @@ fn is_accounts_expr(e: &Expr) -> bool {
         .unwrap_or(false)
 }
 
-/// A path that starts `ctx.accounts.<name>` or an alias to an account.
 fn explicit_account_path(e: &Expr, accounts: &BTreeMap<String, AccountParam>) -> Option<String> {
     let chain = field_chain(e)?;
     if chain.len() >= 3 && chain[0] == "ctx" && chain[1] == "accounts" {
@@ -1260,7 +1228,6 @@ fn longest_account_prefix(names: &[String], accounts: &BTreeMap<String, AccountP
     }
 }
 
-/// Flatten a field chain to its member names. Calls and literals yield None.
 fn field_chain(e: &Expr) -> Option<Vec<String>> {
     match e {
         Expr::Path(p) => Some(
@@ -1285,7 +1252,6 @@ fn field_chain(e: &Expr) -> Option<Vec<String>> {
     }
 }
 
-/// Resolve an expression to (account name, remaining field path).
 fn account_and_fields(
     e: &Expr,
     aliases: &BTreeMap<String, Alias>,
@@ -1742,7 +1708,6 @@ impl<'a> Scan<'a> {
         }
     }
 
-    /// The account whose `.key()` is assigned, if the RHS is `x.key()`.
     fn key_expr_account(&self, e: &Expr) -> Option<String> {
         let e = unwrap_expr(e);
         if let Expr::MethodCall(m) = e
@@ -1981,8 +1946,6 @@ fn split_assign(
     if seen { Some((left, right)) } else { None }
 }
 
-/// Everything before a top-level `@`, as text. `has_one = x @ Error::E`
-/// yields `x`.
 fn strip_at(ts: proc_macro2::TokenStream) -> String {
     use proc_macro2::{TokenStream, TokenTree};
     let mut kept = TokenStream::new();
@@ -2022,11 +1985,6 @@ fn expr_last_ident(expr: &Expr) -> Option<String> {
     }
 }
 
-/// Anchor v2 ("anchor-next") exposes `.address()` where v1 exposes `.key()`.
-/// Normalise it to the `.key()` token spelling so every downstream string
-/// parser (the relation lattice, guards, seeds, assignment bindings) reads the
-/// two forms identically. `to_token_stream().to_string()` separates tokens with
-/// spaces, so `x.address()` arrives as `x . address ()`.
 fn normalize_address(text: String) -> String {
     text.replace(". address ()", ". key ()")
 }
@@ -2086,7 +2044,6 @@ fn classify_account_type(ty: &Type) -> (AccountKind, bool) {
     (kind, optional)
 }
 
-/// Strip `Option<..>`, `Box<..>`, references and parentheses.
 fn unwrap_option_box(ty: &Type, optional: bool) -> (&Type, bool) {
     match ty {
         Type::Path(tp) => {
@@ -2231,8 +2188,6 @@ fn type_name(ty: &Type) -> String {
     type_to_string(ty)
 }
 
-/// Reduce a raw stored parameter type string (`&mutRefMut<PoolState>`) to the
-/// type method lookup should use (`PoolState`).
 fn resolve_ty_string(raw: &str) -> String {
     let mut s = raw.trim().to_string();
     loop {
@@ -2274,10 +2229,6 @@ fn type_to_string(ty: &Type) -> String {
     ty.to_token_stream().to_string().replace(' ', "")
 }
 
-/// Extract `X` from `Context<'a, 'b, 'c, 'info, X<'info>>`, from
-/// `Option<Context<X>>`, and through references: Anchor v2 writes the parameter
-/// as `ctx: &mut Context<Withdraw>` or `&Context<Withdraw>`. `Context<Self>` in
-/// an `impl Accounts` method stays `Self`; the caller resolves it.
 fn context_generic(ty: &Type) -> Option<String> {
     let Type::Path(tp) = unwrap_option_box(ty, false).0 else {
         return None;
@@ -2535,7 +2486,6 @@ fn method_is_safe(name: &str) -> bool {
         || name.starts_with("into")
 }
 
-/// The [`ArithSite`] for a multiplication whose receiver is a division.
 fn div_mul_site(file: String, node: &syn::ExprMethodCall) -> Option<ArithSite> {
     let args: Vec<String> = node
         .args
@@ -2562,9 +2512,6 @@ fn dedup_state(v: Vec<StateRef>) -> Vec<StateRef> {
     out
 }
 
-/// Give each token/system transfer sink the accounts of the nearest preceding
-/// CPI struct literal of the matching helper (`Transfer` for a transfer sink,
-/// by line, so a handler with two transfers pairs each with its own struct).
 fn attach_cpi_args(sinks: &mut [Sink], structs: &[CpiStruct]) {
     for s in sinks.iter_mut() {
         let want: &[&str] = match s.kind {
@@ -3041,8 +2988,6 @@ pub struct Vault { pub total: u64 }
     // R3 B1: Anchor v2 ("anchor-next")
     // ------------------------------------------------------------------
 
-    /// A reference context under a non-`ctx` name, lifetime-less account
-    /// types, and `.address()`.
     const V2_SRC: &str = r#"
 use anchor_lang::prelude::*;
 #[program]
@@ -3129,8 +3074,6 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
         );
     }
 
-    /// The same program in v1 and v2 syntax yields the same IR apart from the
-    /// source spans (B1 acceptance: identical modulo the framework field).
     #[test]
     fn v1_and_v2_fixture_pairs_agree_modulo_spans() {
         let v1 = r#"

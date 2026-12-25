@@ -1,6 +1,3 @@
-//! Integration tests for `suspect confirm` (Amendment 9). Kill mutants in
-//! src/confirm.rs and the cmd_confirm wiring without needing a .so or LiteSVM.
-
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -337,9 +334,6 @@ mod fake_tools {
         std::fs::set_permissions(&p, perm).unwrap();
     }
 
-    /// Runs confirm (not emit-only) against the insecure fixture with a fake
-    /// .so, a fake `cargo` (prints the harness lines) and an optional fake
-    /// `realism-gate`, all on a private PATH prefix.
     fn confirm_with(cargo_body: &str, gate_body: Option<&str>) -> serde_json::Value {
         let id = scan_init_id();
         let tools = tempfile::tempdir().unwrap();

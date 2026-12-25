@@ -1,12 +1,7 @@
-//! Source spans. A span is repo-relative and line-based so the same value is
-//! meaningful on every OS (no absolute host paths ever reach the output).
-
 use serde::{Deserialize, Serialize};
 
-/// A repo-relative source span, 1-based and inclusive.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Span {
-    /// Repo-relative path, forward-slash separated.
     pub file: String,
     pub start: u32,
     pub end: u32,
@@ -21,7 +16,6 @@ impl Span {
         }
     }
 
-    /// The enclosing symbol name, when the span was produced from a symbol.
     pub fn display(&self) -> String {
         if self.start == self.end {
             format!("{}:{}", self.file, self.start)

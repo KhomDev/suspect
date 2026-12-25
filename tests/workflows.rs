@@ -1,10 +1,5 @@
-//! The workflows must pin every action to a commit and name the tool they
-//! install. `taiki-e/install-action@cargo-fuzz` stopped selecting a tool, so the
-//! weekly fuzz job failed before it ran a single input.
-
 use std::path::Path;
 
-/// Every `uses:` line of every workflow, with the lines of the step after it.
 fn steps() -> Vec<(String, String, String)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows");
     let mut out = Vec::new();

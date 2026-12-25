@@ -1,18 +1,9 @@
-//! E1: the generator enable gate.
-//!
-//! `scan` emits only generators listed as enabled in the committed data file
-//! `data/generator_gate.json`. `--experimental` adds the rest, and every
-//! hypothesis from a gated-off generator carries `experimental: true` plus its
-//! gate numbers. An unknown generator id is treated as gated off: the safe
-//! default is silence, never an unmeasured emission.
-
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
 use crate::hypothesis::Hypothesis;
 
-/// Gate numbers copied onto an experimental hypothesis (prompt item E1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GateNumbers {
     pub gate_set: String,
@@ -74,9 +65,6 @@ const GATE_JSON: &str = include_str!("../data/generator_gate.json");
 
 static GATE: OnceLock<GateFile> = OnceLock::new();
 
-/// The committed gate file. A malformed committed file is a build defect and
-/// is caught by `tests/gate.rs`; at runtime it degrades to an empty set, which
-/// gates every generator off (the safe direction).
 pub fn file() -> &'static GateFile {
     GATE.get_or_init(|| {
         serde_json::from_str(GATE_JSON).unwrap_or(GateFile {
@@ -97,13 +85,10 @@ pub fn entry(id: &str) -> Option<&'static GeneratorGate> {
     entry_in(file(), id)
 }
 
-/// The gate logic over an explicit file, so tests can exercise an enabled
-/// generator (today every committed generator is disabled).
 pub fn entry_in<'a>(f: &'a GateFile, id: &str) -> Option<&'a GeneratorGate> {
     f.generators.iter().find(|g| g.id == id)
 }
 
-/// A generator is enabled only when the file says so.
 pub fn is_enabled(id: &str) -> bool {
     is_enabled_in(file(), id)
 }
@@ -112,7 +97,6 @@ pub fn is_enabled_in(f: &GateFile, id: &str) -> bool {
     entry_in(f, id).map(|g| g.enabled).unwrap_or(false)
 }
 
-/// Ids a default (non-experimental) scan may emit.
 pub fn enabled_ids() -> Vec<String> {
     enabled_ids_in(file())
 }
@@ -125,9 +109,6 @@ pub fn enabled_ids_in(f: &GateFile) -> Vec<String> {
         .collect()
 }
 
-/// Mark a hypothesis with its gate status. Only gated-off generators carry
-/// `experimental` and the gate numbers; an enabled generator's hypothesis is
-/// ordinary output.
 pub fn annotate(h: &mut Hypothesis) {
     annotate_with(file(), h)
 }

@@ -1,9 +1,3 @@
-//! Unit tests for the map's name/detail helpers and guard attribution.
-//!
-//! These are public-API tests rather than `#[cfg(test)]` unit tests because the
-//! helpers are private: they reach the same code through `map::build` on small
-//! parsed programs, which is also how a user sees the strings.
-
 use suspect::ir::{AccountKind, AccountParam, EntryPoint, Framework, Program, SinkKind, StateRef};
 use suspect::map;
 use suspect::span::Span;
@@ -43,8 +37,6 @@ fn entry_point(name: &str, accounts: Vec<AccountParam>) -> EntryPoint {
     }
 }
 
-/// Every account kind must render a stable, human-readable name with no debug
-/// formatting left in the text output.
 #[test]
 fn every_account_kind_renders_a_stable_name() {
     let kinds = vec![
@@ -115,8 +107,6 @@ fn every_account_kind_renders_a_stable_name() {
     }
 }
 
-/// Every sink kind gets its own stable name; two distinct kinds must not share
-/// one, and `Other` folds to a single name.
 #[test]
 fn every_sink_kind_has_a_distinct_stable_name() {
     let kinds = vec![
@@ -152,8 +142,6 @@ fn every_sink_kind_has_a_distinct_stable_name() {
     assert_eq!(seen.len(), 8, "eight distinct sinks: {seen:?}");
 }
 
-/// A guard's `detail` longer than the print budget is truncated with an
-/// ellipsis, and a short one is printed verbatim.
 #[test]
 fn a_long_guard_detail_is_truncated_in_the_text_view() {
     let long = format!("vault == {}", "a".repeat(80));
@@ -185,8 +173,6 @@ fn a_long_guard_detail_is_truncated_in_the_text_view() {
     );
 }
 
-/// An unsupported framework is named in the map's blind spots rather than being
-/// silently blank, and the map still renders.
 #[test]
 fn an_unsupported_framework_is_a_named_blind_spot() {
     let mut p = Program::empty(Framework::Solidity);
@@ -206,9 +192,6 @@ fn an_unsupported_framework_is_a_named_blind_spot() {
     assert!(map::text(&m).contains("blind spot:"));
 }
 
-/// A `realloc` account with no write is reported through SX08's parameter, and
-/// the map lists the instruction as having an unresolved body when the handler
-/// was not walked.
 #[test]
 fn an_unresolved_body_is_flagged_in_the_text_view() {
     let mut p = Program::empty(Framework::Anchor);
@@ -221,8 +204,6 @@ fn an_unresolved_body_is_flagged_in_the_text_view() {
     assert!(text.contains("body not resolved"), "{text}");
 }
 
-/// A write with no `mut` still appears in the map: the map reports facts, it
-/// does not gate them behind a sink.
 #[test]
 fn a_write_is_listed_even_without_a_sink() {
     let mut p = Program::empty(Framework::Anchor);
@@ -238,8 +219,6 @@ fn a_write_is_listed_even_without_a_sink() {
     assert!(map::json(&m).unwrap().contains("suspect.map/v1"));
 }
 
-/// Empty program: an empty map is still a valid document, with the fixed
-/// "none" sentence for disagreements and no panic on zero instructions.
 #[test]
 fn an_empty_program_maps_to_an_empty_but_valid_document() {
     let m = map::build(&Program::empty(Framework::Anchor));

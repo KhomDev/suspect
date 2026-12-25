@@ -1,18 +1,7 @@
-//! SX-R: deterministic ranking.
-//!
-//! Round 1 uses hand-set weights with a rationale (below). The score is a
-//! deterministic function of the features a generator recorded. No ML at
-//! runtime; a fitted ranker, if any, comes in Round 2 as a committed data file
-//! with its training script and seed (priorart PA-B4 pattern).
-
 use std::collections::BTreeMap;
 
 use crate::hypothesis::Hypothesis;
 
-/// Hand-set Round-1 weights. Rationale: a hypothesis that reaches a value sink
-/// matters most; a constraint that many siblings enforce is a strong signal;
-/// a co-update rule with high confidence is strong. Test-intent and dossier
-/// demotion push down, never delete.
 #[derive(Debug, Clone, Copy)]
 pub struct Weights {
     pub sink_reach: f64,
@@ -23,11 +12,7 @@ pub struct Weights {
     pub test_demote: f64,
     pub dossier_demote: f64,
     pub unknown_penalty: f64,
-    /// R4 E4: a path with more bound checks is more likely deliberate. Negative,
-    /// and small: it must not reorder across generators, only within one.
     pub guard_count: f64,
-    /// R4 E4: a shape that fires once in a program is sharper than one that fires
-    /// on every instruction.
     pub input_variance: f64,
 }
 
@@ -62,17 +47,6 @@ impl Weights {
     }
 }
 
-/// Features with variance (R4 redesign memo §3.2), computed from the IR so that
-/// hypotheses from the *same* generator can differ in score. Without this every
-/// reached hypothesis scores `sink_reach * 2.0` and the order is the id
-/// tie-break: R3 measured 48 of the top 50 tied (R3 review §1).
-///
-/// - `guard_count`: the mean number of checks bound to the accounts on the
-///   hypothesis' path. A path with many checks is more likely deliberate, so it
-///   *lowers* the score — this is a demotion, never a deletion.
-/// - `input_variance`: how many hypotheses in this program share the same
-///   generator and mechanism. A shape that fires once is a sharper signal than
-///   one that fires on every instruction.
 pub fn enrich(program: &crate::ir::Program, hyps: &mut [Hypothesis]) {
     use std::collections::BTreeMap;
     let rels = crate::relations::build(program);
@@ -114,15 +88,12 @@ pub fn enrich(program: &crate::ir::Program, hyps: &mut [Hypothesis]) {
     }
 }
 
-/// Apply the weights to every hypothesis, setting `rank_score`.
 pub fn apply(weights: &Weights, hyps: &mut [Hypothesis]) {
     for h in hyps.iter_mut() {
         h.rank_score = weights.score(&h.rank_features);
     }
 }
 
-/// Sort reached hypotheses by score descending, then id ascending (a total,
-/// stable order that does not depend on generation order).
 pub fn sort_ranked(hyps: &mut [Hypothesis]) {
     hyps.sort_by(|a, b| {
         b.rank_score
@@ -132,10 +103,6 @@ pub fn sort_ranked(hyps: &mut [Hypothesis]) {
     });
 }
 
-/// Sort and assign `rank_position` / `within_budget`, applying a per-generator
-/// and a per-(generator, entry point) cap so one generator cannot flood the
-/// ranked list (review R1-8). Capped hypotheses stay in the output, marked
-/// beyond the budget; nothing is deleted.
 pub fn rank_reached(hyps: &mut Vec<Hypothesis>, budget: usize) {
     sort_ranked(hyps);
     let max_per_generator = (budget / 3).max(2);

@@ -1,30 +1,14 @@
-//! SX-A4: deterministic facts and the value-sink reach cone.
-//!
-//! A hypothesis that reaches no value sink and no state a value sink reads is
-//! *parked*: listed in the coverage map, never in the ranked list.
-//!
-//! The cone is (account type, field) granularity as of review item R1-4. A
-//! field is sink-reaching when an entry point with a sink writes it, or when an
-//! entry point with a sink reads it, or when an entry point that reaches a
-//! sink writes or reads the whole account type. This keeps a write to an
-//! unrelated field of a sink-touching account from automatically ranking.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hypothesis::SinkRef;
 use crate::ir::{EntryPoint, Framework, Program, Sink, SinkKind};
 use crate::span::Span;
 
-/// Value-sink facts derived from the IR.
 #[derive(Debug, Clone, Default)]
 pub struct Facts {
-    /// State type names touched by an entry point that has a value sink.
     sink_types: BTreeSet<String>,
-    /// Fields touched by an entry point that has a value sink.
     sink_fields: BTreeSet<(String, String)>,
-    /// First (entry point, sink) that reaches a sink through a state type.
     type_sink: BTreeMap<String, ReachedSink>,
-    /// First (entry point, sink) that reaches a sink through a field.
     field_sink: BTreeMap<(String, String), ReachedSink>,
 }
 
@@ -65,13 +49,10 @@ impl Facts {
         facts
     }
 
-    /// The sink reference for a hypothesis about `ep`, optionally about a
-    /// (state type, field). `reason` explains parking when nothing is reached.
     pub fn sink_ref(&self, ep: &EntryPoint, ty: Option<&str>, reason: &str) -> SinkRef {
         self.sink_ref_field(ep, ty, None, reason)
     }
 
-    /// Field-granular cone (R1-4).
     pub fn sink_ref_field(
         &self,
         ep: &EntryPoint,
@@ -154,8 +135,6 @@ pub fn sink_kind_str(k: &SinkKind) -> String {
     }
 }
 
-/// Whether a framework is supported by the current build. Solidity is the only
-/// one still unimplemented (R3 B8, stretch).
 pub fn is_supported(f: Framework) -> bool {
     matches!(
         f,

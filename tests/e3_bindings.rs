@@ -1,6 +1,3 @@
-//! R5 E3: a relation declared on one account binds both accounts, and a name
-//! coincidence binds nothing. Synthetic fixtures, written for this test.
-
 use serde_json::Value;
 use suspect::map;
 use suspect::scan::{FrameworkChoice, load_program};

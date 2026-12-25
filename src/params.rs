@@ -1,24 +1,6 @@
-//! Named, documented generator parameters (R3 B2.2).
-//!
-//! Every filter a generator applies that can plausibly trade recall against
-//! precision is named here, with a default that is the R3 starting point. The
-//! `experimental` and `default` operating points in `data/operating_points.json`
-//! are simply two named settings of these parameters (Amendment 3 A3.5), and
-//! `eval/tools/sweep_operating_points.py` sweeps them.
-//!
-//! The values are set once, from the CLI (`--param name=value`, repeatable) or
-//! from a JSON file (`--params file.json`), before any generator runs. Nothing
-//! reads the environment and nothing reads the clock, so a scan stays offline
-//! and deterministic for a given parameter set.
-//!
-//! A unit on the value is never a bare integer where a rate is meant: a rate is
-//! in `0.0..=1.0`, a count is an integer, and a toggle is `0.0` or `1.0`.
-
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-/// `(name, default, kind, documentation)`. `kind` is one of `rate`, `count`,
-/// `toggle`.
 pub const DEFAULTS: &[(&str, f64, &str, &str)] = &[
     (
         "SX01.sibling_share_min",
@@ -193,9 +175,6 @@ fn defaults_map() -> BTreeMap<String, f64> {
         .collect()
 }
 
-/// Install the active parameter set. Called once, from the CLI, before any
-/// generator runs. An unknown name is an error, so a typo cannot silently do
-/// nothing.
 pub fn install(overrides: impl IntoIterator<Item = (String, f64)>) -> Result<(), String> {
     let mut map = defaults_map();
     for (name, value) in overrides {
@@ -221,7 +200,6 @@ pub fn install(overrides: impl IntoIterator<Item = (String, f64)>) -> Result<(),
         .map_err(|_| "parameters were already installed".to_string())
 }
 
-/// Parse `name=value` pairs.
 pub fn parse_assignments(items: &[String]) -> Result<Vec<(String, f64)>, String> {
     let mut out = Vec::new();
     for item in items {
@@ -237,7 +215,6 @@ pub fn parse_assignments(items: &[String]) -> Result<Vec<(String, f64)>, String>
     Ok(out)
 }
 
-/// Parse a JSON object of `name: number` pairs (a `--params` file).
 pub fn parse_json(text: &str) -> Result<Vec<(String, f64)>, String> {
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|e| format!("--params is not JSON: {e}"))?;
@@ -275,7 +252,6 @@ pub fn count(name: &str) -> usize {
     get(name).round().max(0.0) as usize
 }
 
-/// The active set as JSON, for a run manifest or a sweep record.
 pub fn active_json() -> serde_json::Value {
     let map = ACTIVE.get().cloned().unwrap_or_else(defaults_map);
     serde_json::Value::Object(

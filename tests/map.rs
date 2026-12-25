@@ -1,6 +1,3 @@
-//! `suspect map` (0.1.0): golden output, determinism, schema, and the promise
-//! that the map never carries a verdict.
-
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -11,7 +8,6 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Every committed fixture directory that holds a `.rs` file, sorted.
 fn fixtures() -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
     let dir = root().join("examples");
@@ -43,7 +39,6 @@ fn fixtures() -> Vec<(String, PathBuf)> {
     out
 }
 
-/// True when a fixture tree holds a `.rs` file at any depth (`examples/*/src/lib.rs`).
 fn has_rust(dir: &Path, depth: usize) -> bool {
     if depth > 4 {
         return false;
@@ -100,9 +95,6 @@ fn the_map_never_carries_a_verdict() {
     }
 }
 
-/// Local `$ref` resolution for `#/$defs/<name>` plus the subset of JSON Schema
-/// the committed schemas use: type, required, properties, items, enum, const,
-/// minimum, maximum, pattern. Dependency-free on purpose.
 fn validate(
     value: &Value,
     schema: &Value,
@@ -303,9 +295,6 @@ fn the_every_instruction_map_names_every_account() {
     }
 }
 
-/// Golden text output for every committed fixture.
-///
-/// Regenerate with `UPDATE_GOLDEN=1 cargo test --test map`.
 #[test]
 fn golden_map_text_for_every_fixture() {
     let update = std::env::var("UPDATE_GOLDEN").is_ok();

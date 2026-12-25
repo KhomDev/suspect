@@ -1,16 +1,3 @@
-//! SX02: missing-constraint baseline.
-//!
-//! Per account, compare the constraints its role needs with what is enforced:
-//! - a writable untyped account needs an owner, address, seed or token binding;
-//! - a PDA needs a canonical bump (review R1-7: a stored canonical bump is not
-//!   a finding; only a caller-supplied bump is);
-//! - a writable state account whose struct has an authority field needs that
-//!   field bound to the present signer by any relation mechanism.
-//!
-//! Every rule consumes the normalised relation lattice (R1-3), not just
-//! `has_one`, so an equivalent `constraint =`, `address =`, seed or body guard
-//! suppresses the hypothesis.
-
 use std::collections::BTreeMap;
 
 use crate::facts::Facts;
@@ -269,8 +256,6 @@ fn bound_beyond_owner(ar: Option<&AccountRelations>) -> bool {
         })
 }
 
-/// A bump is caller-controlled only when it is an instruction parameter, not a
-/// field read (a stored bump) and not a derived canonical bump.
 fn is_caller_supplied_bump(expr: &str, ep: &crate::ir::EntryPoint) -> bool {
     let e = expr.replace(' ', "");
     if e.contains("find_program_address") {

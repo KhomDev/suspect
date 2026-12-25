@@ -1,8 +1,3 @@
-//! Generators: IR facts -> falsifiable hypotheses.
-//!
-//! Each generator has a stable id and its own module. Ids have gaps on purpose
-//! (SX12 is built as SX-A4); ids are never reused.
-
 pub mod sx01;
 pub mod sx02;
 pub mod sx06;
@@ -15,7 +10,6 @@ use crate::facts::Facts;
 use crate::hypothesis::Hypothesis;
 use crate::ir::Program;
 
-/// Run every generator the current build implements.
 pub fn run_all(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     let mut out = Vec::new();
     out.extend(sx01::generate(program, facts));
@@ -28,7 +22,6 @@ pub fn run_all(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// Field names that conventionally hold an authority the state trusts.
 pub(crate) fn is_authority_field(name: &str) -> bool {
     matches!(
         name,
@@ -44,15 +37,10 @@ pub(crate) fn is_authority_field(name: &str) -> bool {
     )
 }
 
-/// The generator ids this build implements, for `explain` and coverage.
 pub fn implemented_ids() -> &'static [&'static str] {
     &["SX01", "SX02", "SX06", "SX07", "SX08", "SX21", "SX22"]
 }
 
-/// `where` for a hypothesis whose evidence includes an account-level site (an
-/// `#[account(...)]` attribute line) as well as the instruction. A planted
-/// mutant on the attribute line matches only when the account span is in
-/// `where`, so account-grounded generators include it (R3 B3).
 pub(crate) fn spans_with(
     ep: &crate::ir::EntryPoint,
     extra: &[crate::span::Span],

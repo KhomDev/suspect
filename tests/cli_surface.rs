@@ -1,7 +1,3 @@
-//! Integration tests for the CLI surface that the existing `tests/cli.rs` does
-//! not reach: every subcommand's error path, the parameter plumbing, the
-//! `coverage --json` shape, and the map/scan vocabulary agreement.
-
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -384,10 +380,6 @@ fn a_very_large_budget_keeps_every_hypothesis_within_budget() {
     }
 }
 
-/// R6 P0.4: the full mutants run `48668789555` (main `43ff10f`) reported
-/// `src/bin/suspect-mcp.rs: replace main -> std::process::ExitCode with
-/// Default::default()` as MISSED. `ExitCode::default()` is `SUCCESS`, so the
-/// exit status cannot separate the two; the scaffold's stderr notice can.
 #[test]
 fn the_mcp_scaffold_says_it_registers_no_tools_and_exits_zero() {
     let out = Command::new(env!("CARGO_BIN_EXE_suspect-mcp"))

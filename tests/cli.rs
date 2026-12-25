@@ -1,6 +1,3 @@
-//! CLI integration tests: exit codes, renderers, falsify and the gate flag.
-//! These exercise `src/cli.rs`, which unit tests cannot reach.
-
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -152,9 +149,6 @@ fn errors_exit_2_with_a_message() {
     assert_eq!(card.status.code(), Some(2));
 }
 
-/// R4-D5: with every generator gated off, the default `scan` prints the map
-/// summary and a pointer, and agrees with `map` on the words ("read" against
-/// "hypothesised over"), never "28 of 28 cells not examined".
 #[test]
 fn default_scan_points_to_the_map_and_uses_the_same_words() {
     let target = fixture();
@@ -175,7 +169,6 @@ fn default_scan_points_to_the_map_and_uses_the_same_words() {
     assert!(map.contains("cells read; the map runs no generator"));
 }
 
-/// R4-D5: guards render with ordinary Rust spacing, in text and in JSON.
 #[test]
 fn map_guards_render_with_rust_spacing() {
     let out = run(&["map", fixture().to_str().unwrap()]);

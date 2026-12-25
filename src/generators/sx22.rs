@@ -1,29 +1,3 @@
-//! SX22: account mutability (`account-mutability`, maps to `access-control`).
-//!
-//! An account a path must write can be accepted read-only, or an account it
-//! must not write can be handed to a CPI as writable. Three shapes:
-//!
-//! 1. **Body write without `mut`.** The instruction writes a field of an
-//!    account it declares without `mut` (and without `init`/`close`/`realloc`,
-//!    which imply writability): the runtime rejects the write, or a native path
-//!    drops it, so the state the program believes it updated did not move.
-//! 2. **`mut` account passed read-only to a CPI.** The instruction declares the
-//!    account writable but builds the CPI with the immutable handle
-//!    (`cpi_handle()` where the same account set uses `cpi_handle_mut()`
-//!    elsewhere), so the callee cannot debit or update it and the path fails or
-//!    silently skips the transfer.
-//! 3. **Read-only account passed writable to a CPI.** The mirror: the account
-//!    is not `mut` but the CPI is given the mutable handle, so the callee's
-//!    write is rejected or the declared writability of the instruction is a
-//!    lie about what the caller must grant.
-//!
-//! Rules 2 and 3 read the resolved handler text for the anchor-v2 CPI
-//! accessors (`cpi_handle` / `cpi_handle_mut`), because the IR normalises a CPI
-//! *target*, not the mutability of each account meta. Rule 1 is pure IR. A
-//! program on the older `.to_account_info()` API has no mut/immutable handle to
-//! distinguish, so rules 2 and 3 are silent on it (a documented limit, not a
-//! clean pass).
-
 use std::collections::BTreeMap;
 
 use crate::facts::Facts;
@@ -31,9 +5,7 @@ use crate::hypothesis::{Evidence, Hypothesis, Prior, Status};
 use crate::ir::{AccountParam, EntryPoint, Program};
 use crate::span::Span;
 
-/// The immutable CPI handle of the anchor-v2 `Accounts` API.
 const READONLY_HANDLE: &str = ".cpi_handle()";
-/// The mutable CPI handle of the same API.
 const MUTABLE_HANDLE: &str = ".cpi_handle_mut()";
 
 pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
@@ -44,7 +16,6 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 1. The body writes an account the instruction declares read-only.
 fn write_without_mut(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX22.write_without_mut") {
         return Vec::new();
@@ -97,7 +68,6 @@ fn write_without_mut(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 2 and 3. A `mut` account handed read-only to a CPI, or the mirror.
 fn cpi_handle_mismatch(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     let readonly_on_mut = crate::params::flag("SX22.cpi_readonly_for_mut");
     let mutable_on_readonly = crate::params::flag("SX22.cpi_writable_for_readonly");
@@ -205,13 +175,10 @@ fn cpi_handle_mismatch(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// Anchor's `zero` constraint: the account was created just before this
-/// instruction and its data is asserted to be all zero, so it is writable.
 fn is_zero_constraint(c: &crate::ir::Constraint) -> bool {
     matches!(c, crate::ir::Constraint::Other { name, .. } if name == "zero")
 }
 
-/// Fields of `account` an entry point writes, deduplicated in source order.
 fn written_fields(ep: &EntryPoint, account: &str) -> Vec<String> {
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
@@ -223,7 +190,6 @@ fn written_fields(ep: &EntryPoint, account: &str) -> Vec<String> {
     out
 }
 
-/// `(file, line, text)` for every resolved handler line of `ep`.
 fn handler_lines<'a>(program: &'a Program, ep: &EntryPoint) -> Vec<(String, u32, &'a str)> {
     let mut out = Vec::new();
     let mut spans: Vec<&Span> = ep.handler_spans.iter().collect();
@@ -242,9 +208,6 @@ fn handler_lines<'a>(program: &'a Program, ep: &EntryPoint) -> Vec<(String, u32,
     out
 }
 
-/// Whether `text` passes `account` to a CPI with the given handle. The dot and
-/// the parentheses are part of the needle, so `cpi_handle_mut()` never matches
-/// the immutable `cpi_handle()`.
 fn uses_handle(text: &str, account: &str, handle: &str) -> bool {
     let Some(pos) = text.find(&format!(".{account}")) else {
         return false;
@@ -333,8 +296,6 @@ fn make(
     )
 }
 
-/// Put the CPI-handle line into `where` when one was found, so the evidence
-/// span is the site the hypothesis is about rather than only the account.
 fn attach_span(mut h: Hypothesis, span: Option<Span>) -> Hypothesis {
     if let Some(s) = span
         && !h.where_.contains(&s)
@@ -378,8 +339,6 @@ mod tests {
     const HEADER: &str =
         "use anchor_lang::prelude::*;\n#[program]\npub mod demo {\n use super::*;\n";
 
-    /// The anchor-v2 shape: a `mut` vault handed to the CPI read-only while the
-    /// other accounts of the same account set use the mutable handle.
     fn readonly_vault() -> String {
         format!(
             "{HEADER} pub fn deploy(ctx: &mut Context<Deploy>, amount: u64) -> Result<()> {{\n\

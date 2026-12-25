@@ -1,8 +1,3 @@
-//! Renderers: text (default), JSON, SARIF. All byte-deterministic.
-//!
-//! SARIF lists hypotheses as `note`-level results with no severity mapping
-//! beyond `note`.
-
 use serde_json::json;
 
 use crate::hypothesis::Hypothesis;
@@ -84,9 +79,6 @@ pub fn text(run: &Run) -> String {
     s
 }
 
-/// The default text view when every implemented generator is gated off: the
-/// map summary and a pointer, not an empty hypothesis list. `scan` and `map`
-/// then use one vocabulary ("read" against "hypothesised over").
 pub fn text_map_first(run: &Run, map: &crate::map::Map) -> String {
     let mut s = String::new();
     s.push_str(&format!(

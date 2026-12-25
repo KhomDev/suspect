@@ -1,8 +1,3 @@
-//! The examples in the docs are generated from committed fixtures. These tests
-//! regenerate each block and compare it, so the two cannot drift.
-//!
-//! Regenerate with `UPDATE_GOLDEN=1 cargo test --test docs`.
-
 use std::path::PathBuf;
 
 use suspect::map;
@@ -12,8 +7,6 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Compares the fenced block between `<!-- BEGIN name -->` and its END marker
-/// in `file` with `want`, or writes it when `UPDATE_GOLDEN` is set.
 fn block(file: &str, name: &str, lang: &str, want: &str) {
     let path = root().join(file);
     let doc = std::fs::read_to_string(&path).expect(file);
