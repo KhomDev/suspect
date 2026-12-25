@@ -1,0 +1,232 @@
+{
+  "baseline_commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+  "binary": "/workspace/suspect-r7/baseline-suspect",
+  "cell_definitions": {
+    "binding": "one (instruction, account) whose map entry is not unbound and lists at least one constraint, guard or bound_to relation; claim = the account header plus every listed constraint, guard and bound_to",
+    "disagreement": "one entry of disagreements[]; claim = state type, relation, enforced_in and missing_in",
+    "no_signer": "one instruction with a no_signer object; claim = the no_signer note",
+    "unbound": "one (instruction, account) with unbound=true; claim = the account is listed under 'accounts with no binding to anything'",
+    "unknown": "one IR Unknown recorded on an entry point (or program level) in suspect scan --dump-ir; map --json reports these only as a footer count ('N IR Unknown(s)'), and that count equals the number of extracted unknowns per program"
+  },
+  "not_sampled": "accounts that are neither unbound nor carry any constraint, guard or bound_to (implicitly bound by kind: Signer, typed Account<T>, token accounts, programs, sysvars) are outside the five claim types",
+  "packet_sha256": "92729fd9f2d9c6c6efe514539132e076c4f0a50cebc95247d54be254d13cec95",
+  "population_cells": 1539,
+  "programs": [
+    {
+      "by_claim_type": {
+        "no_signer": 2,
+        "unbound": 18,
+        "unknown": 1
+      },
+      "cells": 21,
+      "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+      "coverage": "14 of 21 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "light-protocol-v1",
+      "framework": "native",
+      "ir_unknowns": 1,
+      "loc": 25675,
+      "map_footer_unknowns": "1 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/Lightprotocol/light-protocol-v1",
+      "summary": {
+        "accounts": 18,
+        "coverage": "14 of 21 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 3,
+        "unbound_accounts": 18
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 111,
+        "disagreement": 5,
+        "unbound": 33,
+        "unknown": 57
+      },
+      "cells": 206,
+      "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+      "coverage": "231 of 231 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "squads-mpl",
+      "framework": "anchor",
+      "ir_unknowns": 57,
+      "loc": 3165,
+      "map_footer_unknowns": "57 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/Squads-Protocol/squads-mpl",
+      "summary": {
+        "accounts": 150,
+        "coverage": "231 of 231 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 5,
+        "instructions": 33,
+        "unbound_accounts": 33
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 224,
+        "disagreement": 13,
+        "unbound": 6,
+        "unknown": 134
+      },
+      "cells": 377,
+      "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+      "coverage": "343 of 343 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "clockwork",
+      "framework": "anchor",
+      "ir_unknowns": 134,
+      "loc": 14420,
+      "map_footer_unknowns": "134 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/open-clockwork/clockwork",
+      "summary": {
+        "accounts": 231,
+        "coverage": "343 of 343 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 13,
+        "instructions": 49,
+        "unbound_accounts": 6
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 6,
+        "no_signer": 2,
+        "unbound": 12
+      },
+      "cells": 20,
+      "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+      "coverage": "28 of 28 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "token-vesting",
+      "framework": "native",
+      "ir_unknowns": 0,
+      "loc": 2477,
+      "map_footer_unknowns": null,
+      "repo": "github.com/Bonfida/token-vesting",
+      "summary": {
+        "accounts": 18,
+        "coverage": "28 of 28 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 4,
+        "unbound_accounts": 12
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 213,
+        "disagreement": 9,
+        "unbound": 24,
+        "unknown": 289
+      },
+      "cells": 535,
+      "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+      "coverage": "238 of 238 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "perpetuals",
+      "framework": "anchor",
+      "ir_unknowns": 289,
+      "loc": 13370,
+      "map_footer_unknowns": "289 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/solana-labs/perpetuals",
+      "summary": {
+        "accounts": 245,
+        "coverage": "238 of 238 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 9,
+        "instructions": 34,
+        "unbound_accounts": 24
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 14,
+        "no_signer": 1,
+        "unknown": 6
+      },
+      "cells": 21,
+      "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+      "coverage": "49 of 49 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "multisig",
+      "framework": "anchor",
+      "ir_unknowns": 6,
+      "loc": 337,
+      "map_footer_unknowns": "6 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/coral-xyz/multisig",
+      "summary": {
+        "accounts": 16,
+        "coverage": "49 of 49 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 7,
+        "unbound_accounts": 0
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 214,
+        "disagreement": 20,
+        "no_signer": 1,
+        "unbound": 73,
+        "unknown": 51
+      },
+      "cells": 359,
+      "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+      "coverage": "406 of 406 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "quarry",
+      "framework": "anchor",
+      "ir_unknowns": 51,
+      "loc": 6291,
+      "map_footer_unknowns": "51 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/QuarryProtocol/quarry",
+      "summary": {
+        "accounts": 351,
+        "coverage": "406 of 406 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 20,
+        "instructions": 58,
+        "unbound_accounts": 73
+      }
+    }
+  ],
+  "sampled_cells": 62,
+  "schema": "suspect.eval.r7-map-packet-manifest/v1",
+  "seed": 20261225,
+  "strata": {
+    "binding": {
+      "census": false,
+      "population": 782,
+      "population_anchor": 776,
+      "population_native": 6,
+      "sampled": 14,
+      "sampled_anchor": 10,
+      "sampled_native": 4
+    },
+    "disagreement": {
+      "census": false,
+      "population": 47,
+      "population_anchor": 47,
+      "population_native": 0,
+      "sampled": 14,
+      "sampled_anchor": 14,
+      "sampled_native": 0
+    },
+    "no_signer": {
+      "census": true,
+      "population": 6,
+      "population_anchor": 2,
+      "population_native": 4,
+      "sampled": 6,
+      "sampled_anchor": 2,
+      "sampled_native": 4
+    },
+    "unbound": {
+      "census": false,
+      "population": 166,
+      "population_anchor": 136,
+      "population_native": 30,
+      "sampled": 14,
+      "sampled_anchor": 10,
+      "sampled_native": 4
+    },
+    "unknown": {
+      "census": false,
+      "population": 538,
+      "population_anchor": 537,
+      "population_native": 1,
+      "sampled": 14,
+      "sampled_anchor": 13,
+      "sampled_native": 1
+    }
+  }
+}

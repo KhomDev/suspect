@@ -1,0 +1,206 @@
+{
+  "binary": "/workspace/suspect-r7/baseline-suspect",
+  "command": "python3 eval/tools/r7_bench_runtime.py --corpora /workspace/suspect-r7/corpora --binary /workspace/suspect-r7/baseline-suspect --runs 3 --out eval/r7/runtime_baseline.json",
+  "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+  "host": {
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "python": "3.13.5"
+  },
+  "loc": "line count of every *.rs file under the repo checkout, excluding target/ and .git/",
+  "map_command": "<binary> map --json .",
+  "memory": "the fresh Python child reports resource.getrusage(RUSAGE_CHILDREN).ru_maxrss of the binary only, KiB on Linux; peak_rss_kb is the maximum over the timed runs",
+  "programs": [
+    {
+      "accounts": 18,
+      "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+      "framework": "native",
+      "instructions": 3,
+      "map_reported_loc": 25675,
+      "mb_per_kloc": 1.57,
+      "median_wall_ms": 314.3,
+      "ms_per_kloc": 12.24,
+      "peak_rss_kb": 41272,
+      "peak_rss_mb": 40.3,
+      "program": "light-protocol-v1",
+      "repo": "github.com/Lightprotocol/light-protocol-v1",
+      "runs_peak_rss_kb": [
+        41184,
+        41108,
+        41272
+      ],
+      "runs_wall_ms": [
+        320.92,
+        307.37,
+        314.3
+      ],
+      "rust_files": 43,
+      "rust_loc_line_count": 25675
+    },
+    {
+      "accounts": 150,
+      "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+      "framework": "anchor",
+      "instructions": 33,
+      "map_reported_loc": 3165,
+      "mb_per_kloc": 3.48,
+      "median_wall_ms": 19.56,
+      "ms_per_kloc": 6.18,
+      "peak_rss_kb": 11272,
+      "peak_rss_mb": 11.01,
+      "program": "squads-mpl",
+      "repo": "github.com/Squads-Protocol/squads-mpl",
+      "runs_peak_rss_kb": [
+        11224,
+        11272,
+        11272
+      ],
+      "runs_wall_ms": [
+        19.56,
+        20.42,
+        19.2
+      ],
+      "rust_files": 17,
+      "rust_loc_line_count": 3165
+    },
+    {
+      "accounts": 231,
+      "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+      "framework": "anchor",
+      "instructions": 49,
+      "map_reported_loc": 14420,
+      "mb_per_kloc": 1.15,
+      "median_wall_ms": 79.63,
+      "ms_per_kloc": 5.52,
+      "peak_rss_kb": 16936,
+      "peak_rss_mb": 16.54,
+      "program": "clockwork",
+      "repo": "github.com/open-clockwork/clockwork",
+      "runs_peak_rss_kb": [
+        16936,
+        16816,
+        16884
+      ],
+      "runs_wall_ms": [
+        79.63,
+        76.15,
+        80.89
+      ],
+      "rust_files": 149,
+      "rust_loc_line_count": 14420
+    },
+    {
+      "accounts": 18,
+      "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+      "framework": "native",
+      "instructions": 4,
+      "map_reported_loc": 2477,
+      "mb_per_kloc": 4.43,
+      "median_wall_ms": 23.4,
+      "ms_per_kloc": 9.45,
+      "peak_rss_kb": 11232,
+      "peak_rss_mb": 10.97,
+      "program": "token-vesting",
+      "repo": "github.com/Bonfida/token-vesting",
+      "runs_peak_rss_kb": [
+        11216,
+        11232,
+        11092
+      ],
+      "runs_wall_ms": [
+        21.63,
+        23.4,
+        32.62
+      ],
+      "rust_files": 9,
+      "rust_loc_line_count": 2477
+    },
+    {
+      "accounts": 245,
+      "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+      "framework": "anchor",
+      "instructions": 34,
+      "map_reported_loc": 13370,
+      "mb_per_kloc": 1.2,
+      "median_wall_ms": 87.52,
+      "ms_per_kloc": 6.55,
+      "peak_rss_kb": 16448,
+      "peak_rss_mb": 16.06,
+      "program": "perpetuals",
+      "repo": "github.com/solana-labs/perpetuals",
+      "runs_peak_rss_kb": [
+        16448,
+        16288,
+        16288
+      ],
+      "runs_wall_ms": [
+        92.11,
+        86.81,
+        87.52
+      ],
+      "rust_files": 80,
+      "rust_loc_line_count": 13370
+    },
+    {
+      "accounts": 16,
+      "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+      "framework": "anchor",
+      "instructions": 7,
+      "map_reported_loc": 337,
+      "mb_per_kloc": 32.66,
+      "median_wall_ms": 4.65,
+      "ms_per_kloc": 13.81,
+      "peak_rss_kb": 11272,
+      "peak_rss_mb": 11.01,
+      "program": "multisig",
+      "repo": "github.com/coral-xyz/multisig",
+      "runs_peak_rss_kb": [
+        11224,
+        11228,
+        11272
+      ],
+      "runs_wall_ms": [
+        5.37,
+        4.15,
+        4.65
+      ],
+      "rust_files": 1,
+      "rust_loc_line_count": 337
+    },
+    {
+      "accounts": 351,
+      "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+      "framework": "anchor",
+      "instructions": 58,
+      "map_reported_loc": 6291,
+      "mb_per_kloc": 1.74,
+      "median_wall_ms": 35.69,
+      "ms_per_kloc": 5.67,
+      "peak_rss_kb": 11228,
+      "peak_rss_mb": 10.96,
+      "program": "quarry",
+      "repo": "github.com/QuarryProtocol/quarry",
+      "runs_peak_rss_kb": [
+        11140,
+        11140,
+        11228
+      ],
+      "runs_wall_ms": [
+        35.36,
+        35.69,
+        45.13
+      ],
+      "rust_files": 52,
+      "rust_loc_line_count": 6291
+    }
+  ],
+  "runs": 3,
+  "schema": "suspect.eval.r7-runtime/v1",
+  "timing": "wall clock inside a fresh Python child around subprocess.run of the binary, perf_counter; excludes Python child startup",
+  "totals": {
+    "max_peak_rss_mb": 40.3,
+    "ms_per_kloc": 8.59,
+    "rust_loc_line_count": 65735,
+    "sum_median_wall_ms": 564.75
+  },
+  "warmup_runs": 1
+}
