@@ -1899,4 +1899,67 @@ pub struct Vault { pub authority: Pubkey }
             "vault.authority == admin.key() binds authority to admin: {vault:?}"
         );
     }
+
+    #[test]
+    fn a_field_name_coincidence_on_a_constraint_is_not_a_relation_but_an_own_field_read_is() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+    pub fn own(ctx: Context<Own>) -> Result<()> { Ok(()) }
+    pub fn other_target(ctx: Context<OtherTarget>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, constraint = owner.key() == amm_config.owner)]
+    pub owner: Account<'info, Vault>,
+    pub amm_config: Account<'info, Vault>,
+}
+#[derive(Accounts)]
+pub struct Own<'info> {
+    #[account(mut, constraint = vault.authority == authority.key())]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct OtherTarget<'info> {
+    #[account(mut, constraint = vault.authority == signer.key())]
+    pub vault: Account<'info, Vault>,
+    pub signer: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub owner: Pubkey, pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let owner = rels[0].account("owner").unwrap();
+        assert!(
+            !owner.relations.contains(&Relation::FieldEq {
+                field: "owner".into(),
+                target: "owner".into()
+            }),
+            "{:?}",
+            owner.relations
+        );
+        let vault = rels[1].account("vault").unwrap();
+        assert!(
+            vault.relations.contains(&Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            }),
+            "{:?}",
+            vault.relations
+        );
+        let vault2 = rels[2].account("vault").unwrap();
+        assert!(
+            vault2.relations.contains(&Relation::FieldEq {
+                field: "authority".into(),
+                target: "signer".into()
+            }),
+            "{:?}",
+            vault2.relations
+        );
+    }
 }

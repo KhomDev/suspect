@@ -1051,4 +1051,45 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
             vec![k("owner", 16), k("address", 22), k("mut", 9)]
         );
     }
+
+    #[test]
+    fn native_mut_constraint_site_skips_placeholder_spans_and_foreign_guards() {
+        let mut ep = entry_point();
+        ep.handler_spans = Vec::new();
+        let fallback = Span::new("src/lib.rs", 90, 90);
+        let w = |account: &str, start: u32| crate::ir::StateRef {
+            account: account.to_string(),
+            field: "lamports".to_string(),
+            span: Span::new("src/lib.rs", start, start),
+        };
+        let g = |kind: GuardKind, detail: &str, start: u32| crate::ir::Guard {
+            kind,
+            detail: detail.to_string(),
+            span: Span::new("src/lib.rs", start, start),
+        };
+        ep.writes = vec![w("other", 5), w("vault", 0), w("vault", 40)];
+        ep.guards = vec![
+            g(GuardKind::Signer, "vault.writable", 21),
+            g(GuardKind::Other, "other.writable", 22),
+            g(GuardKind::Other, "vault.writable", 0),
+            g(GuardKind::Other, "vault.writable", 33),
+        ];
+        let site = |ep: &EntryPoint| {
+            native_constraint_site(ep, "vault", &Constraint::Mut, &fallback)
+                .0
+                .start
+        };
+        // A real write by this account wins over any guard.
+        assert_eq!(site(&ep), 40);
+        // A write recorded at line 0 is a placeholder and is skipped.
+        ep.writes = vec![w("other", 5), w("vault", 0)];
+        assert_eq!(site(&ep), 33);
+        // Without any write, only an Other guard named for this account at a real line counts.
+        ep.writes = Vec::new();
+        assert_eq!(site(&ep), 33);
+        ep.guards.retain(|g| {
+            g.span.start == 0 || g.detail != "vault.writable" || g.kind != GuardKind::Other
+        });
+        assert_eq!(site(&ep), 90);
+    }
 }

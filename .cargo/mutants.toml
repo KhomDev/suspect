@@ -115,4 +115,23 @@ exclude_re = [
     # advances and never ends. No test can fail on it, only hang until `--timeout`
     # (a TIMEOUT fails the job like a survivor, see the header).
     '^src/map\.rs:467:11: replace \+= with \*= in mention$',
+
+    # `through.len() > 1` -> `>= 1` in the glob-import resolution: the line just
+    # above returns when `through.len() == 1`, so `through.len() >= 1` holds
+    # exactly when `through.len() > 1` does at this point.
+    '^src/frontend/anchor\.rs:981:30: replace > with >= in Expander<.a>::resolve_free$',
+
+    # `w.span == span` -> `!=` in the lamport-borrow duplicate check: the check
+    # only decides whether a second `(account, "lamports")` write is pushed, and
+    # `dedup_state` keeps one write per `(account, field)` regardless of span, so
+    # the entry point's writes are the same either way.
+    '^src/frontend/anchor\.rs:1812:82: replace == with != in <impl Visit<.ast> for Scan<.>>::visit_expr_method_call$',
+
+    # `i.module != scope` -> `==` in the import walk: the walk then follows the
+    # imports of every other module, resolving their targets relative to the
+    # wrong scope, and the `seen` set does not bound the freshly built paths.
+    # The mutant does not terminate usefully: it grows memory until the process
+    # is killed (locally it exhausts memory; in CI it hits the 60 s TIMEOUT,
+    # which fails the job like a survivor).
+    '^src/frontend/anchor\.rs:1181:25: replace != with == in Expander<.a>::visible_fns$',
 ]
