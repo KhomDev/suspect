@@ -1,6 +1,6 @@
 # R7 Shared Contracts
 
-All R7 worktrees (`s/r7-research`, `s/r7-eng`, `s/r7-test`) adhere to these contracts and `AGENTS.md` (no docstrings or doc comments in code, tests, or scripts).
+All R7 worktrees (`s/r7-research`, `s/r7-eng`, `s/r7-test`) adhere to these schemas and the repo coding rules (no docstrings or doc comments in code, tests, or scripts).
 
 ## 1. Map-Cell Label Schema (`suspect.eval.mapcell-label/v1`)
 
