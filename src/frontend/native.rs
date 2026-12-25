@@ -982,6 +982,34 @@ struct FxScan<'a> {
     out: Effects,
 }
 
+fn lamports_field_receiver(node: &syn::ExprMethodCall) -> Option<&Expr> {
+    if let Expr::Field(f) = strip_refs(&node.receiver)
+        && member_name(&f.member) == "lamports"
+    {
+        Some(&f.base)
+    } else {
+        None
+    }
+}
+
+fn macro_requires_signer(node: &syn::Macro) -> bool {
+    let Some(cond) = super::syntax::macro_condition(node.tokens.clone()) else {
+        return true;
+    };
+    !super::syntax::signers_required_when(&cond, true).is_empty()
+}
+
+fn strip_refs(mut e: &Expr) -> &Expr {
+    loop {
+        e = match e {
+            Expr::Reference(r) => &r.expr,
+            Expr::Paren(p) => &p.expr,
+            Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => &u.expr,
+            _ => return e,
+        };
+    }
+}
+
 impl<'a> FxScan<'a> {
     fn span(&self, s: PmSpan) -> Span {
         span_lines(self.file, s)
@@ -1080,16 +1108,10 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             && let Expr::Field(f) = &*node.expr
         {
             let member = member_name(&f.member);
-            if let Some(a) = self.account_of(&f.base) {
-                match member.as_str() {
-                    "is_signer" => self.out.guards.push(Guard {
-                        kind: GuardKind::Signer,
-                        detail: format!("!{a}.is_signer"),
-                        span: self.span(node.span()),
-                    }),
-                    "is_writable" => self.mark_writable(&a),
-                    _ => {}
-                }
+            if member == "is_writable"
+                && let Some(a) = self.account_of(&f.base)
+            {
+                self.mark_writable(&a);
             }
         }
         syn::visit::visit_expr_unary(self, node);
@@ -1117,16 +1139,33 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
         }
         match name.as_str() {
             "is_signer" | "is_writable" => {
-                if let Some(a) = self.account_of(&node.receiver) {
-                    if name == "is_signer" {
-                        self.out.guards.push(Guard {
-                            kind: GuardKind::Signer,
-                            detail: format!("{a}.is_signer()"),
-                            span: self.span(node.span()),
-                        });
-                    } else {
-                        self.mark_writable(&a);
-                    }
+                if name == "is_writable"
+                    && let Some(a) = self.account_of(&node.receiver)
+                {
+                    self.mark_writable(&a);
+                }
+            }
+            "borrow_mut" if lamports_field_receiver(node).is_some() => {
+                let base = match &*node.receiver {
+                    Expr::Field(f) => &*f.base,
+                    other => other,
+                };
+                if let Some(a) = self.account_of(strip_refs(base)) {
+                    let sp = self.span(node.span());
+                    self.mark_writable(&a);
+                    self.out.writes.push(StateRef {
+                        account: a.clone(),
+                        field: "lamports".into(),
+                        span: sp.clone(),
+                    });
+                    self.out.sinks.push(Sink {
+                        kind: SinkKind::SystemTransfer,
+                        target: a,
+                        authority_signer: None,
+                        uses_signer_seeds: false,
+                        span: sp,
+                        args: Vec::new(),
+                    });
                 }
             }
             "try_borrow_mut_data" | "borrow_mut" => {
@@ -1324,6 +1363,19 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
         syn::visit::visit_expr_field(self, node);
     }
 
+    fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
+        for recv in super::syntax::signers_required_by_if(node) {
+            if let Some(a) = self.account_of(strip_refs(recv)) {
+                self.out.guards.push(Guard {
+                    kind: GuardKind::Signer,
+                    detail: format!("{a}.is_signer"),
+                    span: self.span(node.span()),
+                });
+            }
+        }
+        syn::visit::visit_expr_if(self, node);
+    }
+
     fn visit_macro(&mut self, node: &'ast syn::Macro) {
         let name = node
             .path
@@ -1344,11 +1396,17 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             } else if text.contains("key") || text.contains("address") {
                 kind = GuardKind::KeyEq;
             }
-            self.out.guards.push(Guard {
-                kind,
-                detail: short(&text),
-                span: self.span(node.span()),
-            });
+            let bare_signer_read = text.contains(".is_signer")
+                && !text.contains("key")
+                && !text.contains("owner")
+                && !macro_requires_signer(node);
+            if !bare_signer_read {
+                self.out.guards.push(Guard {
+                    kind,
+                    detail: short(&text),
+                    span: self.span(node.span()),
+                });
+            }
         }
         syn::visit::visit_macro(self, node);
     }

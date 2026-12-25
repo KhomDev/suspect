@@ -202,6 +202,17 @@ struct Model {
     states: BTreeMap<String, StateType>,
     files: Vec<String>,
     unknowns: Vec<Unknown>,
+    imports: Vec<Import>,
+    type_aliases: BTreeMap<String, Type>,
+}
+
+#[derive(Clone)]
+struct Import {
+    module: Vec<String>,
+    target: Vec<String>,
+    glob: bool,
+    name: Option<String>,
+    alias: Option<String>,
 }
 
 #[derive(Clone)]
@@ -262,6 +273,77 @@ fn module_prefix(path: &str) -> Vec<String> {
     parts
 }
 
+fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
+    fn walk(
+        module: &[String],
+        tree: &syn::UseTree,
+        prefix: &mut Vec<String>,
+        out: &mut Vec<Import>,
+    ) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                walk(module, &p.tree, prefix, out);
+                prefix.pop();
+            }
+            syn::UseTree::Glob(_) => out.push(Import {
+                module: module.to_vec(),
+                target: prefix.clone(),
+                glob: true,
+                name: None,
+                alias: None,
+            }),
+            syn::UseTree::Name(n) => out.push(Import {
+                module: module.to_vec(),
+                target: prefix.clone(),
+                glob: false,
+                name: Some(n.ident.to_string()),
+                alias: None,
+            }),
+            syn::UseTree::Rename(r) => out.push(Import {
+                module: module.to_vec(),
+                target: prefix.clone(),
+                glob: false,
+                name: Some(r.ident.to_string()),
+                alias: Some(r.rename.to_string()),
+            }),
+            syn::UseTree::Group(g) => {
+                for t in &g.items {
+                    walk(module, t, prefix, out);
+                }
+            }
+        }
+    }
+    walk(module, tree, &mut Vec::new(), out);
+}
+
+fn resolve_use_target(from: &[String], target: &[String]) -> Option<Vec<String>> {
+    let mut rest = target;
+    let mut base: Vec<String>;
+    match rest.first().map(String::as_str) {
+        Some("crate") => {
+            base = Vec::new();
+            rest = &rest[1..];
+        }
+        Some("self") => {
+            base = from.to_vec();
+            rest = &rest[1..];
+        }
+        Some("super") => {
+            base = from.to_vec();
+            while rest.first().map(String::as_str) == Some("super") {
+                base.pop()?;
+                rest = &rest[1..];
+            }
+        }
+        _ => {
+            base = from.to_vec();
+        }
+    }
+    base.extend(rest.iter().cloned());
+    Some(base)
+}
+
 fn collect_items(
     path: &str,
     items: &[Item],
@@ -271,6 +353,15 @@ fn collect_items(
 ) {
     for item in items {
         match item {
+            Item::Type(t) => {
+                model
+                    .type_aliases
+                    .entry(t.ident.to_string())
+                    .or_insert_with(|| (*t.ty).clone());
+            }
+            Item::Use(u) => {
+                collect_use(module, &u.tree, &mut model.imports);
+            }
             Item::Mod(m) => {
                 if let Some((_, sub)) = &m.content {
                     let program_mod = in_program || has_attr_path(&m.attrs, "program");
@@ -308,7 +399,7 @@ fn collect_items(
                 if let syn::Fields::Named(named) = &s.fields {
                     for f in &named.named {
                         fields.push(f.ident.as_ref().map(|i| i.to_string()).unwrap_or_default());
-                        params.push(parse_account_param(path, f));
+                        params.push(parse_account_param(path, f, &model.type_aliases));
                     }
                 } else {
                     model.unknowns.push(Unknown::at(
@@ -836,6 +927,27 @@ impl<'a> Expander<'a> {
                 cands.push(i);
             }
         }
+        if cands.is_empty()
+            && let Some(scope) = self.scope_of_path(mods, caller_module)
+        {
+            let through = self.visible_fns(&scope, name, &mut BTreeSet::new());
+            if through.len() == 1 {
+                return Resolve::One(through[0]);
+            }
+            if through.len() > 1 {
+                if let Some(ct) = ctx_type {
+                    let by_ctx: Vec<usize> = through
+                        .iter()
+                        .copied()
+                        .filter(|i| self.model.free[*i].ctx_type.as_deref() == Some(ct))
+                        .collect();
+                    if by_ctx.len() == 1 {
+                        return Resolve::One(by_ctx[0]);
+                    }
+                }
+                return Resolve::Ambiguous;
+            }
+        }
         if cands.is_empty() {
             // Re-exports (`pub use admin::*;`) are not modelled. If exactly
             // one free function in the crate has this name, Rust would find it
@@ -890,7 +1002,141 @@ impl<'a> Expander<'a> {
                 return Resolve::One(by_ctx[0]);
             }
         }
+        if mods.is_empty() {
+            let through: Vec<usize> = self
+                .visible_fns(caller_module, name, &mut BTreeSet::new())
+                .into_iter()
+                .filter(|i| cands.contains(i))
+                .collect();
+            if through.len() == 1 {
+                return Resolve::One(through[0]);
+            }
+        }
         Resolve::Ambiguous
+    }
+
+    fn known_modules(&self) -> BTreeSet<Vec<String>> {
+        let mut out = BTreeSet::new();
+        for f in self.model.free.iter().chain(self.model.methods.iter()) {
+            for k in 0..=f.module.len() {
+                out.insert(f.module[..k].to_vec());
+            }
+        }
+        for i in &self.model.imports {
+            for k in 0..=i.module.len() {
+                out.insert(i.module[..k].to_vec());
+            }
+        }
+        out
+    }
+
+    fn scope_of_path(&self, mods: &[String], caller_module: &[String]) -> Option<Vec<String>> {
+        if mods.is_empty() {
+            return Some(caller_module.to_vec());
+        }
+        let known = self.known_modules();
+        let direct = resolve_use_target(caller_module, mods)?;
+        if known.contains(&direct) {
+            return Some(direct);
+        }
+        let mut rooted = mods.to_vec();
+        if rooted.first().map(String::as_str) == Some("crate") {
+            rooted.remove(0);
+        }
+        if known.contains(&rooted) {
+            return Some(rooted);
+        }
+        let suffix: Vec<Vec<String>> = known
+            .iter()
+            .filter(|m| module_ends_with(m, &rooted) && !rooted.is_empty())
+            .cloned()
+            .collect();
+        if suffix.len() == 1 {
+            return Some(suffix[0].clone());
+        }
+        if mods.len() == 1 {
+            let reexported = self.module_reexport(caller_module, &mods[0], &mut BTreeSet::new());
+            if let Some(m) = reexported {
+                return Some(m);
+            }
+        }
+        None
+    }
+
+    fn module_reexport(
+        &self,
+        scope: &[String],
+        name: &str,
+        seen: &mut BTreeSet<Vec<String>>,
+    ) -> Option<Vec<String>> {
+        if !seen.insert(scope.to_vec()) {
+            return None;
+        }
+        let mut found: BTreeSet<Vec<String>> = BTreeSet::new();
+        for i in &self.model.imports {
+            if i.module != scope || i.glob {
+                continue;
+            }
+            let visible = i.alias.as_deref().or(i.name.as_deref());
+            if visible != Some(name) {
+                continue;
+            }
+            let mut path = i.target.clone();
+            if let Some(n) = &i.name {
+                path.push(n.clone());
+            }
+            if let Some(m) = resolve_use_target(scope, &path)
+                && self.known_modules().contains(&m)
+            {
+                found.insert(m);
+            }
+        }
+        if found.len() == 1 {
+            return found.into_iter().next();
+        }
+        None
+    }
+
+    fn visible_fns(
+        &self,
+        scope: &[String],
+        name: &str,
+        seen: &mut BTreeSet<Vec<String>>,
+    ) -> Vec<usize> {
+        if !seen.insert(scope.to_vec()) {
+            return Vec::new();
+        }
+        let mut out: BTreeSet<usize> = BTreeSet::new();
+        for (i, f) in self.model.free.iter().enumerate() {
+            if f.module == scope && f.name == name && !f.is_instruction {
+                out.insert(i);
+            }
+        }
+        if !out.is_empty() {
+            return out.into_iter().collect();
+        }
+        for i in &self.model.imports {
+            if i.module != scope {
+                continue;
+            }
+            if i.glob {
+                if let Some(target) = resolve_use_target(scope, &i.target) {
+                    out.extend(self.visible_fns(&target, name, seen));
+                }
+                continue;
+            }
+            let visible = i.alias.as_deref().or(i.name.as_deref());
+            if visible != Some(name) {
+                continue;
+            }
+            let Some(item) = i.name.as_deref() else {
+                continue;
+            };
+            if let Some(target) = resolve_use_target(scope, &i.target) {
+                out.extend(self.visible_fns(&target, item, seen));
+            }
+        }
+        out.into_iter().collect()
     }
 
     fn resolve_method(&self, ty: &str, name: &str) -> Resolve {
@@ -1449,17 +1695,49 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             });
         }
 
-        if name == "try_borrow_mut_lamports" {
+        let lamport_field_borrow = name == "borrow_mut"
+            && matches!(receiver.as_ref(), Expr::Field(f) if member_name(&f.member) == "lamports");
+        if name == "try_borrow_mut_lamports"
+            || name == "borrow_mut_lamports"
+            || lamport_field_borrow
+        {
+            let target = if lamport_field_borrow {
+                match receiver.as_ref() {
+                    Expr::Field(f) => receiver_string(&f.base),
+                    _ => receiver_string(receiver),
+                }
+            } else {
+                receiver_string(receiver)
+            };
             self.out.base.sinks.push(Sink {
                 kind: SinkKind::Other {
                     name: "lamport-mutation".into(),
                 },
-                target: receiver_string(receiver),
+                target,
                 authority_signer: None,
                 uses_signer_seeds: false,
                 span: span.clone(),
                 args: Vec::new(),
             });
+            if let Some((account, _)) = account_and_fields(
+                receiver,
+                &self.aliases,
+                self.accounts,
+                self.def.impl_is_accounts,
+                self.param_accounts,
+            ) && !self
+                .out
+                .base
+                .writes
+                .iter()
+                .any(|w| w.account == account && w.field == "lamports" && w.span == span)
+            {
+                self.out.base.writes.push(StateRef {
+                    account,
+                    field: "lamports".into(),
+                    span: span.clone(),
+                });
+            }
         }
 
         // SX07, the method-chain form of divide-before-multiply:
@@ -1593,11 +1871,20 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 } else {
                     GuardKind::Require
                 };
-                self.out.base.guards.push(Guard {
-                    kind,
-                    detail,
-                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-                });
+                let bare_signer_read = compact.contains("is_signer")
+                    && !compact.contains(".key()")
+                    && !anchor_macro_requires_signer(&node.tokens);
+                if !bare_signer_read {
+                    self.out.base.guards.push(Guard {
+                        kind,
+                        detail,
+                        span: Span::new(
+                            self.def.file.clone(),
+                            line(node.span()),
+                            line(node.span()),
+                        ),
+                    });
+                }
             }
             "require_eq" | "require_neq" | "require_gt" | "require_gte" | "require_keys_eq"
             | "require_keys_neq" => {
@@ -1649,11 +1936,18 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             } else {
                 GuardKind::OwnerEq
             };
-            self.out.base.guards.push(Guard {
-                kind,
-                detail: cond,
-                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-            });
+            let detail = cond;
+            let bare_signer_read = compact.contains("is_signer")
+                && !compact.contains(".key()")
+                && !compact.contains("owner")
+                && super::syntax::signers_required_by_if(node).is_empty();
+            if !bare_signer_read {
+                self.out.base.guards.push(Guard {
+                    kind,
+                    detail,
+                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
+                });
+            }
         }
         syn::visit::visit_expr_if(self, node);
     }
@@ -1773,9 +2067,33 @@ impl<'a> Scan<'a> {
 // Type classification and constraints
 // ---------------------------------------------------------------------------
 
-fn parse_account_param(path: &str, f: &Field) -> AccountParam {
+fn resolve_type_alias(ty: &Type, aliases: &BTreeMap<String, Type>) -> Option<Type> {
+    let (inner, _) = unwrap_option_box(ty, false);
+    let Type::Path(tp) = inner else {
+        return None;
+    };
+    let seg = tp.path.segments.last()?;
+    let target = aliases.get(&seg.ident.to_string())?;
+    if seg.ident == type_name(target) {
+        return None;
+    }
+    Some(target.clone())
+}
+
+fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) -> AccountParam {
     let name = f.ident.as_ref().map(|i| i.to_string()).unwrap_or_default();
     let (kind, optional) = classify_account_type(&f.ty);
+    let (kind, optional) = if matches!(kind, AccountKind::Other { .. }) {
+        match resolve_type_alias(&f.ty, aliases) {
+            Some(t) => {
+                let (k, o) = classify_account_type(&t);
+                (k, optional || o)
+            }
+            None => (kind, optional),
+        }
+    } else {
+        (kind, optional)
+    };
     let mut constraints = Vec::new();
     for attr in &f.attrs {
         if let Meta::List(list) = &attr.meta
@@ -2329,6 +2647,13 @@ fn sink_call_kind(segs: &[String]) -> Option<SinkKind> {
         "new" if segs.iter().any(|s| s == "CpiContext") => Some(SinkKind::Invoke),
         _ => None,
     }
+}
+
+fn anchor_macro_requires_signer(tokens: &proc_macro2::TokenStream) -> bool {
+    let Some(cond) = super::syntax::macro_condition(tokens.clone()) else {
+        return true;
+    };
+    !super::syntax::signers_required_when(&cond, true).is_empty()
 }
 
 fn sink_method_kind(name: &str) -> Option<SinkKind> {

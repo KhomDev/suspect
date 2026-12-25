@@ -55,6 +55,12 @@ pub struct MapArgs {
     pub json: bool,
     #[arg(long, group = "format")]
     pub text: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the map as SARIF 2.1.0; every result is level note"
+    )]
+    pub sarif: bool,
 }
 
 #[derive(Args, Clone)]
@@ -208,6 +214,8 @@ fn cmd_map(args: MapArgs) -> Result<()> {
     let map = crate::map::build(&program);
     if args.json {
         print!("{}", crate::map::json(&map)?);
+    } else if args.sarif {
+        print!("{}", render::sarif::map_sarif(&map)?);
     } else {
         print!("{}", crate::map::text(&map));
     }
