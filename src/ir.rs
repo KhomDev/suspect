@@ -307,6 +307,7 @@ pub enum GuardKind {
     Signer,
     OwnerEq,
     KeyEq,
+    KeyNeq,
     HasOne,
     Seeds,
     Require,
