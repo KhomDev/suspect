@@ -1,0 +1,227 @@
+{
+  "baseline_binary": "/workspace/suspect-r7/baseline-suspect",
+  "baseline_commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+  "binary": "/workspace/suspect-r7/r7-suspect",
+  "command": "python3 eval/tools/r7_bench_runtime.py --corpora /workspace/suspect-r7/corpora --binary /workspace/suspect-r7/r7-suspect --runs 3 --out /workspace/suspect-r7/corpora/runtime_r7_raw.json",
+  "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+  "host": {
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "python": "3.13.5"
+  },
+  "loc": "line count of every *.rs file under the repo checkout, excluding target/ and .git/",
+  "memory": "the fresh Python child reports resource.getrusage(RUSAGE_CHILDREN).ru_maxrss of the binary only, KiB on Linux; peak_rss_kb is the maximum over the timed runs",
+  "programs": [
+    {
+      "after_mb_per_kloc": 1.58,
+      "after_median_wall_ms": 335.48,
+      "after_ms_per_kloc": 13.07,
+      "after_peak_rss_kb": 41588,
+      "after_peak_rss_mb": 40.61,
+      "after_runs_peak_rss_kb": [
+        41588,
+        41420,
+        41496
+      ],
+      "after_runs_wall_ms": [
+        321.35,
+        335.48,
+        374.47
+      ],
+      "before_mb_per_kloc": 1.57,
+      "before_median_wall_ms": 314.3,
+      "before_ms_per_kloc": 12.24,
+      "before_peak_rss_mb": 40.3,
+      "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+      "delta_median_wall_ms": 21.18,
+      "delta_ms_per_kloc": 0.83,
+      "delta_peak_rss_mb": 0.31,
+      "framework": "native",
+      "program": "light-protocol-v1",
+      "rust_loc_line_count": 25675
+    },
+    {
+      "after_mb_per_kloc": 3.5,
+      "after_median_wall_ms": 27.42,
+      "after_ms_per_kloc": 8.66,
+      "after_peak_rss_kb": 11344,
+      "after_peak_rss_mb": 11.08,
+      "after_runs_peak_rss_kb": [
+        11344,
+        11176,
+        11332
+      ],
+      "after_runs_wall_ms": [
+        27.42,
+        32.61,
+        23.61
+      ],
+      "before_mb_per_kloc": 3.48,
+      "before_median_wall_ms": 19.56,
+      "before_ms_per_kloc": 6.18,
+      "before_peak_rss_mb": 11.01,
+      "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+      "delta_median_wall_ms": 7.86,
+      "delta_ms_per_kloc": 2.48,
+      "delta_peak_rss_mb": 0.07,
+      "framework": "anchor",
+      "program": "squads-mpl",
+      "rust_loc_line_count": 3165
+    },
+    {
+      "after_mb_per_kloc": 1.19,
+      "after_median_wall_ms": 89.86,
+      "after_ms_per_kloc": 6.23,
+      "after_peak_rss_kb": 17500,
+      "after_peak_rss_mb": 17.09,
+      "after_runs_peak_rss_kb": [
+        17240,
+        17500,
+        17324
+      ],
+      "after_runs_wall_ms": [
+        84.31,
+        89.86,
+        90.65
+      ],
+      "before_mb_per_kloc": 1.15,
+      "before_median_wall_ms": 79.63,
+      "before_ms_per_kloc": 5.52,
+      "before_peak_rss_mb": 16.54,
+      "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+      "delta_median_wall_ms": 10.23,
+      "delta_ms_per_kloc": 0.71,
+      "delta_peak_rss_mb": 0.55,
+      "framework": "anchor",
+      "program": "clockwork",
+      "rust_loc_line_count": 14420
+    },
+    {
+      "after_mb_per_kloc": 4.43,
+      "after_median_wall_ms": 25.31,
+      "after_ms_per_kloc": 10.22,
+      "after_peak_rss_kb": 11236,
+      "after_peak_rss_mb": 10.97,
+      "after_runs_peak_rss_kb": [
+        11232,
+        11196,
+        11236
+      ],
+      "after_runs_wall_ms": [
+        25.31,
+        24.39,
+        25.98
+      ],
+      "before_mb_per_kloc": 4.43,
+      "before_median_wall_ms": 23.4,
+      "before_ms_per_kloc": 9.45,
+      "before_peak_rss_mb": 10.97,
+      "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+      "delta_median_wall_ms": 1.91,
+      "delta_ms_per_kloc": 0.77,
+      "delta_peak_rss_mb": 0.0,
+      "framework": "native",
+      "program": "token-vesting",
+      "rust_loc_line_count": 2477
+    },
+    {
+      "after_mb_per_kloc": 1.24,
+      "after_median_wall_ms": 118.62,
+      "after_ms_per_kloc": 8.87,
+      "after_peak_rss_kb": 17008,
+      "after_peak_rss_mb": 16.61,
+      "after_runs_peak_rss_kb": [
+        16900,
+        17008,
+        16932
+      ],
+      "after_runs_wall_ms": [
+        118.62,
+        117.52,
+        119.15
+      ],
+      "before_mb_per_kloc": 1.2,
+      "before_median_wall_ms": 87.52,
+      "before_ms_per_kloc": 6.55,
+      "before_peak_rss_mb": 16.06,
+      "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+      "delta_median_wall_ms": 31.1,
+      "delta_ms_per_kloc": 2.32,
+      "delta_peak_rss_mb": 0.55,
+      "framework": "anchor",
+      "program": "perpetuals",
+      "rust_loc_line_count": 13370
+    },
+    {
+      "after_mb_per_kloc": 32.86,
+      "after_median_wall_ms": 5.69,
+      "after_ms_per_kloc": 16.89,
+      "after_peak_rss_kb": 11340,
+      "after_peak_rss_mb": 11.07,
+      "after_runs_peak_rss_kb": [
+        11340,
+        11144,
+        11144
+      ],
+      "after_runs_wall_ms": [
+        5.08,
+        5.83,
+        5.69
+      ],
+      "before_mb_per_kloc": 32.66,
+      "before_median_wall_ms": 4.65,
+      "before_ms_per_kloc": 13.81,
+      "before_peak_rss_mb": 11.01,
+      "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+      "delta_median_wall_ms": 1.04,
+      "delta_ms_per_kloc": 3.08,
+      "delta_peak_rss_mb": 0.06,
+      "framework": "anchor",
+      "program": "multisig",
+      "rust_loc_line_count": 337
+    },
+    {
+      "after_mb_per_kloc": 1.76,
+      "after_median_wall_ms": 45.17,
+      "after_ms_per_kloc": 7.18,
+      "after_peak_rss_kb": 11344,
+      "after_peak_rss_mb": 11.08,
+      "after_runs_peak_rss_kb": [
+        11236,
+        11196,
+        11344
+      ],
+      "after_runs_wall_ms": [
+        43.67,
+        45.17,
+        65.47
+      ],
+      "before_mb_per_kloc": 1.74,
+      "before_median_wall_ms": 35.69,
+      "before_ms_per_kloc": 5.67,
+      "before_peak_rss_mb": 10.96,
+      "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+      "delta_median_wall_ms": 9.48,
+      "delta_ms_per_kloc": 1.51,
+      "delta_peak_rss_mb": 0.12,
+      "framework": "anchor",
+      "program": "quarry",
+      "rust_loc_line_count": 6291
+    }
+  ],
+  "runs": 3,
+  "schema": "suspect.eval.r7-runtime/v1",
+  "timing": "wall clock inside a fresh Python child around subprocess.run of the binary, perf_counter; excludes Python child startup",
+  "totals": {
+    "after_max_peak_rss_mb": 40.61,
+    "after_ms_per_kloc": 9.85,
+    "after_sum_median_wall_ms": 647.55,
+    "before_max_peak_rss_mb": 40.3,
+    "before_ms_per_kloc": 8.59,
+    "before_sum_median_wall_ms": 564.75,
+    "delta_max_peak_rss_mb": 0.31,
+    "delta_ms_per_kloc": 1.26,
+    "delta_sum_median_wall_ms": 82.8,
+    "rust_loc_line_count": 65735
+  },
+  "warmup_runs": 1
+}

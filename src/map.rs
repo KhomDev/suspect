@@ -131,14 +131,22 @@ pub fn build(program: &Program) -> Map {
         let mut maps = Vec::new();
         for a in &ep.accounts {
             let rel = ir.account(&a.name);
+            let native_fw = matches!(program.framework, Framework::Native | Framework::Pinocchio);
             let constraints: Vec<ConstraintFact> = a
                 .constraints
                 .iter()
-                .map(|c| ConstraintFact {
-                    kind: constraint_kind(c).to_string(),
-                    detail: constraint_detail(c),
-                    span: a.span.clone(),
-                    enforced_at: EnforcedAt::Attribute,
+                .map(|c| {
+                    let (span, at) = if native_fw {
+                        native_constraint_site(ep, &a.name, c, &a.span)
+                    } else {
+                        (a.span.clone(), EnforcedAt::Attribute)
+                    };
+                    ConstraintFact {
+                        kind: constraint_kind(c).to_string(),
+                        detail: constraint_detail(c),
+                        span,
+                        enforced_at: at,
+                    }
                 })
                 .collect();
             let mut guards: Vec<GuardFact> = ep
@@ -359,6 +367,50 @@ fn enforced_at(ep: &EntryPoint, span: &Span) -> EnforcedAt {
     }
 }
 
+fn native_constraint_site(
+    ep: &EntryPoint,
+    account: &str,
+    c: &Constraint,
+    fallback: &Span,
+) -> (Span, EnforcedAt) {
+    let found = match c {
+        Constraint::Signer => ep
+            .guards
+            .iter()
+            .find(|g| g.kind == GuardKind::Signer && mention(&g.detail, account))
+            .map(|g| g.span.clone()),
+        Constraint::Owner { expr } => ep
+            .guards
+            .iter()
+            .find(|g| g.kind == GuardKind::OwnerEq && g.detail == *expr)
+            .map(|g| g.span.clone()),
+        Constraint::Address { expr } => ep
+            .guards
+            .iter()
+            .find(|g| g.kind == GuardKind::KeyEq && g.detail == *expr)
+            .map(|g| g.span.clone()),
+        Constraint::Mut => ep
+            .writes
+            .iter()
+            .find(|w| w.account == account && w.span.start > 0)
+            .map(|w| w.span.clone())
+            .or_else(|| {
+                ep.guards
+                    .iter()
+                    .find(|g| {
+                        g.kind == GuardKind::Other
+                            && g.detail == format!("{account}.writable")
+                            && g.span.start > 0
+                    })
+                    .map(|g| g.span.clone())
+            }),
+        _ => None,
+    };
+    let span = found.unwrap_or_else(|| fallback.clone());
+    let at = enforced_at(ep, &span);
+    (span, at)
+}
+
 fn implicitly_checked(kind: &AccountKind) -> bool {
     matches!(
         kind,
@@ -374,9 +426,14 @@ fn implicitly_checked(kind: &AccountKind) -> bool {
 fn bindings_of(r: &Relation) -> Vec<(String, String)> {
     match r {
         Relation::FieldEq { target, .. } => vec![(target.clone(), "field equality".into())],
+        Relation::FieldNeq { target, .. } => vec![(target.clone(), "field inequality".into())],
         Relation::KeyEq { a, b } => vec![
             (a.clone(), "key equality".into()),
             (b.clone(), "key equality".into()),
+        ],
+        Relation::KeyNeq { a, b } => vec![
+            (a.clone(), "key inequality".into()),
+            (b.clone(), "key inequality".into()),
         ],
         Relation::SeedsInclude { target } => vec![(target.clone(), "PDA seeds".into())],
         Relation::TokenAuthority { target } => vec![(target.clone(), "token authority".into())],
@@ -465,6 +522,7 @@ fn guard_kind(k: GuardKind) -> &'static str {
         GuardKind::Signer => "signer",
         GuardKind::OwnerEq => "owner-eq",
         GuardKind::KeyEq => "key-eq",
+        GuardKind::KeyNeq => "key-neq",
         GuardKind::HasOne => "has-one",
         GuardKind::Seeds => "seeds",
         GuardKind::Require => "require",
@@ -601,7 +659,9 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
 fn relation_text(r: &Relation) -> String {
     match r {
         Relation::FieldEq { field, target } => format!("{field} == {target}.key()"),
+        Relation::FieldNeq { field, target } => format!("{field} != {target}.key()"),
         Relation::KeyEq { a, b } => format!("{a}.key() == {b}.key()"),
+        Relation::KeyNeq { a, b } => format!("{a}.key() != {b}.key()"),
         Relation::SeedsInclude { target } => format!("seeds include {target}.key()"),
         Relation::TokenAuthority { target } => format!("token::authority = {target}"),
         Relation::TokenMint { target } => format!("token::mint = {target}"),
@@ -907,5 +967,129 @@ pub struct Vault { pub total: u64, pub authority: Pubkey }
         for (k, want) in names {
             assert_eq!(sink_name(&k), want);
         }
+    }
+
+    fn native_map(src: &str) -> Map {
+        let p = crate::frontend::native::parse_files(
+            &[("src/lib.rs".to_string(), src.to_string())],
+            crate::ir::Framework::Native,
+            None,
+        );
+        build(&p)
+    }
+
+    fn constraint_lines(m: &Map, instruction: &str, account: &str) -> Vec<(String, u32)> {
+        let ins = m
+            .instructions
+            .iter()
+            .find(|i| i.name == instruction)
+            .expect("instruction");
+        let a = ins
+            .accounts
+            .iter()
+            .find(|a| a.name == account)
+            .expect("account");
+        a.constraints
+            .iter()
+            .map(|c| (c.kind.clone(), c.span.start))
+            .collect()
+    }
+
+    const NATIVE_SITES: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let vault_authority = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    let buffer_info = next_account_info(iter)?;
+    if !vault_authority.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    if !authority_info.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    if buffer_info.owner != program_id {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    if vault_info.owner != program_id {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    if buffer_info.key != program_id {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if vault_info.key != program_id {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if !buffer_info.is_writable {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    **vault_info.lamports.borrow_mut() -= 1;
+    Ok(())
+}
+"#;
+
+    #[test]
+    fn native_constraints_point_at_the_check_of_their_own_account() {
+        let m = native_map(NATIVE_SITES);
+        let k = |kind: &str, line: u32| (kind.to_string(), line);
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "vault_authority"),
+            vec![k("signer", 10)]
+        );
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "authority_info"),
+            vec![k("signer", 13)]
+        );
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "vault_info"),
+            vec![k("owner", 19), k("address", 25), k("mut", 31)]
+        );
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "buffer_info"),
+            vec![k("owner", 16), k("address", 22), k("mut", 9)]
+        );
+    }
+
+    #[test]
+    fn native_mut_constraint_site_skips_placeholder_spans_and_foreign_guards() {
+        let mut ep = entry_point();
+        ep.handler_spans = Vec::new();
+        let fallback = Span::new("src/lib.rs", 90, 90);
+        let w = |account: &str, start: u32| crate::ir::StateRef {
+            account: account.to_string(),
+            field: "lamports".to_string(),
+            span: Span::new("src/lib.rs", start, start),
+        };
+        let g = |kind: GuardKind, detail: &str, start: u32| crate::ir::Guard {
+            kind,
+            detail: detail.to_string(),
+            span: Span::new("src/lib.rs", start, start),
+        };
+        ep.writes = vec![w("other", 5), w("vault", 0), w("vault", 40)];
+        ep.guards = vec![
+            g(GuardKind::Signer, "vault.writable", 21),
+            g(GuardKind::Other, "other.writable", 22),
+            g(GuardKind::Other, "vault.writable", 0),
+            g(GuardKind::Other, "vault.writable", 33),
+        ];
+        let site = |ep: &EntryPoint| {
+            native_constraint_site(ep, "vault", &Constraint::Mut, &fallback)
+                .0
+                .start
+        };
+        // A real write by this account wins over any guard.
+        assert_eq!(site(&ep), 40);
+        // A write recorded at line 0 is a placeholder and is skipped.
+        ep.writes = vec![w("other", 5), w("vault", 0)];
+        assert_eq!(site(&ep), 33);
+        // Without any write, only an Other guard named for this account at a real line counts.
+        ep.writes = Vec::new();
+        assert_eq!(site(&ep), 33);
+        ep.guards.retain(|g| {
+            g.span.start == 0 || g.detail != "vault.writable" || g.kind != GuardKind::Other
+        });
+        assert_eq!(site(&ep), 90);
     }
 }

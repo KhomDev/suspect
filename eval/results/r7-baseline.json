@@ -1,0 +1,14 @@
+{
+  "schema": "suspect.eval.r7-baseline/v1",
+  "captured_at": "2026-12-25T15:18:33.959582+00:00",
+  "baseline_commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+  "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+  "cargo": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+  "cargo_fmt_check": "pass",
+  "cargo_clippy_all_targets": "pass",
+  "cargo_test_passed": 547,
+  "contamination_check_errors": 0,
+  "public_map_pins_repos": 2,
+  "public_map_pins_golden": 63,
+  "map_public_programs_assigned": 7
+}

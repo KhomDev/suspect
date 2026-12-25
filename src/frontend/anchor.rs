@@ -202,6 +202,17 @@ struct Model {
     states: BTreeMap<String, StateType>,
     files: Vec<String>,
     unknowns: Vec<Unknown>,
+    imports: Vec<Import>,
+    type_aliases: BTreeMap<String, Type>,
+}
+
+#[derive(Clone)]
+struct Import {
+    module: Vec<String>,
+    target: Vec<String>,
+    glob: bool,
+    name: Option<String>,
+    alias: Option<String>,
 }
 
 #[derive(Clone)]
@@ -262,6 +273,77 @@ fn module_prefix(path: &str) -> Vec<String> {
     parts
 }
 
+fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
+    fn walk(
+        module: &[String],
+        tree: &syn::UseTree,
+        prefix: &mut Vec<String>,
+        out: &mut Vec<Import>,
+    ) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                walk(module, &p.tree, prefix, out);
+                prefix.pop();
+            }
+            syn::UseTree::Glob(_) => out.push(Import {
+                module: module.to_vec(),
+                target: prefix.clone(),
+                glob: true,
+                name: None,
+                alias: None,
+            }),
+            syn::UseTree::Name(n) => out.push(Import {
+                module: module.to_vec(),
+                target: prefix.clone(),
+                glob: false,
+                name: Some(n.ident.to_string()),
+                alias: None,
+            }),
+            syn::UseTree::Rename(r) => out.push(Import {
+                module: module.to_vec(),
+                target: prefix.clone(),
+                glob: false,
+                name: Some(r.ident.to_string()),
+                alias: Some(r.rename.to_string()),
+            }),
+            syn::UseTree::Group(g) => {
+                for t in &g.items {
+                    walk(module, t, prefix, out);
+                }
+            }
+        }
+    }
+    walk(module, tree, &mut Vec::new(), out);
+}
+
+fn resolve_use_target(from: &[String], target: &[String]) -> Option<Vec<String>> {
+    let mut rest = target;
+    let mut base: Vec<String>;
+    match rest.first().map(String::as_str) {
+        Some("crate") => {
+            base = Vec::new();
+            rest = &rest[1..];
+        }
+        Some("self") => {
+            base = from.to_vec();
+            rest = &rest[1..];
+        }
+        Some("super") => {
+            base = from.to_vec();
+            while rest.first().map(String::as_str) == Some("super") {
+                base.pop()?;
+                rest = &rest[1..];
+            }
+        }
+        _ => {
+            base = from.to_vec();
+        }
+    }
+    base.extend(rest.iter().cloned());
+    Some(base)
+}
+
 fn collect_items(
     path: &str,
     items: &[Item],
@@ -271,6 +353,15 @@ fn collect_items(
 ) {
     for item in items {
         match item {
+            Item::Type(t) => {
+                model
+                    .type_aliases
+                    .entry(t.ident.to_string())
+                    .or_insert_with(|| (*t.ty).clone());
+            }
+            Item::Use(u) => {
+                collect_use(module, &u.tree, &mut model.imports);
+            }
             Item::Mod(m) => {
                 if let Some((_, sub)) = &m.content {
                     let program_mod = in_program || has_attr_path(&m.attrs, "program");
@@ -308,7 +399,7 @@ fn collect_items(
                 if let syn::Fields::Named(named) = &s.fields {
                     for f in &named.named {
                         fields.push(f.ident.as_ref().map(|i| i.to_string()).unwrap_or_default());
-                        params.push(parse_account_param(path, f));
+                        params.push(parse_account_param(path, f, &model.type_aliases));
                     }
                 } else {
                     model.unknowns.push(Unknown::at(
@@ -575,7 +666,8 @@ impl<'a> Expander<'a> {
                         // associated function on the accounts type, not an
                         // external call (the Squads v4 pattern).
                         if path.len() == 2
-                            && let Resolve::One(idx) = self.resolve_method(&path[0], &path[1])
+                            && let Resolve::One(idx) =
+                                self.resolve_method(&path[0], &path[1], &span.file)
                         {
                             let m = &self.model.methods[idx];
                             let ctx = if m.impl_is_accounts {
@@ -589,7 +681,12 @@ impl<'a> Expander<'a> {
                         if is_external_path(&path) {
                             continue;
                         }
-                        match self.resolve_free(&path, acct_type.as_deref(), &def.module) {
+                        match self.resolve_free(
+                            &path,
+                            acct_type.as_deref(),
+                            &def.module,
+                            fn_key(def),
+                        ) {
                             Resolve::One(idx) => {
                                 let callee = &self.model.free[idx];
                                 let mut pmap = BTreeMap::new();
@@ -716,11 +813,18 @@ impl<'a> Expander<'a> {
                 return;
             }
         }
+        let composite_ty = match recv {
+            RecvInfo::Account(a) if !accounts.contains_key(a) => {
+                self.composite_field_type(accounts_type, a)
+            }
+            _ => None,
+        };
         let target_ty = match recv {
             RecvInfo::Account(a) => accounts
                 .get(a)
                 .and_then(|p| p.state_type())
-                .map(str::to_string),
+                .map(str::to_string)
+                .or_else(|| composite_ty.clone()),
             RecvInfo::Accounts => accounts_type.map(str::to_string),
             RecvInfo::SelfTy(t) => Some(t.clone()),
             RecvInfo::Typed(t) => Some(t.clone()),
@@ -746,10 +850,20 @@ impl<'a> Expander<'a> {
             }
             return;
         };
-        match self.resolve_method(&ty, name) {
+        match self.resolve_method(&ty, name, &span.file) {
             Resolve::One(idx) => {
                 let m = &self.model.methods[idx];
+                let mut pmap = BTreeMap::new();
                 let ctx = match recv {
+                    RecvInfo::Account(a) if composite_ty.is_some() && m.impl_is_accounts => {
+                        let mut sub = Vec::new();
+                        let mut seen = BTreeSet::new();
+                        flatten_accounts(self.model, &ty, "", 0, &mut sub, &mut seen);
+                        for p in sub {
+                            pmap.insert(format!("self.{}", p.name), format!("{a}.{}", p.name));
+                        }
+                        Ctx::AccountsMethod
+                    }
                     RecvInfo::Account(a) => Ctx::StateAccount(a.clone()),
                     RecvInfo::Accounts => Ctx::AccountsMethod,
                     // A `self.method()` inside a state-account method keeps
@@ -793,7 +907,7 @@ impl<'a> Expander<'a> {
                 // Carry the caller's type criteria (the Accounts type) so a
                 // `handler` disambiguation can use it.
                 let _ = criteria;
-                queue.push_back((m, ctx, depth + 1, BTreeMap::new()));
+                queue.push_back((m, ctx, depth + 1, pmap));
             }
             Resolve::Ambiguous => {
                 out.unknowns.push(Unknown::at(
@@ -817,11 +931,32 @@ impl<'a> Expander<'a> {
         }
     }
 
+    fn composite_field_type(
+        &self,
+        accounts_type: Option<&str>,
+        field_path: &str,
+    ) -> Option<String> {
+        let mut cur = accounts_type?;
+        for seg in field_path.split('.') {
+            let raw = self.model.accounts.get(cur)?;
+            let param = raw.params.iter().find(|p| p.name == seg)?;
+            let AccountKind::Other { ty } = &param.kind else {
+                return None;
+            };
+            if !self.model.accounts.contains_key(ty) {
+                return None;
+            }
+            cur = ty.as_str();
+        }
+        Some(cur.to_string())
+    }
+
     fn resolve_free(
         &self,
         path: &[String],
         ctx_type: Option<&str>,
         caller_module: &[String],
+        caller_key: usize,
     ) -> Resolve {
         let Some(name) = path.last() else {
             return Resolve::None;
@@ -834,6 +969,27 @@ impl<'a> Expander<'a> {
             }
             if mods.is_empty() || module_ends_with(&f.module, mods) {
                 cands.push(i);
+            }
+        }
+        if cands.is_empty()
+            && let Some(scope) = self.scope_of_path(mods, caller_module)
+        {
+            let through = self.visible_fns(&scope, name, &mut BTreeSet::new());
+            if through.len() == 1 {
+                return Resolve::One(through[0]);
+            }
+            if through.len() > 1 {
+                if let Some(ct) = ctx_type {
+                    let by_ctx: Vec<usize> = through
+                        .iter()
+                        .copied()
+                        .filter(|i| self.model.free[*i].ctx_type.as_deref() == Some(ct))
+                        .collect();
+                    if by_ctx.len() == 1 {
+                        return Resolve::One(by_ctx[0]);
+                    }
+                }
+                return Resolve::Ambiguous;
             }
         }
         if cands.is_empty() {
@@ -849,6 +1005,24 @@ impl<'a> Expander<'a> {
                 .filter(|(_, f)| &f.name == name && !f.is_instruction)
                 .map(|(i, _)| i)
                 .collect();
+            if all.is_empty() {
+                let ix_cands: Vec<usize> = self
+                    .model
+                    .free
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| {
+                        &f.name == name
+                            && f.is_instruction
+                            && fn_key(f) != caller_key
+                            && (mods.is_empty() || module_ends_with(&f.module, mods))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                if ix_cands.len() == 1 {
+                    return Resolve::One(ix_cands[0]);
+                }
+            }
             return match all.len() {
                 0 => Resolve::None,
                 1 => Resolve::One(all[0]),
@@ -890,10 +1064,144 @@ impl<'a> Expander<'a> {
                 return Resolve::One(by_ctx[0]);
             }
         }
+        if mods.is_empty() {
+            let through: Vec<usize> = self
+                .visible_fns(caller_module, name, &mut BTreeSet::new())
+                .into_iter()
+                .filter(|i| cands.contains(i))
+                .collect();
+            if through.len() == 1 {
+                return Resolve::One(through[0]);
+            }
+        }
         Resolve::Ambiguous
     }
 
-    fn resolve_method(&self, ty: &str, name: &str) -> Resolve {
+    fn known_modules(&self) -> BTreeSet<Vec<String>> {
+        let mut out = BTreeSet::new();
+        for f in self.model.free.iter().chain(self.model.methods.iter()) {
+            for k in 0..=f.module.len() {
+                out.insert(f.module[..k].to_vec());
+            }
+        }
+        for i in &self.model.imports {
+            for k in 0..=i.module.len() {
+                out.insert(i.module[..k].to_vec());
+            }
+        }
+        out
+    }
+
+    fn scope_of_path(&self, mods: &[String], caller_module: &[String]) -> Option<Vec<String>> {
+        if mods.is_empty() {
+            return Some(caller_module.to_vec());
+        }
+        let known = self.known_modules();
+        let direct = resolve_use_target(caller_module, mods)?;
+        if known.contains(&direct) {
+            return Some(direct);
+        }
+        let mut rooted = mods.to_vec();
+        if rooted.first().map(String::as_str) == Some("crate") {
+            rooted.remove(0);
+        }
+        if known.contains(&rooted) {
+            return Some(rooted);
+        }
+        let suffix: Vec<Vec<String>> = known
+            .iter()
+            .filter(|m| module_ends_with(m, &rooted) && !rooted.is_empty())
+            .cloned()
+            .collect();
+        if suffix.len() == 1 {
+            return Some(suffix[0].clone());
+        }
+        if mods.len() == 1 {
+            let reexported = self.module_reexport(caller_module, &mods[0], &mut BTreeSet::new());
+            if let Some(m) = reexported {
+                return Some(m);
+            }
+        }
+        None
+    }
+
+    fn module_reexport(
+        &self,
+        scope: &[String],
+        name: &str,
+        seen: &mut BTreeSet<Vec<String>>,
+    ) -> Option<Vec<String>> {
+        if !seen.insert(scope.to_vec()) {
+            return None;
+        }
+        let mut found: BTreeSet<Vec<String>> = BTreeSet::new();
+        for i in &self.model.imports {
+            if i.module != scope || i.glob {
+                continue;
+            }
+            let visible = i.alias.as_deref().or(i.name.as_deref());
+            if visible != Some(name) {
+                continue;
+            }
+            let mut path = i.target.clone();
+            if let Some(n) = &i.name {
+                path.push(n.clone());
+            }
+            if let Some(m) = resolve_use_target(scope, &path)
+                && self.known_modules().contains(&m)
+            {
+                found.insert(m);
+            }
+        }
+        if found.len() == 1 {
+            return found.into_iter().next();
+        }
+        None
+    }
+
+    fn visible_fns(
+        &self,
+        scope: &[String],
+        name: &str,
+        seen: &mut BTreeSet<Vec<String>>,
+    ) -> Vec<usize> {
+        if !seen.insert(scope.to_vec()) {
+            return Vec::new();
+        }
+        let mut out: BTreeSet<usize> = BTreeSet::new();
+        for (i, f) in self.model.free.iter().enumerate() {
+            if f.module == scope && f.name == name && !f.is_instruction {
+                out.insert(i);
+            }
+        }
+        if !out.is_empty() {
+            return out.into_iter().collect();
+        }
+        for i in &self.model.imports {
+            if i.module != scope {
+                continue;
+            }
+            if i.glob {
+                if let Some(target) = resolve_use_target(scope, &i.target) {
+                    out.extend(self.visible_fns(&target, name, seen));
+                }
+                continue;
+            }
+            let visible = i.alias.as_deref().or(i.name.as_deref());
+            if visible != Some(name) {
+                continue;
+            }
+            let Some(item) = i.name.as_deref() else {
+                continue;
+            };
+            if let Some(target) = resolve_use_target(scope, &i.target) {
+                out.extend(self.visible_fns(&target, item, seen));
+            }
+        }
+        out.into_iter().collect()
+    }
+
+    fn resolve_method(&self, ty: &str, name: &str, caller_file: &str) -> Resolve {
         let cands: Vec<usize> = self
             .model
             .methods
@@ -905,7 +1213,20 @@ impl<'a> Expander<'a> {
         match cands.len() {
             0 => Resolve::None,
             1 => Resolve::One(cands[0]),
-            _ => Resolve::Ambiguous,
+            _ => {
+                let prefix = crate_prefix(caller_file);
+                if !prefix.is_empty() {
+                    let same_crate: Vec<usize> = cands
+                        .iter()
+                        .copied()
+                        .filter(|i| crate_prefix(&self.model.methods[*i].span.file) == prefix)
+                        .collect();
+                    if same_crate.len() == 1 {
+                        return Resolve::One(same_crate[0]);
+                    }
+                }
+                Resolve::Ambiguous
+            }
         }
     }
 
@@ -918,6 +1239,10 @@ enum Resolve {
     One(usize),
     Ambiguous,
     None,
+}
+
+fn crate_prefix(file: &str) -> &str {
+    file.find("/src/").map(|i| &file[..i + 5]).unwrap_or("")
 }
 
 fn fn_key(f: &FnDef) -> usize {
@@ -1449,17 +1774,49 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             });
         }
 
-        if name == "try_borrow_mut_lamports" {
+        let lamport_field_borrow = name == "borrow_mut"
+            && matches!(receiver.as_ref(), Expr::Field(f) if member_name(&f.member) == "lamports");
+        if name == "try_borrow_mut_lamports"
+            || name == "borrow_mut_lamports"
+            || lamport_field_borrow
+        {
+            let target = if lamport_field_borrow {
+                match receiver.as_ref() {
+                    Expr::Field(f) => receiver_string(&f.base),
+                    _ => receiver_string(receiver),
+                }
+            } else {
+                receiver_string(receiver)
+            };
             self.out.base.sinks.push(Sink {
                 kind: SinkKind::Other {
                     name: "lamport-mutation".into(),
                 },
-                target: receiver_string(receiver),
+                target,
                 authority_signer: None,
                 uses_signer_seeds: false,
                 span: span.clone(),
                 args: Vec::new(),
             });
+            if let Some((account, _)) = account_and_fields(
+                receiver,
+                &self.aliases,
+                self.accounts,
+                self.def.impl_is_accounts,
+                self.param_accounts,
+            ) && !self
+                .out
+                .base
+                .writes
+                .iter()
+                .any(|w| w.account == account && w.field == "lamports" && w.span == span)
+            {
+                self.out.base.writes.push(StateRef {
+                    account,
+                    field: "lamports".into(),
+                    span: span.clone(),
+                });
+            }
         }
 
         // SX07, the method-chain form of divide-before-multiply:
@@ -1578,7 +1935,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .map(|s| s.ident.to_string())
             .unwrap_or_default();
         match id.as_str() {
-            "require" | "assert" => {
+            "require" | "assert" | "invariant" => {
                 let detail = normalize_address(node.tokens.to_string());
                 // `to_token_stream().to_string()` puts spaces between every
                 // token (`ctx . input_vault . key ()`), so match on a compact
@@ -1587,26 +1944,42 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 // relation parser never sees it (review E4).
                 let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
                 let kind = if compact.contains(".key()") {
-                    GuardKind::KeyEq
+                    if compact.contains("!=") && !compact.contains("==") {
+                        GuardKind::KeyNeq
+                    } else {
+                        GuardKind::KeyEq
+                    }
                 } else if compact.contains("is_signer") {
                     GuardKind::Signer
                 } else {
                     GuardKind::Require
                 };
-                self.out.base.guards.push(Guard {
-                    kind,
-                    detail,
-                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-                });
+                let bare_signer_read = compact.contains("is_signer")
+                    && !compact.contains(".key()")
+                    && !anchor_macro_requires_signer(&node.tokens);
+                if !bare_signer_read {
+                    self.out.base.guards.push(Guard {
+                        kind,
+                        detail,
+                        span: Span::new(
+                            self.def.file.clone(),
+                            line(node.span()),
+                            line(node.span()),
+                        ),
+                    });
+                }
             }
             "require_eq" | "require_neq" | "require_gt" | "require_gte" | "require_keys_eq"
-            | "require_keys_neq" => {
+            | "require_keys_neq" | "assert_keys_eq" | "assert_keys_neq" => {
+                let kind = if id.contains("keys_neq") {
+                    GuardKind::KeyNeq
+                } else if id.contains("keys_eq") {
+                    GuardKind::KeyEq
+                } else {
+                    GuardKind::Require
+                };
                 self.out.base.guards.push(Guard {
-                    kind: if id.contains("keys") {
-                        GuardKind::KeyEq
-                    } else {
-                        GuardKind::Require
-                    },
+                    kind,
                     detail: normalize_address(node.tokens.to_string()),
                     span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
                 });
@@ -1649,11 +2022,18 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             } else {
                 GuardKind::OwnerEq
             };
-            self.out.base.guards.push(Guard {
-                kind,
-                detail: cond,
-                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-            });
+            let detail = cond;
+            let bare_signer_read = compact.contains("is_signer")
+                && !compact.contains(".key()")
+                && !compact.contains("owner")
+                && super::syntax::signers_required_by_if(node).is_empty();
+            if !bare_signer_read {
+                self.out.base.guards.push(Guard {
+                    kind,
+                    detail,
+                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
+                });
+            }
         }
         syn::visit::visit_expr_if(self, node);
     }
@@ -1722,11 +2102,13 @@ impl<'a> Scan<'a> {
         {
             return Some(a);
         }
-        if let Some(chain) = field_chain(e)
-            && chain.len() == 1
-            && self.accounts.contains_key(&chain[0])
+        if let Expr::Path(p) = e
+            && p.path.segments.len() == 1
         {
-            return Some(chain[0].clone());
+            let name = p.path.segments[0].ident.to_string();
+            if self.accounts.contains_key(&name) {
+                return Some(name);
+            }
         }
         None
     }
@@ -1735,13 +2117,14 @@ impl<'a> Scan<'a> {
         if is_accounts_expr(e) {
             return RecvInfo::Accounts;
         }
-        if let Some((account, _)) = account_and_fields(
+        if let Some((account, fields)) = account_and_fields(
             e,
             &self.aliases,
             self.accounts,
             self.def.impl_is_accounts,
             self.param_accounts,
-        ) {
+        ) && fields.is_empty()
+        {
             return RecvInfo::Account(account);
         }
         let chain = field_chain(e);
@@ -1773,9 +2156,33 @@ impl<'a> Scan<'a> {
 // Type classification and constraints
 // ---------------------------------------------------------------------------
 
-fn parse_account_param(path: &str, f: &Field) -> AccountParam {
+fn resolve_type_alias(ty: &Type, aliases: &BTreeMap<String, Type>) -> Option<Type> {
+    let (inner, _) = unwrap_option_box(ty, false);
+    let Type::Path(tp) = inner else {
+        return None;
+    };
+    let seg = tp.path.segments.last()?;
+    let target = aliases.get(&seg.ident.to_string())?;
+    if seg.ident == type_name(target) {
+        return None;
+    }
+    Some(target.clone())
+}
+
+fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) -> AccountParam {
     let name = f.ident.as_ref().map(|i| i.to_string()).unwrap_or_default();
     let (kind, optional) = classify_account_type(&f.ty);
+    let (kind, optional) = if matches!(kind, AccountKind::Other { .. }) {
+        match resolve_type_alias(&f.ty, aliases) {
+            Some(t) => {
+                let (k, o) = classify_account_type(&t);
+                (k, optional || o)
+            }
+            None => (kind, optional),
+        }
+    } else {
+        (kind, optional)
+    };
     let mut constraints = Vec::new();
     for attr in &f.attrs {
         if let Meta::List(list) = &attr.meta
@@ -2331,6 +2738,13 @@ fn sink_call_kind(segs: &[String]) -> Option<SinkKind> {
     }
 }
 
+fn anchor_macro_requires_signer(tokens: &proc_macro2::TokenStream) -> bool {
+    let Some(cond) = super::syntax::macro_condition(tokens.clone()) else {
+        return true;
+    };
+    !super::syntax::signers_required_when(&cond, true).is_empty()
+}
+
 fn sink_method_kind(name: &str) -> Option<SinkKind> {
     match name {
         "transfer_checked" => Some(SinkKind::TokenTransferChecked),
@@ -2379,9 +2793,15 @@ fn is_external_path(path: &[String]) -> bool {
     // `Ok(())`, `Some(..)` and friends come from the prelude and carry no
     // hidden writes or sinks.
     const PRELUDE: [&str; 6] = ["Ok", "Err", "Some", "None", "Box", "vec"];
+    const PRIMITIVES: [&str; 17] = [
+        "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32",
+        "i64", "i128", "isize", "f32", "f64",
+    ];
     (path.len() == 1 && PRELUDE.contains(&first.as_str()))
         || EXTERNAL.contains(&first.as_str())
-        || (path.len() == 2 && first.chars().next().is_some_and(|c| c.is_uppercase()))
+        || (path.len() == 2
+            && (first.chars().next().is_some_and(|c| c.is_uppercase())
+                || PRIMITIVES.contains(&first.as_str())))
 }
 
 fn method_is_safe(name: &str) -> bool {
@@ -4919,5 +5339,1023 @@ impl<'info> Config<'info> {
         for glued in ["bail!", "error!", "err!"] {
             assert!(!text.contains(glued), "{glued:?} is reachable in {text:?}");
         }
+    }
+
+    fn written_fields(p: &Program, n: &str) -> Vec<(String, String)> {
+        let mut w: Vec<(String, String)> = entry(p, n)
+            .writes
+            .iter()
+            .map(|w| (w.account.clone(), w.field.clone()))
+            .collect();
+        w.sort();
+        w.dedup();
+        w
+    }
+
+    const IMPORT_SRC: &str = r#"
+use anchor_lang::prelude::*;
+pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 1; Ok(()) }
+pub fn deep_mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 2; Ok(()) }
+pub mod other {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.other = 3; Ok(()) }
+    pub fn deep_mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.other = 4; Ok(()) }
+    pub fn renamed(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.other = 5; Ok(()) }
+    pub fn grouped(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.other = 6; Ok(()) }
+}
+#[program]
+pub mod demo {
+    use super::*;
+    use crate::helpers::crate_mark;
+    use super::mark;
+    use crate::helpers::*;
+    use crate::helpers::grouped;
+    use crate::helpers::renamed as alias_mark;
+    pub fn by_crate(ctx: Context<Run>) -> Result<()> { crate_mark(ctx) }
+    pub fn by_super(ctx: Context<Run>) -> Result<()> { mark(ctx) }
+    pub fn by_glob(ctx: Context<Run>) -> Result<()> { globbed(ctx) }
+    pub fn by_group(ctx: Context<Run>) -> Result<()> { grouped(ctx) }
+    pub fn by_rename(ctx: Context<Run>) -> Result<()> { alias_mark(ctx) }
+    pub fn by_path(ctx: Context<Run>) -> Result<()> { helpers::path_mark(ctx) }
+    pub fn by_inner(ctx: Context<Run>) -> Result<()> { inner::call(ctx) }
+    pub mod inner {
+        use super::*;
+        use super::super::deep_mark;
+        pub fn call(ctx: Context<Run>) -> Result<()> { deep_mark(ctx) }
+    }
+}
+pub mod helpers {
+    use super::*;
+    pub fn crate_mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 7; Ok(()) }
+    pub fn globbed(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 8; Ok(()) }
+    pub fn renamed(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 9; Ok(()) }
+    pub fn grouped(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 10; Ok(()) }
+    pub fn path_mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 11; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub total: u64, pub other: u64, pub fee: u64 }
+"#;
+
+    #[test]
+    fn calls_through_use_imports_reach_the_imported_helper() {
+        let p = parse_src(IMPORT_SRC);
+        let fee = |p: &Program, n: &str| {
+            let w = written_fields(p, n);
+            assert_eq!(
+                w,
+                vec![("vault".to_string(), "fee".to_string())],
+                "{n}: {:?}",
+                entry(p, n).unknowns
+            );
+        };
+        fee(&p, "by_crate");
+        fee(&p, "by_glob");
+        fee(&p, "by_group");
+        fee(&p, "by_path");
+        assert_eq!(
+            written_fields(&p, "by_super"),
+            vec![("vault".to_string(), "total".to_string())],
+            "{:?}",
+            entry(&p, "by_super").unknowns
+        );
+        assert_eq!(
+            written_fields(&p, "by_inner"),
+            vec![("vault".to_string(), "total".to_string())],
+            "{:?}",
+            entry(&p, "by_inner").unknowns
+        );
+    }
+
+    #[test]
+    fn a_renamed_import_is_callable_under_its_alias() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    use crate::helpers::renamed as alias_mark;
+    pub fn by_rename(ctx: Context<Run>) -> Result<()> { alias_mark(ctx) }
+}
+pub mod helpers {
+    use super::*;
+    pub fn renamed(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 7; Ok(()) }
+}
+pub mod other {
+    use super::*;
+    pub fn alias_mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.other = 4; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub other: u64 }
+"#,
+        );
+        assert_eq!(
+            written_fields(&p, "by_rename"),
+            vec![("vault".to_string(), "other".to_string())],
+            "{:?}",
+            entry(&p, "by_rename").unknowns
+        );
+    }
+
+    #[test]
+    fn a_method_on_a_composite_accounts_field_is_expanded_on_that_field() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Outer>) -> Result<()> {
+        ctx.accounts.inner.bump()?;
+        ctx.accounts.second.bump()
+    }
+    pub fn plain(ctx: Context<Outer>) -> Result<()> {
+        ctx.accounts.vault.bump()
+    }
+}
+#[derive(Accounts)]
+pub struct Outer<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub inner: Inner<'info>,
+    pub second: Second<'info>,
+}
+#[derive(Accounts)]
+pub struct Inner<'info> {
+    #[account(mut)]
+    pub ledger: Account<'info, Vault>,
+}
+#[derive(Accounts)]
+pub struct Second<'info> {
+    #[account(mut)]
+    pub book: Account<'info, Vault>,
+}
+impl<'info> Inner<'info> {
+    pub fn bump(&mut self) -> Result<()> {
+        self.ledger.total = 5;
+        Ok(())
+    }
+}
+impl<'info> Second<'info> {
+    pub fn bump(&mut self) -> Result<()> {
+        self.book.other = 6;
+        Ok(())
+    }
+}
+impl Vault {
+    pub fn bump(&mut self) -> Result<()> {
+        self.other = 9;
+        Ok(())
+    }
+}
+#[account]
+pub struct Vault { pub total: u64, pub other: u64 }
+"#,
+        );
+        assert_eq!(
+            written_fields(&p, "go"),
+            vec![
+                ("inner.ledger".to_string(), "total".to_string()),
+                ("second.book".to_string(), "other".to_string())
+            ],
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        assert_eq!(
+            written_fields(&p, "plain"),
+            vec![("vault".to_string(), "other".to_string())]
+        );
+    }
+
+    #[test]
+    fn lamport_borrows_record_one_write_per_account_and_line() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        **ctx.accounts.vault.to_account_info().lamports.borrow_mut() -= 1;
+        **ctx.accounts.vault.to_account_info().lamports.borrow_mut() -= 2;
+        **ctx.accounts.other.to_account_info().lamports.borrow_mut() -= 3;
+        let mut d = ctx.accounts.other.to_account_info().data.borrow_mut();
+        d[0] = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)] pub vault: Account<'info, Vault>,
+    #[account(mut)] pub other: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let mut w: Vec<(String, String, u32)> = ep
+            .writes
+            .iter()
+            .map(|w| (w.account.clone(), w.field.clone(), w.span.start))
+            .collect();
+        w.sort();
+        assert_eq!(
+            w,
+            vec![
+                ("other".to_string(), "lamports".to_string(), 9),
+                ("vault".to_string(), "lamports".to_string(), 7),
+            ],
+            "{w:?}"
+        );
+    }
+
+    #[test]
+    fn key_inequality_macros_are_told_apart_from_equalities_and_bare_signer_reads() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        require!(ctx.accounts.vault.key() != ctx.accounts.other.key(), E::Bad);
+        require!(ctx.accounts.vault.key() == ctx.accounts.other.key(), E::Bad);
+        require!(ctx.accounts.vault.key() != ctx.accounts.other.key() && ctx.accounts.vault.key() == ctx.accounts.other.key(), E::Bad);
+        require!(ctx.accounts.authority.is_signer, E::Bad);
+        require!(!ctx.accounts.authority.is_signer, E::Bad);
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    pub vault: Account<'info, Vault>,
+    pub other: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let kinds: Vec<(GuardKind, u32)> =
+            ep.guards.iter().map(|g| (g.kind, g.span.start)).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                (GuardKind::KeyNeq, 7),
+                (GuardKind::KeyEq, 8),
+                (GuardKind::KeyEq, 9),
+                (GuardKind::Signer, 10),
+            ],
+            "{kinds:?}"
+        );
+    }
+
+    #[test]
+    fn assigning_a_bare_account_name_binds_it_but_a_multi_segment_path_does_not() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        ctx.accounts.vault.authority = ctx.accounts.other.key();
+        ctx.accounts.vault.owner = other;
+        ctx.accounts.vault.admin = crate::other;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)] pub vault: Account<'info, Vault>,
+    pub other: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey, pub owner: Pubkey, pub admin: Pubkey }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let mut g: Vec<String> = ep
+            .guards
+            .iter()
+            .filter(|g| g.kind == GuardKind::AssignBinding)
+            .map(|g| g.detail.clone())
+            .collect();
+        g.sort();
+        assert_eq!(
+            g,
+            vec![
+                "vault.authority , other.key()".to_string(),
+                "vault.owner , other.key()".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_type_alias_carries_the_optionality_of_the_type_it_names() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+pub type MySigner<'info> = Signer<'info>;
+pub type MaybeVault<'info> = Option<Account<'info, Vault>>;
+pub type PlainVault<'info> = Account<'info, Vault>;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    pub authority: MySigner<'info>,
+    pub maybe: MaybeVault<'info>,
+    pub aliased: PlainVault<'info>,
+    pub plain: Option<Account<'info, Vault>>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let got: Vec<(&str, bool, bool)> = ep
+            .accounts
+            .iter()
+            .map(|a| {
+                (
+                    a.name.as_str(),
+                    matches!(a.kind, AccountKind::Signer),
+                    a.optional,
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("authority", true, false),
+                ("maybe", false, true),
+                ("aliased", false, false),
+                ("plain", false, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn use_paths_resolve_from_crate_self_and_super() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let from = v(&["demo", "kid"]);
+        assert_eq!(
+            resolve_use_target(&from, &v(&["self", "helpers"])),
+            Some(v(&["demo", "kid", "helpers"]))
+        );
+        assert_eq!(
+            resolve_use_target(&from, &v(&["self"])),
+            Some(v(&["demo", "kid"]))
+        );
+        assert_eq!(
+            resolve_use_target(&from, &v(&["crate", "helpers"])),
+            Some(v(&["helpers"]))
+        );
+        assert_eq!(
+            resolve_use_target(&from, &v(&["super", "helpers"])),
+            Some(v(&["demo", "helpers"]))
+        );
+        assert_eq!(
+            resolve_use_target(&from, &v(&["super", "super"])),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            resolve_use_target(&from, &v(&["super", "super", "super"])),
+            None
+        );
+        assert_eq!(
+            resolve_use_target(&from, &v(&["helpers"])),
+            Some(v(&["demo", "kid", "helpers"]))
+        );
+    }
+
+    #[test]
+    fn a_data_borrow_mut_is_not_a_lamport_borrow() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        **ctx.accounts.vault.to_account_info().lamports.borrow_mut() -= 1;
+        let mut d = ctx.accounts.other.to_account_info().data.borrow_mut();
+        d[0] = 1;
+        let mut e = ctx.accounts.third.to_account_info().try_borrow_mut_data()?;
+        e[0] = 2;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)] pub vault: Account<'info, Vault>,
+    #[account(mut)] pub other: Account<'info, Vault>,
+    #[account(mut)] pub third: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let mut w: Vec<(String, String)> = ep
+            .writes
+            .iter()
+            .filter(|w| w.field == "lamports")
+            .map(|w| (w.account.clone(), w.field.clone()))
+            .collect();
+        w.sort();
+        assert_eq!(
+            w,
+            vec![("vault".to_string(), "lamports".to_string())],
+            "{:?}",
+            ep.writes
+        );
+        let sinks = ep
+            .sinks
+            .iter()
+            .filter(|s| matches!(&s.kind, SinkKind::Other { name } if name == "lamport-mutation"))
+            .count();
+        assert_eq!(sinks, 1, "{:?}", ep.sinks);
+    }
+
+    fn fields_written(p: &Program, n: &str) -> Vec<(String, String)> {
+        let mut w: Vec<(String, String)> = entry(p, n)
+            .writes
+            .iter()
+            .map(|w| (w.account.clone(), w.field.clone()))
+            .collect();
+        w.sort();
+        w.dedup();
+        w
+    }
+
+    fn fee_only() -> Vec<(String, String)> {
+        vec![("vault".to_string(), "fee".to_string())]
+    }
+
+    #[test]
+    fn module_aliases_and_module_paths_reach_the_named_module() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    use crate::helpers as ops;
+    use crate::other::deep as d;
+    pub fn by_alias(ctx: Context<Run>) -> Result<()> { ops::mark(ctx) }
+    pub fn by_alias2(ctx: Context<Run>) -> Result<()> { d::mark(ctx) }
+    pub fn by_crate_mod(ctx: Context<Run>) -> Result<()> { crate::helpers::mark(ctx) }
+}
+pub mod helpers {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 1; Ok(()) }
+}
+pub mod other {
+    use super::*;
+    pub mod deep {
+        use super::*;
+        pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 2; Ok(()) }
+    }
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.other = 3; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub other: u64 }
+"#,
+        );
+        for n in ["by_alias", "by_alias2", "by_crate_mod"] {
+            assert_eq!(
+                fields_written(&p, n),
+                fee_only(),
+                "{n}: {:?}",
+                entry(&p, n).unknowns
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_imported_from_two_globs_is_disambiguated_by_the_context_type() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    use crate::a::*;
+    use crate::b::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> { mark(ctx) }
+    pub fn two(ctx: Context<Other>) -> Result<()> { mark(ctx) }
+}
+pub mod a {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 1; Ok(()) }
+}
+pub mod b {
+    use super::*;
+    pub fn mark(ctx: Context<Other>) -> Result<()> { ctx.accounts.other.total = 2; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[derive(Accounts)]
+pub struct Other<'info> { #[account(mut)] pub other: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub total: u64 }
+"#,
+        );
+        assert_eq!(
+            fields_written(&p, "go"),
+            fee_only(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        assert_eq!(
+            fields_written(&p, "two"),
+            vec![("other".to_string(), "total".to_string())],
+            "{:?}",
+            entry(&p, "two").unknowns
+        );
+    }
+
+    #[test]
+    fn an_instruction_called_by_name_resolves_only_through_its_own_module_path() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> { only_ix(ctx) }
+    pub fn qualified(ctx: Context<Run>) -> Result<()> { second::only_ix(ctx) }
+    pub fn wrong(ctx: Context<Run>) -> Result<()> { third::only_ix(ctx) }
+}
+#[program]
+pub mod second {
+    use super::*;
+    pub fn only_ix(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 4; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub total: u64 }
+"#,
+        );
+        let total = vec![("vault".to_string(), "total".to_string())];
+        assert_eq!(fields_written(&p, "go"), total);
+        assert_eq!(fields_written(&p, "qualified"), total);
+        assert_eq!(fields_written(&p, "wrong"), Vec::<(String, String)>::new());
+        assert!(
+            entry(&p, "wrong")
+                .unknowns
+                .iter()
+                .any(|u| u.reason.contains("third::only_ix")),
+            "{:?}",
+            entry(&p, "wrong").unknowns
+        );
+    }
+
+    #[test]
+    fn a_lamport_field_borrow_sink_names_the_borrowed_account_info() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        **ctx.accounts.vault.to_account_info().lamports.borrow_mut() -= 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)] pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let ep = entry(&p, "go");
+        let targets: Vec<&str> = ep
+            .sinks
+            .iter()
+            .filter(|s| matches!(&s.kind, SinkKind::Other { name } if name == "lamport-mutation"))
+            .map(|s| s.target.as_str())
+            .collect();
+        assert_eq!(
+            targets,
+            vec!["ctx.accounts.vault.to_account_info()"],
+            "{:?}",
+            ep.sinks
+        );
+    }
+
+    #[test]
+    fn a_state_method_on_a_type_sharing_an_accounts_struct_name_stays_on_its_account() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Vault>) -> Result<()> {
+        ctx.accounts.vault.bump()
+    }
+    pub fn nested(ctx: Context<Vault>) -> Result<()> {
+        ctx.accounts.inner.bump()
+    }
+}
+#[derive(Accounts)]
+pub struct Vault<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub inner: Inner<'info>,
+}
+#[derive(Accounts)]
+pub struct Inner<'info> {
+    #[account(mut)]
+    pub ledger: Account<'info, Vault>,
+}
+impl Vault {
+    pub fn bump(&mut self) -> Result<()> {
+        self.vault.total = 1;
+        Ok(())
+    }
+}
+impl<'info> Inner<'info> {
+    pub fn bump(&mut self) -> Result<()> {
+        self.ledger.total = 2;
+        Ok(())
+    }
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        // impl Vault is keyed as an Accounts impl because the Accounts struct is
+        // also called Vault, so self.vault.total is only attributed when the
+        // call is treated as an Accounts-struct method, which it is not.
+        assert_eq!(
+            fields_written(&p, "go"),
+            Vec::<(String, String)>::new(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        assert_eq!(
+            fields_written(&p, "nested"),
+            vec![("inner.ledger".to_string(), "total".to_string())],
+            "{:?}",
+            entry(&p, "nested").unknowns
+        );
+    }
+
+    #[test]
+    fn a_qualified_call_prefers_the_module_the_qualifier_resolves_to() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> { a::mark(ctx) }
+}
+pub mod a {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 1; Ok(()) }
+}
+pub mod other {
+    use super::*;
+    pub mod a {
+        use super::*;
+        pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 2; Ok(()) }
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub total: u64 }
+"#,
+        );
+        // Two modules end in a, and neither is the caller's own module, so the
+        // direct candidates stay ambiguous; only the scope lookup would pick a.
+        assert_eq!(
+            fields_written(&p, "go"),
+            Vec::<(String, String)>::new(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        assert!(
+            entry(&p, "go")
+                .unknowns
+                .iter()
+                .any(|u| u.reason.contains("ambiguous crate call")),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+    }
+
+    #[test]
+    fn a_qualified_call_through_two_globs_is_disambiguated_by_the_context_type() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> { helpers::mark(ctx) }
+    pub fn two(ctx: Context<Other>) -> Result<()> { helpers::mark(ctx) }
+}
+pub mod helpers {
+    use super::*;
+    use crate::a::*;
+    use crate::b::*;
+}
+pub mod a {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 1; Ok(()) }
+}
+pub mod b {
+    use super::*;
+    pub fn mark(ctx: Context<Other>) -> Result<()> { ctx.accounts.other.total = 2; Ok(()) }
+}
+pub mod c {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 3; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[derive(Accounts)]
+pub struct Other<'info> { #[account(mut)] pub other: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub total: u64 }
+"#,
+        );
+        assert_eq!(
+            fields_written(&p, "go"),
+            fee_only(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        assert_eq!(
+            fields_written(&p, "two"),
+            vec![("other".to_string(), "total".to_string())],
+            "{:?}",
+            entry(&p, "two").unknowns
+        );
+    }
+
+    #[test]
+    fn a_module_path_suffix_reaches_a_nested_module_but_an_unknown_path_does_not() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> { deep::mark(ctx) }
+    pub fn missing(ctx: Context<Run>) -> Result<()> { nowhere::mark(ctx) }
+}
+pub mod outer {
+    pub mod deep {
+        use crate::src_mod::mark;
+    }
+}
+pub mod src_mod {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 1; Ok(()) }
+}
+pub mod stray {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 2; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub total: u64 }
+"#,
+        );
+        assert_eq!(
+            fields_written(&p, "go"),
+            fee_only(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        assert_eq!(
+            fields_written(&p, "missing"),
+            Vec::<(String, String)>::new(),
+            "{:?}",
+            entry(&p, "missing").unknowns
+        );
+    }
+
+    #[test]
+    fn a_module_alias_reexport_is_read_from_the_callers_own_module_only() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    use crate::helpers as ops;
+    pub fn go(ctx: Context<Run>) -> Result<()> { ops::mark(ctx) }
+}
+pub mod side {
+    use crate::stray as ops;
+    use crate::helpers as alt;
+}
+pub mod helpers {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.fee = 1; Ok(()) }
+}
+pub mod stray {
+    use super::*;
+    pub fn mark(ctx: Context<Run>) -> Result<()> { ctx.accounts.vault.total = 2; Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub fee: u64, pub total: u64 }
+"#,
+        );
+        assert_eq!(
+            fields_written(&p, "go"),
+            fee_only(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+    }
+
+    #[test]
+    fn a_known_account_is_not_reinterpreted_as_a_composite_field_of_the_caller() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Outer>) -> Result<()> {
+        Group::touch(ctx)
+    }
+}
+#[derive(Accounts)]
+pub struct Outer<'info> {
+    pub inner: Inner<'info>,
+    pub group: Group<'info>,
+}
+#[derive(Accounts)]
+pub struct Inner<'info> {
+    #[account(mut)]
+    pub ledger: Account<'info, Vault>,
+}
+#[derive(Accounts)]
+pub struct Group<'info> {
+    pub inner: Signer<'info>,
+}
+impl<'info> Group<'info> {
+    pub fn touch(&mut self) -> Result<()> {
+        self.inner.bump()
+    }
+}
+impl Vault {
+    pub fn bump(&mut self) -> Result<()> {
+        self.total = 2;
+        Ok(())
+    }
+}
+impl<'info> Inner<'info> {
+    pub fn bump(&mut self) -> Result<()> {
+        self.ledger.other = 3;
+        Ok(())
+    }
+}
+#[account]
+pub struct Vault { pub total: u64, pub other: u64 }
+"#,
+        );
+        assert_eq!(
+            fields_written(&p, "go"),
+            Vec::<(String, String)>::new(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+    }
+
+    #[test]
+    fn a_lamport_borrow_bound_to_a_local_is_still_a_write_of_that_account() {
+        let p = parse_src(
+            r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        let l = ctx.accounts.vault.to_account_info().lamports.borrow_mut();
+        **l -= 1;
+        let m = ctx.accounts.other.try_borrow_mut_lamports()?;
+        drop(m);
+        Ok(())
+    }
+    pub fn after_field(ctx: Context<Run>) -> Result<()> {
+        ctx.accounts.vault.total = 1; let l = ctx.accounts.vault.to_account_info().lamports.borrow_mut(); **l -= 1;
+        Ok(())
+    }
+    pub fn same_line(ctx: Context<Run>) -> Result<()> {
+        let l = ctx.accounts.vault.to_account_info().lamports.borrow_mut(); **l -= 1; let m = ctx.accounts.other.try_borrow_mut_lamports()?; drop(m);
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    #[account(mut)] pub vault: Account<'info, Vault>,
+    #[account(mut)] pub other: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub total: u64 }
+"#,
+        );
+        let both = vec![
+            ("other".to_string(), "lamports".to_string()),
+            ("vault".to_string(), "lamports".to_string()),
+        ];
+        assert_eq!(
+            fields_written(&p, "go"),
+            both,
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
+        // A field write on the same account and line must not suppress the lamport write.
+        assert_eq!(
+            fields_written(&p, "after_field"),
+            vec![
+                ("vault".to_string(), "lamports".to_string()),
+                ("vault".to_string(), "total".to_string())
+            ],
+            "{:?}",
+            entry(&p, "after_field").unknowns
+        );
+        assert_eq!(
+            fields_written(&p, "same_line"),
+            both,
+            "{:?}",
+            entry(&p, "same_line").unknowns
+        );
+    }
+
+    #[test]
+    fn a_method_defined_in_two_crates_resolves_to_the_callers_own_crate() {
+        let a = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo_a {
+    use super::*;
+    pub fn go(ctx: Context<Run>) -> Result<()> {
+        ctx.accounts.vault.bump()
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> { #[account(mut)] pub vault: Account<'info, Vault> }
+#[account]
+pub struct Vault { pub total: u64, pub fee: u64 }
+impl Vault {
+    pub fn bump(&mut self) -> Result<()> {
+        self.fee = 1;
+        Ok(())
+    }
+}
+"#;
+        let b = r#"
+use anchor_lang::prelude::*;
+#[account]
+pub struct Vault { pub total: u64, pub fee: u64 }
+impl Vault {
+    pub fn bump(&mut self) -> Result<()> {
+        self.total = 2;
+        Ok(())
+    }
+}
+"#;
+        let p = parse_files(
+            &[
+                ("programs/a/src/lib.rs".to_string(), a.to_string()),
+                ("programs/b/src/lib.rs".to_string(), b.to_string()),
+            ],
+            None,
+        );
+        assert_eq!(
+            fields_written(&p, "go"),
+            fee_only(),
+            "{:?}",
+            entry(&p, "go").unknowns
+        );
     }
 }

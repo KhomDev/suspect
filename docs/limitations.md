@@ -1,6 +1,6 @@
 # Limitations
 
-Honest scope of this build (0.2.0, in development).
+Honest scope of this build (0.2.0, in development; updated during R7).
 
 ## What it examines
 
@@ -35,9 +35,14 @@ Honest scope of this build (0.2.0, in development).
   and every cell is "not examined".
 - A method on a receiver whose type is not known is classified as external
   unless a crate method of that name exists. That is a heuristic, not a proof.
-- `pub use module::*;` re-exports are not modelled. A call is resolved through
-  a glob only when exactly one free function in the crate has that name; two
-  same-named functions stay ambiguous and become `Unknown`.
+- `pub use module::*;` and `pub use module::name as alias;` re-exports are
+  followed (R7): a call `module::name(..)` whose qualifier names a module that
+  imports `name` through a glob or a rename resolves to the imported function,
+  and a bare `name(..)` resolves through the caller module's own imports when
+  the earlier rules leave several candidates. When the re-exports bring in two
+  different functions of that name, the call stays `Unknown("ambiguous crate
+  call")`. Two definitions in one module, such as a `#[cfg]` pair, also stay
+  ambiguous.
 - A `constraint = { ... target.key() ... }` block that authorises through a
   helper (`is_signer_authorized(&a, .., authority.key())`) is treated as a
   binding to `target`. This suppresses hypotheses conservatively (it cannot
@@ -102,3 +107,20 @@ experimental and narrow:
   untested-guard priors (P1 to P3), and the fitted ranker (P4) are not implemented.
 - The peer-consistency lattice is a measurement prototype (`eval/tools/peer_lattice.py`), not a generator.
 - The measured ceiling of the corroboration-based design on production code is in `SUSPECT_CEILING_R5.md`.
+
+## R7 changes to the map
+
+- The `no signer` line counts an `is_signer` read only when the read gates a
+  rejection: `if !a.is_signer { return Err(..) }`, the `else` branch of
+  `if a.is_signer`, `require!(a.is_signer, ..)` and `assert!(a.is_signer)`.
+  A bare read (`let s = a.is_signer;`), or an `if` on `is_signer` whose branch
+  does not reject, is no longer counted as a signer check. In native programs
+  such a read used to mark the account as a signer.
+- Lamport moves written `**a.lamports.borrow_mut() -= x` or
+  `**a.to_account_info().lamports.borrow_mut() += x` are recorded as lamport
+  mutations in Anchor programs, and `**a.lamports.borrow_mut()` is recorded in
+  native programs, so the `no signer` line can see them.
+- An account typed through a type alias (`type PoolLoader<'info> =
+  AccountLoader<'info, Pool>;`) is classified by the aliased type instead of
+  `Other<..>`.
+- `suspect map --sarif` prints the same facts as SARIF 2.1.0, `note` level only.

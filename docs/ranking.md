@@ -66,3 +66,13 @@ and script) is **not implemented**; with 16 DEV units it would be a 6-parameter
 fit on 16 events. A lower tie share means the ranker *orders* by evidence rather
 than by hash; it does not by itself mean the order is right — the DEV recall
 number is the test of that, and it is 3/16 against B1 2/16.
+
+## Reconciliation with `docs/benchmark.md`
+
+`docs/benchmark.md` describes the ranking as "a learned score over features with
+variance". That wording is wrong for this build. `src/rank.rs` scores each
+hypothesis as a weighted sum with the hand-set `DEFAULT` weights above, plus the
+two R4 demotion features `guard_count` and `input_variance`. No weights are
+fitted or learned: the logistic fit named in the R4 section is not implemented.
+The features have variance, which is what lowered the tie share; the weights
+themselves are constants.

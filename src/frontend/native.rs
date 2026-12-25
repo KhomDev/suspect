@@ -419,12 +419,13 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
     if is_raw_entry(&model.fns[entry]) {
         return vec![single_instruction(model, entry)];
     }
-    let (dispatch, dispatcher) = follow_wrappers(model, entry);
+    let (dispatch, dispatcher, chain) = follow_wrappers(model, entry);
     let Some(m) = dispatch else {
         // No `match`: the entry function is the instruction.
         return vec![single_instruction(model, entry)];
     };
 
+    let pre_guards = pre_dispatch_guards(model, &chain);
     let mut out = Vec::new();
     for arm in &m.arms {
         let pat = pat_label(&arm.pat);
@@ -443,6 +444,9 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
             (None, None) => "unknown_arm".to_string(),
         };
         let Some(idx) = resolved else {
+            if matches!(name.as_str(), "Err" | "None") && super::syntax::branch_rejects(&arm.body) {
+                continue;
+            }
             let detail = if calls.is_empty() {
                 let body = arm.body.to_token_stream().to_string().replace(' ', "");
                 if body.contains("unimplemented!") {
@@ -483,14 +487,14 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
             });
             continue;
         };
-        out.push(entry_point_for(model, idx, name, arm_span));
+        out.push(entry_point_for(model, idx, name, arm_span, &pre_guards));
     }
     out
 }
 
 fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
     let f = &model.fns[entry];
-    let mut ep = entry_point_for(model, entry, f.name.clone(), f.span.clone());
+    let mut ep = entry_point_for(model, entry, f.name.clone(), f.span.clone(), &[]);
     if is_raw_entry(f) {
         ep.body_resolved = false;
         ep.unknowns.push(Unknown::at(
@@ -503,8 +507,22 @@ fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
     ep
 }
 
-fn entry_point_for(model: &Model, idx: usize, name: String, span: Span) -> EntryPoint {
-    let (accounts, effects, spans) = effects_for(model, idx);
+fn entry_point_for(
+    model: &Model,
+    idx: usize,
+    name: String,
+    span: Span,
+    pre_guards: &[Guard],
+) -> EntryPoint {
+    let (mut accounts, mut effects, spans) = effects_for(model, idx);
+    if !pre_guards.is_empty() {
+        for g in pre_guards {
+            if !effects.guards.contains(g) {
+                effects.guards.push(g.clone());
+            }
+        }
+        apply_constraints(&effects, &mut accounts);
+    }
     let handler = model.fns[idx].qualname();
     let body_resolved = !effects.body_missing;
     let mut unknowns = effects.unknowns.clone();
@@ -541,26 +559,86 @@ fn entry_point_for(model: &Model, idx: usize, name: String, span: Span) -> Entry
     }
 }
 
-fn follow_wrappers(model: &Model, entry: usize) -> (Option<syn::ExprMatch>, &FnDef) {
+fn follow_wrappers(model: &Model, entry: usize) -> (Option<syn::ExprMatch>, &FnDef, Vec<usize>) {
     let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut chain = Vec::new();
     let mut cur = entry;
     for _ in 0..=MAX_WRAPPER_HOPS {
         let f = &model.fns[cur];
         if !seen.insert(f.qualname()) {
-            return (None, f);
+            return (None, f, chain);
         }
+        chain.push(cur);
         if let Some(m) = first_match(&f.block) {
-            return (Some(m), f);
+            return (Some(m), f, chain);
         }
         let next = calls_in(&f.block, &f.file)
             .into_iter()
             .find_map(|c| resolve_call(model, &c, f.impl_ty.as_deref()));
         match next {
             Some(i) if i != cur => cur = i,
-            _ => return (None, f),
+            _ => return (None, f, chain),
         }
     }
-    (None, &model.fns[cur])
+    (None, &model.fns[cur], chain)
+}
+
+fn stmt_has_match(stmt: &syn::Stmt) -> bool {
+    let block = syn::Block {
+        brace_token: Default::default(),
+        stmts: vec![stmt.clone()],
+    };
+    first_match(&block).is_some()
+}
+
+fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
+    let mut out = Vec::new();
+    for (pos, &idx) in chain.iter().enumerate() {
+        let f = &model.fns[idx];
+        let is_dispatcher = pos + 1 == chain.len();
+        let mut pre_stmts = Vec::new();
+        for stmt in &f.block.stmts {
+            if is_dispatcher && stmt_has_match(stmt) {
+                break;
+            }
+            pre_stmts.push(stmt.clone());
+        }
+        if pre_stmts.is_empty() {
+            continue;
+        }
+        let pre_block = syn::Block {
+            brace_token: Default::default(),
+            stmts: pre_stmts,
+        };
+        let mut acc_col = AccCollector {
+            file: f.file.clone(),
+            out: Vec::new(),
+        };
+        acc_col.visit_block(&pre_block);
+        let acct_map: BTreeMap<String, AccountParam> = acc_col
+            .out
+            .into_iter()
+            .map(|a| (a.name.clone(), a))
+            .collect();
+        let aliases = collect_aliases(&pre_block, &acct_map);
+        let mut scan = FxScan {
+            accounts: &acct_map,
+            aliases: &aliases,
+            file: &f.file,
+            out: Effects::default(),
+        };
+        scan.visit_block(&pre_block);
+        for g in scan.out.guards {
+            if matches!(
+                g.kind,
+                GuardKind::Signer | GuardKind::OwnerEq | GuardKind::KeyEq
+            ) && !out.contains(&g)
+            {
+                out.push(g);
+            }
+        }
+    }
+    out
 }
 
 fn params_of(f: &FnDef) -> Vec<Param> {
@@ -982,6 +1060,34 @@ struct FxScan<'a> {
     out: Effects,
 }
 
+fn lamports_field_receiver(node: &syn::ExprMethodCall) -> Option<&Expr> {
+    if let Expr::Field(f) = strip_refs(&node.receiver)
+        && member_name(&f.member) == "lamports"
+    {
+        Some(&f.base)
+    } else {
+        None
+    }
+}
+
+fn macro_requires_signer(node: &syn::Macro) -> bool {
+    let Some(cond) = super::syntax::macro_condition(node.tokens.clone()) else {
+        return true;
+    };
+    !super::syntax::signers_required_when(&cond, true).is_empty()
+}
+
+fn strip_refs(mut e: &Expr) -> &Expr {
+    loop {
+        e = match e {
+            Expr::Reference(r) => &r.expr,
+            Expr::Paren(p) => &p.expr,
+            Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => &u.expr,
+            _ => return e,
+        };
+    }
+}
+
 impl<'a> FxScan<'a> {
     fn span(&self, s: PmSpan) -> Span {
         span_lines(self.file, s)
@@ -1080,16 +1186,10 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             && let Expr::Field(f) = &*node.expr
         {
             let member = member_name(&f.member);
-            if let Some(a) = self.account_of(&f.base) {
-                match member.as_str() {
-                    "is_signer" => self.out.guards.push(Guard {
-                        kind: GuardKind::Signer,
-                        detail: format!("!{a}.is_signer"),
-                        span: self.span(node.span()),
-                    }),
-                    "is_writable" => self.mark_writable(&a),
-                    _ => {}
-                }
+            if member == "is_writable"
+                && let Some(a) = self.account_of(&f.base)
+            {
+                self.mark_writable(&a);
             }
         }
         syn::visit::visit_expr_unary(self, node);
@@ -1117,16 +1217,33 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
         }
         match name.as_str() {
             "is_signer" | "is_writable" => {
-                if let Some(a) = self.account_of(&node.receiver) {
-                    if name == "is_signer" {
-                        self.out.guards.push(Guard {
-                            kind: GuardKind::Signer,
-                            detail: format!("{a}.is_signer()"),
-                            span: self.span(node.span()),
-                        });
-                    } else {
-                        self.mark_writable(&a);
-                    }
+                if name == "is_writable"
+                    && let Some(a) = self.account_of(&node.receiver)
+                {
+                    self.mark_writable(&a);
+                }
+            }
+            "borrow_mut" if lamports_field_receiver(node).is_some() => {
+                let base = match &*node.receiver {
+                    Expr::Field(f) => &*f.base,
+                    other => other,
+                };
+                if let Some(a) = self.account_of(strip_refs(base)) {
+                    let sp = self.span(node.span());
+                    self.mark_writable(&a);
+                    self.out.writes.push(StateRef {
+                        account: a.clone(),
+                        field: "lamports".into(),
+                        span: sp.clone(),
+                    });
+                    self.out.sinks.push(Sink {
+                        kind: SinkKind::SystemTransfer,
+                        target: a,
+                        authority_signer: None,
+                        uses_signer_seeds: false,
+                        span: sp,
+                        args: Vec::new(),
+                    });
                 }
             }
             "try_borrow_mut_data" | "borrow_mut" => {
@@ -1268,7 +1385,9 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             }
             Eq(_) | Ne(_) => {
                 for side in [&node.left, &node.right] {
-                    let Expr::Field(f) = &**side else { continue };
+                    let Expr::Field(f) = strip_refs(side) else {
+                        continue;
+                    };
                     let member = member_name(&f.member);
                     if member != "owner" && member != "key" && member != "address" {
                         continue;
@@ -1324,6 +1443,19 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
         syn::visit::visit_expr_field(self, node);
     }
 
+    fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
+        for recv in super::syntax::signers_required_by_if(node) {
+            if let Some(a) = self.account_of(strip_refs(recv)) {
+                self.out.guards.push(Guard {
+                    kind: GuardKind::Signer,
+                    detail: format!("{a}.is_signer"),
+                    span: self.span(node.span()),
+                });
+            }
+        }
+        syn::visit::visit_expr_if(self, node);
+    }
+
     fn visit_macro(&mut self, node: &'ast syn::Macro) {
         let name = node
             .path
@@ -1344,11 +1476,17 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             } else if text.contains("key") || text.contains("address") {
                 kind = GuardKind::KeyEq;
             }
-            self.out.guards.push(Guard {
-                kind,
-                detail: short(&text),
-                span: self.span(node.span()),
-            });
+            let bare_signer_read = text.contains(".is_signer")
+                && !text.contains("key")
+                && !text.contains("owner")
+                && !macro_requires_signer(node);
+            if !bare_signer_read {
+                self.out.guards.push(Guard {
+                    kind,
+                    detail: short(&text),
+                    span: self.span(node.span()),
+                });
+            }
         }
         syn::visit::visit_macro(self, node);
     }
@@ -2952,5 +3090,322 @@ pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> 
             !plain.entry_points[0].uses_remaining_accounts,
             "an ordinary path is not `remaining_accounts`"
         );
+    }
+
+    fn ex(src: &str) -> Expr {
+        syn::parse_str(src).unwrap()
+    }
+
+    fn method(src: &str) -> syn::ExprMethodCall {
+        match ex(src) {
+            Expr::MethodCall(m) => m,
+            other => panic!("not a method call: {other:?}"),
+        }
+    }
+
+    fn mac(src: &str) -> syn::Macro {
+        match ex(src) {
+            Expr::Macro(m) => m.mac,
+            other => panic!("not a macro: {other:?}"),
+        }
+    }
+
+    fn text(e: &Expr) -> String {
+        e.to_token_stream().to_string().replace(' ', "")
+    }
+
+    #[test]
+    fn lamports_field_receiver_sees_only_a_lamports_field() {
+        let m = method("vault.lamports.borrow_mut()");
+        assert_eq!(
+            lamports_field_receiver(&m).map(text).as_deref(),
+            Some("vault")
+        );
+        let m = method("(&vault.lamports).borrow_mut()");
+        assert_eq!(
+            lamports_field_receiver(&m).map(text).as_deref(),
+            Some("vault")
+        );
+        let m = method("vault.data.borrow_mut()");
+        assert!(lamports_field_receiver(&m).is_none());
+        let m = method("vault.borrow_mut()");
+        assert!(lamports_field_receiver(&m).is_none());
+    }
+
+    #[test]
+    fn strip_refs_peels_references_parentheses_and_dereferences_only() {
+        assert_eq!(text(strip_refs(&ex("&vault"))), "vault");
+        assert_eq!(text(strip_refs(&ex("(vault)"))), "vault");
+        assert_eq!(text(strip_refs(&ex("*vault"))), "vault");
+        assert_eq!(text(strip_refs(&ex("&*(vault)"))), "vault");
+        assert_eq!(text(strip_refs(&ex("-vault"))), "-vault");
+        assert_eq!(text(strip_refs(&ex("!vault"))), "!vault");
+    }
+
+    #[test]
+    fn macro_requires_signer_only_when_the_condition_demands_one() {
+        assert!(macro_requires_signer(&mac("require!(authority.is_signer)")));
+        assert!(!macro_requires_signer(&mac(
+            "require!(!authority.is_signer, ProgramError::MissingRequiredSignature)"
+        )));
+        assert!(!macro_requires_signer(&mac(
+            "require!(authority.is_signer == false)"
+        )));
+        assert!(macro_requires_signer(&mac("require!()")));
+    }
+
+    #[test]
+    fn field_chain_rejects_multi_segment_paths() {
+        assert_eq!(
+            FxScan::field_chain(&ex("vault.owner")),
+            Some(("vault".to_string(), vec!["owner".to_string()]))
+        );
+        assert_eq!(
+            FxScan::field_chain(&ex("vault")),
+            Some(("vault".to_string(), vec![]))
+        );
+        assert_eq!(FxScan::field_chain(&ex("crate::vault.owner")), None);
+        assert_eq!(FxScan::field_chain(&ex("a::vault")), None);
+    }
+
+    #[test]
+    fn stmt_has_match_detects_a_match_statement() {
+        let block: syn::Block = syn::parse_str("{ match x { 0 => a(), _ => b() } }").unwrap();
+        assert!(stmt_has_match(&block.stmts[0]));
+        let block: syn::Block = syn::parse_str("{ let y = 1; }").unwrap();
+        assert!(!stmt_has_match(&block.stmts[0]));
+    }
+
+    const WRAPPER_DISPATCH: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], input: &[u8]) -> ProgramResult {
+    check(program_id, accounts)
+}
+fn check(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    if !authority_info.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    dispatch(program_id, accounts, 0)
+}
+fn dispatch(program_id: &Pubkey, accounts: &[AccountInfo], tag: u8) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    if vault_info.owner != program_id {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    match tag {
+        0 => deposit(program_id, accounts),
+        1 => withdraw(program_id, accounts),
+        _ => Err(ProgramError::InvalidInstructionData),
+    };
+    if !authority_info.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    Ok(())
+}
+fn deposit(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    let mut data = vault_info.data.borrow_mut();
+    data[0] = 1;
+    Ok(())
+}
+fn withdraw(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    **vault_info.lamports.borrow_mut() -= 1;
+    Ok(())
+}
+"#;
+
+    fn guard_lines(ep: &EntryPoint) -> Vec<(GuardKind, String, u32)> {
+        ep.guards
+            .iter()
+            .map(|g| (g.kind, g.detail.clone(), g.span.start))
+            .collect()
+    }
+
+    #[test]
+    fn guards_before_the_dispatch_match_reach_every_arm_and_later_ones_do_not() {
+        let p = parse(WRAPPER_DISPATCH);
+        assert_eq!(
+            p.entry_points.len(),
+            2,
+            "{:?}",
+            p.entry_points.iter().map(|e| &e.name).collect::<Vec<_>>()
+        );
+        for ep in &p.entry_points {
+            let guards = guard_lines(ep);
+            assert!(
+                guards
+                    .iter()
+                    .any(|(_, d, line)| d == "authority_info.is_signer" && *line == 11),
+                "{}: the wrapper's signer check before the call is kept: {guards:?}",
+                ep.name
+            );
+            assert!(
+                guards
+                    .iter()
+                    .any(|(_, d, line)| d == "vault_info . owner != program_id" && *line == 20),
+                "{}: the dispatcher's owner check before the match is kept: {guards:?}",
+                ep.name
+            );
+            assert!(
+                !guards
+                    .iter()
+                    .any(|(_, d, line)| d == "authority_info.is_signer" && *line == 28),
+                "{}: a signer check after the dispatch match is not a pre-dispatch guard: {guards:?}",
+                ep.name
+            );
+        }
+    }
+
+    const LAMPORTS_BORROW: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(_p: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let buffer_info = next_account_info(iter)?;
+    **vault_info.lamports.borrow_mut() -= 1;
+    let mut data = buffer_info.data.borrow_mut();
+    data[0] = 1;
+    Ok(())
+}
+"#;
+
+    #[test]
+    fn only_a_borrow_mut_of_the_lamports_field_is_a_lamport_write() {
+        let p = parse(LAMPORTS_BORROW);
+        let ep = &p.entry_points[0];
+        let writes: Vec<(&str, &str)> = ep
+            .writes
+            .iter()
+            .map(|w| (w.account.as_str(), w.field.as_str()))
+            .collect();
+        assert!(
+            writes.contains(&("vault_info", "lamports")),
+            "vault_info.lamports.borrow_mut() writes lamports: {writes:?}"
+        );
+        assert!(
+            !writes
+                .iter()
+                .any(|(a, f)| *a == "buffer_info" && *f == "lamports"),
+            "buffer_info.data.borrow_mut() is not a lamports write: {writes:?}"
+        );
+        let lamport_sinks = ep
+            .sinks
+            .iter()
+            .filter(|s| matches!(&s.kind, SinkKind::SystemTransfer))
+            .count();
+        assert_eq!(lamport_sinks, 1, "{:?}", ep.sinks);
+    }
+
+    fn guards_of(body: &str) -> Vec<(GuardKind, String)> {
+        let src = format!(
+            "use solana_program::{{account_info::{{next_account_info, AccountInfo}}, entrypoint::ProgramResult, pubkey::Pubkey}};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {{
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    {body}
+    Ok(())
+}}"
+        );
+        let p = parse(&src);
+        p.entry_points[0]
+            .guards
+            .iter()
+            .map(|g| (g.kind, g.detail.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn a_bare_signer_read_that_does_not_demand_a_signer_is_not_a_guard() {
+        let demanded = guards_of("require!(authority_info.is_signer);");
+        assert!(
+            demanded.iter().any(|(k, _)| *k == GuardKind::Signer),
+            "require!(a.is_signer) demands a signer: {demanded:?}"
+        );
+        let negated = guards_of("require!(!authority_info.is_signer);");
+        assert!(
+            !negated.iter().any(|(k, _)| *k == GuardKind::Signer),
+            "require!(!a.is_signer) demands the opposite of a signer: {negated:?}"
+        );
+        let with_key = guards_of(
+            "require!(!authority_info.is_signer && vault_info.key == authority_info.key);",
+        );
+        assert!(
+            with_key.iter().any(|(k, _)| *k == GuardKind::Signer),
+            "a signer read beside a key comparison stays a guard: {with_key:?}"
+        );
+        let with_owner =
+            guards_of("require!(!authority_info.is_signer && vault_info.owner == program_id);");
+        assert!(
+            with_owner.iter().any(|(k, _)| *k == GuardKind::Signer),
+            "a signer read beside an owner comparison stays a guard: {with_owner:?}"
+        );
+    }
+
+    #[test]
+    fn only_signer_owner_and_key_guards_before_the_dispatch_are_carried() {
+        let src = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], input: &[u8]) -> ProgramResult {
+    dispatch(program_id, accounts, 0)
+}
+fn dispatch(program_id: &Pubkey, accounts: &[AccountInfo], tag: u8) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    require!(vault_info.lamports() > 0, ProgramError::InsufficientFunds);
+    if !authority_info.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    match tag {
+        0 => deposit(program_id, accounts),
+        1 => withdraw(program_id, accounts),
+        _ => Err(ProgramError::InvalidInstructionData),
+    }
+}
+fn deposit(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    let _ = (vault_info, authority_info);
+    Ok(())
+}
+fn withdraw(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    let _ = (vault_info, authority_info);
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        assert_eq!(p.entry_points.len(), 2);
+        for ep in &p.entry_points {
+            let guards = guard_lines(ep);
+            assert!(
+                guards.iter().any(|(k, _, _)| *k == GuardKind::Signer),
+                "{}: {guards:?}",
+                ep.name
+            );
+            assert!(
+                !guards.iter().any(|(_, d, _)| d.contains("lamports")),
+                "{}: a generic require before the dispatch is not carried: {guards:?}",
+                ep.name
+            );
+        }
     }
 }
