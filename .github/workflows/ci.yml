@@ -2,7 +2,8 @@ name: ci
 
 on:
   push:
-    branches: ["s/**"]
+    branches: ["main", "s/**"]
+  pull_request:
   workflow_dispatch:
     inputs:
       mutants_mode:
