@@ -1,0 +1,23 @@
+{
+  "schema": "suspect.eval.r8-baseline/v1",
+  "captured_at": "2026-12-25T23:13:58.719Z",
+  "baseline_commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+  "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+  "cargo": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+  "cargo_fmt_check": "pass",
+  "cargo_clippy_all_targets": "pass",
+  "cargo_test_passed": 625,
+  "cargo_test_failed": 0,
+  "cargo_test_ignored": 0,
+  "contamination_check_errors": 0,
+  "public_map_pins_repos": 2,
+  "public_map_pins_golden": 63,
+  "map_public_programs_assigned": 7,
+  "runtime_baseline_summary": {
+    "artifact": "eval/r8/runtime_baseline.json",
+    "rust_loc_line_count": 65735,
+    "sum_median_wall_ms": 586.21,
+    "ms_per_kloc": 8.92,
+    "max_peak_rss_mb": 40.52
+  }
+}
