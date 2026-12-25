@@ -131,14 +131,22 @@ pub fn build(program: &Program) -> Map {
         let mut maps = Vec::new();
         for a in &ep.accounts {
             let rel = ir.account(&a.name);
+            let native_fw = matches!(program.framework, Framework::Native | Framework::Pinocchio);
             let constraints: Vec<ConstraintFact> = a
                 .constraints
                 .iter()
-                .map(|c| ConstraintFact {
-                    kind: constraint_kind(c).to_string(),
-                    detail: constraint_detail(c),
-                    span: a.span.clone(),
-                    enforced_at: EnforcedAt::Attribute,
+                .map(|c| {
+                    let (span, at) = if native_fw {
+                        native_constraint_site(ep, &a.name, c, &a.span)
+                    } else {
+                        (a.span.clone(), EnforcedAt::Attribute)
+                    };
+                    ConstraintFact {
+                        kind: constraint_kind(c).to_string(),
+                        detail: constraint_detail(c),
+                        span,
+                        enforced_at: at,
+                    }
                 })
                 .collect();
             let mut guards: Vec<GuardFact> = ep
@@ -359,6 +367,50 @@ fn enforced_at(ep: &EntryPoint, span: &Span) -> EnforcedAt {
     }
 }
 
+fn native_constraint_site(
+    ep: &EntryPoint,
+    account: &str,
+    c: &Constraint,
+    fallback: &Span,
+) -> (Span, EnforcedAt) {
+    let found = match c {
+        Constraint::Signer => ep
+            .guards
+            .iter()
+            .find(|g| g.kind == GuardKind::Signer && mention(&g.detail, account))
+            .map(|g| g.span.clone()),
+        Constraint::Owner { expr } => ep
+            .guards
+            .iter()
+            .find(|g| g.kind == GuardKind::OwnerEq && g.detail == *expr)
+            .map(|g| g.span.clone()),
+        Constraint::Address { expr } => ep
+            .guards
+            .iter()
+            .find(|g| g.kind == GuardKind::KeyEq && g.detail == *expr)
+            .map(|g| g.span.clone()),
+        Constraint::Mut => ep
+            .writes
+            .iter()
+            .find(|w| w.account == account && w.span.start > 0)
+            .map(|w| w.span.clone())
+            .or_else(|| {
+                ep.guards
+                    .iter()
+                    .find(|g| {
+                        g.kind == GuardKind::Other
+                            && g.detail == format!("{account}.writable")
+                            && g.span.start > 0
+                    })
+                    .map(|g| g.span.clone())
+            }),
+        _ => None,
+    };
+    let span = found.unwrap_or_else(|| fallback.clone());
+    let at = enforced_at(ep, &span);
+    (span, at)
+}
+
 fn implicitly_checked(kind: &AccountKind) -> bool {
     matches!(
         kind,
@@ -374,9 +426,14 @@ fn implicitly_checked(kind: &AccountKind) -> bool {
 fn bindings_of(r: &Relation) -> Vec<(String, String)> {
     match r {
         Relation::FieldEq { target, .. } => vec![(target.clone(), "field equality".into())],
+        Relation::FieldNeq { target, .. } => vec![(target.clone(), "field inequality".into())],
         Relation::KeyEq { a, b } => vec![
             (a.clone(), "key equality".into()),
             (b.clone(), "key equality".into()),
+        ],
+        Relation::KeyNeq { a, b } => vec![
+            (a.clone(), "key inequality".into()),
+            (b.clone(), "key inequality".into()),
         ],
         Relation::SeedsInclude { target } => vec![(target.clone(), "PDA seeds".into())],
         Relation::TokenAuthority { target } => vec![(target.clone(), "token authority".into())],
@@ -465,6 +522,7 @@ fn guard_kind(k: GuardKind) -> &'static str {
         GuardKind::Signer => "signer",
         GuardKind::OwnerEq => "owner-eq",
         GuardKind::KeyEq => "key-eq",
+        GuardKind::KeyNeq => "key-neq",
         GuardKind::HasOne => "has-one",
         GuardKind::Seeds => "seeds",
         GuardKind::Require => "require",
@@ -601,7 +659,9 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
 fn relation_text(r: &Relation) -> String {
     match r {
         Relation::FieldEq { field, target } => format!("{field} == {target}.key()"),
+        Relation::FieldNeq { field, target } => format!("{field} != {target}.key()"),
         Relation::KeyEq { a, b } => format!("{a}.key() == {b}.key()"),
+        Relation::KeyNeq { a, b } => format!("{a}.key() != {b}.key()"),
         Relation::SeedsInclude { target } => format!("seeds include {target}.key()"),
         Relation::TokenAuthority { target } => format!("token::authority = {target}"),
         Relation::TokenMint { target } => format!("token::mint = {target}"),

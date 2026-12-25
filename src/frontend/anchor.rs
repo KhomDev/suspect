@@ -666,7 +666,8 @@ impl<'a> Expander<'a> {
                         // associated function on the accounts type, not an
                         // external call (the Squads v4 pattern).
                         if path.len() == 2
-                            && let Resolve::One(idx) = self.resolve_method(&path[0], &path[1])
+                            && let Resolve::One(idx) =
+                                self.resolve_method(&path[0], &path[1], &span.file)
                         {
                             let m = &self.model.methods[idx];
                             let ctx = if m.impl_is_accounts {
@@ -680,7 +681,12 @@ impl<'a> Expander<'a> {
                         if is_external_path(&path) {
                             continue;
                         }
-                        match self.resolve_free(&path, acct_type.as_deref(), &def.module) {
+                        match self.resolve_free(
+                            &path,
+                            acct_type.as_deref(),
+                            &def.module,
+                            fn_key(def),
+                        ) {
                             Resolve::One(idx) => {
                                 let callee = &self.model.free[idx];
                                 let mut pmap = BTreeMap::new();
@@ -807,11 +813,18 @@ impl<'a> Expander<'a> {
                 return;
             }
         }
+        let composite_ty = match recv {
+            RecvInfo::Account(a) if !accounts.contains_key(a) => {
+                self.composite_field_type(accounts_type, a)
+            }
+            _ => None,
+        };
         let target_ty = match recv {
             RecvInfo::Account(a) => accounts
                 .get(a)
                 .and_then(|p| p.state_type())
-                .map(str::to_string),
+                .map(str::to_string)
+                .or_else(|| composite_ty.clone()),
             RecvInfo::Accounts => accounts_type.map(str::to_string),
             RecvInfo::SelfTy(t) => Some(t.clone()),
             RecvInfo::Typed(t) => Some(t.clone()),
@@ -837,10 +850,20 @@ impl<'a> Expander<'a> {
             }
             return;
         };
-        match self.resolve_method(&ty, name) {
+        match self.resolve_method(&ty, name, &span.file) {
             Resolve::One(idx) => {
                 let m = &self.model.methods[idx];
+                let mut pmap = BTreeMap::new();
                 let ctx = match recv {
+                    RecvInfo::Account(a) if composite_ty.is_some() && m.impl_is_accounts => {
+                        let mut sub = Vec::new();
+                        let mut seen = BTreeSet::new();
+                        flatten_accounts(self.model, &ty, "", 0, &mut sub, &mut seen);
+                        for p in sub {
+                            pmap.insert(format!("self.{}", p.name), format!("{a}.{}", p.name));
+                        }
+                        Ctx::AccountsMethod
+                    }
                     RecvInfo::Account(a) => Ctx::StateAccount(a.clone()),
                     RecvInfo::Accounts => Ctx::AccountsMethod,
                     // A `self.method()` inside a state-account method keeps
@@ -884,7 +907,7 @@ impl<'a> Expander<'a> {
                 // Carry the caller's type criteria (the Accounts type) so a
                 // `handler` disambiguation can use it.
                 let _ = criteria;
-                queue.push_back((m, ctx, depth + 1, BTreeMap::new()));
+                queue.push_back((m, ctx, depth + 1, pmap));
             }
             Resolve::Ambiguous => {
                 out.unknowns.push(Unknown::at(
@@ -908,11 +931,32 @@ impl<'a> Expander<'a> {
         }
     }
 
+    fn composite_field_type(
+        &self,
+        accounts_type: Option<&str>,
+        field_path: &str,
+    ) -> Option<String> {
+        let mut cur = accounts_type?;
+        for seg in field_path.split('.') {
+            let raw = self.model.accounts.get(cur)?;
+            let param = raw.params.iter().find(|p| p.name == seg)?;
+            let AccountKind::Other { ty } = &param.kind else {
+                return None;
+            };
+            if !self.model.accounts.contains_key(ty) {
+                return None;
+            }
+            cur = ty.as_str();
+        }
+        Some(cur.to_string())
+    }
+
     fn resolve_free(
         &self,
         path: &[String],
         ctx_type: Option<&str>,
         caller_module: &[String],
+        caller_key: usize,
     ) -> Resolve {
         let Some(name) = path.last() else {
             return Resolve::None;
@@ -961,6 +1005,24 @@ impl<'a> Expander<'a> {
                 .filter(|(_, f)| &f.name == name && !f.is_instruction)
                 .map(|(i, _)| i)
                 .collect();
+            if all.is_empty() {
+                let ix_cands: Vec<usize> = self
+                    .model
+                    .free
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| {
+                        &f.name == name
+                            && f.is_instruction
+                            && fn_key(f) != caller_key
+                            && (mods.is_empty() || module_ends_with(&f.module, mods))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                if ix_cands.len() == 1 {
+                    return Resolve::One(ix_cands[0]);
+                }
+            }
             return match all.len() {
                 0 => Resolve::None,
                 1 => Resolve::One(all[0]),
@@ -1139,7 +1201,7 @@ impl<'a> Expander<'a> {
         out.into_iter().collect()
     }
 
-    fn resolve_method(&self, ty: &str, name: &str) -> Resolve {
+    fn resolve_method(&self, ty: &str, name: &str, caller_file: &str) -> Resolve {
         let cands: Vec<usize> = self
             .model
             .methods
@@ -1151,7 +1213,20 @@ impl<'a> Expander<'a> {
         match cands.len() {
             0 => Resolve::None,
             1 => Resolve::One(cands[0]),
-            _ => Resolve::Ambiguous,
+            _ => {
+                let prefix = crate_prefix(caller_file);
+                if !prefix.is_empty() {
+                    let same_crate: Vec<usize> = cands
+                        .iter()
+                        .copied()
+                        .filter(|i| crate_prefix(&self.model.methods[*i].span.file) == prefix)
+                        .collect();
+                    if same_crate.len() == 1 {
+                        return Resolve::One(same_crate[0]);
+                    }
+                }
+                Resolve::Ambiguous
+            }
         }
     }
 
@@ -1164,6 +1239,10 @@ enum Resolve {
     One(usize),
     Ambiguous,
     None,
+}
+
+fn crate_prefix(file: &str) -> &str {
+    file.find("/src/").map(|i| &file[..i + 5]).unwrap_or("")
 }
 
 fn fn_key(f: &FnDef) -> usize {
@@ -1856,7 +1935,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .map(|s| s.ident.to_string())
             .unwrap_or_default();
         match id.as_str() {
-            "require" | "assert" => {
+            "require" | "assert" | "invariant" => {
                 let detail = normalize_address(node.tokens.to_string());
                 // `to_token_stream().to_string()` puts spaces between every
                 // token (`ctx . input_vault . key ()`), so match on a compact
@@ -1865,7 +1944,11 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 // relation parser never sees it (review E4).
                 let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
                 let kind = if compact.contains(".key()") {
-                    GuardKind::KeyEq
+                    if compact.contains("!=") && !compact.contains("==") {
+                        GuardKind::KeyNeq
+                    } else {
+                        GuardKind::KeyEq
+                    }
                 } else if compact.contains("is_signer") {
                     GuardKind::Signer
                 } else {
@@ -1887,13 +1970,16 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 }
             }
             "require_eq" | "require_neq" | "require_gt" | "require_gte" | "require_keys_eq"
-            | "require_keys_neq" => {
+            | "require_keys_neq" | "assert_keys_eq" | "assert_keys_neq" => {
+                let kind = if id.contains("keys_neq") {
+                    GuardKind::KeyNeq
+                } else if id.contains("keys_eq") {
+                    GuardKind::KeyEq
+                } else {
+                    GuardKind::Require
+                };
                 self.out.base.guards.push(Guard {
-                    kind: if id.contains("keys") {
-                        GuardKind::KeyEq
-                    } else {
-                        GuardKind::Require
-                    },
+                    kind,
                     detail: normalize_address(node.tokens.to_string()),
                     span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
                 });
@@ -2016,11 +2102,13 @@ impl<'a> Scan<'a> {
         {
             return Some(a);
         }
-        if let Some(chain) = field_chain(e)
-            && chain.len() == 1
-            && self.accounts.contains_key(&chain[0])
+        if let Expr::Path(p) = e
+            && p.path.segments.len() == 1
         {
-            return Some(chain[0].clone());
+            let name = p.path.segments[0].ident.to_string();
+            if self.accounts.contains_key(&name) {
+                return Some(name);
+            }
         }
         None
     }
@@ -2029,13 +2117,14 @@ impl<'a> Scan<'a> {
         if is_accounts_expr(e) {
             return RecvInfo::Accounts;
         }
-        if let Some((account, _)) = account_and_fields(
+        if let Some((account, fields)) = account_and_fields(
             e,
             &self.aliases,
             self.accounts,
             self.def.impl_is_accounts,
             self.param_accounts,
-        ) {
+        ) && fields.is_empty()
+        {
             return RecvInfo::Account(account);
         }
         let chain = field_chain(e);
@@ -2704,9 +2793,15 @@ fn is_external_path(path: &[String]) -> bool {
     // `Ok(())`, `Some(..)` and friends come from the prelude and carry no
     // hidden writes or sinks.
     const PRELUDE: [&str; 6] = ["Ok", "Err", "Some", "None", "Box", "vec"];
+    const PRIMITIVES: [&str; 17] = [
+        "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32",
+        "i64", "i128", "isize", "f32", "f64",
+    ];
     (path.len() == 1 && PRELUDE.contains(&first.as_str()))
         || EXTERNAL.contains(&first.as_str())
-        || (path.len() == 2 && first.chars().next().is_some_and(|c| c.is_uppercase()))
+        || (path.len() == 2
+            && (first.chars().next().is_some_and(|c| c.is_uppercase())
+                || PRIMITIVES.contains(&first.as_str())))
 }
 
 fn method_is_safe(name: &str) -> bool {

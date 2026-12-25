@@ -419,12 +419,13 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
     if is_raw_entry(&model.fns[entry]) {
         return vec![single_instruction(model, entry)];
     }
-    let (dispatch, dispatcher) = follow_wrappers(model, entry);
+    let (dispatch, dispatcher, chain) = follow_wrappers(model, entry);
     let Some(m) = dispatch else {
         // No `match`: the entry function is the instruction.
         return vec![single_instruction(model, entry)];
     };
 
+    let pre_guards = pre_dispatch_guards(model, &chain);
     let mut out = Vec::new();
     for arm in &m.arms {
         let pat = pat_label(&arm.pat);
@@ -443,6 +444,9 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
             (None, None) => "unknown_arm".to_string(),
         };
         let Some(idx) = resolved else {
+            if matches!(name.as_str(), "Err" | "None") && super::syntax::branch_rejects(&arm.body) {
+                continue;
+            }
             let detail = if calls.is_empty() {
                 let body = arm.body.to_token_stream().to_string().replace(' ', "");
                 if body.contains("unimplemented!") {
@@ -483,14 +487,14 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
             });
             continue;
         };
-        out.push(entry_point_for(model, idx, name, arm_span));
+        out.push(entry_point_for(model, idx, name, arm_span, &pre_guards));
     }
     out
 }
 
 fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
     let f = &model.fns[entry];
-    let mut ep = entry_point_for(model, entry, f.name.clone(), f.span.clone());
+    let mut ep = entry_point_for(model, entry, f.name.clone(), f.span.clone(), &[]);
     if is_raw_entry(f) {
         ep.body_resolved = false;
         ep.unknowns.push(Unknown::at(
@@ -503,8 +507,22 @@ fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
     ep
 }
 
-fn entry_point_for(model: &Model, idx: usize, name: String, span: Span) -> EntryPoint {
-    let (accounts, effects, spans) = effects_for(model, idx);
+fn entry_point_for(
+    model: &Model,
+    idx: usize,
+    name: String,
+    span: Span,
+    pre_guards: &[Guard],
+) -> EntryPoint {
+    let (mut accounts, mut effects, spans) = effects_for(model, idx);
+    if !pre_guards.is_empty() {
+        for g in pre_guards {
+            if !effects.guards.contains(g) {
+                effects.guards.push(g.clone());
+            }
+        }
+        apply_constraints(&effects, &mut accounts);
+    }
     let handler = model.fns[idx].qualname();
     let body_resolved = !effects.body_missing;
     let mut unknowns = effects.unknowns.clone();
@@ -541,26 +559,86 @@ fn entry_point_for(model: &Model, idx: usize, name: String, span: Span) -> Entry
     }
 }
 
-fn follow_wrappers(model: &Model, entry: usize) -> (Option<syn::ExprMatch>, &FnDef) {
+fn follow_wrappers(model: &Model, entry: usize) -> (Option<syn::ExprMatch>, &FnDef, Vec<usize>) {
     let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut chain = Vec::new();
     let mut cur = entry;
     for _ in 0..=MAX_WRAPPER_HOPS {
         let f = &model.fns[cur];
         if !seen.insert(f.qualname()) {
-            return (None, f);
+            return (None, f, chain);
         }
+        chain.push(cur);
         if let Some(m) = first_match(&f.block) {
-            return (Some(m), f);
+            return (Some(m), f, chain);
         }
         let next = calls_in(&f.block, &f.file)
             .into_iter()
             .find_map(|c| resolve_call(model, &c, f.impl_ty.as_deref()));
         match next {
             Some(i) if i != cur => cur = i,
-            _ => return (None, f),
+            _ => return (None, f, chain),
         }
     }
-    (None, &model.fns[cur])
+    (None, &model.fns[cur], chain)
+}
+
+fn stmt_has_match(stmt: &syn::Stmt) -> bool {
+    let block = syn::Block {
+        brace_token: Default::default(),
+        stmts: vec![stmt.clone()],
+    };
+    first_match(&block).is_some()
+}
+
+fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
+    let mut out = Vec::new();
+    for (pos, &idx) in chain.iter().enumerate() {
+        let f = &model.fns[idx];
+        let is_dispatcher = pos + 1 == chain.len();
+        let mut pre_stmts = Vec::new();
+        for stmt in &f.block.stmts {
+            if is_dispatcher && stmt_has_match(stmt) {
+                break;
+            }
+            pre_stmts.push(stmt.clone());
+        }
+        if pre_stmts.is_empty() {
+            continue;
+        }
+        let pre_block = syn::Block {
+            brace_token: Default::default(),
+            stmts: pre_stmts,
+        };
+        let mut acc_col = AccCollector {
+            file: f.file.clone(),
+            out: Vec::new(),
+        };
+        acc_col.visit_block(&pre_block);
+        let acct_map: BTreeMap<String, AccountParam> = acc_col
+            .out
+            .into_iter()
+            .map(|a| (a.name.clone(), a))
+            .collect();
+        let aliases = collect_aliases(&pre_block, &acct_map);
+        let mut scan = FxScan {
+            accounts: &acct_map,
+            aliases: &aliases,
+            file: &f.file,
+            out: Effects::default(),
+        };
+        scan.visit_block(&pre_block);
+        for g in scan.out.guards {
+            if matches!(
+                g.kind,
+                GuardKind::Signer | GuardKind::OwnerEq | GuardKind::KeyEq
+            ) && !out.contains(&g)
+            {
+                out.push(g);
+            }
+        }
+    }
+    out
 }
 
 fn params_of(f: &FnDef) -> Vec<Param> {
@@ -1307,7 +1385,9 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             }
             Eq(_) | Ne(_) => {
                 for side in [&node.left, &node.right] {
-                    let Expr::Field(f) = &**side else { continue };
+                    let Expr::Field(f) = strip_refs(side) else {
+                        continue;
+                    };
                     let member = member_name(&f.member);
                     if member != "owner" && member != "key" && member != "address" {
                         continue;
