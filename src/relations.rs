@@ -1779,4 +1779,124 @@ pub struct Market { pub owner: Pubkey }
             market.relations
         );
     }
+
+    #[test]
+    fn parse_eq_returns_the_relation_a_comparison_states() {
+        let n = names(&["vault", "authority"]);
+        assert_eq!(
+            parse_eq("vault.authority == authority.key()", &n),
+            Some(Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            })
+        );
+        assert_eq!(
+            parse_eq("vault.key() == authority.key()", &n),
+            Some(Relation::KeyEq {
+                a: "authority".into(),
+                b: "vault".into()
+            })
+        );
+        assert_eq!(parse_eq("only_one", &n), None);
+    }
+
+    #[test]
+    fn method_form_comparisons_in_guards_are_read() {
+        let n = names(&["vault", "authority"]);
+        assert_eq!(
+            parse_guards("vault.authority.eq(&authority.key())", &n),
+            vec![Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            }]
+        );
+        let ne = parse_guards("vault.authority.ne(&authority.key())", &n);
+        assert_eq!(
+            ne,
+            vec![Relation::FieldNeq {
+                field: "authority".into(),
+                target: "authority".into()
+            }],
+            "{ne:?}"
+        );
+        assert_eq!(
+            parse_guards("vault.key().eq(&authority.key())", &n),
+            vec![Relation::KeyEq {
+                a: "authority".into(),
+                b: "vault".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_body_guard_owned_by_one_state_account_is_not_copied_onto_another() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.vault.authority, ctx.accounts.authority.key());
+        ctx.accounts.pool.total += 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Settle<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    #[account(mut)]
+    pub pool: Account<'info, Pool>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+#[account]
+pub struct Pool { pub authority: Pubkey, pub total: u64 }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let want = Relation::FieldEq {
+            field: "authority".into(),
+            target: "authority".into(),
+        };
+        let vault = rels[0].account("vault").unwrap();
+        let pool = rels[0].account("pool").unwrap();
+        assert!(vault.relations.contains(&want), "{vault:?}");
+        assert!(
+            !pool.relations.contains(&want),
+            "pool does not hold the checked field of vault: {pool:?}"
+        );
+    }
+
+    #[test]
+    fn a_field_relation_whose_target_differs_from_the_field_name_is_kept() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn update(ctx: Context<Update>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Update<'info> {
+    #[account(mut, constraint = vault.authority == admin.key())]
+    pub vault: Account<'info, Vault>,
+    pub admin: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let want = Relation::FieldEq {
+            field: "authority".into(),
+            target: "admin".into(),
+        };
+        let vault = rels[0].account("vault").unwrap();
+        assert!(
+            vault.relations.contains(&want),
+            "vault.authority == admin.key() binds authority to admin: {vault:?}"
+        );
+    }
 }

@@ -140,3 +140,202 @@ pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
     s.push('\n');
     Ok(s)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn anchor_map(files: &[(&str, &str)]) -> crate::map::Map {
+        let files: Vec<(String, String)> = files
+            .iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        crate::map::build(&crate::frontend::anchor::parse_files(&files, None))
+    }
+
+    fn native_map(src: &str) -> crate::map::Map {
+        let p = crate::frontend::native::parse_files(
+            &[("src/lib.rs".to_string(), src.to_string())],
+            crate::ir::Framework::Native,
+            None,
+        );
+        crate::map::build(&p)
+    }
+
+    fn results(m: &crate::map::Map) -> Vec<Value> {
+        let v: Value = serde_json::from_str(&map_sarif(m).unwrap()).unwrap();
+        v["runs"][0]["results"].as_array().unwrap().clone()
+    }
+
+    fn rule_ids(rs: &[Value]) -> Vec<String> {
+        rs.iter()
+            .map(|r| r["ruleId"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    const NATIVE: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], input: &[u8]) -> ProgramResult {
+    let instruction = DemoInstruction::unpack(input)?;
+    match instruction {
+        DemoInstruction::Deposit => deposit(program_id, accounts),
+        DemoInstruction::External => external_handler(program_id, accounts),
+        _ => Err(ProgramError::InvalidInstructionData),
+    }
+}
+fn deposit(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let mut d = vault_info.data.borrow_mut();
+    d[0] = 1;
+    Ok(())
+}
+"#;
+
+    #[test]
+    fn unresolved_bodies_and_unbound_accounts_are_reported_at_their_own_lines() {
+        let m = native_map(NATIVE);
+        let rs = results(&m);
+        let unresolved: Vec<&Value> = rs
+            .iter()
+            .filter(|r| r["ruleId"] == "suspect.map/body-not-resolved")
+            .collect();
+        assert_eq!(unresolved.len(), 1, "{:?}", rule_ids(&rs));
+        assert!(
+            unresolved[0]["message"]["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("instruction External:"),
+            "{}",
+            unresolved[0]
+        );
+        let loc = &unresolved[0]["locations"][0]["physicalLocation"];
+        assert_eq!(loc["artifactLocation"]["uri"], "src/lib.rs");
+        assert_eq!(loc["region"]["startLine"], 8);
+        assert_eq!(loc["region"]["endLine"], 8);
+
+        let unbound: Vec<&Value> = rs
+            .iter()
+            .filter(|r| r["ruleId"] == "suspect.map/unbound-account")
+            .collect();
+        assert_eq!(unbound.len(), 1, "{:?}", rule_ids(&rs));
+        let loc = &unbound[0]["locations"][0]["physicalLocation"];
+        assert_eq!(loc["artifactLocation"]["uri"], "src/lib.rs");
+        assert_eq!(loc["region"]["startLine"], 14);
+    }
+
+    #[test]
+    fn a_location_never_starts_before_line_one_and_never_ends_before_it_starts() {
+        assert_eq!(
+            location("a\\b.rs", 0, 0),
+            serde_json::json!({
+                "physicalLocation": {
+                    "artifactLocation": { "uri": "a/b.rs" },
+                    "region": { "startLine": 1, "endLine": 1 }
+                }
+            })
+        );
+        assert_eq!(
+            location("src/lib.rs", 9, 3)["physicalLocation"]["region"],
+            serde_json::json!({ "startLine": 9, "endLine": 9 })
+        );
+        assert_eq!(
+            location("src\\lib.rs", 2, 4)["physicalLocation"]["artifactLocation"]["uri"],
+            "src/lib.rs"
+        );
+    }
+
+    #[test]
+    fn a_disagreement_points_at_every_instruction_that_enforces_or_misses_it() {
+        let m = anchor_map(&[
+            (
+                "src/lib.rs",
+                r#"
+use anchor_lang::prelude::*;
+mod a;
+mod b;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+        a::withdraw(ctx, amount)
+    }
+    pub fn drain(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+        b::withdraw(ctx, amount)
+    }
+}
+#[derive(Accounts)]
+pub struct Withdraw<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub total: u64, pub authority: Pubkey }
+"#,
+            ),
+            (
+                "src/a.rs",
+                r#"
+use anchor_lang::prelude::*;
+use crate::Withdraw;
+pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+    require_keys_eq!(ctx.accounts.vault.authority, ctx.accounts.authority.key());
+    ctx.accounts.vault.total -= amount;
+    Ok(())
+}
+"#,
+            ),
+            (
+                "src/b.rs",
+                r#"
+use anchor_lang::prelude::*;
+use crate::Withdraw;
+pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
+    ctx.accounts.vault.total -= amount;
+    Ok(())
+}
+"#,
+            ),
+        ]);
+        assert_eq!(m.disagreements.len(), 1, "{:?}", m.disagreements);
+        let d = &m.disagreements[0];
+        assert!(
+            !d.enforced_in.is_empty() && !d.missing_in.is_empty(),
+            "{d:?}"
+        );
+        let rs = results(&m);
+        let dis: Vec<&Value> = rs
+            .iter()
+            .filter(|r| r["ruleId"] == "suspect.map/disagreement")
+            .collect();
+        assert_eq!(dis.len(), 1, "{:?}", rule_ids(&rs));
+        let mut want: Vec<(String, u64)> = m
+            .instructions
+            .iter()
+            .filter(|i| d.enforced_in.contains(&i.name) || d.missing_in.contains(&i.name))
+            .map(|i| (i.span.file.clone(), i.span.start as u64))
+            .collect();
+        let mut got: Vec<(String, u64)> = dis[0]["locations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| {
+                (
+                    l["physicalLocation"]["artifactLocation"]["uri"]
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                    l["physicalLocation"]["region"]["startLine"]
+                        .as_u64()
+                        .unwrap(),
+                )
+            })
+            .collect();
+        want.sort();
+        got.sort();
+        assert!(want.len() >= 2, "{want:?}");
+        assert_eq!(got, want, "{d:?}");
+    }
+}

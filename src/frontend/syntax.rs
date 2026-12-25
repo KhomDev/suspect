@@ -294,4 +294,189 @@ mod tests {
         assert!(is_wrapper_method("ok_or"));
         assert!(!is_wrapper_method("checked_add"));
     }
+
+    fn group(inner: syn::Expr) -> syn::Expr {
+        syn::Expr::Group(syn::ExprGroup {
+            attrs: Vec::new(),
+            group_token: syn::token::Group::default(),
+            expr: Box::new(inner),
+        })
+    }
+
+    fn required(cond: &str, want: bool) -> Vec<String> {
+        signers_required_when(&e(cond), want)
+            .iter()
+            .map(|x| quote::quote!(#x).to_string().replace(' ', ""))
+            .collect()
+    }
+
+    fn stmt(src: &str) -> syn::Stmt {
+        syn::parse_str(src).unwrap()
+    }
+
+    #[test]
+    fn signer_reads_are_seen_through_parentheses_and_groups() {
+        let paren = e("(a.is_signer)");
+        assert!(is_signer_read(&paren).is_some());
+        let grouped = group(e("a.is_signer"));
+        assert!(is_signer_read(&grouped).is_some());
+        let grouped_call = group(e("a.is_signer()"));
+        assert!(is_signer_read(&grouped_call).is_some());
+        assert_eq!(bool_lit(&e("(true)")), Some(true));
+        assert_eq!(bool_lit(&group(e("false"))), Some(false));
+    }
+
+    #[test]
+    fn only_is_signer_fields_and_zero_argument_is_signer_calls_are_signer_reads() {
+        assert!(is_signer_read(&e("a.is_signer")).is_some());
+        assert!(is_signer_read(&e("a.is_signer()")).is_some());
+        assert!(is_signer_read(&e("a.is_writable")).is_none());
+        assert!(is_signer_read(&e("a.lamports")).is_none());
+        assert!(is_signer_read(&e("a.is_writable()")).is_none());
+        assert!(is_signer_read(&e("a.is_signer(x)")).is_none());
+        assert!(is_signer_read(&e("a.key()")).is_none());
+        assert!(is_signer_read(&e("a")).is_none());
+    }
+
+    #[test]
+    fn bool_lit_reads_only_boolean_literals() {
+        assert_eq!(bool_lit(&e("true")), Some(true));
+        assert_eq!(bool_lit(&e("false")), Some(false));
+        assert_eq!(bool_lit(&e("1")), None);
+        assert_eq!(bool_lit(&e("flag")), None);
+    }
+
+    #[test]
+    fn signer_comparisons_with_bool_literals_carry_their_polarity() {
+        let t = |src: &str| truth_of_signer_read(&e(src)).map(|(_, v)| v);
+        assert_eq!(t("a.is_signer"), Some(true));
+        assert_eq!(t("!a.is_signer"), Some(false));
+        assert_eq!(t("a.is_signer == true"), Some(true));
+        assert_eq!(t("a.is_signer == false"), Some(false));
+        assert_eq!(t("a.is_signer != false"), Some(true));
+        assert_eq!(t("a.is_signer != true"), Some(false));
+        assert_eq!(t("true == a.is_signer"), Some(true));
+        assert_eq!(t("false != a.is_signer()"), Some(true));
+        assert_eq!(t("a.is_signer < true"), None);
+        assert_eq!(t("a.is_signer == flag"), None);
+    }
+
+    #[test]
+    fn required_signers_follow_conjunction_disjunction_and_negation() {
+        assert_eq!(required("a.is_signer", true), ["a"]);
+        assert_eq!(required("a.is_signer", false), Vec::<String>::new());
+        assert_eq!(required("!a.is_signer", false), ["a"]);
+        assert_eq!(required("!(a.is_signer)", false), ["a"]);
+        assert_eq!(required("!!a.is_signer", true), ["a"]);
+        assert_eq!(required("a.is_signer && b.is_signer", true), ["a", "b"]);
+        assert_eq!(required("!a.is_signer && !a.is_signer", false), ["a"]);
+        assert_eq!(
+            required("!a.is_signer && !b.is_signer", false),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            required("a.is_signer || b.is_signer", true),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            required("a.is_signer || (a.is_signer && b.is_signer)", true),
+            ["a"]
+        );
+        assert_eq!(
+            required("(!a.is_signer || b.is_signer) && !a.is_signer", false),
+            ["a"]
+        );
+        assert_eq!(required("a.is_signer || a.is_signer", true), ["a"]);
+        assert_eq!(required("a.key() == b.key()", true), Vec::<String>::new());
+    }
+
+    #[test]
+    fn every_error_form_counts_as_a_rejection() {
+        assert!(mentions_error("return Err (E)"));
+        assert!(mentions_error("err!(E)"));
+        assert!(mentions_error("error!(E)"));
+        assert!(mentions_error("bail!(E)"));
+        assert!(mentions_error("panic!(E)"));
+        assert!(!mentions_error("Ok (())"));
+        assert!(!mentions_error("msg ! (x)"));
+
+        assert!(!stmt_rejects(&stmt("err!(E);")));
+        assert!(!stmt_rejects(&stmt("panic!(\"x\");")));
+        assert!(stmt_rejects(&stmt("return Err(E.into());")));
+        assert!(!stmt_rejects(&stmt("bail!(E);")));
+        assert!(!stmt_rejects(&stmt("msg!(\"x\");")));
+        assert!(!stmt_rejects(&stmt("let x = 1;")));
+
+        assert!(expr_rejects(&e("return Err(E)")));
+        assert!(expr_rejects(&e("{ return Err(E); }")));
+        assert!(expr_rejects(&e("Err(E)")));
+        assert!(expr_rejects(&e("Err(E)?")));
+        assert!(expr_rejects(&e("convert(Err(E))?")));
+        assert!(!expr_rejects(&e("check(a)?")));
+        assert!(!expr_rejects(&e("Ok(())")));
+        assert!(!expr_rejects(&e("{ x += 1; }")));
+
+        assert!(block_rejects(
+            &syn::parse_str("{ let x = 1; return Err(E); }").unwrap()
+        ));
+        assert!(!block_rejects(
+            &syn::parse_str("{ let x = 1; x += 1; }").unwrap()
+        ));
+        assert!(branch_rejects(&e("{ return Err(E); }")));
+        assert!(branch_rejects(&e("return Err(E)")));
+        assert!(!branch_rejects(&e("{ x += 1; }")));
+        assert!(!branch_rejects(&e("x += 1")));
+    }
+
+    fn if_required(src: &str) -> Vec<String> {
+        let node: syn::ExprIf = syn::parse_str(src).unwrap();
+        signers_required_by_if(&node)
+            .iter()
+            .map(|x| quote::quote!(#x).to_string().replace(' ', ""))
+            .collect()
+    }
+
+    #[test]
+    fn an_if_requires_a_signer_only_when_exactly_one_branch_rejects() {
+        assert_eq!(if_required("if !a.is_signer { return Err(E); }"), ["a"]);
+        assert_eq!(
+            if_required("if a.is_signer { x += 1; } else { return Err(E); }"),
+            ["a"]
+        );
+        assert_eq!(
+            if_required("if a.is_signer { return Err(E); }"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            if_required("if !a.is_signer { return Err(E); } else { return Err(E); }"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            if_required("if !a.is_signer { x += 1; }"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_macro_statement_rejects_only_when_its_path_names_an_error() {
+        assert!(stmt_rejects(&stmt("Err!(E);")));
+        assert!(stmt_rejects(&stmt("return_Err!(E);")));
+        assert!(!stmt_rejects(&stmt("msg!(x);")));
+        assert!(expr_rejects(&e("Err!(E)")));
+        assert!(!expr_rejects(&e("msg!(x)")));
+    }
+
+    #[test]
+    fn a_question_mark_rejects_when_either_side_names_an_error() {
+        assert!(expr_rejects(&e("Err(E)?")));
+        assert!(expr_rejects(&e("wrap(Err(E))?")));
+        assert!(!expr_rejects(&e("maybe(x)?")));
+    }
+
+    #[test]
+    fn an_error_path_without_a_call_is_still_a_rejection() {
+        assert!(expr_rejects(&e("Err")));
+        assert!(expr_rejects(&e("Err::<E>(x)")));
+        assert!(!expr_rejects(&e("Ok")));
+    }
 }

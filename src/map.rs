@@ -968,4 +968,87 @@ pub struct Vault { pub total: u64, pub authority: Pubkey }
             assert_eq!(sink_name(&k), want);
         }
     }
+
+    fn native_map(src: &str) -> Map {
+        let p = crate::frontend::native::parse_files(
+            &[("src/lib.rs".to_string(), src.to_string())],
+            crate::ir::Framework::Native,
+            None,
+        );
+        build(&p)
+    }
+
+    fn constraint_lines(m: &Map, instruction: &str, account: &str) -> Vec<(String, u32)> {
+        let ins = m
+            .instructions
+            .iter()
+            .find(|i| i.name == instruction)
+            .expect("instruction");
+        let a = ins
+            .accounts
+            .iter()
+            .find(|a| a.name == account)
+            .expect("account");
+        a.constraints
+            .iter()
+            .map(|c| (c.kind.clone(), c.span.start))
+            .collect()
+    }
+
+    const NATIVE_SITES: &str = r#"
+use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
+solana_program::entrypoint!(process_instruction);
+pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let vault_info = next_account_info(iter)?;
+    let vault_authority = next_account_info(iter)?;
+    let authority_info = next_account_info(iter)?;
+    let buffer_info = next_account_info(iter)?;
+    if !vault_authority.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    if !authority_info.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    if buffer_info.owner != program_id {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    if vault_info.owner != program_id {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    if buffer_info.key != program_id {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if vault_info.key != program_id {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if !buffer_info.is_writable {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    **vault_info.lamports.borrow_mut() -= 1;
+    Ok(())
+}
+"#;
+
+    #[test]
+    fn native_constraints_point_at_the_check_of_their_own_account() {
+        let m = native_map(NATIVE_SITES);
+        let k = |kind: &str, line: u32| (kind.to_string(), line);
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "vault_authority"),
+            vec![k("signer", 10)]
+        );
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "authority_info"),
+            vec![k("signer", 13)]
+        );
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "vault_info"),
+            vec![k("owner", 19), k("address", 25), k("mut", 31)]
+        );
+        assert_eq!(
+            constraint_lines(&m, "process_instruction", "buffer_info"),
+            vec![k("owner", 16), k("address", 22), k("mut", 9)]
+        );
+    }
 }
