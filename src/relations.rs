@@ -510,8 +510,8 @@ fn split_comparison(text: &str) -> Option<(&str, &str, bool)> {
 fn parse_comparison(text: &str, names: &BTreeSet<String>) -> Option<(Option<String>, Relation)> {
     let text = strip_annotation(text);
     let (left, right, neq) = split_comparison(&text)?;
-    let (lb, lf, lk) = side(left)?;
-    let (rb, rf, rk) = side(right)?;
+    let (lb, lf, lk) = side_with_names(left, names)?;
+    let (rb, rf, rk) = side_with_names(right, names)?;
     relation_from_sides_owned((lb, lf, lk), (rb, rf, rk), names, neq)
 }
 
@@ -567,7 +567,26 @@ fn relation_from_sides_owned(
     None
 }
 
+fn strip_accounts_prefix<'a>(s: &'a str, names: &BTreeSet<String>) -> &'a str {
+    for p in ["ctx.accounts.", "accounts.", "ctx."] {
+        if let Some(rest) = s.strip_prefix(p) {
+            return rest;
+        }
+    }
+    if let Some(rest) = s.strip_prefix("self.")
+        && (names.contains(rest) || rest.contains('.'))
+    {
+        return rest;
+    }
+    s
+}
+
+#[cfg(test)]
 fn side(s: &str) -> Option<(String, Option<String>, bool)> {
+    side_with_names(s, &BTreeSet::new())
+}
+
+fn side_with_names(s: &str, names: &BTreeSet<String>) -> Option<(String, Option<String>, bool)> {
     let s = s.trim().trim_matches(|c| c == '{' || c == '}').trim();
     // Strip one wrapping paren pair, but never the `()` of `.key()`.
     let s = match s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
@@ -590,25 +609,27 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
         // case; treating it as a field invents a relation (review E4).
         return None;
     }
-    if let Some((base, field)) = s.rsplit_once('.') {
+    let stripped = strip_accounts_prefix(s, names);
+    if names.contains(stripped) {
+        return Some((stripped.to_string(), None, key));
+    }
+    if let Some((base, field)) = stripped.rsplit_once('.') {
         // `state.load()?`, `list.get_x()`: an accessor result is not a state
         // field. Rejecting it stops a pseudo-field relation (review E4).
         if field.contains('(') || field.contains('?') {
             return None;
         }
-        let base = base_account(base);
         let field = last_ident(field);
+        if !field.is_empty() && names.contains(base) {
+            return Some((base.to_string(), Some(field), key));
+        }
+        let base = base_account(base);
         if base.is_empty() || field.is_empty() {
             return None;
         }
-        // `ctx.input_vault.key()`, `ctx.accounts.input_vault.key()`: the base
-        // is the account field, not the Context/Accounts struct.
-        if base == "ctx" || base == "accounts" {
-            return Some((field, None, key));
-        }
         return Some((base, Some(field), key));
     }
-    let base = last_ident(s);
+    let base = last_ident(stripped);
     if base.is_empty() {
         None
     } else {
@@ -684,7 +705,10 @@ fn parse_guards_owned(
     // same relation shapes as `constraint =`, preserving polarity.
     let parts: Vec<&str> = detail.split(',').collect();
     if parts.len() >= 2
-        && let (Some(l), Some(r)) = (side(parts[0]), side(parts[1]))
+        && let (Some(l), Some(r)) = (
+            side_with_names(parts[0], names),
+            side_with_names(parts[1], names),
+        )
         && let Some(rel) = relation_from_sides_owned(l, r, names, default_neq)
     {
         out.push(rel);
@@ -1960,6 +1984,40 @@ pub struct Vault { pub owner: Pubkey, pub authority: Pubkey }
             }),
             "{:?}",
             vault2.relations
+        );
+    }
+
+    #[test]
+    fn self_prefixed_accounts_and_composite_paths_preserve_key_inequality() {
+        let names: BTreeSet<String> = ["miner", "miner_token_account", "stake.mm", "stake.miner"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        let neq = parse_guards_owned(
+            "self.miner.token_vault_key, self.miner_token_account",
+            &names,
+            true,
+        );
+        assert_eq!(
+            neq,
+            vec![(
+                Some("miner".to_string()),
+                Relation::FieldNeq {
+                    field: "token_vault_key".to_string(),
+                    target: "miner_token_account".to_string(),
+                }
+            )]
+        );
+        let comp = parse_guards_owned("self.stake.miner.authority, self.stake.mm", &names, false);
+        assert_eq!(
+            comp,
+            vec![(
+                Some("stake.miner".to_string()),
+                Relation::FieldEq {
+                    field: "authority".to_string(),
+                    target: "stake.mm".to_string(),
+                }
+            )]
         );
     }
 }

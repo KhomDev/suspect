@@ -621,9 +621,11 @@ fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
             .map(|a| (a.name.clone(), a))
             .collect();
         let aliases = collect_aliases(&pre_block, &acct_map);
+        let pda_vars = collect_pda_vars(&pre_block);
         let mut scan = FxScan {
             accounts: &acct_map,
             aliases: &aliases,
+            pda_vars: &pda_vars,
             file: &f.file,
             out: Effects::default(),
         };
@@ -705,6 +707,7 @@ fn pat_label(p: &Pat) -> Option<String> {
 #[derive(Clone)]
 struct CallPath {
     segments: Vec<String>,
+    args: Vec<Expr>,
 }
 
 fn calls_in(block: &syn::Block, file: &str) -> Vec<CallPath> {
@@ -736,7 +739,8 @@ impl<'ast> Visit<'ast> for CallCollector {
                 .map(|s| s.ident.to_string())
                 .collect();
             if !segments.is_empty() {
-                self.out.push(CallPath { segments });
+                let args = node.args.iter().cloned().collect();
+                self.out.push(CallPath { segments, args });
             }
         }
         syn::visit::visit_expr_call(self, node);
@@ -828,6 +832,13 @@ fn module_ends_with(module: &[String], suffix: &[String]) -> bool {
 // Facts for one instruction
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, PartialEq, Eq)]
+struct PdaCheck {
+    account: String,
+    seeds: Vec<String>,
+    canonical: bool,
+}
+
 #[derive(Default, Clone)]
 struct Effects {
     writes: Vec<StateRef>,
@@ -835,21 +846,53 @@ struct Effects {
     sinks: Vec<Sink>,
     arith: Vec<ArithSite>,
     guards: Vec<Guard>,
+    pda_checks: Vec<PdaCheck>,
     writable: BTreeSet<String>,
     uses_remaining_accounts: bool,
     unknowns: Vec<Unknown>,
     body_missing: bool,
 }
 
+fn arg_account_name(
+    arg: &Expr,
+    accounts: &BTreeMap<String, AccountParam>,
+    aliases: &BTreeMap<String, String>,
+) -> Option<String> {
+    let mut cur = strip_refs(arg);
+    if let Expr::MethodCall(m) = cur
+        && m.method == "clone"
+        && m.args.is_empty()
+    {
+        cur = strip_refs(&m.receiver);
+    }
+    let Expr::Path(p) = cur else { return None };
+    if p.path.segments.len() != 1 {
+        return None;
+    }
+    let id = p.path.segments[0].ident.to_string();
+    if accounts.contains_key(&id) {
+        Some(id)
+    } else {
+        aliases.get(&id).cloned()
+    }
+}
+
 fn effects_for(model: &Model, start: usize) -> (Vec<AccountParam>, Effects, Vec<Span>) {
     let mut effects = Effects::default();
     let mut accounts: Vec<AccountParam> = Vec::new();
     let mut spans: Vec<Span> = Vec::new();
-    let mut seen: BTreeSet<usize> = BTreeSet::new();
-    let mut queue: VecDeque<(usize, usize)> = VecDeque::new();
-    queue.push_back((start, 0));
-    while let Some((idx, depth)) = queue.pop_front() {
-        if !seen.insert(idx) {
+    let mut seen: BTreeSet<(usize, Vec<(String, String)>)> = BTreeSet::new();
+    let mut queue: VecDeque<(usize, usize, BTreeMap<String, String>)> = VecDeque::new();
+    queue.push_back((start, 0, BTreeMap::new()));
+    while let Some((idx, depth, param_map)) = queue.pop_front() {
+        let key = (
+            idx,
+            param_map
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        );
+        if !seen.insert(key) {
             continue;
         }
         let f = &model.fns[idx];
@@ -864,10 +907,15 @@ fn effects_for(model: &Model, start: usize) -> (Vec<AccountParam>, Effects, Vec<
             .iter()
             .map(|a| (a.name.clone(), a.clone()))
             .collect();
-        let aliases = collect_aliases(&f.block, &map);
+        let mut aliases = param_map;
+        for (k, v) in collect_aliases(&f.block, &map) {
+            aliases.entry(k).or_insert(v);
+        }
+        let pda_vars = collect_pda_vars(&f.block);
         let mut scan = FxScan {
             accounts: &map,
             aliases: &aliases,
+            pda_vars: &pda_vars,
             file: &f.file,
             out: Effects::default(),
         };
@@ -878,7 +926,14 @@ fn effects_for(model: &Model, start: usize) -> (Vec<AccountParam>, Effects, Vec<
         }
         for c in calls_in(&f.block, &f.file) {
             if let Some(i) = resolve_call(model, &c, f.impl_ty.as_deref()) {
-                queue.push_back((i, depth + 1));
+                let callee = &model.fns[i];
+                let mut child_map = BTreeMap::new();
+                for (arg, (pname, _)) in c.args.iter().zip(callee.params.iter()) {
+                    if let Some(acct) = arg_account_name(arg, &map, &aliases) {
+                        child_map.insert(pname.clone(), acct);
+                    }
+                }
+                queue.push_back((i, depth + 1, child_map));
             }
         }
     }
@@ -892,6 +947,11 @@ fn merge(dst: &mut Effects, src: Effects) {
     dst.sinks.extend(src.sinks);
     dst.arith.extend(src.arith);
     dst.guards.extend(src.guards);
+    for p in src.pda_checks {
+        if !dst.pda_checks.contains(&p) {
+            dst.pda_checks.push(p);
+        }
+    }
     dst.writable.extend(src.writable);
     dst.uses_remaining_accounts |= src.uses_remaining_accounts;
     dst.unknowns.extend(src.unknowns);
@@ -928,6 +988,22 @@ fn apply_constraints(effects: &Effects, accounts: &mut [AccountParam]) {
         };
         if !a.constraints.contains(&c) {
             a.constraints.push(c);
+        }
+    }
+    for pda in &effects.pda_checks {
+        if let Some(a) = accounts.iter_mut().find(|x| x.name == pda.account) {
+            let c = Constraint::Seeds {
+                seeds: pda.seeds.clone(),
+                bump: if pda.canonical {
+                    Bump::Canonical
+                } else {
+                    Bump::None
+                },
+                bump_expr: None,
+            };
+            if !a.constraints.contains(&c) {
+                a.constraints.push(c);
+            }
         }
     }
     for name in &effects.writable {
@@ -1053,9 +1129,110 @@ fn collect_idents(e: &Expr, out: &mut BTreeSet<String>) {
 // Body scan
 // ---------------------------------------------------------------------------
 
+fn collect_pda_vars(block: &syn::Block) -> BTreeMap<String, (Vec<String>, bool)> {
+    struct V {
+        out: BTreeMap<String, (Vec<String>, bool)>,
+    }
+    impl<'ast> Visit<'ast> for V {
+        fn visit_local(&mut self, node: &'ast syn::Local) {
+            if let (Some(init), Some(name)) = (&node.init, binding_name(&node.pat))
+                && let Some((seeds, canonical)) = pda_call_seeds(&init.expr)
+            {
+                self.out.insert(name, (seeds, canonical));
+            }
+            syn::visit::visit_local(self, node);
+        }
+    }
+    let mut v = V {
+        out: BTreeMap::new(),
+    };
+    v.visit_block(block);
+    v.out
+}
+
+fn pda_call_seeds(mut e: &Expr) -> Option<(Vec<String>, bool)> {
+    loop {
+        match e {
+            Expr::Try(t) => e = &t.expr,
+            Expr::Paren(p) => e = &p.expr,
+            Expr::Reference(r) => e = &r.expr,
+            Expr::MethodCall(m)
+                if matches!(
+                    m.method.to_string().as_str(),
+                    "unwrap" | "expect" | "ok_or" | "ok_or_else" | "map_err"
+                ) =>
+            {
+                e = &m.receiver;
+            }
+            _ => break,
+        }
+    }
+    let Expr::Call(call) = e else { return None };
+    let Expr::Path(p) = &*call.func else {
+        return None;
+    };
+    let last = p.path.segments.last()?.ident.to_string();
+    let canonical = match last.as_str() {
+        "find_program_address" | "try_find_program_address" => true,
+        "create_program_address" => false,
+        _ => return None,
+    };
+    let seeds = call.args.first().map(extract_seed_list).unwrap_or_default();
+    Some((seeds, canonical))
+}
+
+fn extract_seed_list(e: &Expr) -> Vec<String> {
+    let inner = strip_refs(e);
+    if let Expr::Array(arr) = inner {
+        arr.elems
+            .iter()
+            .map(|el| short(&el.to_token_stream().to_string()))
+            .collect()
+    } else {
+        vec![short(&inner.to_token_stream().to_string())]
+    }
+}
+
+fn pda_var_in_expr<'a>(
+    e: &Expr,
+    pda_vars: &'a BTreeMap<String, (Vec<String>, bool)>,
+) -> Option<&'a (Vec<String>, bool)> {
+    let cur = strip_refs(e);
+    match cur {
+        Expr::Path(p) if p.path.segments.len() == 1 => {
+            pda_vars.get(&p.path.segments[0].ident.to_string())
+        }
+        Expr::Field(f) if member_name(&f.member) == "0" => pda_var_in_expr(&f.base, pda_vars),
+        _ => None,
+    }
+}
+
+fn replace_ident(text: &str, from: &str, to: &str) -> String {
+    if from.is_empty() {
+        return text.to_string();
+    }
+    let bytes = text.as_bytes();
+    let is_id = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for (idx, _) in text.match_indices(from) {
+        let end = idx + from.len();
+        let before_ok = idx == 0 || !is_id(bytes[idx - 1]);
+        let after_ok = end == bytes.len() || !is_id(bytes[end]);
+        if before_ok && after_ok {
+            out.push_str(&text[last..idx]);
+            out.push_str(to);
+            last = end;
+        }
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
 struct FxScan<'a> {
     accounts: &'a BTreeMap<String, AccountParam>,
     aliases: &'a BTreeMap<String, String>,
+    pda_vars: &'a BTreeMap<String, (Vec<String>, bool)>,
     file: &'a str,
     out: Effects,
 }
@@ -1384,7 +1561,7 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                 });
             }
             Eq(_) | Ne(_) => {
-                for side in [&node.left, &node.right] {
+                for (side, other) in [(&node.left, &node.right), (&node.right, &node.left)] {
                     let Expr::Field(f) = strip_refs(side) else {
                         continue;
                     };
@@ -1392,8 +1569,24 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                     if member != "owner" && member != "key" && member != "address" {
                         continue;
                     }
-                    if self.account_of(&f.base).is_none() {
+                    let Some(real_acct) = self.account_of(&f.base) else {
                         continue;
+                    };
+                    let mut detail = short(&node.to_token_stream().to_string());
+                    if let Expr::Path(p) = strip_refs(&f.base)
+                        && p.path.segments.len() == 1
+                    {
+                        let base_id = p.path.segments[0].ident.to_string();
+                        detail = short(&replace_ident(&detail, &base_id, &real_acct));
+                    }
+                    if member != "owner"
+                        && let Some((seeds, canonical)) = pda_var_in_expr(other, self.pda_vars)
+                    {
+                        self.out.pda_checks.push(PdaCheck {
+                            account: real_acct,
+                            seeds: seeds.clone(),
+                            canonical: *canonical,
+                        });
                     }
                     let kind = if member == "owner" {
                         GuardKind::OwnerEq
@@ -1402,7 +1595,7 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                     };
                     self.out.guards.push(Guard {
                         kind,
-                        detail: short(&node.to_token_stream().to_string()),
+                        detail,
                         span: self.span(node.span()),
                     });
                 }
@@ -2089,6 +2282,7 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
     fn call_to(segs: &[&str]) -> CallPath {
         CallPath {
             segments: segs.iter().map(|s| s.to_string()).collect(),
+            args: Vec::new(),
         }
     }
 
@@ -3407,5 +3601,156 @@ fn withdraw(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
                 ep.name
             );
         }
+    }
+
+    #[test]
+    fn native_pda_helper_binds_multiple_accounts_across_hops() {
+        let src = r#"
+use solana_program::{
+    account_info::{next_account_info, AccountInfo},
+    entrypoint::ProgramResult,
+    program_error::ProgramError,
+    pubkey::Pubkey,
+};
+
+pub fn process_instruction(
+    program_id: &Pubkey,
+    accounts: &[AccountInfo],
+    data: &[u8],
+) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let signer = next_account_info(iter)?;
+    let main_pda = next_account_info(iter)?;
+    let second_pda = next_account_info(iter)?;
+    let third_pda = next_account_info(iter)?;
+    create_and_check_pda(program_id, signer, main_pda, data, b"main")?;
+    nested_check_pda(program_id, second_pda.clone(), data)?;
+    create_non_canonical_pda(program_id, third_pda, data)?;
+    Ok(())
+}
+
+fn nested_check_pda(
+    program_id: &Pubkey,
+    pda_acct: AccountInfo,
+    seed: &[u8],
+) -> ProgramResult {
+    create_and_check_pda(program_id, &pda_acct, &pda_acct, seed, b"nested")
+}
+
+fn create_and_check_pda(
+    program_id: &Pubkey,
+    _signer: &AccountInfo,
+    passed_in_pda: &AccountInfo,
+    seed: &[u8],
+    domain: &[u8],
+) -> ProgramResult {
+    let derived = Pubkey::find_program_address(&[seed, domain], program_id);
+    if derived.0 != *passed_in_pda.key {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    Ok(())
+}
+
+fn create_non_canonical_pda(
+    program_id: &Pubkey,
+    target: &AccountInfo,
+    seed: &[u8],
+) -> ProgramResult {
+    let derived = Pubkey::create_program_address(&[seed], program_id)?;
+    if *target.key != derived {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    Ok(())
+}
+"#;
+        let p = parse(src);
+        let ep = &p.entry_points[0];
+        let main_pda = ep.accounts.iter().find(|a| a.name == "main_pda").unwrap();
+        let second_pda = ep.accounts.iter().find(|a| a.name == "second_pda").unwrap();
+        let third_pda = ep.accounts.iter().find(|a| a.name == "third_pda").unwrap();
+        assert!(
+            main_pda.has(|c| matches!(
+                c,
+                Constraint::Seeds {
+                    bump: Bump::Canonical,
+                    ..
+                }
+            )),
+            "main_pda should have canonical seeds: {:?}",
+            main_pda.constraints
+        );
+        assert!(
+            main_pda
+                .has(|c| matches!(c, Constraint::Address { expr } if expr.contains("main_pda"))),
+            "main_pda should have rewritten address constraint: {:?}",
+            main_pda.constraints
+        );
+        assert!(
+            second_pda.has(|c| matches!(
+                c,
+                Constraint::Seeds {
+                    bump: Bump::Canonical,
+                    ..
+                }
+            )),
+            "second_pda should have canonical seeds via 2-hop helper: {:?}",
+            second_pda.constraints
+        );
+        assert!(
+            third_pda.has(|c| matches!(
+                c,
+                Constraint::Seeds {
+                    bump: Bump::None,
+                    ..
+                }
+            )),
+            "third_pda should have non-canonical seeds from create_program_address: {:?}",
+            third_pda.constraints
+        );
+    }
+
+    #[test]
+    fn replace_ident_respects_word_boundaries() {
+        assert_eq!(
+            replace_ident("pda.key != pda_extra.key && x_pda == pda", "pda", "vault"),
+            "vault.key != pda_extra.key && x_pda == vault"
+        );
+        assert_eq!(replace_ident("abc", "abc", "abc"), "abc");
+        assert_eq!(replace_ident("abc", "", "xyz"), "abc");
+    }
+
+    #[test]
+    fn pda_helpers_cover_unwrap_and_non_array_seeds() {
+        let block: syn::Block = syn::parse_str(
+            r#"{
+                let a = Pubkey::find_program_address(seeds_slice, program_id);
+                let b = Pubkey::create_program_address(&[b"x"], program_id).unwrap();
+                let c = other_fn(&[b"y"], program_id);
+            }"#,
+        )
+        .unwrap();
+        let vars = collect_pda_vars(&block);
+        assert_eq!(
+            vars.get("a"),
+            Some(&(vec!["seeds_slice".to_string()], true))
+        );
+        assert_eq!(vars.get("b"), Some(&(vec![r#"b"x""#.to_string()], false)));
+        assert!(!vars.contains_key("c"));
+
+        let paren_e: Expr =
+            syn::parse_str(r#"(Pubkey::find_program_address(&[b"p"], pid))"#).unwrap();
+        assert!(pda_call_seeds(&paren_e).is_some());
+        let ref_e: Expr = syn::parse_str(r#"&Pubkey::find_program_address(&[b"r"], pid)"#).unwrap();
+        assert!(pda_call_seeds(&ref_e).is_some());
+        let other_method: Expr =
+            syn::parse_str(r#"Pubkey::find_program_address(&[b"o"], pid).to_bytes()"#).unwrap();
+        assert!(pda_call_seeds(&other_method).is_none());
+
+        let qualified: Expr = syn::parse_str("a::foo").unwrap();
+        assert!(pda_var_in_expr(&qualified, &vars).is_none());
+        let bump_field: Expr = syn::parse_str("a.1").unwrap();
+        assert!(pda_var_in_expr(&bump_field, &vars).is_none());
+        let key_field: Expr = syn::parse_str("a.0").unwrap();
+        assert!(pda_var_in_expr(&key_field, &vars).is_some());
     }
 }

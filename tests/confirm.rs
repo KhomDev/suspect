@@ -375,15 +375,15 @@ mod fake_tools {
 
     #[test]
     fn confirmed_needs_a_passing_gate() {
-        let r = confirm_with(ATTACK_FAILS, Some(GATE_PASS));
+        let r = confirm_with(ATTACK_OK, Some(GATE_PASS));
         assert_eq!(r["status"], "confirmed", "{r}");
         assert_eq!(r["gate"]["state"], "passed");
-        assert!(r["observed"].as_str().unwrap().contains("attack=err"));
+        assert!(r["observed"].as_str().unwrap().contains("attack=ok"));
     }
 
     #[test]
     fn no_gate_on_path_never_confirms() {
-        let r = confirm_with(ATTACK_FAILS, None);
+        let r = confirm_with(ATTACK_OK, None);
         assert_eq!(r["status"], "unconfirmed", "{r}");
         assert_eq!(r["reason"], "harness-gate-failed");
         assert_eq!(r["gate"]["state"], "unavailable");
@@ -391,22 +391,22 @@ mod fake_tools {
 
     #[test]
     fn a_gate_whose_version_probe_fails_is_unavailable() {
-        let r = confirm_with(ATTACK_FAILS, Some(GATE_BROKEN));
+        let r = confirm_with(ATTACK_OK, Some(GATE_BROKEN));
         assert_eq!(r["gate"]["state"], "unavailable", "{r}");
         assert_eq!(r["reason"], "harness-gate-failed");
     }
 
     #[test]
     fn a_failing_gate_blocks_before_running() {
-        let r = confirm_with(ATTACK_FAILS, Some(GATE_FAIL));
+        let r = confirm_with(ATTACK_OK, Some(GATE_FAIL));
         assert_eq!(r["status"], "unconfirmed", "{r}");
         assert_eq!(r["reason"], "harness-gate-failed");
         assert_eq!(r["gate"]["state"], "failed");
     }
 
     #[test]
-    fn attack_success_is_refuted() {
-        let r = confirm_with(ATTACK_OK, Some(GATE_PASS));
+    fn attack_rejection_is_refuted() {
+        let r = confirm_with(ATTACK_FAILS, Some(GATE_PASS));
         assert_eq!(r["status"], "refuted", "{r}");
     }
 

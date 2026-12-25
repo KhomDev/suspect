@@ -152,7 +152,7 @@ pub fn build(program: &Program) -> Map {
             let mut guards: Vec<GuardFact> = ep
                 .guards
                 .iter()
-                .filter(|g| mention(&g.detail, &a.name))
+                .filter(|g| mention(&crate::pretty::rust_spacing(&g.detail), &a.name))
                 .map(|g| GuardFact {
                     kind: guard_kind(g.kind).to_string(),
                     detail: crate::pretty::rust_spacing(&g.detail),
@@ -607,7 +607,7 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
             let Some(ty) = &ar.state_type else { continue };
             for rel in &ar.relations {
                 enforced
-                    .entry((ty.clone(), relation_text(rel)))
+                    .entry((ty.clone(), disagreement_relation_text(rel, &ar.relations)))
                     .or_default()
                     .insert(ep.name.clone());
             }
@@ -654,6 +654,28 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
     }
     out.sort_by(|a, b| (&a.state_type, &a.relation).cmp(&(&b.state_type, &b.relation)));
     out
+}
+
+fn disagreement_relation_text(r: &Relation, all: &BTreeSet<Relation>) -> String {
+    if let Relation::CalleeBinds { other, callee, .. } = r {
+        let mut neqs: Vec<String> = all
+            .iter()
+            .filter_map(|x| match x {
+                Relation::FieldNeq { field, target } if target == other => {
+                    Some(format!("{field} != {target}.key()"))
+                }
+                Relation::KeyNeq { a, b } if a == other || b == other => {
+                    Some(format!("{a}.key() != {b}.key()"))
+                }
+                _ => None,
+            })
+            .collect();
+        if !neqs.is_empty() {
+            neqs.sort();
+            return format!("{callee} binds it to {other} (with {})", neqs.join(", "));
+        }
+    }
+    relation_text(r)
 }
 
 fn relation_text(r: &Relation) -> String {
@@ -1091,5 +1113,57 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
             g.span.start == 0 || g.detail != "vault.writable" || g.kind != GuardKind::Other
         });
         assert_eq!(site(&ep), 90);
+    }
+
+    #[test]
+    fn disagreement_retains_field_and_key_inequality_on_callee_binding() {
+        let mut all = BTreeSet::new();
+        let callee = Relation::CalleeBinds {
+            other: "miner_token_account".into(),
+            callee: "spl_token::transfer".into(),
+            text: "authority.key == source.owner".into(),
+            at: crate::span::Span::new("src/lib.rs", 10, 10),
+        };
+        all.insert(callee.clone());
+        assert_eq!(
+            disagreement_relation_text(&callee, &all),
+            "spl_token::transfer binds it to miner_token_account"
+        );
+        all.insert(Relation::FieldNeq {
+            field: "unrelated_field".into(),
+            target: "someone_else".into(),
+        });
+        all.insert(Relation::KeyNeq {
+            a: "alpha".into(),
+            b: "beta".into(),
+        });
+        assert_eq!(
+            disagreement_relation_text(&callee, &all),
+            "spl_token::transfer binds it to miner_token_account"
+        );
+        all.insert(Relation::FieldNeq {
+            field: "token_vault_key".into(),
+            target: "miner_token_account".into(),
+        });
+        assert_eq!(
+            disagreement_relation_text(&callee, &all),
+            "spl_token::transfer binds it to miner_token_account (with token_vault_key != miner_token_account.key())"
+        );
+        all.insert(Relation::KeyNeq {
+            a: "miner_token_account".into(),
+            b: "zeta".into(),
+        });
+        assert_eq!(
+            disagreement_relation_text(&callee, &all),
+            "spl_token::transfer binds it to miner_token_account (with miner_token_account.key() != zeta.key(), token_vault_key != miner_token_account.key())"
+        );
+        all.insert(Relation::KeyNeq {
+            a: "miner".into(),
+            b: "miner_token_account".into(),
+        });
+        assert_eq!(
+            disagreement_relation_text(&callee, &all),
+            "spl_token::transfer binds it to miner_token_account (with miner.key() != miner_token_account.key(), miner_token_account.key() != zeta.key(), token_vault_key != miner_token_account.key())"
+        );
     }
 }

@@ -75,7 +75,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
         let mut flatten_seen: BTreeSet<String> = BTreeSet::new();
         if let Some(t) = &accounts_type {
             if model.accounts.contains_key(t) {
-                flatten_accounts(&model, t, "", 0, &mut accounts, &mut flatten_seen);
+                flatten_accounts(&model, t, &f.file, "", 0, &mut accounts, &mut flatten_seen);
             } else {
                 program.unknowns.push(Unknown::at(
                     format!(
@@ -180,6 +180,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
     program.accounts_structs = model
         .accounts
         .values()
+        .flatten()
         .map(|a| AccountsStruct {
             name: a.name.clone(),
             span: a.span.clone(),
@@ -198,7 +199,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
 struct Model {
     free: Vec<FnDef>,
     methods: Vec<FnDef>,
-    accounts: BTreeMap<String, RawAccounts>,
+    accounts: BTreeMap<String, Vec<RawAccounts>>,
     states: BTreeMap<String, StateType>,
     files: Vec<String>,
     unknowns: Vec<Unknown>,
@@ -238,6 +239,19 @@ impl FnDef {
         }
         parts.push(self.name.clone());
         parts.join("::")
+    }
+}
+
+impl Model {
+    fn account_for(&self, name: &str, caller_file: &str) -> Option<&RawAccounts> {
+        let list = self.accounts.get(name)?;
+        let prefix = crate_prefix(caller_file);
+        if !prefix.is_empty()
+            && let Some(found) = list.iter().find(|a| crate_prefix(&a.span.file) == prefix)
+        {
+            return Some(found);
+        }
+        list.last()
     }
 }
 
@@ -407,15 +421,16 @@ fn collect_items(
                         span.clone(),
                     ));
                 }
-                model.accounts.insert(
-                    name.clone(),
-                    RawAccounts {
+                model
+                    .accounts
+                    .entry(name.clone())
+                    .or_default()
+                    .push(RawAccounts {
                         name,
                         span,
                         params,
                         fields,
-                    },
-                );
+                    });
             }
             Item::Struct(s) if has_attr_path(&s.attrs, "account") => {
                 let name = s.ident.to_string();
@@ -596,6 +611,9 @@ impl<'a> Expander<'a> {
             let acct_type = effective_accounts_type(def, top_accounts_type);
             let scan = scan_fn(def, &accounts, acct_type.as_deref(), &param_accounts);
             let mut eff = scan;
+            if !param_accounts.is_empty() {
+                rewrite_guard_params(&mut eff.base.guards, &param_accounts);
+            }
             if !eff.calls.is_empty() && depth == MAX_DEPTH {
                 complete = false;
             }
@@ -771,7 +789,7 @@ impl<'a> Expander<'a> {
         {
             let mut v = Vec::new();
             let mut seen = BTreeSet::new();
-            flatten_accounts(self.model, t, "", 0, &mut v, &mut seen);
+            flatten_accounts(self.model, t, &def.file, "", 0, &mut v, &mut seen);
             return v.into_iter().map(|a| (a.name.clone(), a)).collect();
         }
         if def.impl_is_accounts
@@ -780,7 +798,7 @@ impl<'a> Expander<'a> {
         {
             let mut v = Vec::new();
             let mut seen = BTreeSet::new();
-            flatten_accounts(self.model, t, "", 0, &mut v, &mut seen);
+            flatten_accounts(self.model, t, &def.file, "", 0, &mut v, &mut seen);
             return v.into_iter().map(|a| (a.name.clone(), a)).collect();
         }
         top_accounts.clone()
@@ -803,11 +821,14 @@ impl<'a> Expander<'a> {
     ) {
         // Token-transfer style methods on token/foreign receivers are sinks,
         // not program state methods; do not try to resolve them.
+        if matches!(recv, RecvInfo::Stdlib) {
+            return;
+        }
         if is_sink_method(name) {
             let foreign_or_token = match recv {
                 RecvInfo::Account(a) => accounts.get(a).map(|p| p.kind.is_token()).unwrap_or(false),
                 RecvInfo::Accounts | RecvInfo::SelfTy(_) | RecvInfo::Typed(_) => false,
-                RecvInfo::Local(_) | RecvInfo::Other => true,
+                RecvInfo::Local(_) | RecvInfo::Stdlib | RecvInfo::Other => true,
             };
             if foreign_or_token {
                 return;
@@ -815,7 +836,7 @@ impl<'a> Expander<'a> {
         }
         let composite_ty = match recv {
             RecvInfo::Account(a) if !accounts.contains_key(a) => {
-                self.composite_field_type(accounts_type, a)
+                self.composite_field_type(accounts_type, a, &span.file)
             }
             _ => None,
         };
@@ -830,7 +851,7 @@ impl<'a> Expander<'a> {
             RecvInfo::Typed(t) => Some(t.clone()),
             RecvInfo::Local(None) => None,
             RecvInfo::Local(Some(t)) => Some(resolve_ty_string(t)),
-            RecvInfo::Other => None,
+            RecvInfo::Stdlib | RecvInfo::Other => None,
         };
         let Some(ty) = target_ty else {
             if method_is_safe(name) {
@@ -858,7 +879,7 @@ impl<'a> Expander<'a> {
                     RecvInfo::Account(a) if composite_ty.is_some() && m.impl_is_accounts => {
                         let mut sub = Vec::new();
                         let mut seen = BTreeSet::new();
-                        flatten_accounts(self.model, &ty, "", 0, &mut sub, &mut seen);
+                        flatten_accounts(self.model, &ty, &span.file, "", 0, &mut sub, &mut seen);
                         for p in sub {
                             pmap.insert(format!("self.{}", p.name), format!("{a}.{}", p.name));
                         }
@@ -935,10 +956,12 @@ impl<'a> Expander<'a> {
         &self,
         accounts_type: Option<&str>,
         field_path: &str,
+        caller_file: &str,
     ) -> Option<String> {
         let mut cur = accounts_type?;
+        let mut cur_file = caller_file;
         for seg in field_path.split('.') {
-            let raw = self.model.accounts.get(cur)?;
+            let raw = self.model.account_for(cur, cur_file)?;
             let param = raw.params.iter().find(|p| p.name == seg)?;
             let AccountKind::Other { ty } = &param.kind else {
                 return None;
@@ -947,6 +970,7 @@ impl<'a> Expander<'a> {
                 return None;
             }
             cur = ty.as_str();
+            cur_file = &raw.span.file;
         }
         Some(cur.to_string())
     }
@@ -1245,6 +1269,40 @@ fn crate_prefix(file: &str) -> &str {
     file.find("/src/").map(|i| &file[..i + 5]).unwrap_or("")
 }
 
+fn rewrite_guard_params(guards: &mut [Guard], param_accounts: &BTreeMap<String, String>) {
+    let mut pairs: Vec<(&str, &str)> = param_accounts
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    pairs.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
+    for g in guards {
+        let mut detail = crate::pretty::rust_spacing(&g.detail);
+        for &(from, to) in &pairs {
+            detail = replace_dotted_path(&detail, from, to);
+        }
+        g.detail = detail;
+    }
+}
+
+fn replace_dotted_path(text: &str, from: &str, to: &str) -> String {
+    let bytes = text.as_bytes();
+    let is_id = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for (idx, _) in text.match_indices(from) {
+        let end = idx + from.len();
+        let before_ok = idx == 0 || !is_id(bytes[idx - 1]);
+        let after_ok = end == bytes.len() || !is_id(bytes[end]);
+        if before_ok && after_ok {
+            out.push_str(&text[last..idx]);
+            out.push_str(to);
+            last = end;
+        }
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
 fn fn_key(f: &FnDef) -> usize {
     f as *const FnDef as usize
 }
@@ -1282,6 +1340,7 @@ enum RecvInfo {
     SelfTy(String),
     Typed(String),
     Local(Option<String>),
+    Stdlib,
     Other,
 }
 
@@ -1757,7 +1816,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 .map(|p| p.kind.is_token())
                 .unwrap_or(false),
             RecvInfo::Accounts | RecvInfo::SelfTy(_) | RecvInfo::Typed(_) => false,
-            RecvInfo::Local(_) | RecvInfo::Other => true,
+            RecvInfo::Local(_) | RecvInfo::Stdlib | RecvInfo::Other => true,
         };
         if foreign_or_token && let Some(kind) = sink_method_kind(&name) {
             let (target, authority) = match &recv {
@@ -2114,6 +2173,9 @@ impl<'a> Scan<'a> {
     }
 
     fn receiver_info(&self, e: &Expr) -> RecvInfo {
+        if is_stdlib_receiver(e) {
+            return RecvInfo::Stdlib;
+        }
         if is_accounts_expr(e) {
             return RecvInfo::Accounts;
         }
@@ -2129,7 +2191,7 @@ impl<'a> Scan<'a> {
         }
         let chain = field_chain(e);
         if self.def.impl_ty.is_some()
-            && chain.as_ref().and_then(|c| c.first()).map(String::as_str) == Some("self")
+            && matches!(unwrap_expr(e), Expr::Path(p) if p.path.is_ident("self"))
         {
             return RecvInfo::SelfTy(self.def.impl_ty.clone().unwrap_or_default());
         }
@@ -2478,6 +2540,7 @@ fn unwrap_option_box(ty: &Type, optional: bool) -> (&Type, bool) {
 fn flatten_accounts(
     model: &Model,
     name: &str,
+    caller_file: &str,
     prefix: &str,
     depth: usize,
     out: &mut Vec<AccountParam>,
@@ -2486,7 +2549,7 @@ fn flatten_accounts(
     if depth > MAX_COMPOSITE_DEPTH {
         return;
     }
-    let Some(raw) = model.accounts.get(name) else {
+    let Some(raw) = model.account_for(name, caller_file) else {
         return;
     };
     for p in &raw.params {
@@ -2494,7 +2557,15 @@ fn flatten_accounts(
         if let AccountKind::Other { ty } = &p.kind
             && model.accounts.contains_key(ty)
         {
-            flatten_accounts(model, ty, &format!("{full}."), depth + 1, out, seen);
+            flatten_accounts(
+                model,
+                ty,
+                &raw.span.file,
+                &format!("{full}."),
+                depth + 1,
+                out,
+                seen,
+            );
             continue;
         }
         if seen.insert(full.clone()) {
@@ -2804,8 +2875,119 @@ fn is_external_path(path: &[String]) -> bool {
                 || PRIMITIVES.contains(&first.as_str())))
 }
 
+fn is_stdlib_receiver(e: &Expr) -> bool {
+    let Expr::MethodCall(m) = unwrap_expr(e) else {
+        return false;
+    };
+    let name = m.method.to_string();
+    const PRODUCERS: [&str; 53] = [
+        "iter",
+        "iter_mut",
+        "into_iter",
+        "enumerate",
+        "zip",
+        "chain",
+        "skip",
+        "take",
+        "rev",
+        "copied",
+        "cloned",
+        "filter",
+        "filter_map",
+        "flat_map",
+        "flatten",
+        "map",
+        "map_err",
+        "and_then",
+        "or_else",
+        "chars",
+        "bytes",
+        "lines",
+        "split",
+        "chunks",
+        "windows",
+        "keys",
+        "values",
+        "drain",
+        "binary_search",
+        "binary_search_by",
+        "binary_search_by_key",
+        "get",
+        "get_mut",
+        "first",
+        "last",
+        "find",
+        "position",
+        "rposition",
+        "ok",
+        "err",
+        "ok_or",
+        "ok_or_else",
+        "as_ref",
+        "as_mut",
+        "as_deref",
+        "as_deref_mut",
+        "as_slice",
+        "as_mut_slice",
+        "as_bytes",
+        "as_str",
+        "to_vec",
+        "into_vec",
+        "transpose",
+    ];
+    PRODUCERS.contains(&name.as_str())
+        || name.starts_with("checked_")
+        || name.starts_with("saturating_")
+        || name.starts_with("wrapping_")
+        || name.starts_with("overflowing_")
+        || name.starts_with("try_borrow")
+}
+
 fn method_is_safe(name: &str) -> bool {
-    const SAFE: [&str; 84] = [
+    const SAFE: [&str; 127] = [
+        "position",
+        "rposition",
+        "ok",
+        "err",
+        "is_ok",
+        "is_err",
+        "is_some",
+        "is_none",
+        "binary_search",
+        "binary_search_by",
+        "binary_search_by_key",
+        "map_err",
+        "map_or",
+        "map_or_else",
+        "or",
+        "or_else",
+        "and",
+        "unwrap_err",
+        "transpose",
+        "copied",
+        "cloned",
+        "as_deref",
+        "as_deref_mut",
+        "flatten",
+        "flat_map",
+        "max",
+        "min",
+        "max_by",
+        "min_by",
+        "max_by_key",
+        "min_by_key",
+        "nth",
+        "dedup",
+        "sort_unstable",
+        "sort_by_key",
+        "to_vec",
+        "into_vec",
+        "as_bytes",
+        "split",
+        "chunks",
+        "windows",
+        "keys",
+        "values",
         "unwrap",
         "expect",
         "unwrap_or",
@@ -6357,5 +6539,178 @@ impl Vault {
             "{:?}",
             entry(&p, "go").unknowns
         );
+    }
+
+    #[test]
+    fn stdlib_method_chains_on_self_fields_do_not_resolve_to_program_struct() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn run(ctx: Context<Run>, key: Pubkey) -> Result<()> {
+        let _ = ctx.accounts.pool.find_custody(&key)?;
+        let _ = ctx.accounts.tx.has_approved(key);
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Run<'info> {
+    pub pool: Account<'info, Pool>,
+    pub tx: Account<'info, MsTransaction>,
+}
+#[account]
+pub struct Pool {
+    pub custodies: Vec<Pubkey>,
+}
+impl Pool {
+    pub fn find_custody(&self, custody: &Pubkey) -> Result<usize> {
+        self.custodies
+            .iter()
+            .position(|&k| k == *custody)
+            .ok_or(ProgramError::InvalidArgument.into())
+    }
+}
+#[account]
+pub struct MsTransaction {
+    pub approved: Vec<Pubkey>,
+}
+impl MsTransaction {
+    pub fn has_approved(&self, member: Pubkey) -> Option<usize> {
+        self.approved.binary_search(&member).ok()
+    }
+}
+"#;
+        let p = parse_src(src);
+        let ep = &p.entry_points[0];
+        assert!(
+            ep.unknowns.is_empty(),
+            "stdlib iterator/Result chains must not emit struct-method unknowns: {:?}",
+            ep.unknowns
+        );
+    }
+
+    #[test]
+    fn same_named_accounts_structs_across_crates_propagate_composite_validate() {
+        let merge_lib = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod merge_mine {
+    use super::*;
+    #[access_control(ctx.accounts.validate())]
+    pub fn claim_rewards(ctx: Context<ClaimRewards>) -> Result<()> {
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct ClaimRewards<'info> {
+    pub reward_vault: Account<'info, Vault>,
+    pub stake: QuarryStake<'info>,
+}
+#[derive(Accounts)]
+pub struct QuarryStake<'info> {
+    pub mm: Account<'info, MergeMiner>,
+    pub miner: Account<'info, Miner>,
+}
+#[account]
+pub struct Vault { pub owner: Pubkey }
+#[account]
+pub struct MergeMiner { pub pool: Pubkey }
+#[account]
+pub struct Miner { pub authority: Pubkey }
+impl<'info> ClaimRewards<'info> {
+    pub fn validate(&self) -> Result<()> {
+        self.stake.validate()?;
+        assert_keys_eq!(self.reward_vault.owner, self.stake.mm);
+        Ok(())
+    }
+}
+impl<'info> QuarryStake<'info> {
+    pub fn validate(&self) -> Result<()> {
+        assert_keys_eq!(self.mm, self.miner.authority);
+        Ok(())
+    }
+}
+"#;
+        let mine_lib = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod mine {
+    use super::*;
+    pub fn claim_rewards(ctx: Context<ClaimRewards>) -> Result<()> {
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct ClaimRewards<'info> {
+    pub miner: Account<'info, Miner>,
+}
+"#;
+        let p = parse_files(
+            &[
+                ("programs/merge-mine/src/lib.rs".into(), merge_lib.into()),
+                ("programs/mine/src/lib.rs".into(), mine_lib.into()),
+            ],
+            None,
+        );
+        let merge_ep = p
+            .entry_points
+            .iter()
+            .find(|e| e.span.file.contains("merge-mine"))
+            .expect("merge-mine claim_rewards");
+        assert!(
+            merge_ep.unknowns.is_empty(),
+            "self.stake.validate() must resolve cleanly: {:?}",
+            merge_ep.unknowns
+        );
+        assert!(
+            merge_ep.accounts.iter().any(|a| a.name == "stake.miner"),
+            "merge-mine ClaimRewards must keep its composite stake accounts: {:?}",
+            merge_ep
+                .accounts
+                .iter()
+                .map(|a| &a.name)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            merge_ep.guards.iter().any(
+                |g| g.detail.contains("stake.mm") && g.detail.contains("stake.miner.authority")
+            ),
+            "nested QuarryStake::validate guard must be rewritten with stake.* prefix: {:?}",
+            merge_ep.guards
+        );
+    }
+
+    #[test]
+    fn replace_dotted_path_respects_boundaries() {
+        assert_eq!(
+            replace_dotted_path("x, self.mm, self.mm_owner", "self.mm", "stake.mm"),
+            "x, stake.mm, self.mm_owner"
+        );
+    }
+
+    #[test]
+    fn is_stdlib_receiver_covers_producers_and_prefixes() {
+        for expr_src in [
+            "xs.iter()",
+            "a.checked_add(1)",
+            "a.saturating_sub(1)",
+            "a.wrapping_mul(2)",
+            "a.overflowing_add(1)",
+            "acct.try_borrow_data()",
+        ] {
+            let e: Expr = syn::parse_str(expr_src).unwrap();
+            assert!(
+                is_stdlib_receiver(&e),
+                "expected stdlib receiver: {expr_src}"
+            );
+        }
+        for expr_src in ["xs.custom_helper()", "pool"] {
+            let e: Expr = syn::parse_str(expr_src).unwrap();
+            assert!(
+                !is_stdlib_receiver(&e),
+                "unexpected stdlib receiver: {expr_src}"
+            );
+        }
     }
 }

@@ -519,7 +519,7 @@
       "instructions": 3,
       "path": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer",
       "repo": "program-examples",
-      "sha256": "90be8bc2f503d38675e5dfef9f55bdc997ec388fe64359605c6f6840ee25f305",
+      "sha256": "7d45ba0b634d6be1d2bf478d65b4b8ed215145aa1b105a617f20b60233af95fa",
       "unbound_accounts": 6
     },
     {
@@ -555,7 +555,7 @@
       "instructions": 5,
       "path": "tokens/token-swap/anchor/programs/token-swap",
       "repo": "program-examples",
-      "sha256": "9a0e29282f7d70ac3d3c165a79d40cc2516a45806a0fb22d316cff261dec9c6e",
+      "sha256": "abb30e09ffa809742b79b7d44266bb7bf8ae9829c93d755a16efda9c090f7dae",
       "unbound_accounts": 13
     },
     {
