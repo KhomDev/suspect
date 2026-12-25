@@ -240,9 +240,9 @@ round-by-round progression is in § Rounds above.
 - **Planted-bug detection is 10/320 (3.1%)** on production code (R5), against a
   60% target; earlier slices were 0/10, 0/12 and 0/7. That is detection of
   deliberately removed protections, never a recall number.
-- **The ranking carries little information.** It is now a learned score over
-  features with variance, but the fit is small-n (16 DEV units plus planted
-  mutants) and reported in-sample only; see `docs/ranking.md`.
+- **The ranking carries little information.** It uses hand-set weights over
+  structural features rather than a learned model, calibrated against a small
+  in-sample set; see `docs/ranking.md`.
 - **Six pooled DEV units are `gt-unmapped`** (three before R5, three more among the R5 additions; their ground truth maps to no resolved
   instruction). Amendment 4 keeps them as misses in the primary number.
 - **Not implemented:** the Solidity frontend (the EVM corpus is empty), the MCP

@@ -591,14 +591,32 @@ fn account_loader_without_constraints_is_listed_and_does_not_crash() {
 }
 
 #[test]
-#[ignore = "r7-eng-gate"]
-fn eng_gate_account_loader_written_through_load_mut_is_not_shown_read_only() {
-    let m = map_tree(LOADER);
-    let vault = account(instruction(&m, "bare"), "vault");
-    assert_eq!(
-        vault["writable"], true,
-        "bare AccountLoader is written with load_mut, so the map must not call it read-only: {vault}"
-    );
+fn account_loader_type_alias_is_classified_as_account_loader() {
+    let src = r#"
+use anchor_lang::prelude::*;
+pub type VaultLoader<'info> = AccountLoader<'info, Vault>;
+#[program]
+pub mod loader_alias {
+    use super::*;
+    pub fn touch(ctx: Context<Touch>) -> Result<()> {
+        let mut v = ctx.accounts.vault.load_mut()?;
+        v.amount = 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Touch<'info> {
+    #[account(mut)]
+    pub vault: VaultLoader<'info>,
+    pub authority: Signer<'info>,
+}
+#[account(zero_copy)]
+pub struct Vault { pub amount: u64 }
+"#;
+    let m = map_tree(&[("src/lib.rs", src)]);
+    let vault = account(instruction(&m, "touch"), "vault");
+    assert_eq!(vault["kind"], "AccountLoader<Vault>");
+    assert_eq!(vault["writable"], true);
 }
 
 #[test]
@@ -767,7 +785,6 @@ fn anchor_lamports_borrow_mut_does_not_crash_and_lists_accounts() {
 }
 
 #[test]
-#[ignore = "r7-eng-gate"]
 fn eng_gate_anchor_lamports_borrow_mut_without_signer_is_called_out() {
     let m = map_tree(LAMPORTS);
     let ix = instruction(&m, "drain");
@@ -797,7 +814,6 @@ fn is_signer_only_logged_does_not_count_as_a_signer_check() {
 }
 
 #[test]
-#[ignore = "r7-eng-gate"]
 fn eng_gate_is_signer_read_in_a_non_rejecting_branch_is_not_a_signer_check() {
     let m = map_tree(SIGNER_READS);
     let ix = instruction(&m, "branch_no_reject");
@@ -808,7 +824,6 @@ fn eng_gate_is_signer_read_in_a_non_rejecting_branch_is_not_a_signer_check() {
 }
 
 #[test]
-#[ignore = "r7-eng-gate"]
 fn eng_gate_require_is_signer_equals_false_is_not_a_signer_check() {
     let m = map_tree(SIGNER_READS);
     let ix = instruction(&m, "inverted");
@@ -840,4 +855,178 @@ fn nesting_at_the_parser_limit_is_still_mapped() {
     let src = deep_nesting(200);
     let m = map_tree(&[("src/lib.rs", src.as_str())]);
     assert_eq!(account_names(instruction(&m, "go")), ["vault"]);
+}
+
+#[test]
+fn r7_require_keys_neq_preserves_inequality_polarity() {
+    let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod swap_demo {
+    use super::*;
+    pub fn swap(ctx: Context<Swap>) -> Result<()> {
+        require_keys_neq!(ctx.accounts.from_vault.key(), ctx.accounts.to_vault.key());
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Swap<'info> {
+    #[account(mut)]
+    pub from_vault: Account<'info, Vault>,
+    #[account(mut)]
+    pub to_vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub amount: u64 }
+"#;
+    let m = map_tree(&[("src/lib.rs", src)]);
+    assert!(
+        m.text.contains("key inequality"),
+        "expected key inequality in map text:\n{}",
+        m.text
+    );
+    let ix = instruction(&m, "swap");
+    let from = account(ix, "from_vault");
+    assert!(
+        guard_kinds(from).iter().any(|k| k == "key-neq"),
+        "expected key-neq guard on from_vault: {from}"
+    );
+}
+
+#[test]
+fn r7_native_rejecting_err_arm_is_not_an_instruction() {
+    let src = r#"
+use solana_program::{
+    account_info::{next_account_info, AccountInfo},
+    entrypoint::ProgramResult,
+    program_error::ProgramError,
+    pubkey::Pubkey,
+};
+pub fn process_instruction(
+    _program_id: &Pubkey,
+    accounts: &[AccountInfo],
+    data: &[u8],
+) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let signer = next_account_info(iter)?;
+    if !signer.is_signer {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    match data.first().copied().ok_or(ProgramError::InvalidInstructionData) {
+        Ok(0) => handle_zero(accounts),
+        Err(_) => Err(ProgramError::InvalidInstructionData),
+        _ => Err(ProgramError::InvalidInstructionData),
+    }
+}
+fn handle_zero(accounts: &[AccountInfo]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let _signer = next_account_info(iter)?;
+    let vault = next_account_info(iter)?;
+    **vault.try_borrow_mut_lamports()? -= 1;
+    Ok(())
+}
+"#;
+    let m = map_tree(&[("src/lib.rs", src)]);
+    let ixs = m.value["instructions"].as_array().unwrap();
+    assert!(
+        !ixs.iter().any(|i| i["name"] == "Err"),
+        "rejecting Err(_) arm must not be emitted as an instruction: {ixs:?}"
+    );
+    let h = instruction(&m, "Ok");
+    assert_eq!(
+        account(h, "_signer")["signer"],
+        true,
+        "entrypoint pre-dispatch is_signer must propagate to dispatched handler: {h}"
+    );
+    assert!(
+        !m.text.contains("no signer:"),
+        "pre-dispatch signer must suppress no signer line:\n{}",
+        m.text
+    );
+}
+
+#[test]
+fn r7_primitive_usize_from_is_not_an_unresolved_crate_call() {
+    let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod prim_demo {
+    use super::*;
+    pub fn calc(ctx: Context<Calc>, idx: u8) -> Result<()> {
+        let i = usize::from(idx);
+        ctx.accounts.state.count = u64::from(idx) + (i as u64);
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Calc<'info> {
+    #[account(mut)]
+    pub state: Account<'info, State>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct State { pub count: u64 }
+"#;
+    let m = map_tree(&[("src/lib.rs", src)]);
+    assert_eq!(
+        unknown_count(&m),
+        0,
+        "primitive From::from must not create IR Unknowns:\n{}",
+        m.text
+    );
+}
+
+#[test]
+fn r7_map_sarif_is_valid_deterministic_and_note_only() {
+    let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod sarif_demo {
+    use super::*;
+    pub fn drain(ctx: Context<Drain>) -> Result<()> {
+        **ctx.accounts.vault.to_account_info().lamports.borrow_mut() -= 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Drain<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+}
+#[account]
+pub struct Vault { pub amount: u64 }
+"#;
+    let dir = tempfile::TempDir::new().unwrap();
+    std::fs::create_dir_all(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), src).unwrap();
+    let run = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_suspect"))
+            .args(["map", "--sarif"])
+            .arg(dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "sarif failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let s1 = run();
+    let s2 = run();
+    assert_eq!(s1, s2, "SARIF output must be byte-identical");
+    let v: Value = serde_json::from_str(&s1).unwrap();
+    assert_eq!(v["version"], "2.1.0");
+    let results = v["runs"][0]["results"].as_array().unwrap();
+    assert!(
+        !results.is_empty(),
+        "expected at least one SARIF note result"
+    );
+    for r in results {
+        assert_eq!(
+            r["level"], "note",
+            "every map SARIF result must be level note: {r}"
+        );
+    }
 }

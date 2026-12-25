@@ -170,18 +170,19 @@ fn render(ixs: &[Ix]) -> String {
     let mut s = String::from(
         "use anchor_lang::prelude::*;\n\n#[program]\npub mod demo {\n    use super::*;\n",
     );
-    for ix in ixs {
+    for (idx, ix) in ixs.iter().enumerate() {
         s.push_str(&format!(
-            "    pub fn {0}(ctx: Context<{1}>) -> Result<()> {{ Ok(()) }}\n",
+            "    pub fn {0}(ctx: Context<{1}{2}>) -> Result<()> {{ Ok(()) }}\n",
             ix.name,
-            camel(&ix.name)
+            camel(&ix.name),
+            idx
         ));
     }
     s.push_str("}\n");
-    for ix in ixs {
+    for (idx, ix) in ixs.iter().enumerate() {
         let authority = authority_of(ix).unwrap_or_default();
         s.push_str("\n#[derive(Accounts)]\npub struct ");
-        s.push_str(&camel(&ix.name));
+        s.push_str(&format!("{}{}", camel(&ix.name), idx));
         s.push_str("<'info> {\n");
         for f in &ix.fields {
             let mut attrs: Vec<String> = Vec::new();
