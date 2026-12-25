@@ -1,5 +1,7 @@
 # R7 Research Report: Map-Cell Accuracy, Frontend Hardening, SARIF Output, and Benchmarking
 
+![R7 Research Cover](assets/research-r7-cover.jpg)
+
 **Repository:** `suspect` (`v0.2.0`)
 **Baseline commit:** `3a81a32` (`origin/main`)
 **Integrated R7 branch:** `s/r7-integration`
