@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: ["main", "s/**"]
+    branches: ["main"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -11,6 +11,10 @@ on:
         type: choice
         options: [diff, full]
         default: diff
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -135,7 +139,7 @@ jobs:
           tool: cargo-mutants
       - name: Mutate a slice of the changed files
         run: |
-          # Push to s/**: diff mode (only files changed against origin/main).
+          # Pull request or push to main: diff mode (only files changed against origin/main).
           # Manual dispatch with mutants_mode=full: every tracked src file, so a
           # run on main (where the diff is empty) gives a complete verdict.
           MODE="${{ github.event.inputs.mutants_mode || 'diff' }}"
