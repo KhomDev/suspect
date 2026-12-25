@@ -97,4 +97,4 @@ How the three tools fit together is in [docs/pipeline.md](docs/pipeline.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MITNC-1.1 (MIT + No Capture). See [LICENSE](LICENSE).
