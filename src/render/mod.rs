@@ -1,3 +1,5 @@
+pub mod sarif;
+
 use serde_json::json;
 
 use crate::hypothesis::Hypothesis;
