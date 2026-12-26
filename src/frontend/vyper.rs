@@ -944,7 +944,7 @@ fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: 
         ));
     }
 
-    if line.contains("extcall ") || line.contains("staticcall ") {
+    if line.contains("extcall ") {
         res.unknowns.push(Unknown::at(
             "external interface call effects not resolved",
             span.clone(),
@@ -1778,5 +1778,107 @@ def initialize(token: address, yield_recipient: address):
         let (single, single_ln) = join_multiline_stmt(&lines, 0);
         assert_eq!(single, "x = 1");
         assert_eq!(single_ln, 1);
+    }
+
+    #[test]
+    fn pr39_mutant_coverage() {
+        let empty_prog = parse_files(&[], None);
+        assert!(empty_prog.entry_points.is_empty());
+        assert!(empty_prog.unknowns.is_empty());
+
+        let non_import_src = "from_addr: public(address)\nnote: constant(String[32]) = \" import \"\n@external\ndef ping():\n    \"\"\"\n    multi-line\n    docstring\n    \"\"\"\n    pass\n";
+        let p = parse_files(&[("v.vy".into(), non_import_src.into())], None);
+        assert!(
+            !p.unknowns
+                .iter()
+                .any(|u| u.reason.contains("imported Vyper module")),
+            "{:?}",
+            p.unknowns
+        );
+
+        assert_eq!(split_vy_top_level_kw("a and b", "and"), vec!["a", "b"]);
+        assert_eq!(
+            split_vy_top_level_kw("(a and b) or c", "and"),
+            vec!["(a and b) or c"]
+        );
+        assert_eq!(
+            split_vy_top_level_kw("x[a or b] or c", "or"),
+            vec!["x[a or b]", "c"]
+        );
+        assert_eq!(
+            split_vy_top_level_kw("((a) and b) and c", "and"),
+            vec!["((a) and b)", "c"]
+        );
+        assert_eq!(
+            split_vy_top_level_kw("android and band", "and"),
+            vec!["android", "band"]
+        );
+        assert_eq!(split_vy_top_level_kw("and b", "and"), vec!["and b"]);
+        assert_eq!(split_vy_top_level_kw("a and", "and"), vec!["a and"]);
+        assert_eq!(split_vy_top_level_kw("", "and"), vec![""]);
+
+        assert_eq!(strip_vy_outer_parens("(a == b)"), "a == b");
+        assert_eq!(strip_vy_outer_parens("((a == b))"), "a == b");
+        assert_eq!(strip_vy_outer_parens("(a) and (b)"), "(a) and (b)");
+        assert_eq!(strip_vy_outer_parens("((a) and (b))"), "(a) and (b)");
+        assert_eq!(strip_vy_outer_parens("a == b"), "a == b");
+
+        let mut states = BTreeSet::new();
+        states.insert("owner".to_string());
+        states.insert("balances".to_string());
+        let imm = BTreeSet::new();
+        assert_eq!(
+            vy_direct_sender_field("msg_sender == self.owner", &states, &imm).as_deref(),
+            Some("owner")
+        );
+        assert_eq!(
+            vy_direct_sender_field("self.owner == msg_sender", &states, &imm).as_deref(),
+            Some("owner")
+        );
+        assert_eq!(
+            vy_direct_sender_field("self.owner == other", &states, &imm),
+            None
+        );
+        assert_eq!(
+            vy_direct_sender_field("x and self.balances[msg_sender] > 0", &states, &imm).as_deref(),
+            Some("balances")
+        );
+
+        let params = BTreeSet::new();
+        let sp = Span::new("v.vy", 1, 1);
+        let mut r_and = VyAnalysis::default();
+        record_vy_guard(
+            "a == b and msg.sender == self.owner",
+            sp.clone(),
+            &states,
+            &imm,
+            &params,
+            &mut r_and,
+        );
+        assert!(r_and.caller_authorized);
+        assert!(r_and.caller_auth_fields.contains("owner"));
+        assert_eq!(r_and.guards.len(), 2);
+
+        let mut r_or = VyAnalysis::default();
+        record_vy_guard(
+            "msg.sender == self.owner or self.paused",
+            sp.clone(),
+            &states,
+            &imm,
+            &params,
+            &mut r_or,
+        );
+        assert!(!r_or.caller_authorized);
+        assert!(r_or.caller_auth_fields.is_empty());
+
+        let mut r_sinks = VyAnalysis::default();
+        detect_vy_sinks("staticcall ext.foo()", sp.clone(), &params, &mut r_sinks);
+        assert_eq!(r_sinks.unknowns.len(), 1);
+        r_sinks.unknowns.clear();
+        detect_vy_sinks("x = unsafe_mul(a, b)", sp.clone(), &params, &mut r_sinks);
+        assert_eq!(r_sinks.unknowns.len(), 1);
+        r_sinks.unknowns.clear();
+        detect_vy_sinks("x = unsafe_div(a, b)", sp, &params, &mut r_sinks);
+        assert_eq!(r_sinks.unknowns.len(), 1);
     }
 }

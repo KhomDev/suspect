@@ -2491,4 +2491,58 @@ pub fn _instantiate(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: Instanti
             assert!(!is_chain_invoked_entry_point(name));
         }
     }
+
+    #[test]
+    fn pr39_mutant_coverage() {
+        let non_ep: syn::Path = syn::parse_str("allow").unwrap();
+        assert!(!is_entry_point_path(&non_ep));
+        let ep_path: syn::Path = syn::parse_str("cosmwasm_std::entry_point").unwrap();
+        assert!(is_entry_point_path(&ep_path));
+
+        let empty = BTreeSet::new();
+        assert!(is_known_cw_std_call(
+            "cosmwasm_std::from_json",
+            "from_json",
+            &empty
+        ));
+        assert!(!is_known_cw_std_call(
+            "cosmwasm_std::not_a_std_fn",
+            "not_a_std_fn",
+            &empty
+        ));
+        assert!(!is_known_cw_std_call(
+            "other_crate::from_json",
+            "from_json",
+            &empty
+        ));
+
+        let mut glob_imp = BTreeSet::new();
+        glob_imp.insert("*".to_string());
+        assert!(is_known_cw_std_call("from_json", "from_json", &glob_imp));
+        assert!(!is_known_cw_std_call(
+            "mystery_helper",
+            "mystery_helper",
+            &glob_imp
+        ));
+
+        let dup_wasm_src = r#"
+use cosmwasm_std::{entry_point, CosmosMsg, DepsMut, Env, MessageInfo, Response};
+#[allow(dead_code)]
+fn helper_not_entry() {}
+#[entry_point]
+pub fn execute(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ExecuteMsg) -> Result<Response, Error> {
+    let a = CosmosMsg::Wasm(x);
+    let b = CosmosMsg::Wasm(x);
+    Ok(Response::new().add_message(a).add_message(b))
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), dup_wasm_src.into())], None);
+        assert_eq!(prog.entry_points.len(), 1);
+        let dyn_unknowns: Vec<_> = prog.entry_points[0]
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("dynamic CosmWasm message"))
+            .collect();
+        assert_eq!(dyn_unknowns.len(), 1, "{dyn_unknowns:?}");
+    }
 }
