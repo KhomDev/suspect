@@ -123,8 +123,44 @@ struct Model {
     states: BTreeMap<String, StateType>,
     impl_traits: BTreeMap<String, BTreeSet<String>>,
     entry_macros: Vec<String>,
+    imports: Vec<Import>,
     files: Vec<String>,
     unknowns: Vec<Unknown>,
+}
+
+struct Import {
+    file: String,
+    module: Vec<String>,
+    name: Option<String>,
+}
+
+fn collect_imports(file: &str, tree: &syn::UseTree, at: &mut Vec<String>, out: &mut Vec<Import>) {
+    let mut import = |module: &[String], name: Option<String>| {
+        out.push(Import {
+            file: file.to_string(),
+            module: module
+                .iter()
+                .filter(|s| !matches!(s.as_str(), "crate" | "self" | "super"))
+                .cloned()
+                .collect(),
+            name,
+        });
+    };
+    match tree {
+        syn::UseTree::Path(p) => {
+            at.push(p.ident.to_string());
+            collect_imports(file, &p.tree, at, out);
+            at.pop();
+        }
+        syn::UseTree::Name(n) => import(at, Some(n.ident.to_string())),
+        syn::UseTree::Rename(_) => {}
+        syn::UseTree::Glob(_) => import(at, None),
+        syn::UseTree::Group(g) => {
+            for t in &g.items {
+                collect_imports(file, t, at, out);
+            }
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -134,6 +170,7 @@ struct FnDef {
     name: String,
     impl_ty: Option<String>,
     params: Vec<(String, String)>,
+    returns_bool: bool,
     block: syn::Block,
     span: Span,
 }
@@ -212,6 +249,9 @@ fn collect_items(path: &str, items: &[Item], module: &mut Vec<String>, model: &m
                     module.pop();
                 }
             }
+            Item::Use(u) => {
+                collect_imports(path, &u.tree, &mut Vec::new(), &mut model.imports);
+            }
             Item::Fn(f) => {
                 model
                     .fns
@@ -282,6 +322,7 @@ fn make_fn(
                 syn::FnArg::Receiver(_) => ("self".to_string(), "Self".to_string()),
             })
             .collect(),
+        returns_bool: matches!(&sig.output, syn::ReturnType::Type(_, t) if type_text(t) == "bool"),
         span: span_lines(path, block.span()),
         block: block.clone(),
     }
@@ -428,24 +469,99 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
     let pre_guards = pre_dispatch_guards(model, &chain);
     let mut out = Vec::new();
     for arm in &m.arms {
-        let pat = pat_label(&arm.pat);
-        if pat.as_deref() == Some("_") {
-            continue; // the invalid-tag arm
-        }
         let calls = calls_in_expr(&arm.body, &dispatcher.file);
         let resolved = calls
             .iter()
-            .find_map(|c| resolve_call(model, c, dispatcher.impl_ty.as_deref()));
+            .find_map(|c| resolve_call_from(model, c, dispatcher).found());
         let arm_span = span_lines(&dispatcher.file, arm.span());
-        let name = match (&pat, &resolved) {
-            (Some(p), Some(i)) if is_number(p) => model.fns[*i].name.clone(),
-            (Some(p), _) => p.clone(),
-            (None, Some(i)) => model.fns[*i].name.clone(),
-            (None, None) => "unknown_arm".to_string(),
-        };
-        let Some(idx) = resolved else {
+        let inline = arm_as_function(dispatcher, arm, &arm_span);
+        let reads_accounts = !collect_accounts(&inline).listed.is_empty();
+        let handlers: BTreeSet<usize> = calls
+            .iter()
+            .filter_map(|c| resolve_call_from(model, c, dispatcher).found())
+            .filter(|i| takes_accounts(&model.fns[*i]))
+            .collect();
+        let does_work = reads_accounts || !handlers.is_empty();
+        let single_handler = (handlers.len() == 1)
+            .then(|| handlers.first().copied())
+            .flatten();
+        let resolved = single_handler.or(resolved);
+        for pat in pat_labels(&arm.pat) {
+            if pat.as_deref() == Some("_") && !does_work {
+                continue; // the invalid-tag arm
+            }
+            let labelled = pat.as_ref().filter(|p| p.as_str() != "_" && !is_number(p));
+            let name = match (labelled, &resolved) {
+                (Some(p), _) => p.clone(),
+                (None, Some(i)) => model.fns[*i].name.clone(),
+                (None, None) => pat.clone().unwrap_or_else(|| "unknown_arm".to_string()),
+            };
+            out.extend(arm_instruction(
+                model,
+                arm,
+                &calls,
+                if reads_accounts || handlers.len() > 1 {
+                    ArmBody::Inline(&inline)
+                } else {
+                    resolved.map_or(ArmBody::Unresolved, ArmBody::Handler)
+                },
+                name,
+                &arm_span,
+                &pre_guards,
+                dispatcher,
+            ));
+        }
+    }
+    out
+}
+
+enum ArmBody<'a> {
+    Handler(usize),
+    Inline(&'a FnDef),
+    Unresolved,
+}
+
+fn arm_as_function(dispatcher: &FnDef, arm: &syn::Arm, span: &Span) -> FnDef {
+    let block = match &*arm.body {
+        Expr::Block(b) => b.block.clone(),
+        other => syn::Block {
+            brace_token: Default::default(),
+            stmts: vec![syn::Stmt::Expr(other.clone(), None)],
+        },
+    };
+    FnDef {
+        span: span.clone(),
+        block,
+        ..dispatcher.clone()
+    }
+}
+
+fn takes_accounts(f: &FnDef) -> bool {
+    f.params.iter().any(|(_, ty)| is_account_list(ty))
+}
+
+fn is_account_list(ty: &str) -> bool {
+    (ty.contains("AccountInfo") || ty.contains("AccountView")) && ty.contains('[')
+}
+
+#[allow(clippy::too_many_arguments)]
+fn arm_instruction(
+    model: &Model,
+    arm: &syn::Arm,
+    calls: &[CallPath],
+    body: ArmBody,
+    name: String,
+    arm_span: &Span,
+    pre_guards: &[PreDispatchGuard],
+    dispatcher: &FnDef,
+) -> Option<EntryPoint> {
+    let arm_span = arm_span.clone();
+    let start = match body {
+        ArmBody::Handler(i) => &model.fns[i],
+        ArmBody::Inline(f) => f,
+        ArmBody::Unresolved => {
             if matches!(name.as_str(), "Err" | "None") && super::syntax::branch_rejects(&arm.body) {
-                continue;
+                return None;
             }
             let detail = if calls.is_empty() {
                 let body = arm.body.to_token_stream().to_string().replace(' ', "");
@@ -456,6 +572,14 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
                 } else {
                     "has an inline body with no call into a function in this tree".to_string()
                 }
+            } else if let Some(c) = calls
+                .iter()
+                .find(|c| matches!(resolve_call_from(model, c, dispatcher), Resolved::Ambiguous))
+            {
+                format!(
+                    "calls `{}`, which has more than one definition in this tree",
+                    c.segments.join("::")
+                )
             } else {
                 format!(
                     "calls `{}`, which is not defined in this tree",
@@ -465,7 +589,7 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
                         .unwrap_or_default()
                 )
             };
-            out.push(EntryPoint {
+            return Some(EntryPoint {
                 name,
                 handler: detail.clone(),
                 body_resolved: false,
@@ -485,16 +609,14 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
                     arm_span,
                 )],
             });
-            continue;
-        };
-        out.push(entry_point_for(model, idx, name, arm_span, &pre_guards));
-    }
-    out
+        }
+    };
+    Some(entry_point_for(model, start, name, arm_span, pre_guards))
 }
 
 fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
     let f = &model.fns[entry];
-    let mut ep = entry_point_for(model, entry, f.name.clone(), f.span.clone(), &[]);
+    let mut ep = entry_point_for(model, f, f.name.clone(), f.span.clone(), &[]);
     if is_raw_entry(f) {
         ep.body_resolved = false;
         ep.unknowns.push(Unknown::at(
@@ -509,21 +631,25 @@ fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
 
 fn entry_point_for(
     model: &Model,
-    idx: usize,
+    start: &FnDef,
     name: String,
     span: Span,
-    pre_guards: &[Guard],
+    pre_guards: &[PreDispatchGuard],
 ) -> EntryPoint {
-    let (mut accounts, mut effects, spans) = effects_for(model, idx);
+    let (mut accounts, mut effects, spans) = effects_for(model, start);
     if !pre_guards.is_empty() {
-        for g in pre_guards {
-            if !effects.guards.contains(g) {
-                effects.guards.push(g.clone());
+        for pre in pre_guards {
+            let mut guard = pre.guard.clone();
+            if takes_accounts(start) {
+                guard.detail = rename_by_position(&guard.detail, &pre.accounts_in_order, &accounts);
+            }
+            if !effects.guards.contains(&guard) {
+                effects.guards.push(guard);
             }
         }
         apply_constraints(&effects, &mut accounts);
     }
-    let handler = model.fns[idx].qualname();
+    let handler = start.qualname();
     let body_resolved = !effects.body_missing;
     let mut unknowns = effects.unknowns.clone();
     if accounts.is_empty()
@@ -546,7 +672,7 @@ fn entry_point_for(
         body_resolved,
         span,
         accounts_type: None,
-        params: params_of(&model.fns[idx]),
+        params: params_of(start),
         accounts,
         writes: dedup_state(effects.writes),
         reads: dedup_state(effects.reads),
@@ -574,7 +700,7 @@ fn follow_wrappers(model: &Model, entry: usize) -> (Option<syn::ExprMatch>, &FnD
         }
         let next = calls_in(&f.block, &f.file)
             .into_iter()
-            .find_map(|c| resolve_call(model, &c, f.impl_ty.as_deref()));
+            .find_map(|c| resolve_call_from(model, &c, f).found());
         match next {
             Some(i) if i != cur => cur = i,
             _ => return (None, f, chain),
@@ -591,8 +717,13 @@ fn stmt_has_match(stmt: &syn::Stmt) -> bool {
     first_match(&block).is_some()
 }
 
-fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
-    let mut out = Vec::new();
+struct PreDispatchGuard {
+    guard: Guard,
+    accounts_in_order: Vec<String>,
+}
+
+fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<PreDispatchGuard> {
+    let mut out: Vec<PreDispatchGuard> = Vec::new();
     for (pos, &idx) in chain.iter().enumerate() {
         let f = &model.fns[idx];
         let is_dispatcher = pos + 1 == chain.len();
@@ -612,9 +743,10 @@ fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
         };
         let mut acc_col = AccCollector {
             file: f.file.clone(),
-            out: Vec::new(),
+            ..AccCollector::default()
         };
         acc_col.visit_block(&pre_block);
+        let accounts_in_order: Vec<String> = acc_col.out.iter().map(|a| a.name.clone()).collect();
         let acct_map: BTreeMap<String, AccountParam> = acc_col
             .out
             .into_iter()
@@ -625,7 +757,9 @@ fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
         let mut scan = FxScan {
             accounts: &acct_map,
             aliases: &aliases,
+            keys: &BTreeMap::new(),
             pda_vars: &pda_vars,
+            conditions: &super::syntax::collect_conditions(&pre_block),
             file: &f.file,
             out: Effects::default(),
         };
@@ -634,9 +768,12 @@ fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<Guard> {
             if matches!(
                 g.kind,
                 GuardKind::Signer | GuardKind::OwnerEq | GuardKind::KeyEq
-            ) && !out.contains(&g)
+            ) && !out.iter().any(|p| p.guard == g)
             {
-                out.push(g);
+                out.push(PreDispatchGuard {
+                    guard: g,
+                    accounts_in_order: accounts_in_order.clone(),
+                });
             }
         }
     }
@@ -699,8 +836,17 @@ fn pat_label(p: &Pat) -> Option<String> {
         Pat::Lit(l) => Some(l.lit.to_token_stream().to_string()),
         Pat::Wild(_) => Some("_".to_string()),
         Pat::Or(o) => o.cases.iter().find_map(pat_label),
+        Pat::Paren(p) => pat_label(&p.pat),
         Pat::Ident(i) => Some(i.ident.to_string()),
         _ => None,
+    }
+}
+
+fn pat_labels(p: &Pat) -> Vec<Option<String>> {
+    match p {
+        Pat::Or(o) => o.cases.iter().flat_map(pat_labels).collect(),
+        Pat::Paren(p) => pat_labels(&p.pat),
+        other => vec![pat_label(other)],
     }
 }
 
@@ -766,6 +912,63 @@ fn first_match(block: &syn::Block) -> Option<syn::ExprMatch> {
     c.found
 }
 
+enum Resolved {
+    One(usize),
+    Ambiguous,
+    Missing,
+}
+
+impl Resolved {
+    fn found(self) -> Option<usize> {
+        match self {
+            Resolved::One(i) => Some(i),
+            Resolved::Ambiguous | Resolved::Missing => None,
+        }
+    }
+}
+
+fn resolve_call_from(model: &Model, call: &CallPath, caller: &FnDef) -> Resolved {
+    let named = call
+        .segments
+        .iter()
+        .skip_while(|s| matches!(s.as_str(), "crate" | "self" | "super"))
+        .cloned()
+        .collect::<Vec<_>>();
+    if let [name] = named.as_slice() {
+        let candidates: Vec<usize> = model
+            .fns
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.impl_ty.is_none() && &f.name == name)
+            .map(|(i, _)| i)
+            .collect();
+        if candidates.len() > 1 {
+            let only = |keep: &dyn Fn(&FnDef) -> bool| -> Option<usize> {
+                let mut kept = candidates.iter().filter(|i| keep(&model.fns[**i]));
+                match (kept.next(), kept.next()) {
+                    (Some(i), None) => Some(*i),
+                    _ => None,
+                }
+            };
+            let imported = |glob: bool| {
+                only(&|f| {
+                    model.imports.iter().any(|i| {
+                        i.file == caller.file
+                            && i.name.is_none() == glob
+                            && i.name.as_ref().is_none_or(|n| n == name)
+                            && module_ends_with(&f.module, &i.module)
+                    })
+                })
+            };
+            return only(&|f| f.file == caller.file && f.module == caller.module)
+                .or_else(|| imported(false))
+                .or_else(|| imported(true))
+                .map_or(Resolved::Ambiguous, Resolved::One);
+        }
+    }
+    resolve_call(model, call, caller.impl_ty.as_deref()).map_or(Resolved::Missing, Resolved::One)
+}
+
 fn resolve_call(model: &Model, call: &CallPath, caller_impl: Option<&str>) -> Option<usize> {
     let last = call.segments.last()?;
     let head = call.segments.first()?;
@@ -791,7 +994,11 @@ fn resolve_call(model: &Model, call: &CallPath, caller_impl: Option<&str>) -> Op
             .iter()
             .position(|f| f.impl_ty.as_deref() == Some(head.as_str()) && &f.name == last);
     }
-    let mods: Vec<String> = call.segments[..call.segments.len() - 1].to_vec();
+    let mods: Vec<String> = call.segments[..call.segments.len() - 1]
+        .iter()
+        .skip_while(|s| matches!(s.as_str(), "crate" | "self" | "super"))
+        .cloned()
+        .collect();
     let candidates: Vec<usize> = model
         .fns
         .iter()
@@ -877,28 +1084,36 @@ fn arg_account_name(
     }
 }
 
-fn effects_for(model: &Model, start: usize) -> (Vec<AccountParam>, Effects, Vec<Span>) {
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct ParamBindings {
+    accounts: BTreeMap<String, String>,
+    keys: BTreeMap<String, String>,
+}
+
+fn key_owner(arg: &Expr, scan_accounts: &dyn Fn(&Expr) -> Option<String>) -> Option<String> {
+    match compared_member(arg)? {
+        (base, "key" | "address") => scan_accounts(base),
+        _ => None,
+    }
+}
+
+fn effects_for(model: &Model, start: &FnDef) -> (Vec<AccountParam>, Effects, Vec<Span>) {
     let mut effects = Effects::default();
     let mut accounts: Vec<AccountParam> = Vec::new();
     let mut spans: Vec<Span> = Vec::new();
-    let mut seen: BTreeSet<(usize, Vec<(String, String)>)> = BTreeSet::new();
-    let mut queue: VecDeque<(usize, usize, BTreeMap<String, String>)> = VecDeque::new();
-    queue.push_back((start, 0, BTreeMap::new()));
-    while let Some((idx, depth, param_map)) = queue.pop_front() {
-        let key = (
-            idx,
-            param_map
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect(),
-        );
-        if !seen.insert(key) {
+    let mut seen: BTreeSet<(usize, ParamBindings)> = BTreeSet::new();
+    let mut queue: VecDeque<(&FnDef, usize, ParamBindings)> = VecDeque::new();
+    queue.push_back((start, 0, ParamBindings::default()));
+    let mut cut_short = false;
+    while let Some((f, depth, bindings)) = queue.pop_front() {
+        if !seen.insert((std::ptr::from_ref(f) as usize, bindings.clone())) {
             continue;
         }
-        let f = &model.fns[idx];
         spans.push(f.span.clone());
         // Accounts first: alias resolution needs the account names.
-        for a in collect_accounts(f) {
+        let read = collect_accounts(f);
+        effects.unknowns.extend(read.unlisted);
+        for a in read.listed {
             if !accounts.iter().any(|x| x.name == a.name) {
                 accounts.push(a);
             }
@@ -907,38 +1122,101 @@ fn effects_for(model: &Model, start: usize) -> (Vec<AccountParam>, Effects, Vec<
             .iter()
             .map(|a| (a.name.clone(), a.clone()))
             .collect();
-        let mut aliases = param_map;
+        let ParamBindings {
+            accounts: mut aliases,
+            keys,
+        } = bindings;
         for (k, v) in collect_aliases(&f.block, &map) {
             aliases.entry(k).or_insert(v);
         }
         let pda_vars = collect_pda_vars(&f.block);
+        let conditions = super::syntax::collect_conditions(&f.block);
         let mut scan = FxScan {
             accounts: &map,
             aliases: &aliases,
+            keys: &keys,
             pda_vars: &pda_vars,
+            conditions: &conditions,
             file: &f.file,
             out: Effects::default(),
         };
         scan.visit_block(&f.block);
+        if f.returns_bool
+            && let Some(syn::Stmt::Expr(answer, None)) = f.block.stmts.last()
+        {
+            scan.record_condition(answer, true, answer.span());
+        }
         merge(&mut effects, scan.out);
+        let calls = calls_in(&f.block, &f.file);
         if depth >= MAX_CALLEE_DEPTH || seen.len() >= MAX_CALLEES {
+            cut_short |= calls
+                .iter()
+                .any(|c| resolve_call_from(model, c, f).found().is_some());
             continue;
         }
-        for c in calls_in(&f.block, &f.file) {
-            if let Some(i) = resolve_call(model, &c, f.impl_ty.as_deref()) {
-                let callee = &model.fns[i];
-                let mut child_map = BTreeMap::new();
-                for (arg, (pname, _)) in c.args.iter().zip(callee.params.iter()) {
-                    if let Some(acct) = arg_account_name(arg, &map, &aliases) {
-                        child_map.insert(pname.clone(), acct);
-                    }
+        let account_of = |e: &Expr| arg_account_name(e, &map, &aliases);
+        for c in calls {
+            let i = match resolve_call_from(model, &c, f) {
+                Resolved::One(i) => i,
+                Resolved::Missing => continue,
+                Resolved::Ambiguous => {
+                    effects.unknowns.push(Unknown::at(
+                        format!(
+                            "ambiguous call `{}`; no unique definition, its body was not examined",
+                            c.segments.join("::")
+                        ),
+                        f.span.clone(),
+                    ));
+                    continue;
                 }
-                queue.push_back((i, depth + 1, child_map));
+            };
+            let callee = &model.fns[i];
+            let mut child = ParamBindings::default();
+            for (arg, (pname, _)) in c.args.iter().zip(callee.params.iter()) {
+                if let Some(acct) = account_of(arg) {
+                    child.accounts.insert(pname.clone(), acct);
+                } else if let Some(acct) = key_owner(arg, &account_of)
+                    .or_else(|| ident_of(arg).and_then(|id| keys.get(&id).cloned()))
+                {
+                    child.keys.insert(pname.clone(), acct);
+                }
             }
+            queue.push_back((callee, depth + 1, child));
         }
+    }
+    if cut_short {
+        effects.unknowns.push(Unknown::at(
+            format!(
+                "the call graph passes {MAX_CALLEE_DEPTH} levels or {MAX_CALLEES} functions; \
+                 the rest was not examined"
+            ),
+            start.span.clone(),
+        ));
     }
     apply_constraints(&effects, &mut accounts);
     (accounts, effects, spans)
+}
+
+fn ident_of(e: &Expr) -> Option<String> {
+    match strip_refs(e) {
+        Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+        _ => None,
+    }
+}
+
+fn compared_member(e: &Expr) -> Option<(&Expr, &'static str)> {
+    let known = |name: &str| {
+        ["owner", "key", "address"]
+            .into_iter()
+            .find(|known| *known == name)
+    };
+    match strip_refs(e) {
+        Expr::Field(f) => Some((&f.base, known(&member_name(&f.member))?)),
+        Expr::MethodCall(m) if m.args.is_empty() => {
+            Some((&m.receiver, known(&m.method.to_string())?))
+        }
+        _ => None,
+    }
 }
 
 fn merge(dst: &mut Effects, src: Effects) {
@@ -970,12 +1248,6 @@ fn apply_constraints(effects: &Effects, accounts: &mut [AccountParam]) {
             }
             continue;
         }
-        let Some(acct) = account_in_detail(&g.detail, accounts) else {
-            continue;
-        };
-        let Some(a) = accounts.iter_mut().find(|x| x.name == acct) else {
-            continue;
-        };
         let c = match g.kind {
             GuardKind::Signer => Constraint::Signer,
             GuardKind::OwnerEq => Constraint::Owner {
@@ -986,8 +1258,10 @@ fn apply_constraints(effects: &Effects, accounts: &mut [AccountParam]) {
             },
             _ => continue,
         };
-        if !a.constraints.contains(&c) {
-            a.constraints.push(c);
+        for a in accounts.iter_mut() {
+            if guard_checks_account(g, &a.name) && !a.constraints.contains(&c) {
+                a.constraints.push(c.clone());
+            }
         }
     }
     for pda in &effects.pda_checks {
@@ -1016,18 +1290,55 @@ fn apply_constraints(effects: &Effects, accounts: &mut [AccountParam]) {
     }
 }
 
-fn account_in_detail(detail: &str, accounts: &[AccountParam]) -> Option<String> {
-    accounts
-        .iter()
-        .map(|a| a.name.clone())
-        .filter(|n| detail.contains(n.as_str()))
-        .max_by_key(|n| n.len())
+fn guard_checks_account(g: &Guard, account: &str) -> bool {
+    let compact: String = g.detail.chars().filter(|c| !c.is_whitespace()).collect();
+    let is_id = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    compact.match_indices(account).any(|(at, _)| {
+        let before = at.checked_sub(1).map(|i| compact.as_bytes()[i]);
+        let rest = &compact[at + account.len()..];
+        if before.is_some_and(|b| is_id(b) || b == b'.') || rest.bytes().next().is_some_and(is_id) {
+            return false;
+        }
+        let member = rest.trim_start_matches([')', '.']);
+        match g.kind {
+            GuardKind::OwnerEq => member.starts_with("owner"),
+            GuardKind::KeyEq => member.starts_with("key") || member.starts_with("address"),
+            _ => true,
+        }
+    })
+}
+
+#[derive(Default)]
+struct AccountsRead {
+    listed: Vec<AccountParam>,
+    unlisted: Vec<Unknown>,
 }
 
 #[derive(Default)]
 struct AccCollector {
     file: String,
+    account_lists: BTreeSet<String>,
+    account_iters: BTreeSet<String>,
+    unnamed_reads: isize,
+    unlisted: Vec<(String, PmSpan)>,
     out: Vec<AccountParam>,
+}
+
+impl AccCollector {
+    fn list(&mut self, name: String, optional: bool, at: PmSpan) {
+        self.out.push(AccountParam {
+            name,
+            kind: AccountKind::AccountInfo,
+            writable: false,
+            optional,
+            constraints: Vec::new(),
+            span: span_lines(&self.file, at),
+        });
+    }
+
+    fn is_account_list(&self, e: &Expr) -> bool {
+        ident_of(e).is_some_and(|id| self.account_lists.contains(&id))
+    }
 }
 
 impl<'ast> Visit<'ast> for AccCollector {
@@ -1037,19 +1348,91 @@ impl<'ast> Visit<'ast> for AccCollector {
             let is_account = text.contains("next_account_info")
                 || text.contains("split_first")
                 || text.contains("accounts.next()");
-            if is_account && let Some(name) = binding_name(&node.pat) {
-                self.out.push(AccountParam {
-                    name,
-                    kind: AccountKind::AccountInfo,
-                    writable: false,
-                    optional: text.contains(".ok()"),
-                    constraints: Vec::new(),
-                    span: span_lines(&self.file, node.span()),
-                });
+            if let Pat::Slice(slice) = &node.pat
+                && self.is_account_list(&init.expr)
+            {
+                let one_account = |p: &&Pat| !matches!(p, Pat::Ident(i) if i.subpat.is_some());
+                for name in slice
+                    .elems
+                    .iter()
+                    .filter(one_account)
+                    .filter_map(binding_name)
+                {
+                    self.list(name, false, node.span());
+                }
+            } else if let (Pat::Tuple(names), Expr::Tuple(values)) =
+                (&node.pat, strip_refs(&init.expr))
+            {
+                for (name, value) in names.elems.iter().zip(&values.elems) {
+                    if let Some(name) = binding_name(name).filter(|_| reads_one_account(value)) {
+                        self.list(name, false, node.span());
+                        self.unnamed_reads -= 1;
+                    }
+                }
+            } else if let Some(name) = binding_name(&node.pat) {
+                let by_index = matches!(strip_refs(&init.expr), Expr::Index(i)
+                    if self.is_account_list(&i.expr) && matches!(&*i.index, Expr::Lit(_)));
+                let holds_several = matches!(
+                    strip_try(&init.expr),
+                    Expr::Struct(_) | Expr::Tuple(_) | Expr::Array(_) | Expr::Macro(_)
+                );
+                if (is_account && !holds_several) || by_index {
+                    self.list(name.clone(), text.contains(".ok()"), node.span());
+                    self.unnamed_reads -= isize::from(reads_one_account(&init.expr));
+                }
+                if let Expr::MethodCall(m) = strip_refs(&init.expr)
+                    && (m.method == "iter" || m.method == "into_iter")
+                    && self.is_account_list(&m.receiver)
+                {
+                    self.account_iters.insert(name);
+                }
             }
         }
         syn::visit::visit_local(self, node);
     }
+
+    fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+        if is_next_account_info(node) {
+            self.unnamed_reads += 1;
+        } else if let Some(iter) = node
+            .args
+            .iter()
+            .filter_map(ident_of)
+            .find(|id| self.account_iters.contains(id))
+        {
+            let callee = node.func.to_token_stream().to_string().replace(' ', "");
+            self.unlisted.push((
+                format!("`{callee}` reads accounts from `{iter}`; what it reads is not listed"),
+                node.span(),
+            ));
+        }
+        syn::visit::visit_expr_call(self, node);
+    }
+}
+
+fn strip_try(e: &Expr) -> &Expr {
+    match strip_refs(e) {
+        Expr::Try(t) => strip_try(&t.expr),
+        other => other,
+    }
+}
+
+fn is_next_account_info(node: &syn::ExprCall) -> bool {
+    matches!(&*node.func, Expr::Path(p)
+        if p.path.segments.last().is_some_and(|s| s.ident == "next_account_info"))
+}
+
+fn reads_one_account(e: &Expr) -> bool {
+    struct Count(usize);
+    impl<'ast> Visit<'ast> for Count {
+        fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+            self.0 += usize::from(is_next_account_info(node));
+            syn::visit::visit_expr_call(self, node);
+        }
+    }
+    let mut c = Count(0);
+    c.visit_expr(e);
+    c.0 > 0
 }
 
 fn binding_name(p: &Pat) -> Option<String> {
@@ -1062,13 +1445,37 @@ fn binding_name(p: &Pat) -> Option<String> {
     }
 }
 
-fn collect_accounts(f: &FnDef) -> Vec<AccountParam> {
+fn collect_accounts(f: &FnDef) -> AccountsRead {
     let mut c = AccCollector {
         file: f.file.clone(),
-        out: Vec::new(),
+        account_lists: f
+            .params
+            .iter()
+            .filter(|(_, ty)| is_account_list(ty))
+            .map(|(name, _)| name.clone())
+            .collect(),
+        ..AccCollector::default()
     };
     c.visit_block(&f.block);
-    c.out
+    let mut unlisted: Vec<Unknown> = c
+        .unlisted
+        .iter()
+        .map(|(reason, at)| Unknown::at(reason.clone(), span_lines(&f.file, *at)))
+        .collect();
+    if c.unnamed_reads > 0 {
+        unlisted.push(Unknown::at(
+            format!(
+                "{} `next_account_info` call(s) do not give the account a name of its own; \
+                 those accounts are not listed",
+                c.unnamed_reads
+            ),
+            f.span.clone(),
+        ));
+    }
+    AccountsRead {
+        listed: c.out,
+        unlisted,
+    }
 }
 
 fn collect_aliases(
@@ -1207,6 +1614,24 @@ fn pda_var_in_expr<'a>(
     }
 }
 
+fn rename_by_position(text: &str, from: &[String], to: &[AccountParam]) -> String {
+    let is_id = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let word_end = rest.find(|c| !is_id(c)).unwrap_or(rest.len());
+        let (word, tail) = rest.split_at(word_end.max(first.len_utf8()));
+        let renamed = from
+            .iter()
+            .position(|name| name == word)
+            .filter(|_| !out.trim_end().ends_with('.'))
+            .and_then(|i| to.get(i));
+        out.push_str(renamed.map_or(word, |a| a.name.as_str()));
+        rest = tail;
+    }
+    out
+}
+
 fn replace_ident(text: &str, from: &str, to: &str) -> String {
     if from.is_empty() {
         return text.to_string();
@@ -1232,7 +1657,9 @@ fn replace_ident(text: &str, from: &str, to: &str) -> String {
 struct FxScan<'a> {
     accounts: &'a BTreeMap<String, AccountParam>,
     aliases: &'a BTreeMap<String, String>,
+    keys: &'a BTreeMap<String, String>,
     pda_vars: &'a BTreeMap<String, (Vec<String>, bool)>,
+    conditions: &'a super::syntax::LocalConditions<'a>,
     file: &'a str,
     out: Effects,
 }
@@ -1244,6 +1671,13 @@ fn lamports_field_receiver(node: &syn::ExprMethodCall) -> Option<&Expr> {
         Some(&f.base)
     } else {
         None
+    }
+}
+
+fn data_field_owner(receiver: &Expr) -> &Expr {
+    match strip_refs(receiver) {
+        Expr::Field(f) if member_name(&f.member) == "data" => strip_refs(&f.base),
+        _ => receiver,
     }
 }
 
@@ -1345,14 +1779,111 @@ impl<'a> FxScan<'a> {
         }
     }
 
-    fn mark_writable(&mut self, acct: &str) {
+    fn resolved_side(&self, side: &Expr) -> (Option<(String, &'static str)>, String) {
+        let text = side.to_token_stream().to_string();
+        if let Some((base, member)) = compared_member(side)
+            && let Some(account) = self.account_of(strip_refs(base))
+        {
+            let named =
+                ident_of(base).map_or(text.clone(), |id| replace_ident(&text, &id, &account));
+            return (Some((account, member)), named);
+        }
+        if let Some(id) = ident_of(side)
+            && let Some(account) = self.keys.get(&id)
+        {
+            let named = replace_ident(&text, &id, &format!("{account} . key"));
+            return (Some((account.clone(), "key")), named);
+        }
+        (None, text)
+    }
+
+    fn record_comparison(&mut self, c: &super::syntax::Comparison, at: PmSpan) {
+        let (left, left_text) = self.resolved_side(c.left);
+        let (right, right_text) = self.resolved_side(c.right);
+        let sides = [(&left, c.right), (&right, c.left)];
+        if left.is_none() && right.is_none() {
+            return;
+        }
+        for (side, other) in sides {
+            if let Some((account, member)) = side
+                && *member != "owner"
+                && c.required_equal
+                && let Some((seeds, canonical)) = pda_var_in_expr(other, self.pda_vars)
+            {
+                self.out.pda_checks.push(PdaCheck {
+                    account: account.clone(),
+                    seeds: seeds.clone(),
+                    canonical: *canonical,
+                });
+            }
+        }
+        let reads_owner = [&left, &right]
+            .into_iter()
+            .flatten()
+            .any(|(_, member)| *member == "owner");
+        let kind = match (c.required_equal, reads_owner) {
+            (true, true) => GuardKind::OwnerEq,
+            (true, false) => GuardKind::KeyEq,
+            (false, true) => GuardKind::Require,
+            (false, false) => GuardKind::KeyNeq,
+        };
+        let op = if c.required_equal { "==" } else { "!=" };
+        self.push_guard(kind, &format!("{left_text} {op} {right_text}"), at);
+    }
+
+    fn push_guard(&mut self, kind: GuardKind, detail: &str, at: PmSpan) {
+        let guard = Guard {
+            kind,
+            detail: short(detail),
+            span: self.span(at),
+        };
+        if !self.out.guards.contains(&guard) {
+            self.out.guards.push(guard);
+        }
+    }
+
+    fn record_condition(&mut self, cond: &Expr, want: bool, at: PmSpan) {
+        for recv in super::syntax::signers_required_when(cond, want) {
+            if let Some(a) = self.account_of(strip_refs(recv)) {
+                self.push_guard(GuardKind::Signer, &format!("{a}.is_signer"), at);
+            }
+        }
+        let conditions = self.conditions;
+        let required = super::syntax::comparisons_required_when(cond, want, conditions);
+        for c in &required {
+            self.record_comparison(c, at);
+        }
+        if required.len() < super::syntax::count_comparisons(cond) {
+            let text = cond.to_token_stream().to_string();
+            let names_a_check = self.accounts.keys().any(|a| {
+                [GuardKind::OwnerEq, GuardKind::KeyEq]
+                    .into_iter()
+                    .any(|kind| {
+                        guard_checks_account(
+                            &Guard {
+                                kind,
+                                detail: text.clone(),
+                                span: self.span(at),
+                            },
+                            a,
+                        )
+                    })
+            });
+            if names_a_check {
+                let detail = if want { text } else { format!("! ({text})") };
+                self.push_guard(GuardKind::Require, &detail, at);
+            }
+        }
+    }
+
+    fn mark_writable(&mut self, acct: &str, at: PmSpan) {
         if self.accounts.contains_key(acct) {
             self.out.writable.insert(acct.to_string());
         }
         self.out.guards.push(Guard {
             kind: GuardKind::Other,
             detail: format!("{acct}.writable"),
-            span: Span::new(self.file, 0, 0),
+            span: self.span(at),
         });
     }
 }
@@ -1366,7 +1897,7 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             if member == "is_writable"
                 && let Some(a) = self.account_of(&f.base)
             {
-                self.mark_writable(&a);
+                self.mark_writable(&a, node.span());
             }
         }
         syn::visit::visit_expr_unary(self, node);
@@ -1397,7 +1928,7 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                 if name == "is_writable"
                     && let Some(a) = self.account_of(&node.receiver)
                 {
-                    self.mark_writable(&a);
+                    self.mark_writable(&a, node.span());
                 }
             }
             "borrow_mut" if lamports_field_receiver(node).is_some() => {
@@ -1407,7 +1938,7 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                 };
                 if let Some(a) = self.account_of(strip_refs(base)) {
                     let sp = self.span(node.span());
-                    self.mark_writable(&a);
+                    self.mark_writable(&a, node.span());
                     self.out.writes.push(StateRef {
                         account: a.clone(),
                         field: "lamports".into(),
@@ -1423,15 +1954,20 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                     });
                 }
             }
-            "try_borrow_mut_data" | "borrow_mut" => {
-                if let Some(a) = self.account_of(&node.receiver) {
-                    self.mark_writable(&a);
+            "try_borrow_mut_data"
+            | "borrow_mut"
+            | "try_borrow_mut"
+            | "resize"
+            | "realloc"
+            | "assign" => {
+                if let Some(a) = self.account_of(data_field_owner(&node.receiver)) {
+                    self.mark_writable(&a, node.span());
                 }
             }
             "try_borrow_mut_lamports" | "borrow_mut_lamports" => {
                 if let Some(a) = self.account_of(&node.receiver) {
                     let sp = self.span(node.span());
-                    self.mark_writable(&a);
+                    self.mark_writable(&a, node.span());
                     self.out.writes.push(StateRef {
                         account: a.clone(),
                         field: "lamports".into(),
@@ -1560,46 +2096,6 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                     span: self.span(node.span()),
                 });
             }
-            Eq(_) | Ne(_) => {
-                for (side, other) in [(&node.left, &node.right), (&node.right, &node.left)] {
-                    let Expr::Field(f) = strip_refs(side) else {
-                        continue;
-                    };
-                    let member = member_name(&f.member);
-                    if member != "owner" && member != "key" && member != "address" {
-                        continue;
-                    }
-                    let Some(real_acct) = self.account_of(&f.base) else {
-                        continue;
-                    };
-                    let mut detail = short(&node.to_token_stream().to_string());
-                    if let Expr::Path(p) = strip_refs(&f.base)
-                        && p.path.segments.len() == 1
-                    {
-                        let base_id = p.path.segments[0].ident.to_string();
-                        detail = short(&replace_ident(&detail, &base_id, &real_acct));
-                    }
-                    if member != "owner"
-                        && let Some((seeds, canonical)) = pda_var_in_expr(other, self.pda_vars)
-                    {
-                        self.out.pda_checks.push(PdaCheck {
-                            account: real_acct,
-                            seeds: seeds.clone(),
-                            canonical: *canonical,
-                        });
-                    }
-                    let kind = if member == "owner" {
-                        GuardKind::OwnerEq
-                    } else {
-                        GuardKind::KeyEq
-                    };
-                    self.out.guards.push(Guard {
-                        kind,
-                        detail,
-                        span: self.span(node.span()),
-                    });
-                }
-            }
             _ => {}
         }
         syn::visit::visit_expr_binary(self, node);
@@ -1637,13 +2133,13 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
     }
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
-        for recv in super::syntax::signers_required_by_if(node) {
-            if let Some(a) = self.account_of(strip_refs(recv)) {
-                self.out.guards.push(Guard {
-                    kind: GuardKind::Signer,
-                    detail: format!("{a}.is_signer"),
-                    span: self.span(node.span()),
-                });
+        if let Some(want) = super::syntax::condition_needed_to_pass(node) {
+            self.record_condition(&node.cond, want, node.span());
+        } else {
+            for recv in super::syntax::signers_required_by_if(node) {
+                if let Some(a) = self.account_of(strip_refs(recv)) {
+                    self.push_guard(GuardKind::Signer, &format!("{a}.is_signer"), node.span());
+                }
             }
         }
         syn::visit::visit_expr_if(self, node);
@@ -1660,6 +2156,26 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             name.as_str(),
             "require" | "assert" | "require_eq" | "require_keys_eq" | "require_gt" | "require_gte"
         ) {
+            let recorded = self.out.guards.len();
+            if matches!(name.as_str(), "require" | "assert") {
+                if let Some(cond) = super::syntax::macro_condition(node.tokens.clone()) {
+                    self.record_condition(&cond, true, node.span());
+                }
+            } else if matches!(name.as_str(), "require_eq" | "require_keys_eq")
+                && let Some((left, right)) = super::syntax::macro_pair(node.tokens.clone())
+            {
+                let pair = super::syntax::Comparison {
+                    left: &left,
+                    right: &right,
+                    required_equal: true,
+                    written_equal: true,
+                };
+                self.record_comparison(&pair, node.span());
+            }
+            if self.out.guards.len() > recorded {
+                syn::visit::visit_macro(self, node);
+                return;
+            }
             let text = node.tokens.to_string().replace(' ', "");
             let mut kind = GuardKind::Require;
             if text.contains(".is_signer") {
@@ -2267,6 +2783,7 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
                 .iter()
                 .map(|(n, t)| (n.to_string(), t.to_string()))
                 .collect(),
+            returns_bool: false,
             block: syn::parse_quote!({}),
             span: Span::new("src/lib.rs", 1, 1),
         }
@@ -3447,7 +3964,7 @@ fn withdraw(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
             assert!(
                 guards
                     .iter()
-                    .any(|(_, d, line)| d == "vault_info . owner != program_id" && *line == 20),
+                    .any(|(_, d, line)| d == "vault_info . owner == program_id" && *line == 20),
                 "{}: the dispatcher's owner check before the match is kept: {guards:?}",
                 ep.name
             );
@@ -3538,14 +4055,14 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
             "require!(!authority_info.is_signer && vault_info.key == authority_info.key);",
         );
         assert!(
-            with_key.iter().any(|(k, _)| *k == GuardKind::Signer),
-            "a signer read beside a key comparison stays a guard: {with_key:?}"
+            with_key.iter().map(|(k, _)| *k).eq([GuardKind::KeyEq]),
+            "a rejected signer beside a key comparison demands the key, not a signer: {with_key:?}"
         );
         let with_owner =
             guards_of("require!(!authority_info.is_signer && vault_info.owner == program_id);");
         assert!(
-            with_owner.iter().any(|(k, _)| *k == GuardKind::Signer),
-            "a signer read beside an owner comparison stays a guard: {with_owner:?}"
+            with_owner.iter().map(|(k, _)| *k).eq([GuardKind::OwnerEq]),
+            "a rejected signer beside an owner comparison demands the owner: {with_owner:?}"
         );
     }
 

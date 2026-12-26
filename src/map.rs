@@ -1103,7 +1103,7 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
         );
         assert_eq!(
             constraint_lines(&m, "process_instruction", "buffer_info"),
-            vec![k("owner", 16), k("address", 22), k("mut", 9)]
+            vec![k("owner", 16), k("address", 22), k("mut", 28)]
         );
     }
 
