@@ -113,23 +113,73 @@ fn push_branches(block: &[String]) -> Vec<String> {
     out
 }
 
+fn top_level_block(text: &str, key: &str) -> Vec<String> {
+    let mut lines = text.lines().skip_while(|l| l.trim_end() != key);
+    assert!(
+        lines.next().is_some(),
+        "ci.yml has no top-level `{key}` key"
+    );
+    lines
+        .take_while(|l| {
+            l.trim().is_empty() || l.starts_with(' ') || l.trim_start().starts_with('#')
+        })
+        .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+        .map(|l| l.trim().to_string())
+        .collect()
+}
+
 #[test]
-fn ci_runs_on_pull_requests_main_session_branches_and_manual_dispatch() {
+fn ci_runs_once_per_pull_request_on_main_pushes_and_on_manual_dispatch() {
     let block = trigger_block(&ci());
-    let events = event_keys(&block);
-    for event in ["push", "pull_request", "workflow_dispatch"] {
-        assert!(
-            events.iter().any(|e| e == event),
-            "ci.yml does not trigger on {event}; events are {events:?}"
-        );
-    }
+    let mut events = event_keys(&block);
+    events.sort();
+    assert_eq!(
+        events,
+        ["pull_request", "push", "workflow_dispatch"],
+        "ci.yml must trigger on exactly pull_request, push and workflow_dispatch"
+    );
     let branches = push_branches(&block);
-    for branch in ["main", "s/**"] {
-        assert!(
-            branches.iter().any(|b| b == branch),
-            "ci.yml pushes do not trigger on {branch}; branches are {branches:?}"
-        );
-    }
+    assert_eq!(
+        branches,
+        ["main"],
+        "push must be limited to main, so a push to an s/** branch with an open PR does not start a second run beside the pull_request run"
+    );
+    let push_filters: Vec<&String> = block
+        .iter()
+        .skip_while(|l| l.trim() != "push:")
+        .skip(1)
+        .take_while(|l| l.starts_with("    "))
+        .collect();
+    assert_eq!(
+        push_filters.len(),
+        1,
+        "push must carry only a branches filter: {push_filters:?}"
+    );
+}
+
+#[test]
+fn ci_cancels_stale_pull_request_runs_but_never_main_runs() {
+    let block = top_level_block(&ci(), "concurrency:");
+    let group = block
+        .iter()
+        .find_map(|l| l.strip_prefix("group: "))
+        .expect("concurrency group");
+    assert!(
+        group.contains("github.workflow"),
+        "concurrency group must be scoped to the workflow: {group}"
+    );
+    assert!(
+        group.contains("github.event.pull_request.number") && group.contains("github.ref"),
+        "concurrency group must key pull requests by number and other runs by ref: {group}"
+    );
+    let cancel = block
+        .iter()
+        .find_map(|l| l.strip_prefix("cancel-in-progress: "))
+        .expect("cancel-in-progress");
+    assert_eq!(
+        cancel, "${{ github.ref != 'refs/heads/main' }}",
+        "a new push to a pull request must cancel its stale run, and runs on main must never be cancelled"
+    );
 }
 
 #[test]

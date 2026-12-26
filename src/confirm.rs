@@ -511,13 +511,10 @@ pub(crate) fn interpret_initialisation(
             t0,
         ));
     }
-    let status = if attack.starts_with("ok")
-        || attack.to_lowercase().contains("lamport")
-        || attack.contains("Constraint")
-    {
-        ConfirmStatus::Refuted
-    } else if attack.starts_with("err") {
+    let status = if attack.starts_with("ok") {
         ConfirmStatus::Confirmed
+    } else if attack.starts_with("err") {
+        ConfirmStatus::Refuted
     } else {
         ConfirmStatus::Unconfirmed
     };
@@ -731,20 +728,20 @@ mod tests {
     #[test]
     fn interpret_confirmed_requires_gate() {
         let out = HarnessOut {
-            stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
+            stdout: "control=ok\nattack=ok\n".into(),
         };
         let r = interpret_initialisation(sample_result("unavailable"), out, true, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Unconfirmed);
         assert_eq!(r.reason, Some(UnconfirmedReason::HarnessGateFailed));
 
         let out = HarnessOut {
-            stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
+            stdout: "control=ok\nattack=ok\n".into(),
         };
         let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Confirmed);
 
         let out = HarnessOut {
-            stdout: "control=ok\nattack=ok\n".into(),
+            stdout: "control=ok\nattack=err:InstructionError(0, Custom(2003))\n".into(),
         };
         let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Refuted);

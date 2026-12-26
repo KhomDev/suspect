@@ -12,7 +12,28 @@ pub mod lifecycle_fixed {
     }
 
     pub fn create_pool(ctx: Context<CreatePool>) -> Result<()> {
-        ctx.accounts.pool.authority = ctx.accounts.authority.key();
+        let space = 8 + Pool::LEN;
+        let lamports = Rent::get()?.minimum_balance(space);
+        let signer_seeds: &[&[&[u8]]] = &[&[b"pool", &[ctx.bumps.pool]]];
+        anchor_lang::system_program::create_account(
+            CpiContext::new_with_signer(
+                ctx.accounts.system_program.to_account_info(),
+                anchor_lang::system_program::CreateAccount {
+                    from: ctx.accounts.payer.to_account_info(),
+                    to: ctx.accounts.pool.to_account_info(),
+                },
+                signer_seeds,
+            ),
+            lamports,
+            space as u64,
+            ctx.program_id,
+        )?;
+        let mut data = ctx.accounts.pool.try_borrow_mut_data()?;
+        let pool = Pool {
+            authority: ctx.accounts.authority.key(),
+        };
+        let mut cursor = std::io::Cursor::new(&mut data[..]);
+        pool.try_serialize(&mut cursor)?;
         Ok(())
     }
 
@@ -40,8 +61,9 @@ pub struct Deposit<'info> {
 
 #[derive(Accounts)]
 pub struct CreatePool<'info> {
-    #[account(init, payer = payer, space = 8 + Pool::LEN, seeds = [b"pool"], bump, constraint = pool.lamports == 0)]
-    pub pool: Account<'info, Pool>,
+    /// CHECK: pre-funding guard runs before manual PDA creation
+    #[account(mut, seeds = [b"pool"], bump, constraint = pool.lamports() == 0)]
+    pub pool: UncheckedAccount<'info>,
     #[account(mut)]
     pub payer: Signer<'info>,
     pub authority: Signer<'info>,

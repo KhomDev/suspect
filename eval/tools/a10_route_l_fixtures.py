@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Amendment 10 fixture measurement for Route L (suspect confirm).
-
-Runs the insecure SX08 twin through `suspect confirm`, records the secure twin's
-scan-level outcome, and cross-runs the insecure harness against the secure
-binary (A10.3). Builds come from eval/tools/route_l_fixture_build.sh.
-
-usage: a10_route_l_fixtures.py --build <fxbuild> --suspect <bin> --out <json>
-"""
+# Amendment 10 fixture measurement for Route L (suspect confirm).
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 
@@ -35,19 +28,18 @@ def line_val(stdout, key):
 
 
 def classify(stdout, gate_state):
-    """A9.2 as amended by A10.2; same order as interpret_initialisation."""
     control, attack = line_val(stdout, "control="), line_val(stdout, "attack=")
     setup = lambda v: v.startswith(("err:load", "err:airdrop", "err:prefund"))
     if setup(control) or setup(attack):
         return "unconfirmed", "inconclusive-effect"
     if control.startswith("err"):
         return "unconfirmed", "control-failed"
-    if attack.startswith("ok") or "lamport" in attack.lower() or "Constraint" in attack:
-        return "refuted", None
-    if attack.startswith("err"):
+    if attack.startswith("ok"):
         if gate_state != "passed":
             return "unconfirmed", "harness-gate-failed"
         return "confirmed", None
+    if attack.startswith("err"):
+        return "refuted", None
     return "unconfirmed", "inconclusive-effect"
 
 
