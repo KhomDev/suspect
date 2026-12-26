@@ -323,4 +323,11 @@ exclude_re = [
     # R9 vyper.rs residual: `i += 2` -> `i *= 2` on the comparison-skip path keeps
     # `i` at 0 when the line starts with `=`, so the scan never terminates (TIMEOUT).
     '^src/frontend/vyper\.rs:898:23: replace \+= with \*= in assignment_lhs$',
+
+    # R9 foundry.rs shard 5: `find_matching` replaced by a constant `Some(0)` or
+    # `Some(1)` makes callers assign `i = close + 1`, i.e. 1 or 2. When the `{`
+    # of a struct/enum or brace block sits at index 1 or 2, the scan index does
+    # not advance and the loop revisits the same token forever, so the tests
+    # that parse such bodies hang until the harness timeout (TIMEOUT).
+    '^src/frontend/foundry\.rs:656:5: replace find_matching -> Option<usize> with Some\([01]\)$',
 ]
