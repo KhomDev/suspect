@@ -100,14 +100,12 @@ pub fn detect_dialect(
         }
     }
 
-    if sui_score > aptos_score && sui_score > 0 {
-        Some("sui-move".to_string())
-    } else if aptos_score > sui_score && aptos_score > 0 {
-        Some("aptos-move".to_string())
-    } else if sui_score > 0 {
-        Some("sui-move".to_string())
-    } else {
+    if sui_score == 0 && aptos_score == 0 {
         Some("move".to_string())
+    } else if aptos_score > sui_score {
+        Some("aptos-move".to_string())
+    } else {
+        Some("sui-move".to_string())
     }
 }
 
@@ -2180,5 +2178,369 @@ module demo::beta {
             );
             assert!(ep.accounts.iter().any(|a| a.name == "acc" && a.is_signer()));
         }
+    }
+
+    #[test]
+    fn detect_dialect_covers_all_manifest_and_source_markers_and_ties() {
+        let m = |s: &str| vec![("Move.toml".to_string(), s.to_string())];
+        let f = |s: &str| vec![("sources/a.move".to_string(), s.to_string())];
+
+        assert_eq!(detect_dialect(&[], &[]).as_deref(), Some("move"));
+
+        for pat in [
+            "MystenLabs/sui",
+            "sui-framework",
+            "sui_framework",
+            "Sui = { local = \".\" }",
+            "Sui={ local = \".\" }",
+        ] {
+            assert_eq!(
+                detect_dialect(&m(pat), &[]).as_deref(),
+                Some("sui-move"),
+                "manifest {pat}"
+            );
+        }
+        assert_eq!(
+            detect_dialect(&m("# Sui = { local = \".\" }"), &[]).as_deref(),
+            Some("move")
+        );
+
+        for pat in [
+            "AptosFramework",
+            "AptosStdlib",
+            "aptos-core",
+            "aptos_framework",
+        ] {
+            assert_eq!(
+                detect_dialect(&m(pat), &[]).as_deref(),
+                Some("aptos-move"),
+                "manifest {pat}"
+            );
+        }
+
+        for pat in ["sui::object", "ctx: &mut TxContext", "tx_context::sender"] {
+            assert_eq!(
+                detect_dialect(&[], &f(pat)).as_deref(),
+                Some("sui-move"),
+                "src {pat}"
+            );
+        }
+
+        for pat in [
+            "aptos_framework::coin",
+            "aptos_std::table",
+            "signer::address_of(a)",
+            "borrow_global_mut<V>(a)",
+            "fun f(a: &signer)",
+        ] {
+            assert_eq!(
+                detect_dialect(&[], &f(pat)).as_deref(),
+                Some("aptos-move"),
+                "src {pat}"
+            );
+        }
+
+        // Tie (sui_score == aptos_score > 0) resolves to sui-move
+        assert_eq!(
+            detect_dialect(&[], &f("sui::object &signer")).as_deref(),
+            Some("sui-move")
+        );
+        // Aptos wins when aptos_score > sui_score > 0
+        assert_eq!(
+            detect_dialect(&m("AptosFramework"), &f("sui::object")).as_deref(),
+            Some("aptos-move")
+        );
+        // Sui wins when sui_score > aptos_score > 0
+        assert_eq!(
+            detect_dialect(&m("MystenLabs/sui"), &f("&signer")).as_deref(),
+            Some("sui-move")
+        );
+    }
+
+    #[test]
+    fn strip_comments_handles_line_nested_block_and_escaped_strings() {
+        let src = "let a = 1; // line comment\nlet b = /* outer /* inner */ still */ 2;\nlet c = /* multi\nline */ 3;\nlet s = \"hi \\\" // not comment\";\n";
+        let out = strip_comments_preserving_lines(src);
+        assert_eq!(out.lines().count(), src.lines().count());
+        assert!(out.contains("let a = 1;"));
+        assert!(!out.contains("line comment"));
+        assert!(out.contains("let b = "));
+        assert!(out.contains(" 2;"));
+        assert!(!out.contains("still"));
+        assert!(out.contains("let c = "));
+        assert!(out.contains(" 3;"));
+        assert!(out.contains("// not comment"));
+    }
+
+    #[test]
+    fn attributes_brace_delta_and_ident_helpers() {
+        assert!(is_test_attribute("#[test]"));
+        assert!(is_test_attribute("#[test(a = @0x1)]"));
+        assert!(is_test_attribute("#[test_only]"));
+        assert!(is_test_attribute("#[expected_failure(abort_code = 1)]"));
+        assert!(!is_test_attribute("#[allow(unused)]"));
+
+        assert!(is_view_attribute("#[view]"));
+        assert!(is_view_attribute("#[view] #[other]"));
+        assert!(!is_view_attribute("#[test]"));
+
+        assert_eq!(brace_delta("let s = \"a\\\"{}\"; { }"), (1, 1));
+        assert_eq!(brace_delta("let s = \"{\";"), (0, 0));
+
+        assert!(!is_valid_ident(""));
+        assert!(!is_valid_ident("1abc"));
+        assert!(!is_valid_ident("a-b"));
+        assert!(is_valid_ident("_foo_1"));
+    }
+
+    #[test]
+    fn capability_param_kind_snake_case_and_split_top_level() {
+        assert!(!is_capability_type(""));
+        assert!(!is_capability_type("u64"));
+        assert!(!is_capability_type("TxContext"));
+        assert!(!is_capability_type("Vault"));
+        for cap in [
+            "MintCap",
+            "FreezeCapability",
+            "OneTimeWitness",
+            "RoleBadge",
+            "Publisher",
+            "AdminCapWrapper",
+            "OwnerCapWrapper",
+            "TreasuryCapWrapper",
+            "UpgradeCapWrapper",
+            "MintAuthority",
+            "Admin",
+            "Owner",
+        ] {
+            assert!(is_capability_type(cap), "expected cap for {cap}");
+        }
+
+        assert_eq!(classify_move_param_kind("u64"), ParamKind::Numeric);
+        assert_eq!(classify_move_param_kind("address"), ParamKind::Identity);
+        assert_eq!(classify_move_param_kind("ID"), ParamKind::Identity);
+        assert_eq!(classify_move_param_kind("bool"), ParamKind::Other);
+
+        assert_eq!(to_snake_case("VaultState"), "vault_state");
+        assert_eq!(to_snake_case("aB"), "a_b");
+
+        let parts = split_top_level("a: Map<K, V>, b: (u64, u64), c: [[u8, u8], u64]", ',');
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0].trim(), "a: Map<K, V>");
+        assert_eq!(parts[1].trim(), "b: (u64, u64)");
+        assert_eq!(parts[2].trim(), "c: [[u8, u8], u64]");
+    }
+
+    #[test]
+    fn parse_move_params_collect_statements_and_local_calls() {
+        let sig = "public fun f(a: (u64, u64), b: &Vault, c: &mut Vault)";
+        let params = parse_move_params(sig, &[(10, sig.to_string())], 1);
+        assert_eq!(params.len(), 3);
+        assert!(!params[0].is_ref && !params[0].is_mut_ref);
+        assert!(params[1].is_ref && !params[1].is_mut_ref);
+        assert!(params[2].is_ref && params[2].is_mut_ref);
+
+        let body = vec![
+            (1, "foo(".to_string()),
+            (2, "".to_string()),
+            (3, "  bar(1, 2);".to_string()),
+            (4, ")".to_string()),
+            (5, "{".to_string()),
+            (6, "let x = 1;".to_string()),
+            (7, "}".to_string()),
+            (8, "tail_expr".to_string()),
+        ];
+        let stmts = collect_statements(&body);
+        assert!(
+            stmts
+                .iter()
+                .any(|(_, _, s)| s.contains("foo(") && s.contains("bar(1, 2)"))
+        );
+        assert!(stmts.iter().any(|(_, _, s)| s == "let x = 1;"));
+        assert!(stmts.iter().any(|(_, _, s)| s == "tail_expr"));
+
+        let mut calls = BTreeSet::new();
+        collect_local_calls(
+            "(foo) + helper_a() + mod::skip() + x.method() + 123()",
+            &mut calls,
+        );
+        assert!(calls.contains("helper_a"));
+        assert!(!calls.contains("skip"));
+        assert!(!calls.contains("method"));
+        assert!(!calls.contains("123"));
+
+        assert!(contains_ident("foo + 1", "foo"));
+        assert!(contains_ident("a + foo + b", "foo"));
+        assert!(!contains_ident("xfoo", "foo"));
+        assert!(!contains_ident("_foo", "foo"));
+        assert!(!contains_ident("foox", "foo"));
+        assert!(!contains_ident("foo_", "foo"));
+    }
+
+    #[test]
+    fn extractors_field_writes_and_struct_function_edge_cases() {
+        assert_eq!(
+            extract_signer_address_of("signer::address_of(&admin)", &BTreeSet::new()).as_deref(),
+            Some("admin")
+        );
+        assert_eq!(
+            extract_borrow_global("let v = borrow_global_mut<Vault>(addr);"),
+            Some(("Vault".to_string(), true, "addr".to_string()))
+        );
+        assert_eq!(
+            extract_move_from("let v = move_from<Vault>(addr);"),
+            Some(("Vault".to_string(), "addr".to_string()))
+        );
+        let mut signers = BTreeSet::new();
+        signers.insert("admin".to_string());
+        assert_eq!(
+            extract_move_to("prefix; move_to<Vault>(admin, Vault {})", &signers),
+            Some(("Vault".to_string(), Some("admin".to_string())))
+        );
+
+        assert_eq!(
+            extract_if_abort_condition("if(a != b) abort 1;").as_deref(),
+            Some("a != b")
+        );
+        assert_eq!(
+            extract_if_abort_condition("if (x == y) { abort 2 }").as_deref(),
+            Some("x == y")
+        );
+        assert_eq!(extract_if_abort_condition("if (x == y) { x = 1; }"), None);
+
+        assert_eq!(split_field_access("123.field"), None);
+        assert_eq!(split_field_access("obj.123"), None);
+        assert_eq!(
+            split_field_access("vault.owner"),
+            Some(("vault".to_string(), "owner".to_string()))
+        );
+
+        assert_eq!(extract_field_write("let a.b = 1;"), None);
+        assert_eq!(extract_field_write("assert!(a.b = 1);"), None);
+        assert_eq!(extract_field_write("if (a.b = 1) {}"), None);
+        assert_eq!(extract_field_write("a.b == 1"), None);
+        assert_eq!(extract_field_write("a.b != 1"), None);
+        assert_eq!(extract_field_write("a.b <= 1"), None);
+        assert_eq!(extract_field_write("a.b >= 1"), None);
+        assert_eq!(
+            extract_field_write("a.b = 1;"),
+            Some(("a".to_string(), "b".to_string()))
+        );
+
+        let src = r#"
+#[test_only]
+module demo::ignored {
+    fun nested() { if (true) { } }
+}
+
+module demo::real {
+    struct Empty has drop;
+    struct Multi
+    has key {
+        public bal: u64,
+        bad: ,
+    }
+
+    #[test(
+        a = @0x1
+    )]
+    public fun skipped_test() {}
+
+    #[view]
+    const X: u64 = 1;
+
+    native public fun ext_native();
+
+    public(package) fun pkg_helper(v: &mut Multi, ctx: &TxContext) {
+        let sender = tx_context::sender(ctx);
+        assert!(v.bal == sender, 0);
+        inner_helper(v);
+    }
+
+    fun inner_helper(v: &mut Multi) {
+        v.bal = 1;
+        pkg_helper_noop();
+    }
+
+    fun pkg_helper_noop() {}
+
+    public fun init(ctx: &mut TxContext) {}
+
+    public entry fun run_owned(v: Multi, ro: &Multi, ctx: &mut TxContext) {
+        pkg_helper(&mut v, ctx);
+    }
+
+    public entry fun run_global(addr: address) acquires Multi {
+        let g = borrow_global_mut<Multi>(addr);
+        g.bal = 42;
+    }
+}
+
+module demo::move2024;
+public entry fun m24(v: &mut Multi) {
+    v.bal = 7;
+}
+"#;
+        let prog = parse_files(&[("sources/edge.move".into(), src.into())], None);
+        assert!(
+            prog.state_types
+                .iter()
+                .any(|s| s.name == "Empty" && s.span.start > 0)
+        );
+        let multi = prog.state_types.iter().find(|s| s.name == "Multi").unwrap();
+        assert_eq!(multi.fields.len(), 1);
+        assert_eq!(multi.fields[0].name, "bal");
+        assert!(multi.span.end > multi.span.start);
+
+        let ep_owned = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("run_owned"))
+            .unwrap();
+        assert!(
+            ep_owned
+                .accounts
+                .iter()
+                .any(|a| a.name == "v" && a.writable)
+        );
+        assert!(
+            ep_owned
+                .accounts
+                .iter()
+                .any(|a| a.name == "ro" && !a.writable)
+        );
+        assert!(
+            ep_owned
+                .writes
+                .iter()
+                .any(|w| w.account == "v" && w.field == "bal")
+        );
+
+        let ep_global = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("run_global"))
+            .unwrap();
+        assert!(
+            ep_global
+                .writes
+                .iter()
+                .any(|w| w.account == "multi" && w.field == "bal")
+        );
+
+        assert!(prog.entry_points.iter().any(|e| e.name.ends_with("m24")));
+        assert!(
+            !prog
+                .entry_points
+                .iter()
+                .any(|e| e.name.ends_with("skipped_test"))
+        );
+        assert!(!prog.entry_points.iter().any(|e| e.name.ends_with("init")));
+        assert!(
+            !prog
+                .entry_points
+                .iter()
+                .any(|e| e.name.ends_with("pkg_helper"))
+        );
     }
 }

@@ -1697,4 +1697,392 @@ pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, E
             "SARIF must normalize backslashes: {sarif_str}"
         );
     }
+
+    #[test]
+    fn contains_word_and_split_helpers_cover_boundaries() {
+        assert!(!contains_word("a b", ""));
+        assert!(!contains_word("ab", "abc"));
+        assert!(contains_word("abc", "abc"));
+        assert!(contains_word("foo + bar", "foo"));
+        assert!(contains_word("bar + foo", "foo"));
+        assert!(contains_word("a + foo + b", "foo"));
+        assert!(!contains_word("xfoo", "foo"));
+        assert!(!contains_word("_foo", "foo"));
+        assert!(!contains_word("foox", "foo"));
+        assert!(!contains_word("foo_", "foo"));
+        assert!(!contains_word("hello world", "xyz"));
+
+        assert_eq!(
+            split_rust_field("cfg.owner"),
+            Some(("cfg".to_string(), "owner".to_string()))
+        );
+        assert_eq!(
+            split_rust_field("&cfg.owner.as_str()"),
+            Some(("cfg".to_string(), "owner".to_string()))
+        );
+        assert_eq!(split_rust_field(".owner"), None);
+        assert_eq!(split_rust_field("cfg."), None);
+        assert_eq!(split_rust_field("cfg-1.owner"), None);
+        assert_eq!(split_rust_field("cfg.own-er"), None);
+
+        let args = split_macro_args("f(a, b), [c, d], {e, f}, g, ");
+        assert_eq!(args.len(), 4);
+        assert_eq!(args[0].trim(), "f(a, b)");
+        assert_eq!(args[1].trim(), "[c, d]");
+        assert_eq!(args[2].trim(), "{e, f}");
+        assert_eq!(args[3].trim(), "g");
+
+        let nested = split_macro_args("((a, b)), [[c, d]], {{e, f}}");
+        assert_eq!(nested.len(), 3);
+    }
+
+    #[test]
+    fn contract_prefix_address_param_and_param_kind_helpers() {
+        assert_eq!(
+            contract_prefix_from_path("contracts/vault/src/contract.rs"),
+            "vault"
+        );
+        assert_eq!(contract_prefix_from_path("src/contract.rs"), "contract");
+        assert_eq!(contract_prefix_from_path("vault/contract.rs"), "vault");
+        assert_eq!(contract_prefix_from_path("contract.rs"), "contract");
+
+        assert!(is_address_like_param("x", "Addr"));
+        assert!(is_address_like_param("x", "CanonicalAddr"));
+        assert!(is_address_like_param("addr_x", "String"));
+        assert!(is_address_like_param("addr_x", "&str"));
+        assert!(is_address_like_param("addr_x", "Option<String>"));
+        assert!(!is_address_like_param("amount", "String"));
+        assert!(!is_address_like_param("admin", "u64"));
+        for name in [
+            "my_addr",
+            "recipient_id",
+            "admin_key",
+            "owner_key",
+            "treasury_wallet",
+            "beneficiary_id",
+            "receiver_id",
+            "operator_id",
+            "contract_id",
+            "spender_id",
+            "validator_id",
+            "to",
+            "from",
+            "target",
+            "user",
+        ] {
+            assert!(
+                is_address_like_param(name, "String"),
+                "expected true for {name}"
+            );
+        }
+
+        assert_eq!(classify_cw_param_kind("Uint128"), ParamKind::Numeric);
+        assert_eq!(classify_cw_param_kind("Addr"), ParamKind::Identity);
+        assert_eq!(classify_cw_param_kind("CanonicalAddr"), ParamKind::Identity);
+        assert_eq!(classify_cw_param_kind("String"), ParamKind::Other);
+    }
+
+    #[test]
+    fn extract_storage_load_item_and_sender_expr_and_attrs() {
+        let mut items = BTreeMap::new();
+        items.insert(
+            "CONFIG".to_string(),
+            CwStorageItem {
+                const_name: "CONFIG".to_string(),
+                value_ty: "Config".to_string(),
+            },
+        );
+        assert_eq!(
+            extract_storage_load_item("CONFIG.load(deps.storage)?", &items).as_deref(),
+            Some("CONFIG")
+        );
+        assert_eq!(
+            extract_storage_load_item("CONFIG.may_load(deps.storage)?", &items).as_deref(),
+            Some("CONFIG")
+        );
+        assert_eq!(
+            extract_storage_load_item("OTHER_STATE_2.load(deps.storage)?", &BTreeMap::new())
+                .as_deref(),
+            Some("OTHER_STATE_2")
+        );
+        assert_eq!(
+            extract_storage_load_item("lower_var.load(deps.storage)?", &BTreeMap::new()),
+            None
+        );
+
+        let pset = BTreeSet::new();
+        let visitor = CwBodyVisitor::new("c.rs", "msg_info", &items, &pset);
+        assert!(visitor.is_sender_expr("msg_info.sender"));
+        assert!(visitor.is_sender_expr("info.sender"));
+        assert!(visitor.is_sender_expr("msg_info.sender.as_str()"));
+        assert!(visitor.is_sender_expr("info.sender.as_str()"));
+        assert!(!visitor.is_sender_expr("other.sender"));
+
+        let f_test: syn::ItemFn = syn::parse_str("#[test] fn t() {}").unwrap();
+        assert!(has_cfg_test(&f_test.attrs));
+        let f_cfg: syn::ItemFn = syn::parse_str("#[cfg(test)] fn t() {}").unwrap();
+        assert!(has_cfg_test(&f_cfg.attrs));
+        let f_cfg_all: syn::ItemFn =
+            syn::parse_str("#[cfg(all(test, feature = \"x\"))] fn t() {}").unwrap();
+        assert!(has_cfg_test(&f_cfg_all.attrs));
+        let f_plain: syn::ItemFn = syn::parse_str("#[inline] fn t() {}").unwrap();
+        assert!(!has_cfg_test(&f_plain.attrs));
+
+        let f_query: syn::ItemFn =
+            syn::parse_str("pub fn my_q(deps: Deps, _env: Env) -> StdResult<()> { Ok(()) }")
+                .unwrap();
+        assert!(is_query_signature(&f_query));
+        let f_mut: syn::ItemFn =
+            syn::parse_str("pub fn my_e(deps: DepsMut, _ro: Deps) -> StdResult<()> { Ok(()) }")
+                .unwrap();
+        assert!(!is_query_signature(&f_mut));
+        let f_no_deps: syn::ItemFn = syn::parse_str("pub fn helper(x: u64) -> u64 { x }").unwrap();
+        assert!(!is_query_signature(&f_no_deps));
+
+        let f_info: syn::ItemFn =
+            syn::parse_str("pub fn exec(deps: DepsMut, msg_info: MessageInfo) {}").unwrap();
+        assert_eq!(info_param_name(&f_info).as_deref(), Some("msg_info"));
+        assert_eq!(info_param_name(&f_no_deps), None);
+    }
+
+    #[test]
+    fn dispatch_patterns_sinks_guards_and_multi_contract_prefixing() {
+        let contract_a = r#"
+use cosmwasm_std::{
+    entry_point, BankMsg, CosmosMsg, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
+    SubMsg, WasmMsg,
+};
+
+#[cfg(test)]
+pub struct TestOnlyState {
+    pub x: u64,
+}
+
+#[cfg(test)]
+mod tests_ignored {
+    pub struct HiddenState {
+        pub y: u64,
+    }
+}
+
+pub mod inner_mod {
+    pub struct InnerState {
+        pub owner: String,
+    }
+    pub struct ExecuteMsg {
+        pub a: u64,
+    }
+    pub struct ConfigResponse {
+        pub a: u64,
+    }
+    pub struct EmptyStruct;
+}
+
+#[entry_point]
+pub fn custom_query(deps: Deps, _env: Env) -> StdResult<()> {
+    Ok(())
+}
+
+#[entry_point]
+pub fn execute(
+    deps: DepsMut,
+    env: Env,
+    msg_info: MessageInfo,
+    msg: CustomMsg,
+) -> Result<Response, ContractError> {
+    let res = {
+        match msg {
+            CustomMsg::TupleCase(recipient) => {
+                let _ = handle_sinks(deps, env, msg_info, recipient)?;
+                Ok(Response::new())
+            }
+            CustomMsg::UnitPath => handle_unit(deps, msg_info),
+            BareUnit => {
+                ensure_ne!(msg_info.sender, "zero", ContractError::Unauthorized {});
+                let _ = ensure!(true, ContractError::Unauthorized {});
+                if msg_info.sender != "admin" {
+                    return Err(ContractError::Unauthorized {});
+                }
+                if is_admin(msg_info.sender) {
+                    return Err(ContractError::Unauthorized {});
+                }
+                if is_owner(msg_info.sender) {
+                    return Err(ContractError::Unauthorized {});
+                }
+                deps.storage.set(b"k", b"v");
+                Ok(Response::new())
+            }
+        }
+    };
+    res
+}
+
+fn handle_unit(deps: DepsMut, msg_info: MessageInfo) -> Result<Response, ContractError> {
+    if msg_info.sender != "admin" {
+        return Err(ContractError::Unauthorized {});
+    }
+    let _ = helper_leaf();
+    let _ = helper_leaf();
+    Ok(Response::new())
+}
+
+fn helper_leaf() -> u64 {
+    1
+}
+
+fn handle_sinks(
+    deps: DepsMut,
+    _env: Env,
+    msg_info: MessageInfo,
+    recipient: String,
+) -> Result<Response, ContractError> {
+    ensure!(recipient != "bad", ContractError::Unauthorized {});
+    let _ = MY_STORAGE.load(deps.storage)?;
+    MY_STORAGE.save(deps.storage, &1)?;
+    let _ = other_obj.load(deps.storage)?;
+    other_obj.save(deps.storage, &1)?;
+    other_obj.set(b"k", b"v");
+    let _ = CosmosMsg::Wasm(WasmMsg::Execute { contract_addr: recipient.clone(), msg: vec![], funds: vec![] });
+    let _ = CosmosMsg::Staking(x);
+    let _ = CosmosMsg::Ibc(x);
+    let _ = CosmosMsg::Custom(x);
+    let _ = SubMsg::new(x);
+    let _ = SubMsg::reply_on_error(x, 1);
+    let _ = BankMsg::Burn { amount: vec![] };
+    let _ = Cw20ExecuteMsg::Transfer { recipient: recipient.clone(), amount: 1 };
+    let _ = Cw20ExecuteMsg::TransferFrom { owner: recipient.clone(), recipient: recipient.clone(), amount: 1 };
+    let _ = Cw20ExecuteMsg::Send { contract: recipient.clone(), amount: 1, msg: vec![] };
+    let _ = Cw20ExecuteMsg::Mint { recipient: recipient.clone(), amount: 1 };
+    let _ = Cw20ExecuteMsg::Burn { amount: 1 };
+    let _ = WasmMsg::Instantiate { admin: None, code_id: 1, msg: vec![], funds: vec![], label: String::new() };
+    let _ = WasmMsg::Migrate { contract_addr: recipient.clone(), new_code_id: 2, msg: vec![] };
+    let _ = WasmMsg::UpdateAdmin { contract_addr: recipient.clone(), admin: recipient.clone() };
+    let _ = WasmMsg::ClearAdmin { contract_addr: recipient.clone() };
+    Ok(Response::new().add_message(x).add_submessage(y))
+}
+"#;
+
+        let contract_b = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response};
+
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, Error> {
+    return match msg {
+        ExecuteMsg::Ping {} => {
+            if info.sender != "admin" {
+                return Err(Error::Unauthorized);
+            }
+            Ok(Response::new().add_message(m))
+        }
+    };
+}
+"#;
+
+        let prog = parse_files(
+            &[
+                ("contracts/alpha/src/contract.rs".into(), contract_a.into()),
+                ("contracts/beta/src/contract.rs".into(), contract_b.into()),
+            ],
+            Some("cosmwasm".into()),
+        );
+
+        // State types: InnerState included; TestOnlyState, HiddenState, ExecuteMsg, ConfigResponse, EmptyStruct excluded
+        let st_names: Vec<&str> = prog.state_types.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(st_names, vec!["InnerState"]);
+
+        // custom_query skipped by is_query_signature
+        assert!(
+            !prog
+                .entry_points
+                .iter()
+                .any(|e| e.name.contains("custom_query"))
+        );
+
+        // Multi-file prefixing applied
+        let names: Vec<&str> = prog.entry_points.iter().map(|e| e.name.as_str()).collect();
+        assert!(
+            names.contains(&"alpha::execute::tuple_case"),
+            "names={names:?}"
+        );
+        assert!(
+            names.contains(&"alpha::execute::unit_path"),
+            "names={names:?}"
+        );
+        assert!(
+            names.contains(&"alpha::execute::bare_unit"),
+            "names={names:?}"
+        );
+        assert!(names.contains(&"beta::execute::ping"), "names={names:?}");
+
+        let bare = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == "alpha::execute::bare_unit")
+            .unwrap();
+        assert!(bare.guards.len() >= 4, "guards={:?}", bare.guards);
+        assert!(
+            bare.accounts
+                .iter()
+                .any(|a| a.name == "state" && a.writable)
+        );
+
+        let unit = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == "alpha::execute::unit_path")
+            .unwrap();
+        assert!(
+            unit.accounts
+                .iter()
+                .any(|a| a.name == "state" && !a.writable)
+        );
+        assert!(
+            unit.accounts
+                .iter()
+                .any(|a| a.name == "info_sender" && a.is_signer())
+        );
+
+        let tuple_ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == "alpha::execute::tuple_case")
+            .unwrap();
+        // Verify storage writes/reads only for MY_STORAGE, not other_obj
+        assert!(tuple_ep.writes.iter().any(|w| w.account == "my_storage"));
+        assert!(!tuple_ep.writes.iter().any(|w| w.account == "other_obj"));
+        assert!(tuple_ep.reads.iter().any(|r| r.account == "my_storage"));
+        assert!(!tuple_ep.reads.iter().any(|r| r.account == "other_obj"));
+        // Verify all sink targets recorded (deduplicated add_message/add_submessage on same line)
+        let sink_targets: BTreeSet<&str> =
+            tuple_ep.sinks.iter().map(|s| s.target.as_str()).collect();
+        for expected in [
+            "CosmosMsg::Wasm",
+            "CosmosMsg::Staking",
+            "CosmosMsg::Ibc",
+            "CosmosMsg::Custom",
+            "SubMsg::new",
+            "SubMsg::reply_on_error",
+            "BankMsg::Burn",
+            "Cw20ExecuteMsg::Transfer",
+            "Cw20ExecuteMsg::TransferFrom",
+            "Cw20ExecuteMsg::Send",
+            "Cw20ExecuteMsg::Mint",
+            "Cw20ExecuteMsg::Burn",
+            "WasmMsg::Execute",
+            "WasmMsg::Instantiate",
+            "WasmMsg::Migrate",
+            "WasmMsg::UpdateAdmin",
+            "WasmMsg::ClearAdmin",
+            "Response::add_submessage",
+        ] {
+            assert!(
+                sink_targets.contains(expected),
+                "missing sink {expected} in {sink_targets:?}"
+            );
+        }
+        assert!(
+            !sink_targets.contains("Response::add_message"),
+            "same-line add_message should be deduplicated"
+        );
+    }
 }

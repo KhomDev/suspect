@@ -1279,4 +1279,96 @@ pub struct Vault { pub total: u64 }
         let (sol_prog, _w) = load_program(sol_dir.path(), FrameworkChoice::Auto).unwrap();
         assert_eq!(sol_prog.framework, Framework::Native);
     }
+
+    #[test]
+    fn named_manifests_respects_size_cap_and_count_cap() {
+        let dir = tempdir().unwrap();
+        let exact = "#".repeat(MAX_FILE_BYTES as usize);
+        let over = "#".repeat(MAX_FILE_BYTES as usize + 1);
+        fs::create_dir_all(dir.path().join("exact")).unwrap();
+        fs::create_dir_all(dir.path().join("over")).unwrap();
+        fs::write(dir.path().join("exact/Move.toml"), &exact).unwrap();
+        fs::write(dir.path().join("over/Move.toml"), &over).unwrap();
+        let found = named_manifests(dir.path(), "Move.toml");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "exact/Move.toml");
+
+        let many = tempdir().unwrap();
+        for i in 0..70 {
+            let sub = many.path().join(format!("p{i:02}"));
+            fs::create_dir_all(&sub).unwrap();
+            fs::write(sub.join("Move.toml"), "[package]\nname = \"p\"\n").unwrap();
+        }
+        let capped = named_manifests(many.path(), "Move.toml");
+        assert_eq!(capped.len(), 64);
+    }
+
+    #[test]
+    fn manifest_has_crate_ignores_comments_and_matches_active_lines() {
+        let commented = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\n# cosmwasm-std = \"2.0\"\n".to_string(),
+        )];
+        assert!(!manifest_has_crate(&commented, "cosmwasm-std"));
+        let active = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\ncosmwasm-std = \"2.0\"\n".to_string(),
+        )];
+        assert!(manifest_has_crate(&active, "cosmwasm-std"));
+    }
+
+    #[test]
+    fn is_cosmwasm_repo_rejects_every_solana_manifest_and_source_marker() {
+        let cw_manifest = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\ncosmwasm-std = \"2.0\"\n".to_string(),
+        )];
+        assert!(is_cosmwasm_repo(&cw_manifest, &[]));
+
+        for crate_name in [
+            "anchor-lang",
+            "solana-program",
+            "pinocchio",
+            "steel-api",
+            "steel ",
+        ] {
+            let manifests = vec![(
+                "Cargo.toml".to_string(),
+                format!("[dependencies]\ncosmwasm-std = \"2.0\"\n{crate_name}= \"1.0\"\n"),
+            )];
+            assert!(
+                !is_cosmwasm_repo(&manifests, &[]),
+                "expected false for manifest crate {crate_name}"
+            );
+        }
+
+        for marker in [
+            "solana_program",
+            "anchor_lang",
+            "pinocchio::",
+            "solana_account_view",
+        ] {
+            let files = vec![(
+                "src/lib.rs".to_string(),
+                format!("use cosmwasm_std::Response; // {marker}"),
+            )];
+            assert!(
+                !is_cosmwasm_repo(&[], &files),
+                "expected false for source marker {marker}"
+            );
+        }
+    }
+
+    #[test]
+    fn load_program_detects_nested_move_manifest_without_move_sources() {
+        let dir = tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pkg")).unwrap();
+        fs::write(
+            dir.path().join("pkg/Move.toml"),
+            "[package]\nname = \"nested\"\n",
+        )
+        .unwrap();
+        let (prog, _w) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
+        assert_eq!(prog.framework, Framework::Move);
+    }
 }
