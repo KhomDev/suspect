@@ -275,3 +275,51 @@ fn map_sarif_is_independent_of_the_working_directory() {
         "SARIF bytes depend on the working directory"
     );
 }
+
+#[test]
+fn map_sarif_on_evm_examples_emits_real_source_locations_and_framework() {
+    for (name, expected_framework, expected_source) in [
+        ("evm-foundry-vault", "solidity", "src/Vault.sol"),
+        ("evm-foundry-vault-fixed", "solidity", "src/Vault.sol"),
+        ("evm-vyper-vault", "vyper", "src/vault.vy"),
+        ("evm-vyper-vault-fixed", "vyper", "src/vault.vy"),
+    ] {
+        let target = repo().join("examples").join(name);
+        let bytes = map_sarif(&target);
+        let v = parse(&bytes, &target);
+        let (results, located) = check_sarif(&v, &target);
+        assert!(results >= 1, "{name}: expected at least one SARIF result");
+        assert!(
+            located >= 1,
+            "{name}: expected real source-line locations, not placeholder results"
+        );
+        assert_eq!(
+            v["runs"][0]["invocations"][0]["properties"]["framework"], expected_framework,
+            "{name}: unexpected SARIF framework"
+        );
+        let uris: BTreeSet<String> = v["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|r| r["locations"].as_array().cloned().unwrap_or_default())
+            .map(|l| {
+                l["physicalLocation"]["artifactLocation"]["uri"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(
+            uris,
+            BTreeSet::from([expected_source.to_string()]),
+            "{name}: located SARIF results must point into {expected_source}"
+        );
+        for result in v["runs"][0]["results"].as_array().unwrap() {
+            let msg = result["message"]["text"].as_str().unwrap_or("");
+            assert!(
+                !msg.to_ascii_lowercase().contains("unsupported"),
+                "{name}: SARIF emitted an unsupported-frontend placeholder: {msg}"
+            );
+        }
+    }
+}

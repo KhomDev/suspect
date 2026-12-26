@@ -1,0 +1,80 @@
+suspect map - account-constraint map (suspect 0.2.0)
+framework: vyper; 5 instructions; 12 accounts; 0 unbound; 55 LOC
+
+instruction deposit
+  self                     Account<Vault>               writable  [src/vault.vy:24-28]
+      constraint: mut                                      [src/vault.vy:24-28] at attribute
+      guard:      self.balances[msg_sender] scoped muta... [src/vault.vy:27] at handler
+      bound to:   msg_sender (guard `key-eq`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:24-28]
+      constraint: signer                                   [src/vault.vy:24-28] at attribute
+      guard:      self.balances[msg_sender] scoped muta... [src/vault.vy:27] at handler
+      bound to:   self (guard `key-eq`)
+
+instruction set_fee_recipient
+  self                     Account<Vault>               writable  [src/vault.vy:30-35]
+      constraint: mut                                      [src/vault.vy:30-35] at attribute
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:30-35] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:32] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:30-35]
+      constraint: signer                                   [src/vault.vy:30-35] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:32] at handler
+      bound to:   self (guard `signer`)
+  recipient                UncheckedAccount             read-only  [src/vault.vy:31]
+      constraint: constraint = checked(recipient)          [src/vault.vy:31] at attribute
+      guard:      recipient != empty(address)              [src/vault.vy:33] at handler
+
+instruction sweep
+  self                     Account<Vault>               read-only  [src/vault.vy:37-41]
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:37-41] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:39] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:37-41]
+      constraint: signer                                   [src/vault.vy:37-41] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:39] at handler
+      bound to:   self (guard `signer`)
+  to                       UncheckedAccount             read-only  [src/vault.vy:38]
+      constraint: constraint = checked(to)                 [src/vault.vy:38] at attribute
+      guard:      to != empty(address)                     [src/vault.vy:40] at handler
+
+instruction withdraw
+  self                     Account<Vault>               writable  [src/vault.vy:43-49]
+      constraint: mut                                      [src/vault.vy:43-49] at attribute
+      constraint: constraint = self.balances == msg_sender.key() [src/vault.vy:43-49] at attribute
+      constraint: constraint = nonreentrant(self)          [src/vault.vy:43-49] at attribute
+      guard:      self.balances[msg_sender] >= amount      [src/vault.vy:46] at handler
+      guard:      self.balances[msg_sender] scoped muta... [src/vault.vy:47] at handler
+      guard:      @nonreentrant (self)                     [src/vault.vy:44] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:43-49]
+      constraint: signer                                   [src/vault.vy:43-49] at attribute
+      guard:      self.balances[msg_sender] >= amount      [src/vault.vy:46] at handler
+      guard:      self.balances[msg_sender] scoped muta... [src/vault.vy:47] at handler
+      bound to:   self (guard `key-eq`); self (guard `signer`)
+
+instruction set_fee_bps
+  self                     Account<Vault>               writable  [src/vault.vy:51-55]
+      constraint: mut                                      [src/vault.vy:51-55] at attribute
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:51-55] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:53] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:51-55]
+      constraint: signer                                   [src/vault.vy:51-55] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:53] at handler
+      bound to:   self (guard `signer`)
+
+cross-instruction disagreements
+  Vault: balances == msg_sender.key()
+    enforced in: withdraw
+    missing in:  deposit, set_fee_recipient, set_fee_bps
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+  Vault: owner == msg_sender.key()
+    enforced in: set_fee_bps, set_fee_recipient, sweep
+    missing in:  deposit, withdraw
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 35 of 35 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field

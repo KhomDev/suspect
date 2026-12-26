@@ -1,4 +1,235 @@
 {
+  "evm_corpora": {
+    "foundry": [
+      {
+        "checkout": "/workspace/suspect-r9/corpora/foundry/solady",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "213c210e269b143b8e5728ac823aa71dbad2719d",
+        "commit_date": "2026-12-25T20:30:10+05:30",
+        "ecosystem": "foundry-solidity",
+        "extension": ".sol",
+        "licence": "MIT",
+        "licence_note": "all 114 src/*.sol carry SPDX MIT; repo LICENSE.txt is MIT",
+        "name": "solady",
+        "repo_files": 278,
+        "repo_loc": 107470,
+        "source_root": "src",
+        "source_root_files": 114,
+        "source_root_loc": 53292,
+        "source_root_production_files": 114,
+        "source_root_production_loc": 53292,
+        "tooling": "foundry.toml",
+        "url": "https://github.com/Vectorized/solady"
+      },
+      {
+        "checkout": "/workspace/suspect-r9/corpora/foundry/permit2",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "a9f1e5cd88aa4899b027861837498353857a1f50",
+        "commit_date": "2026-12-07T15:15:44+01:00",
+        "ecosystem": "foundry-solidity",
+        "extension": ".sol",
+        "licence": "MIT",
+        "licence_note": "all 15 src/*.sol carry SPDX MIT; repo LICENSE is MIT",
+        "name": "permit2",
+        "repo_files": 51,
+        "repo_loc": 4282,
+        "source_root": "src",
+        "source_root_files": 15,
+        "source_root_loc": 955,
+        "source_root_production_files": 15,
+        "source_root_production_loc": 955,
+        "tooling": "foundry.toml",
+        "url": "https://github.com/Uniswap/permit2"
+      },
+      {
+        "checkout": "/workspace/suspect-r9/corpora/foundry/openzeppelin-contracts",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "2b7bc6f0a0e919d94291716647d6df32204ed40e",
+        "commit_date": "2026-12-24T20:15:44-06:00",
+        "ecosystem": "foundry-solidity",
+        "extension": ".sol",
+        "licence": "MIT",
+        "licence_note": "repo LICENSE is MIT; 399 of 400 contracts/**/*.sol carry SPDX MIT, contracts/mocks/compound/CompTimelock.sol carries BSD-3-Clause (permissive)",
+        "name": "openzeppelin-contracts",
+        "repo_files": 459,
+        "repo_loc": 58734,
+        "source_root": "contracts",
+        "source_root_files": 400,
+        "source_root_loc": 50805,
+        "source_root_production_files": 264,
+        "source_root_production_loc": 44420,
+        "tooling": "foundry.toml (src = 'contracts')",
+        "url": "https://github.com/OpenZeppelin/openzeppelin-contracts"
+      },
+      {
+        "checkout": "/workspace/suspect-r9/corpora/foundry/v4-periphery",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "1e1d8e9a8cc18ff82c88754e02f7740e83f11b73",
+        "commit_date": "2026-12-14T17:02:42-05:00",
+        "ecosystem": "foundry-solidity",
+        "extension": ".sol",
+        "licence": "MIT",
+        "licence_note": "all 96 src/**/*.sol carry SPDX MIT; repo LICENSE is MIT",
+        "name": "v4-periphery",
+        "repo_files": 259,
+        "repo_loc": 53630,
+        "source_root": "src",
+        "source_root_files": 96,
+        "source_root_loc": 11219,
+        "source_root_production_files": 96,
+        "source_root_production_loc": 11219,
+        "tooling": "foundry.toml",
+        "url": "https://github.com/Uniswap/v4-periphery"
+      }
+    ],
+    "note": "R9 Track 2 Phase 1. Public EVM corpora for the Foundry (Solidity) and Vyper/Titanoboa/Moccasin frontends, pinned by URL and commit, shallow-cloned with submodules not initialised. Pointer, licence and counts only: no third-party text or code is committed. Kept outside `repos` so eval/tools/fetch_public.py and tests/map_public.rs keep reading only the two Solana golden repos. The 7 Solana MAP-PUBLIC repos stay pinned in eval/repo_roles.json and eval/r7/corpus_fetch_log.json and are referenced, not copied, here. LOC is the line count of every file with the given extension, excluding .git/, lib/ and node_modules/; source_root_* counts only files under source_root; production excludes test/tests/testing/mock/mocks path components and *.t.sol.",
+    "rejected_candidates": [
+      {
+        "reason": "49 of 59 src/*.sol are AGPL-3.0-only; only 10 are MIT",
+        "repo": "https://github.com/transmissions11/solmate"
+      },
+      {
+        "reason": "core src/Morpho.sol is GPL-2.0-or-later and one src file is AGPL-3.0-only",
+        "repo": "https://github.com/morpho-org/morpho-blue"
+      },
+      {
+        "reason": "primary contracts are BUSL-1.1",
+        "repo": "https://github.com/Sablier-Labs/v2-core"
+      },
+      {
+        "reason": "mixed BUSL-1.1, UNLICENSED and MIT source files",
+        "repo": "https://github.com/Uniswap/v4-core"
+      },
+      {
+        "reason": "AGPL-3.0-only",
+        "repo": "https://github.com/pcaversaccio/snekmate"
+      },
+      {
+        "reason": "AGPL-3.0; only 6 .vy files",
+        "repo": "https://github.com/yearn/yearn-vaults-v3"
+      },
+      {
+        "reason": "repository default is all rights reserved; 40 of 94 .vy are all rights reserved, 17 MIT",
+        "repo": "https://github.com/curvefi/curve-stablecoin"
+      },
+      {
+        "reason": "repository default is all rights reserved; 13 of 27 .vy are all rights reserved, 4 MIT",
+        "repo": "https://github.com/curvefi/tricrypto-ng"
+      },
+      {
+        "reason": "framework repo; its .vy files are test fixtures, 21 of them vendored AGPL snekmate copies",
+        "repo": "https://github.com/Cyfrin/moccasin"
+      },
+      {
+        "reason": "repository default is all rights reserved; ChildGauge.vy is all rights reserved",
+        "repo": "https://github.com/curvefi/curve-xchain-factory"
+      }
+    ],
+    "solana_map_public_reference": {
+      "checkout": "/workspace/suspect-r7/corpora",
+      "fetch_log": "eval/r7/corpus_fetch_log.json",
+      "repos": [
+        {
+          "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+          "dir": "light-protocol-v1",
+          "repo": "github.com/Lightprotocol/light-protocol-v1"
+        },
+        {
+          "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+          "dir": "squads-mpl",
+          "repo": "github.com/Squads-Protocol/squads-mpl"
+        },
+        {
+          "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+          "dir": "clockwork",
+          "repo": "github.com/open-clockwork/clockwork"
+        },
+        {
+          "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+          "dir": "token-vesting",
+          "repo": "github.com/Bonfida/token-vesting"
+        },
+        {
+          "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+          "dir": "perpetuals",
+          "repo": "github.com/solana-labs/perpetuals"
+        },
+        {
+          "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+          "dir": "multisig",
+          "repo": "github.com/coral-xyz/multisig"
+        },
+        {
+          "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+          "dir": "quarry",
+          "repo": "github.com/QuarryProtocol/quarry"
+        }
+      ],
+      "roles": "eval/repo_roles.json (role MAP-PUBLIC)"
+    },
+    "vyper": [
+      {
+        "checkout": "/workspace/suspect-r9/corpora/vyper/curve-dao-contracts",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "5ae86d1c65be511264da226cc458ed2e107319b0",
+        "commit_date": "2026-12-23T19:24:02+02:00",
+        "ecosystem": "vyper",
+        "extension": ".vy",
+        "licence": "MIT",
+        "licence_note": "repo LICENSE is MIT; 34 contracts/**/*.vy carry @license MIT, the rest carry no licence header and fall under the repo MIT licence",
+        "name": "curve-dao-contracts",
+        "repo_files": 86,
+        "repo_loc": 25271,
+        "source_root": "contracts",
+        "source_root_files": 68,
+        "source_root_loc": 19366,
+        "source_root_production_files": 65,
+        "source_root_production_loc": 18385,
+        "tooling": "none (pyproject.toml)",
+        "url": "https://github.com/curvefi/curve-dao-contracts"
+      },
+      {
+        "checkout": "/workspace/suspect-r9/corpora/vyper/vyper-agentic-payments",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "c5f599d25aa8a2bb330682cd23e7dfd28a50d1e8",
+        "commit_date": "2026-03-27T18:09:02+01:00",
+        "ecosystem": "vyper",
+        "extension": ".vy",
+        "licence": "MIT",
+        "licence_note": "repo LICENSE is MIT; 2 contracts carry @license MIT, the rest carry no licence header and fall under the repo MIT licence",
+        "name": "vyper-agentic-payments",
+        "repo_files": 9,
+        "repo_loc": 1934,
+        "source_root": "contracts",
+        "source_root_files": 9,
+        "source_root_loc": 1934,
+        "source_root_production_files": 9,
+        "source_root_production_loc": 1934,
+        "tooling": "moccasin.toml; titanoboa in pyproject; tests/",
+        "url": "https://github.com/vyperlang/vyper-agentic-payments"
+      },
+      {
+        "checkout": "/workspace/suspect-r9/corpora/vyper/yearn-vesting-escrow",
+        "clone": "git clone --depth 1 (submodules not initialised)",
+        "commit": "3de94f0baa6ca127f7c4db6d638d54f1344762ac",
+        "commit_date": "2026-10-21T21:15:20-03:00",
+        "ecosystem": "vyper",
+        "extension": ".vy",
+        "licence": "MIT",
+        "licence_note": "repo license is MIT; the 3 production contracts carry @license MIT, contracts/test mocks carry no header",
+        "name": "yearn-vesting-escrow",
+        "repo_files": 9,
+        "repo_loc": 1283,
+        "source_root": "contracts",
+        "source_root_files": 9,
+        "source_root_loc": 1283,
+        "source_root_production_files": 3,
+        "source_root_production_loc": 792,
+        "tooling": "none (pyproject.toml pins titanoboa==0.2.8; tests/)",
+        "url": "https://github.com/yearn/yearn-vesting-escrow"
+      }
+    ]
+  },
   "golden": [
     {
       "accounts": 1,

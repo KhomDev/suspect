@@ -5,7 +5,7 @@ use walkdir::WalkDir;
 
 use crate::coverage;
 use crate::facts::Facts;
-use crate::frontend::{anchor, native};
+use crate::frontend::{anchor, foundry, native, vyper};
 use crate::generators;
 use crate::ir::{Framework, Program};
 use crate::rank;
@@ -23,6 +23,7 @@ pub enum FrameworkChoice {
     Native,
     Pinocchio,
     Solidity,
+    Vyper,
 }
 
 impl FrameworkChoice {
@@ -32,7 +33,8 @@ impl FrameworkChoice {
             "anchor" => Self::Anchor,
             "native" => Self::Native,
             "pinocchio" => Self::Pinocchio,
-            "solidity" | "sol" => Self::Solidity,
+            "solidity" | "sol" | "foundry" => Self::Solidity,
+            "vyper" | "vy" | "moccasin" | "titanoboa" | "boa" => Self::Vyper,
             _ => return None,
         })
     }
@@ -62,7 +64,7 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
         }
         let path = entry.path();
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "rs" && ext != "sol" {
+        if ext != "rs" && ext != "sol" && ext != "vy" {
             continue;
         }
         if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
@@ -85,15 +87,29 @@ fn is_skipped_dir(p: &Path) -> bool {
     let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
     matches!(
         name,
-        "target" | ".git" | ".corpus" | "node_modules" | "vendor" | ".github"
+        "target"
+            | ".git"
+            | ".corpus"
+            | "node_modules"
+            | "vendor"
+            | ".github"
+            | ".venv"
+            | "__pycache__"
+            | "out"
+            | "cache"
     )
 }
 
 fn rel(root: &Path, p: &Path) -> String {
-    p.strip_prefix(root)
-        .unwrap_or(p)
-        .to_string_lossy()
-        .replace('\\', "/")
+    let stripped = p.strip_prefix(root).unwrap_or(p);
+    let s = stripped.to_string_lossy().replace('\\', "/");
+    if s.is_empty() {
+        p.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| p.to_string_lossy().replace('\\', "/"))
+    } else {
+        s
+    }
 }
 
 fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
@@ -185,13 +201,56 @@ fn looks_like_a_version(s: &str) -> bool {
         && s.chars().any(|c| c.is_ascii_digit())
 }
 
+fn is_evm_non_source_path(rel_path: &str) -> bool {
+    let normalized = rel_path.replace('\\', "/");
+    for seg in ["lib", "test", "tests", "script", "scripts"] {
+        if normalized.starts_with(&format!("{seg}/")) || normalized.contains(&format!("/{seg}/")) {
+            return true;
+        }
+    }
+    false
+}
+
+fn filter_evm_sources(
+    files: &[SourceFile],
+    ext: &str,
+    single_file_target: bool,
+) -> Vec<SourceFile> {
+    let matching: Vec<SourceFile> = files
+        .iter()
+        .filter(|(p, _)| p.ends_with(ext))
+        .cloned()
+        .collect();
+    if single_file_target {
+        return matching;
+    }
+    let filtered: Vec<SourceFile> = matching
+        .iter()
+        .filter(|(p, _)| !is_evm_non_source_path(p))
+        .cloned()
+        .collect();
+    if filtered.is_empty() {
+        matching
+    } else {
+        filtered
+    }
+}
+
+fn has_project_file(target: &Path, name: &str) -> bool {
+    target.is_dir() && target.join(name).is_file()
+}
+
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
+    let single_file_target = target.is_file();
     let (files, warnings) = collect(target)?;
     let manifests = cargo_manifests(target);
+    let has_foundry_toml = has_project_file(target, "foundry.toml");
+    let has_moccasin_toml = has_project_file(target, "moccasin.toml");
     let has_anchor = files
         .iter()
         .any(|(_, s)| s.contains("#[program]") || s.contains("anchor_lang"));
     let has_sol = files.iter().any(|(p, _)| p.ends_with(".sol"));
+    let has_vy = files.iter().any(|(p, _)| p.ends_with(".vy"));
     // R3 B4: Pinocchio programs use `program_entrypoint!`/`AccountView` and no
     // Anchor macro, so they would otherwise be labelled native.
     let has_pinocchio = files.iter().any(|(_, s)| {
@@ -204,6 +263,10 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         FrameworkChoice::Auto => {
             if has_anchor {
                 Framework::Anchor
+            } else if has_foundry_toml || (has_sol && !has_vy) {
+                Framework::Solidity
+            } else if has_moccasin_toml || has_vy {
+                Framework::Vyper
             } else if has_sol {
                 Framework::Solidity
             } else if has_pinocchio {
@@ -216,6 +279,7 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         FrameworkChoice::Native => Framework::Native,
         FrameworkChoice::Pinocchio => Framework::Pinocchio,
         FrameworkChoice::Solidity => Framework::Solidity,
+        FrameworkChoice::Vyper => Framework::Vyper,
     };
 
     let program = match framework {
@@ -273,15 +337,23 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
                 .collect();
             native::parse_files(&rs, framework, None)
         }
-        other => {
-            let mut p = Program::empty(other);
-            p.files = files.iter().map(|(f, _)| f.clone()).collect();
-            p.sources = files.clone();
-            p.loc = files.iter().map(|(_, s)| s.lines().count()).sum();
-            p.unknowns.push(crate::ir::Unknown::new(format!(
-                "framework {other:?} is not supported in this build; no entry point was examined"
-            )));
-            p
+        Framework::Solidity => {
+            let sol = filter_evm_sources(&files, ".sol", single_file_target);
+            let variant = if has_foundry_toml {
+                Some("foundry".to_string())
+            } else {
+                Some("solidity".to_string())
+            };
+            foundry::parse_files(&sol, variant)
+        }
+        Framework::Vyper => {
+            let vy = filter_evm_sources(&files, ".vy", single_file_target);
+            let variant = if has_moccasin_toml {
+                Some("moccasin".to_string())
+            } else {
+                Some("vyper".to_string())
+            };
+            vyper::parse_files(&vy, variant)
         }
     };
     Ok((program, warnings))
@@ -456,13 +528,43 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
     }
 
     #[test]
-    fn unsupported_framework_is_honest() {
-        let dir = tempdir().unwrap();
-        fs::write(dir.path().join("Vault.sol"), "contract V {}").unwrap();
-        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+    fn solidity_and_vyper_projects_are_detected_and_parsed() {
+        let sol_dir = tempdir().unwrap();
+        fs::write(sol_dir.path().join("foundry.toml"), "[profile.default]\n").unwrap();
+        fs::create_dir_all(sol_dir.path().join("src")).unwrap();
+        fs::write(
+            sol_dir.path().join("src/Vault.sol"),
+            "contract V { address owner; function ping() external { owner = msg.sender; } }",
+        )
+        .unwrap();
+        let (run, program, _w) = scan(sol_dir.path(), FrameworkChoice::Auto, 25).unwrap();
         assert_eq!(program.framework, Framework::Solidity);
-        assert!(run.hypotheses.is_empty());
-        assert!(run.blind_spots.iter().any(|s| s.contains("not supported")));
+        assert_eq!(program.framework_variant.as_deref(), Some("foundry"));
+        assert_eq!(program.entry_points.len(), 1);
+        assert!(!run.blind_spots.iter().any(|s| s.contains("not supported")));
+
+        let vy_dir = tempdir().unwrap();
+        fs::write(
+            vy_dir.path().join("moccasin.toml"),
+            "[project]\nsrc = 'src'\n",
+        )
+        .unwrap();
+        fs::create_dir_all(vy_dir.path().join("src")).unwrap();
+        fs::write(
+            vy_dir.path().join("src/Vault.vy"),
+            "owner: public(address)\n@external\ndef ping():\n    self.owner = msg.sender\n",
+        )
+        .unwrap();
+        let (vy_run, vy_program, _w) = scan(vy_dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(vy_program.framework, Framework::Vyper);
+        assert_eq!(vy_program.framework_variant.as_deref(), Some("moccasin"));
+        assert_eq!(vy_program.entry_points.len(), 1);
+        assert!(
+            !vy_run
+                .blind_spots
+                .iter()
+                .any(|s| s.contains("not supported"))
+        );
     }
 }
 
@@ -554,15 +656,18 @@ mod extra_tests {
     }
 
     #[test]
-    fn only_rust_and_solidity_sources_are_collected() {
+    fn only_rust_solidity_and_vyper_sources_are_collected() {
         let dir = tempdir().unwrap();
         fs::write(dir.path().join("a.txt"), "not source").unwrap();
         fs::write(dir.path().join("b.rs"), "pub fn f() {}").unwrap();
         fs::write(dir.path().join("C.sol"), "contract C {}").unwrap();
-        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
-        assert!(program.files.contains(&"b.rs".to_string()));
-        assert!(program.files.contains(&"C.sol".to_string()));
-        assert!(!program.files.iter().any(|f| f.ends_with(".txt")));
+        fs::write(dir.path().join("D.vy"), "owner: public(address)\n").unwrap();
+        let (files, _w) = collect(dir.path()).unwrap();
+        let names: Vec<&str> = files.iter().map(|(f, _)| f.as_str()).collect();
+        assert!(names.contains(&"b.rs"));
+        assert!(names.contains(&"C.sol"));
+        assert!(names.contains(&"D.vy"));
+        assert!(!names.contains(&"a.txt"));
     }
 
     #[test]

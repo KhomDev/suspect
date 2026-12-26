@@ -21,8 +21,8 @@ fn fixtures() -> Vec<(String, PathBuf)> {
         if !path.is_dir() {
             continue;
         }
-        let has_rs = has_rust(&path, 0);
-        if has_rs {
+        let has_src = has_source(&path, 0);
+        if has_src {
             let name = path
                 .file_name()
                 .and_then(|s| s.to_str())
@@ -39,7 +39,7 @@ fn fixtures() -> Vec<(String, PathBuf)> {
     out
 }
 
-fn has_rust(dir: &Path, depth: usize) -> bool {
+fn has_source(dir: &Path, depth: usize) -> bool {
     if depth > 4 {
         return false;
     }
@@ -48,10 +48,13 @@ fn has_rust(dir: &Path, depth: usize) -> bool {
     };
     for e in entries.filter_map(|e| e.ok()) {
         let p = e.path();
-        if p.is_file() && p.extension().is_some_and(|x| x == "rs") {
+        if p.is_file()
+            && p.extension()
+                .is_some_and(|x| x == "rs" || x == "sol" || x == "vy")
+        {
             return true;
         }
-        if p.is_dir() && has_rust(&p, depth + 1) {
+        if p.is_dir() && has_source(&p, depth + 1) {
             return true;
         }
     }
