@@ -344,9 +344,7 @@ fn find_dispatch_match(f: &ItemFn) -> Option<Vec<DispatchArm>> {
     for arg in &f.sig.inputs {
         if let FnArg::Typed(pt) = arg {
             let ty_str = pt.ty.to_token_stream().to_string();
-            if (ty_str.contains("ExecuteMsg")
-                || ty_str.contains("SudoMsg")
-                || ty_str.contains("Msg"))
+            if ty_str.contains("Msg")
                 && let Pat::Ident(pi) = pt.pat.as_ref()
             {
                 msg_param = Some(pi.ident.to_string());
@@ -2083,6 +2081,180 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> 
         assert!(
             !sink_targets.contains("Response::add_message"),
             "same-line add_message should be deduplicated"
+        );
+    }
+
+    #[test]
+    fn residual_cosmwasm_mutant_kills() {
+        // contract_prefix_from_path with 3 parts kills len - 3 vs len / 3
+        assert_eq!(contract_prefix_from_path("vault/src/contract.rs"), "vault");
+
+        // extract_arm_callee on Expr::Try and multi-stmt Block
+        let try_expr: Expr = syn::parse_str("handle_foo(deps, info)?").unwrap();
+        assert_eq!(extract_arm_callee(&try_expr).as_deref(), Some("handle_foo"));
+        let two_stmt_block: Expr = syn::parse_str("{ helper_a(); helper_b() }").unwrap();
+        assert_eq!(extract_arm_callee(&two_stmt_block), None);
+
+        // record_comparison_guard: is_eq == false with sender must NOT authorize caller,
+        // and param only on lhs must be recorded in checked_params
+        let items = BTreeMap::new();
+        let mut pset = BTreeSet::new();
+        pset.insert("recipient".to_string());
+        let mut v = CwBodyVisitor::new("c.rs", "info", &items, &pset);
+        v.record_comparison_guard("info.sender", "bad", false, Span::new("c.rs", 1, 1));
+        assert!(!v.out.caller_authorized);
+        v.record_comparison_guard("recipient", "other", false, Span::new("c.rs", 2, 2));
+        assert!(v.out.checked_params.contains("recipient"));
+
+        // handle_macro: ensure!(cond) non-empty vs empty, ensure_ne! with 2 args vs 1 arg
+        let m_req: syn::ExprMacro = syn::parse_str("ensure!(is_valid, Err)").unwrap();
+        let m_empty: syn::ExprMacro = syn::parse_str("ensure!()").unwrap();
+        let m_ne: syn::ExprMacro = syn::parse_str("ensure_ne!(a, b, Err)").unwrap();
+        let m_ne_one: syn::ExprMacro = syn::parse_str("ensure_ne!(a)").unwrap();
+        let mut v2 = CwBodyVisitor::new("c.rs", "info", &items, &pset);
+        v2.visit_expr_macro(&m_req);
+        v2.visit_expr_macro(&m_empty);
+        v2.visit_expr_macro(&m_ne);
+        v2.visit_expr_macro(&m_ne_one);
+        assert!(
+            v2.out
+                .guards
+                .iter()
+                .any(|g| g.kind == GuardKind::Require && g.detail.trim() == "is_valid")
+        );
+        assert!(!v2.out.guards.iter().any(|g| g.detail.is_empty()));
+        assert!(
+            v2.out
+                .guards
+                .iter()
+                .any(|g| g.kind == GuardKind::KeyNeq && g.detail == "a != b")
+        );
+        assert_eq!(v2.out.guards.len(), 2);
+
+        // visit_expr_if: each caller auth branch individually + non-auth branch
+        for (cond, expect_auth) in [
+            ("info.sender", true),
+            ("is_admin(x)", true),
+            ("is_owner(x)", true),
+            ("other_flag", false),
+        ] {
+            let expr_if: syn::ExprIf =
+                syn::parse_str(&format!("if {cond} {{ return Err(e); }}")).unwrap();
+            let mut vi = CwBodyVisitor::new("c.rs", "info", &items, &pset);
+            vi.visit_expr_if(&expr_if);
+            assert_eq!(vi.out.caller_authorized, expect_auth, "cond={cond}");
+        }
+
+        // visit_expr_method_call: CamelCase is not storage; non-storage .set() is not a write
+        let mc_camel: syn::ExprMethodCall =
+            syn::parse_str("CamelCase.save(deps.storage, &1)").unwrap();
+        let mc_set: syn::ExprMethodCall = syn::parse_str("other_obj.set(b\"k\", b\"v\")").unwrap();
+        let mut vm = CwBodyVisitor::new("c.rs", "info", &items, &pset);
+        vm.visit_expr_method_call(&mc_camel);
+        vm.visit_expr_method_call(&mc_set);
+        assert!(vm.out.writes.is_empty());
+
+        // finalize_entry_point: fallback state creation + constraint deduplication
+        let mut a_writes_only = CwAnalysis::default();
+        a_writes_only.writes.push(StateRef {
+            account: "state".into(),
+            field: "x".into(),
+            span: Span::new("c.rs", 5, 5),
+        });
+        let ep_w = finalize_entry_point(
+            "w",
+            "w",
+            Span::new("c.rs", 1, 10),
+            &[],
+            &[],
+            a_writes_only,
+            vec![],
+            &items,
+        );
+        let st_w = ep_w.accounts.iter().find(|a| a.name == "state").unwrap();
+        assert!(st_w.writable);
+        assert!(matches!(&st_w.kind, AccountKind::Typed { ty } if ty == "ContractState"));
+
+        let a_auth_only = CwAnalysis {
+            caller_authorized: true,
+            ..Default::default()
+        };
+        let ep_a = finalize_entry_point(
+            "a",
+            "a",
+            Span::new("c.rs", 1, 10),
+            &[],
+            &[],
+            a_auth_only,
+            vec![],
+            &items,
+        );
+        let st_a = ep_a.accounts.iter().find(|a| a.name == "state").unwrap();
+        assert!(!st_a.writable);
+
+        let ep_empty = finalize_entry_point(
+            "e",
+            "e",
+            Span::new("c.rs", 1, 10),
+            &[],
+            &[],
+            CwAnalysis::default(),
+            vec![],
+            &items,
+        );
+        assert!(!ep_empty.accounts.iter().any(|a| a.name == "state"));
+
+        let mut a_dup = CwAnalysis::default();
+        a_dup.read_items.insert("CONFIG".into(), 2);
+        a_dup
+            .caller_auth_fields
+            .entry("CONFIG".into())
+            .or_default()
+            .insert("admin".into());
+        a_dup
+            .caller_auth_fields
+            .entry("config".into())
+            .or_default()
+            .insert("admin".into());
+        let ep_dup = finalize_entry_point(
+            "d",
+            "d",
+            Span::new("c.rs", 1, 10),
+            &[],
+            &[],
+            a_dup,
+            vec![],
+            &items,
+        );
+        let cfg_acct = ep_dup.accounts.iter().find(|a| a.name == "config").unwrap();
+        let c_count = cfg_acct
+            .constraints
+            .iter()
+            .filter(|c| matches!(c, Constraint::Constraint { expr } if expr == "config.admin == info_sender.key()"))
+            .count();
+        assert_eq!(c_count, 1);
+
+        // resolve_helpers: 2-hop transitive helper chain
+        let chain_src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response};
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ExecuteMsg) -> Result<Response, Error> {
+    hop_one(deps)
+}
+fn hop_one(deps: DepsMut) -> Result<Response, Error> {
+    hop_two(deps)
+}
+fn hop_two(deps: DepsMut) -> Result<Response, Error> {
+    VAULT.save(deps.storage, &1)?;
+    Ok(Response::new())
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), chain_src.into())], None);
+        assert!(
+            prog.entry_points[0]
+                .writes
+                .iter()
+                .any(|w| w.account == "vault")
         );
     }
 }

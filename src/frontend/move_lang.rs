@@ -254,7 +254,6 @@ fn is_test_attribute(attr: &str) -> bool {
     let compact: String = attr.chars().filter(|c| !c.is_whitespace()).collect();
     compact.contains("#[test]")
         || compact.contains("#[test(")
-        || compact.contains("#[test_only]")
         || compact.contains("test_only")
         || compact.contains("expected_failure")
 }
@@ -806,9 +805,6 @@ fn is_token_move_type(base: &str) -> bool {
 }
 
 fn is_capability_type(base: &str) -> bool {
-    if base.is_empty() || is_primitive_move_type(base) || is_tx_context_type(base) {
-        return false;
-    }
     base.ends_with("Cap")
         || base.ends_with("Capability")
         || base.ends_with("Witness")
@@ -1684,9 +1680,6 @@ fn split_field_access(expr: &str) -> Option<(String, String)> {
 
 fn extract_field_write(stmt: &str) -> Option<(String, String)> {
     let trimmed = stmt.trim();
-    if trimmed.starts_with("let ") || trimmed.starts_with("assert!") || trimmed.starts_with("if ") {
-        return None;
-    }
     let (lhs, rhs) = trimmed.split_once('=')?;
     if rhs.starts_with('=') || lhs.ends_with('!') || lhs.ends_with('<') || lhs.ends_with('>') {
         return None;
@@ -1764,7 +1757,7 @@ fn detect_move_sinks(
 fn collect_local_calls(stmt: &str, out: &mut BTreeSet<String>) {
     let bytes = stmt.as_bytes();
     for (i, &b) in bytes.iter().enumerate() {
-        if b != b'(' || i == 0 {
+        if b != b'(' {
             continue;
         }
         let mut start = i;
@@ -2542,5 +2535,145 @@ public entry fun m24(v: &mut Multi) {
                 .iter()
                 .any(|e| e.name.ends_with("pkg_helper"))
         );
+    }
+
+    #[test]
+    fn residual_move_mutant_kills() {
+        // strip_comments: escaped quote inside string followed by trailing comment
+        let stripped = strip_comments_preserving_lines("let s = \"a\\\"bc\"; // trailing\n");
+        assert!(stripped.contains("\"a\\\"bc\""));
+        assert!(!stripped.contains("trailing"));
+
+        // split_top_level: item AFTER nested [...] kills missing ']' arm
+        let parts = split_top_level("c: [[u8, u8], u64], d: u64", ',');
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[1].trim(), "d: u64");
+
+        // collect_statements: empty / '{' / '}' split pending buf, '}' terminates stmt, parens suppress ';'
+        let stmts = collect_statements(&[
+            (1, "a = 1".to_string()),
+            (2, "".to_string()),
+            (3, "b = 2".to_string()),
+            (4, "{".to_string()),
+            (5, "c = 3".to_string()),
+            (6, "}".to_string()),
+            (7, "if (x) { y }".to_string()),
+            (8, "z = 4;".to_string()),
+            (9, "call(".to_string()),
+            (10, "arg;".to_string()),
+            (11, ");".to_string()),
+        ]);
+        assert!(stmts.iter().any(|(_, _, s)| s == "a = 1"));
+        assert!(stmts.iter().any(|(_, _, s)| s == "b = 2"));
+        assert!(stmts.iter().any(|(_, _, s)| s == "c = 3"));
+        assert!(stmts.iter().any(|(_, _, s)| s == "if (x) { y }"));
+        assert!(stmts.iter().any(|(_, _, s)| s == "z = 4;"));
+        assert!(stmts.iter().any(|(_, _, s)| s == "call( arg; );"));
+
+        // parse_move_file: test_only module with nested block + public entry fn after it,
+        // single-line test_only module (o == c) followed by real module,
+        // #[view] before non-'}' item cleared before next entry fn,
+        // struct exact span lines, single-line fn body, public(package) entry fn,
+        // inline helper, multiline param default line, helper with distinct param names,
+        // rhs sender alias authorization, and non-account primitive param excluded from sink args
+        let src = r#"#[test_only]
+module demo::skip_nested {
+    fun nested() { if (true) { } }
+    public entry fun should_be_skipped() {}
+}
+module demo::edge {
+    struct ExactSpan {
+        bal: u64,
+    }
+
+    #[view]
+    const KEEP_CLEAR: u64 = 1;
+    public entry fun not_view_entry(v: &mut ExactSpan) { v.bal = 9; }
+
+    public(package) entry fun pkg_entry_hidden() {}
+    inline fun inline_helper_hidden() {}
+
+    fun distinct_helper(hs: &signer, hv: &mut ExactSpan, hctx: &TxContext) {
+        let sender = tx_context::sender(hctx);
+        assert!(hv.bal == sender, 0);
+        assert!(signer::address_of(hs) == hv.bal, 1);
+        hv.bal = 5;
+    }
+
+    public entry fun caller_with_split_param(
+        v
+            : &mut ExactSpan,
+        amount: u64,
+        ctx: &mut TxContext
+    ) {
+        distinct_helper(v, v, ctx);
+        transfer::public_transfer(v, amount);
+    }
+}
+"#;
+        let prog = parse_files(&[("sources/res.move".into(), src.into())], None);
+        assert!(
+            !prog
+                .entry_points
+                .iter()
+                .any(|e| e.name.contains("should_be_skipped"))
+        );
+        assert!(
+            !prog
+                .entry_points
+                .iter()
+                .any(|e| e.name.contains("pkg_entry_hidden"))
+        );
+        assert!(
+            !prog
+                .entry_points
+                .iter()
+                .any(|e| e.name.contains("inline_helper_hidden"))
+        );
+
+        let exact = prog
+            .state_types
+            .iter()
+            .find(|s| s.name == "ExactSpan")
+            .unwrap();
+        assert_eq!(exact.span.start, 7);
+        assert_eq!(exact.span.end, 9);
+
+        let nv = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("not_view_entry"))
+            .unwrap();
+        assert!(
+            nv.writes
+                .iter()
+                .any(|w| w.account == "v" && w.field == "bal")
+        );
+
+        let caller = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("caller_with_split_param"))
+            .unwrap();
+        let v_acct = caller.accounts.iter().find(|a| a.name == "v").unwrap();
+        assert_eq!(v_acct.span.start, 25);
+        assert!(
+            caller
+                .writes
+                .iter()
+                .any(|w| w.account == "hv" && w.field == "bal")
+        );
+        assert!(
+            caller
+                .accounts
+                .iter()
+                .any(|a| a.name == "tx_sender" && a.is_signer())
+        );
+        assert!(!caller.sinks[0].args.iter().any(|a| a.account == "amount"));
+
+        // Single-line test_only module (o == c == 1) breaks out of file
+        let single_line_test = "#[test_only]\nmodule a::t { public entry fun x() {} }\nmodule a::after { public entry fun y() {} }\n";
+        let prog2 = parse_files(&[("sources/sl.move".into(), single_line_test.into())], None);
+        assert!(prog2.entry_points.is_empty());
     }
 }
