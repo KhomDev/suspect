@@ -89,8 +89,8 @@ Summary of the 15 changed `correct` cells: **6 genuinely preserved/improved**, *
 18. **Move `contracts-sui` (`disagreement`):** Spurious cross-module collision eliminated by `module::Type` qualification. **Right.**
 19. **Move `aux-exchange` `constant_product::swap_exact_y_for_x_` (`no_signer`):** Source (`constant_product.move:172-175`) passes `tx_context::sender(ctx)` ONLY as the recipient of `transfer::transfer`, with no authorization check! Disappeared because R11 treated any mention of `tx_context::sender` as authorization. **Wrong (38.10 bug).**
 20–23. **Move `prefunded_sale::share_and_activate`, `timelock::new_shared`, `queue::create_and_share`, `account::share` (4 `no_signer` cells):** `transfer::share_object` shares an object rather than transferring funds/CPI. **Right.**
-24. **CosmWasm `skip-go-cosmwasm-contracts` `pryzm::reply` (`no_signer`):** `reply` is a chain-invoked submessage callback, so omitting `no_signer` is reasonable, but R11 did so by inventing a fake `vm_runtime.is_signer` guard. **Right to omit `no_signer`, wrong mechanism (fixed in 38.13).**
-25. **CosmWasm `skip-go-cosmwasm-contracts` `ibc-callbacks::ibc_destination_callback` (baseline `ambiguous` `no_signer`):** Disappeared because R11 injected a fake `vm_runtime.is_signer` guard on all `ibc_*` entry points. IBC packet/callback data comes from another chain and still needs its checks shown. **Wrong (38.13 bug).**
+24. **CosmWasm `skip-go-cosmwasm` `pryzm::reply` (`no_signer`):** `reply` is a chain-invoked submessage callback, so omitting `no_signer` is reasonable, but R11 did so by inventing a fake `vm_runtime.is_signer` guard. **Right to omit `no_signer`, wrong mechanism (fixed in 38.13).**
+25. **CosmWasm `skip-go-cosmwasm` `ibc-callbacks::ibc_destination_callback` (baseline `ambiguous` `no_signer`):** Disappeared because R11 injected a fake `vm_runtime.is_signer` guard on all `ibc_*` entry points. IBC packet/callback data comes from another chain and still needs its checks shown. **Wrong (38.13 bug).**
 
 ---
 
