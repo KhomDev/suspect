@@ -12,7 +12,6 @@ use crate::span::Span;
 struct MoveParam {
     name: String,
     ty: String,
-    is_ref: bool,
     is_mut_ref: bool,
     line: u32,
 }
@@ -29,6 +28,7 @@ struct MoveFunc {
     name: String,
     is_entry_candidate: bool,
     is_helper: bool,
+    type_params: BTreeSet<String>,
     params: Vec<MoveParam>,
     span: Span,
     body_lines: Vec<(u32, String)>,
@@ -129,13 +129,28 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
     }
 
     let multi_module = modules.len() > 1;
+    let mut all_struct_modules: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for m in &modules {
+        for s in &m.structs {
+            all_struct_modules
+                .entry(s.name.clone())
+                .or_default()
+                .push(m.name.clone());
+        }
+    }
+
     let mut seen_state_types = BTreeSet::new();
 
     for m in &modules {
         for s in &m.structs {
-            if seen_state_types.insert(s.name.clone()) {
+            let st_name = if multi_module {
+                format!("{}::{}", m.name, s.name)
+            } else {
+                s.name.clone()
+            };
+            if seen_state_types.insert(st_name.clone()) {
                 program.state_types.push(StateType {
-                    name: s.name.clone(),
+                    name: st_name,
                     span: s.span.clone(),
                     fields: s.fields.clone(),
                 });
@@ -158,7 +173,7 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             } else {
                 f.name.clone()
             };
-            let ep = build_entry_point(&ep_name, m, f, &helpers);
+            let ep = build_entry_point(&ep_name, m, f, &helpers, multi_module, &all_struct_modules);
             program.entry_points.push(ep);
         }
     }
@@ -604,6 +619,7 @@ fn collect_function(
         !is_view && !is_public_friend && name != "init" && (is_entry || is_public);
     let is_helper = !is_entry_candidate;
 
+    let type_params = parse_move_type_params(&sig_buf, &name);
     let params = parse_move_params(&sig_buf, &sig_lines, (start_idx + 1) as u32);
     let span = Span::new(path, (start_idx + 1) as u32, (end_idx + 1) as u32);
 
@@ -612,6 +628,7 @@ fn collect_function(
             name,
             is_entry_candidate,
             is_helper,
+            type_params,
             params,
             span,
             body_lines,
@@ -646,6 +663,82 @@ fn is_valid_ident(s: &str) -> bool {
     };
     (first.is_ascii_alphabetic() || first == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn parse_move_type_params(sig: &str, fn_name: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let needle = format!("fun {fn_name}");
+    let Some(pos) = sig.find(&needle) else {
+        return out;
+    };
+    let after = sig[pos + needle.len()..].trim_start();
+    if !after.starts_with('<') {
+        return out;
+    }
+    let mut depth = 0usize;
+    let mut close = None;
+    for (idx, ch) in after.char_indices() {
+        match ch {
+            '<' => depth += 1,
+            '>' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close = Some(idx);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(end) = close else {
+        return out;
+    };
+    for part in split_top_level(&after[1..end], ',') {
+        let trimmed = part.trim();
+        let trimmed = trimmed.strip_prefix("phantom ").unwrap_or(trimmed).trim();
+        let ident = trimmed
+            .split(|c: char| c == ':' || c.is_whitespace())
+            .next()
+            .unwrap_or("")
+            .trim();
+        if is_valid_ident(ident) {
+            out.insert(ident.to_string());
+        }
+    }
+    out
+}
+
+fn qualify_move_type(
+    raw_ty: &str,
+    base: &str,
+    module: &MoveModule,
+    multi_module: bool,
+    all_struct_modules: &BTreeMap<String, Vec<String>>,
+) -> String {
+    if !multi_module {
+        return base.to_string();
+    }
+    let cleaned = raw_ty
+        .trim()
+        .trim_start_matches("&mut ")
+        .trim_start_matches('&')
+        .trim();
+    let no_gen = cleaned.split('<').next().unwrap_or(cleaned).trim();
+    if let Some((prefix, ty_name)) = no_gen.rsplit_once("::") {
+        let mod_seg = prefix.rsplit("::").next().unwrap_or(prefix).trim();
+        if is_valid_ident(mod_seg) && is_valid_ident(ty_name.trim()) {
+            return format!("{mod_seg}::{}", ty_name.trim());
+        }
+    }
+    if module.structs.iter().any(|s| s.name == base) {
+        return format!("{}::{base}", module.name);
+    }
+    if let Some(mods) = all_struct_modules.get(base)
+        && mods.len() == 1
+    {
+        return format!("{}::{base}", mods[0]);
+    }
+    format!("{}::{base}", module.name)
 }
 
 fn parse_move_params(
@@ -694,7 +787,6 @@ fn parse_move_params(
         }
         let ty_raw = rhs.trim();
         let is_mut_ref = ty_raw.starts_with("&mut ");
-        let is_ref = is_mut_ref || ty_raw.starts_with('&');
         let line = sig_lines
             .iter()
             .find(|(_, l)| l.contains(raw_name) && l.contains(':'))
@@ -703,7 +795,6 @@ fn parse_move_params(
         params.push(MoveParam {
             name: raw_name.to_string(),
             ty: ty_raw.to_string(),
-            is_ref,
             is_mut_ref,
             line,
         });
@@ -849,6 +940,8 @@ fn build_entry_point(
     module: &MoveModule,
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
+    multi_module: bool,
+    all_struct_modules: &BTreeMap<String, Vec<String>>,
 ) -> EntryPoint {
     let signer_params: BTreeSet<String> = func
         .params
@@ -921,8 +1014,8 @@ fn build_entry_point(
         .iter()
         .filter_map(|p| {
             let b = base_move_type(&p.ty);
-            if is_capability_type(&b) {
-                Some((p.name.clone(), b))
+            if !func.type_params.contains(&b) && is_capability_type(&b) {
+                Some((to_snake_case(&b), b))
             } else {
                 None
             }
@@ -941,31 +1034,44 @@ fn build_entry_point(
             continue;
         }
         if base == "signer" {
-            accounts.push(AccountParam {
+            if !accounts.iter().any(|a: &AccountParam| a.name == "signer") {
+                accounts.push(AccountParam {
+                    name: "signer".into(),
+                    kind: AccountKind::Signer,
+                    writable: false,
+                    optional: false,
+                    constraints: vec![Constraint::Signer],
+                    span: p_span,
+                });
+            }
+            continue;
+        }
+        if func.type_params.contains(&base) {
+            params.push(Param {
                 name: p.name.clone(),
-                kind: AccountKind::Signer,
-                writable: false,
-                optional: false,
-                constraints: vec![Constraint::Signer],
-                span: p_span,
+                ty: p.ty.clone(),
+                kind: ParamKind::Other,
             });
             continue;
         }
         if is_capability_type(&base) {
-            accounts.push(AccountParam {
-                name: p.name.clone(),
-                kind: AccountKind::Signer,
-                writable: p.is_mut_ref,
-                optional: false,
-                constraints: vec![
-                    Constraint::Signer,
-                    Constraint::Other {
-                        name: "capability".into(),
-                        value: base,
-                    },
-                ],
-                span: p_span,
-            });
+            let cap_role = to_snake_case(&base);
+            if !accounts.iter().any(|a: &AccountParam| a.name == cap_role) {
+                accounts.push(AccountParam {
+                    name: cap_role,
+                    kind: AccountKind::Signer,
+                    writable: p.is_mut_ref,
+                    optional: false,
+                    constraints: vec![
+                        Constraint::Signer,
+                        Constraint::Other {
+                            name: "capability".into(),
+                            value: base,
+                        },
+                    ],
+                    span: p_span,
+                });
+            }
             continue;
         }
         if is_sysvar_move_type(&base) {
@@ -996,7 +1102,7 @@ fn build_entry_point(
                     owners: Vec::new(),
                     interface: false,
                 },
-                writable: p.is_mut_ref || !p.is_ref,
+                writable: p.is_mut_ref,
                 optional: false,
                 constraints,
                 span: p_span,
@@ -1029,9 +1135,11 @@ fn build_entry_point(
             continue;
         }
 
-        let writable = p.is_mut_ref || !p.is_ref;
+        let writable = p.is_mut_ref;
+        let qualified_ty =
+            qualify_move_type(&p.ty, &base, module, multi_module, all_struct_modules);
         if primary_state_type.is_none() {
-            primary_state_type = Some(base.clone());
+            primary_state_type = Some(qualified_ty.clone());
         }
         let mut constraints = Vec::new();
         if writable {
@@ -1045,25 +1153,33 @@ fn build_entry_point(
             }
         }
         if let Some(pairs) = analysis.signer_auth_fields.get(&p.name) {
-            for (field, signer_name) in pairs {
-                constraints.push(Constraint::Constraint {
-                    expr: format!("{}.{field} == {signer_name}.key()", p.name),
-                });
+            for (field, _signer_name) in pairs {
+                let expr = format!("{}.{field} == signer.key()", p.name);
+                if !constraints
+                    .iter()
+                    .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+                {
+                    constraints.push(Constraint::Constraint { expr });
+                }
             }
         }
-        for (cap_name, cap_ty) in &cap_params {
-            constraints.push(Constraint::Constraint {
-                expr: format!("{}.capability == {cap_name}.key()", p.name),
-            });
+        for (cap_role, cap_ty) in &cap_params {
+            let expr = format!("{}.capability == {cap_role}.key()", p.name);
+            if !constraints
+                .iter()
+                .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+            {
+                constraints.push(Constraint::Constraint { expr });
+            }
             analysis.guards.push(Guard {
                 kind: GuardKind::KeyEq,
-                detail: format!("{cap_name} ({cap_ty}) authorizes {}", p.name),
+                detail: format!("{cap_role} ({cap_ty}) authorizes {}", p.name),
                 span: p_span.clone(),
             });
         }
         accounts.push(AccountParam {
             name: p.name.clone(),
-            kind: AccountKind::Typed { ty: base },
+            kind: AccountKind::Typed { ty: qualified_ty },
             writable,
             optional: false,
             constraints,
@@ -1079,12 +1195,16 @@ fn build_entry_point(
         all_global_types.insert(ty.clone(), (*line, true));
     }
     for (ty, (line, writable)) in all_global_types {
+        if func.type_params.contains(&ty) {
+            continue;
+        }
         let acct_name = to_snake_case(&ty);
         if accounts.iter().any(|a| a.name == acct_name) {
             continue;
         }
+        let qualified_ty = qualify_move_type(&ty, &ty, module, multi_module, all_struct_modules);
         if primary_state_type.is_none() {
-            primary_state_type = Some(ty.clone());
+            primary_state_type = Some(qualified_ty.clone());
         }
         let mut constraints = Vec::new();
         if writable {
@@ -1098,20 +1218,24 @@ fn build_entry_point(
             }
         }
         if let Some(pairs) = analysis.signer_auth_fields.get(&acct_name) {
-            for (field, signer_name) in pairs {
-                constraints.push(Constraint::Constraint {
-                    expr: format!("{acct_name}.{field} == {signer_name}.key()"),
-                });
+            for (field, _signer_name) in pairs {
+                let expr = format!("{acct_name}.{field} == signer.key()");
+                if !constraints
+                    .iter()
+                    .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+                {
+                    constraints.push(Constraint::Constraint { expr });
+                }
             }
         }
-        if let Some(signer_name) = analysis.global_signer_binds.get(&ty) {
+        if analysis.global_signer_binds.contains_key(&ty) {
             constraints.push(Constraint::Constraint {
-                expr: format!("{acct_name}.owner == {signer_name}.key()"),
+                expr: format!("{acct_name}.owner == signer.key()"),
             });
         }
         accounts.push(AccountParam {
             name: acct_name,
-            kind: AccountKind::Typed { ty },
+            kind: AccountKind::Typed { ty: qualified_ty },
             writable,
             optional: false,
             constraints,
@@ -1224,10 +1348,15 @@ fn analyze_move_body(
     let mut sender_aliases: BTreeSet<String> = BTreeSet::new();
     let mut signer_addr_aliases: BTreeMap<String, String> = BTreeMap::new();
     let mut global_var_aliases: BTreeMap<String, String> = BTreeMap::new();
+    let mut shadowed_addr_params: BTreeMap<String, String> = BTreeMap::new();
 
     let stmts = collect_statements(body_lines);
     for (start_line, end_line, stmt) in &stmts {
         let span = Span::new(file, *start_line, *end_line);
+
+        if contains_tx_sender_call(stmt, ctx_params) {
+            res.sender_authorized = true;
+        }
 
         if let Some((var_name, rhs)) = parse_let_binding(stmt) {
             if is_tx_sender_expr(rhs, ctx_params) {
@@ -1238,6 +1367,14 @@ fn analyze_move_body(
             if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(rhs) {
                 let acct = to_snake_case(&ty);
                 global_var_aliases.insert(var_name.clone(), acct.clone());
+                let addr_clean = addr_arg
+                    .trim()
+                    .trim_start_matches('&')
+                    .trim_start_matches('*')
+                    .trim();
+                if account_names.contains(addr_clean) {
+                    shadowed_addr_params.insert(var_name.clone(), addr_clean.to_string());
+                }
                 if is_mut {
                     res.global_mut_types
                         .entry(ty.clone())
@@ -1328,6 +1465,7 @@ fn analyze_move_body(
                 &sender_aliases,
                 &signer_addr_aliases,
                 &global_var_aliases,
+                &shadowed_addr_params,
                 &mut res,
             );
         } else if let Some(cond) = extract_if_abort_condition(stmt) {
@@ -1341,9 +1479,20 @@ fn analyze_move_body(
                 &sender_aliases,
                 &signer_addr_aliases,
                 &global_var_aliases,
+                &shadowed_addr_params,
                 &mut res,
             );
         }
+
+        detect_assert_helper_calls(
+            stmt,
+            &span,
+            ctx_params,
+            account_names,
+            &sender_aliases,
+            &shadowed_addr_params,
+            &mut res,
+        );
 
         if let Some((obj, field)) = extract_field_write(stmt) {
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
@@ -1388,6 +1537,95 @@ fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {
         Some((var.to_string(), rhs.trim().trim_end_matches(';').trim()))
     } else {
         None
+    }
+}
+
+fn contains_tx_sender_call(stmt: &str, ctx_params: &BTreeSet<String>) -> bool {
+    if stmt.contains("tx_context::sender(") {
+        return true;
+    }
+    ctx_params
+        .iter()
+        .any(|c| stmt.contains(&format!("{c}.sender(")))
+}
+
+fn detect_assert_helper_calls(
+    stmt: &str,
+    span: &Span,
+    ctx_params: &BTreeSet<String>,
+    account_names: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+    shadowed_addr_params: &BTreeMap<String, String>,
+    res: &mut MoveAnalysis,
+) {
+    let bytes = stmt.as_bytes();
+    let mut pos = 0usize;
+    while let Some(rel) = stmt[pos..].find("assert_") {
+        let start = pos + rel;
+        pos = start + 7;
+        if start > 0 {
+            let prev = bytes[start - 1];
+            if prev.is_ascii_alphanumeric() || prev == b'_' {
+                continue;
+            }
+        }
+        let mut end_ident = start + 7;
+        while end_ident < bytes.len()
+            && (bytes[end_ident].is_ascii_alphanumeric() || bytes[end_ident] == b'_')
+        {
+            end_ident += 1;
+        }
+        let mut open = end_ident;
+        while open < bytes.len() && bytes[open].is_ascii_whitespace() {
+            open += 1;
+        }
+        if open >= bytes.len() || bytes[open] != b'(' {
+            continue;
+        }
+        let mut depth = 0usize;
+        let mut close = None;
+        for (i, &b) in bytes.iter().enumerate().skip(open) {
+            if b == b'(' {
+                depth += 1;
+            } else if b == b')' {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close = Some(i);
+                    break;
+                }
+            }
+        }
+        let Some(close_idx) = close else {
+            continue;
+        };
+        let args_str = &stmt[open + 1..close_idx];
+        let mut matched_any = false;
+        for name in account_names {
+            if contains_ident(args_str, name) {
+                res.checked_accounts.insert(name.clone());
+                matched_any = true;
+            }
+        }
+        for (var, orig) in shadowed_addr_params {
+            if contains_ident(args_str, var) {
+                res.checked_accounts.insert(orig.clone());
+                matched_any = true;
+            }
+        }
+        if contains_tx_sender_call(args_str, ctx_params)
+            || sender_aliases.iter().any(|a| contains_ident(args_str, a))
+        {
+            res.sender_authorized = true;
+            matched_any = true;
+        }
+        if matched_any {
+            res.guards.push(Guard {
+                kind: GuardKind::Require,
+                detail: stmt[start..=close_idx].to_string(),
+                span: span.clone(),
+            });
+        }
+        pos = close_idx + 1;
     }
 }
 
@@ -1585,6 +1823,7 @@ fn record_guard(
     sender_aliases: &BTreeSet<String>,
     signer_addr_aliases: &BTreeMap<String, String>,
     global_var_aliases: &BTreeMap<String, String>,
+    shadowed_addr_params: &BTreeMap<String, String>,
     res: &mut MoveAnalysis,
 ) {
     let (lhs_raw, rhs_raw, is_eq) = if let Some((l, r)) = cond.split_once("==") {
@@ -1602,6 +1841,11 @@ fn record_guard(
                 res.checked_accounts.insert(name.clone());
             }
         }
+        for (var, orig) in shadowed_addr_params {
+            if contains_ident(cond, var) {
+                res.checked_accounts.insert(orig.clone());
+            }
+        }
         return;
     };
 
@@ -1616,6 +1860,9 @@ fn record_guard(
         res.sender_authorized = true;
         let other = if lhs_is_sender { rhs_raw } else { lhs_raw };
         if let Some((obj, field)) = split_field_access(other) {
+            if let Some(orig) = shadowed_addr_params.get(&obj) {
+                res.checked_accounts.insert(orig.clone());
+            }
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
             res.sender_auth_fields
                 .entry(resolved_obj.clone())
@@ -1627,26 +1874,34 @@ fn record_guard(
             normalized_detail = format!("{other} == tx_sender.key()");
         }
     } else if is_eq && (lhs_signer.is_some() || rhs_signer.is_some()) {
-        let (signer_name, other) = if let Some(s) = lhs_signer {
+        let (_signer_name, other) = if let Some(s) = lhs_signer {
             (s, rhs_raw)
         } else {
             (rhs_signer.unwrap(), lhs_raw)
         };
         if let Some((obj, field)) = split_field_access(other) {
+            if let Some(orig) = shadowed_addr_params.get(&obj) {
+                res.checked_accounts.insert(orig.clone());
+            }
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
             res.signer_auth_fields
                 .entry(resolved_obj.clone())
                 .or_default()
-                .push((field.clone(), signer_name.clone()));
-            normalized_detail = format!("{resolved_obj}.{field} == {signer_name}.key()");
+                .push((field.clone(), "signer".to_string()));
+            normalized_detail = format!("{resolved_obj}.{field} == signer.key()");
         } else if account_names.contains(other) {
             res.checked_accounts.insert(other.to_string());
-            normalized_detail = format!("{other} == {signer_name}.key()");
+            normalized_detail = format!("{other} == signer.key()");
         }
     } else {
         for name in account_names {
             if contains_ident(lhs_raw, name) || contains_ident(rhs_raw, name) {
                 res.checked_accounts.insert(name.clone());
+            }
+        }
+        for (var, orig) in shadowed_addr_params {
+            if contains_ident(lhs_raw, var) || contains_ident(rhs_raw, var) {
+                res.checked_accounts.insert(orig.clone());
             }
         }
     }
@@ -1724,8 +1979,6 @@ fn detect_move_sinks(
         ("fungible_asset::mint(", SinkKind::TokenTransfer),
         ("fungible_asset::burn(", SinkKind::TokenTransfer),
         ("fungible_asset::withdraw(", SinkKind::TokenTransfer),
-        ("transfer::share_object(", SinkKind::Invoke),
-        ("transfer::public_share_object(", SinkKind::Invoke),
         ("transfer::freeze_object(", SinkKind::Invoke),
         ("transfer::public_freeze_object(", SinkKind::Invoke),
     ];
@@ -1981,7 +2234,11 @@ module demo::aptos_vault {
             .find(|i| i.name == "withdraw_with_cap")
             .unwrap();
         assert!(with_cap.no_signer.is_none());
-        let cap_acct = with_cap.accounts.iter().find(|a| a.name == "_cap").unwrap();
+        let cap_acct = with_cap
+            .accounts
+            .iter()
+            .find(|a| a.name == "admin_cap")
+            .unwrap();
         assert!(cap_acct.signer);
 
         let drain = m
@@ -2022,7 +2279,7 @@ module demo::aptos_vault {
             .unwrap();
         assert!(vault_acct.writable);
         assert!(
-            vault_acct.bound_to.iter().any(|b| b.account == "account"),
+            vault_acct.bound_to.iter().any(|b| b.account == "signer"),
             "expected vault bound to signer account, got {:?}",
             vault_acct.bound_to
         );
@@ -2122,7 +2379,7 @@ module demo::helpers {
         assert_eq!(ep.name, "configure");
         assert_eq!(ep.handler_spans.len(), 1);
         assert_eq!(ep.arith.len(), 1);
-        assert_eq!(ep.sinks.len(), 1);
+        assert_eq!(ep.sinks.len(), 0);
 
         let m = map::build(&program);
         let ins = &m.instructions[0];
@@ -2169,7 +2426,11 @@ module demo::beta {
                     .iter()
                     .any(|a| a.name == "receipt" && a.writable)
             );
-            assert!(ep.accounts.iter().any(|a| a.name == "acc" && a.is_signer()));
+            assert!(
+                ep.accounts
+                    .iter()
+                    .any(|a| a.name == "signer" && a.is_signer())
+            );
         }
     }
 
@@ -2329,9 +2590,9 @@ module demo::beta {
         let sig = "public fun f(a: (u64, u64), b: &Vault, c: &mut Vault)";
         let params = parse_move_params(sig, &[(10, sig.to_string())], 1);
         assert_eq!(params.len(), 3);
-        assert!(!params[0].is_ref && !params[0].is_mut_ref);
-        assert!(params[1].is_ref && !params[1].is_mut_ref);
-        assert!(params[2].is_ref && params[2].is_mut_ref);
+        assert!(!params[0].is_mut_ref);
+        assert!(!params[1].is_mut_ref);
+        assert!(params[2].is_mut_ref);
 
         let body = vec![
             (1, "foo(".to_string()),
@@ -2478,9 +2739,13 @@ public entry fun m24(v: &mut Multi) {
         assert!(
             prog.state_types
                 .iter()
-                .any(|s| s.name == "Empty" && s.span.start > 0)
+                .any(|s| s.name == "real::Empty" && s.span.start > 0)
         );
-        let multi = prog.state_types.iter().find(|s| s.name == "Multi").unwrap();
+        let multi = prog
+            .state_types
+            .iter()
+            .find(|s| s.name == "real::Multi")
+            .unwrap();
         assert_eq!(multi.fields.len(), 1);
         assert_eq!(multi.fields[0].name, "bal");
         assert!(multi.span.end > multi.span.start);
@@ -2494,7 +2759,7 @@ public entry fun m24(v: &mut Multi) {
             ep_owned
                 .accounts
                 .iter()
-                .any(|a| a.name == "v" && a.writable)
+                .any(|a| a.name == "v" && !a.writable)
         );
         assert!(
             ep_owned
@@ -2680,5 +2945,169 @@ module demo::edge {
         let single_line_test = "#[test_only]\nmodule a::t { public entry fun x() {} }\nmodule a::skip {}\nmodule a::third {\n    public entry fun z() {}\n}\n";
         let prog2 = parse_files(&[("sources/sl.move".into(), single_line_test.into())], None);
         assert!(prog2.entry_points.is_empty());
+    }
+
+    #[test]
+    fn r11_move_precision_fixes() {
+        let sui_src = r#"
+module demo::sale {
+    public struct Sale has key { id: UID, owner: address }
+    public struct UD30x9 has copy, drop { v: u64 }
+    public struct AdminCap has key { id: UID }
+
+    public entry fun share_new(ctx: &mut TxContext) {
+        let s = Sale { id: object::new(ctx), owner: tx_context::sender(ctx) };
+        transfer::share_object(s);
+        transfer::public_share_object(s);
+    }
+
+    public fun log10(x: UD30x9): u64 {
+        x.v
+    }
+
+    public entry fun swap_to_sender(sale: &Sale, coin: Coin<SUI>, ctx: &mut TxContext) {
+        let me = tx_context::sender(ctx);
+        transfer::public_transfer(coin, me);
+    }
+
+    public entry fun admin_a(_cap: &AdminCap, sale: &mut Sale) {
+        sale.owner = @0x1;
+    }
+
+    public entry fun admin_b(_admin_cap: &AdminCap, sale: &mut Sale) {
+        sale.owner = @0x2;
+    }
+
+    public entry fun cancel_with_helper(delegator: address, ctx: &mut TxContext) {
+        let sender = tx_context::sender(ctx);
+        vault::assert_trader_is_authorized_for_account(sender, delegator);
+    }
+}
+module demo::timelock {
+    public struct Params has store { delay: u64 }
+    public fun schedule_with<Params: store + drop>(p: Params) {
+        let _ = p;
+    }
+}
+module demo::vesting {
+    public struct Params has store { start: u64 }
+    public fun update(p: &mut Params, ctx: &mut TxContext) {
+        assert!(tx_context::sender(ctx) == @0x1, 1);
+        p.start = 1;
+    }
+}
+"#;
+        let prog = parse_files(&[("sources/sale.move".into(), sui_src.into())], None);
+        let map = crate::map::build(&prog);
+
+        // Fix 4: share_object / public_share_object not invoke sinks
+        let share = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::share_new")
+            .unwrap();
+        assert!(
+            share.sinks.is_empty(),
+            "share_object should not be a sink: {:?}",
+            share.sinks
+        );
+
+        // Fix 7: by-value struct UD30x9 not writable / not Constraint::Mut
+        let log10 = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::log10")
+            .unwrap();
+        let x = log10.accounts.iter().find(|a| a.name == "x").unwrap();
+        assert!(!x.writable, "by-value struct must not be writable");
+
+        // Fix 6: tx_context::sender(ctx) declares signer even outside assert!
+        let swap = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::swap_to_sender")
+            .unwrap();
+        assert!(
+            swap.no_signer.is_none(),
+            "tx_context::sender(ctx) must suppress no_signer"
+        );
+
+        // Fix 5: _cap vs _admin_cap normalized to admin_cap -> no false disagreement
+        assert!(
+            !map.disagreements
+                .iter()
+                .any(|d| d.state_type == "sale::Sale"),
+            "identical AdminCap checks should not disagree: {:?}",
+            map.disagreements
+        );
+
+        // Fix 8: generic type param Params skipped & state types qualified by module::Type
+        assert!(
+            !map.disagreements
+                .iter()
+                .any(|d| d.state_type.contains("Params")),
+            "generic Params must not collide with vesting::Params: {:?}",
+            map.disagreements
+        );
+        let sched = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == "timelock::schedule_with")
+            .unwrap();
+        assert!(sched.accounts.is_empty());
+
+        // Fix 9b: cross-module assert_* helper binds delegator
+        let cancel = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::cancel_with_helper")
+            .unwrap();
+        assert!(
+            !cancel.unbound_accounts.contains(&"delegator".to_string()),
+            "assert_* helper should bind delegator: {:?}",
+            cancel.unbound_accounts
+        );
+
+        // Fix 5 (signer role) & Fix 9a (borrow_global shadowing) on Aptos Move
+        let aptos_src = r#"
+module demo::deployer {
+    struct CodeRepo has key { owner: address }
+    struct ResourceAccountAuthority has key { owner_address: address }
+
+    public entry fun update_a(creator: &signer) acquires CodeRepo {
+        let r = borrow_global_mut<CodeRepo>(signer::address_of(creator));
+        r.owner = signer::address_of(creator);
+    }
+
+    public entry fun update_b(code_owner: &signer) acquires CodeRepo {
+        let r = borrow_global_mut<CodeRepo>(signer::address_of(code_owner));
+        r.owner = signer::address_of(code_owner);
+    }
+
+    public entry fun publish_to_resource_account(creator: &signer, resource_account: address) acquires ResourceAccountAuthority {
+        let resource_account = borrow_global<ResourceAccountAuthority>(resource_account);
+        assert!(resource_account.owner_address == signer::address_of(creator), 1);
+    }
+}
+"#;
+        let ap = parse_files(&[("sources/deployer.move".into(), aptos_src.into())], None);
+        let am = crate::map::build(&ap);
+        assert!(
+            am.disagreements.is_empty(),
+            "creator vs code_owner must normalize to signer: {:?}",
+            am.disagreements
+        );
+        let pub_fn = am
+            .instructions
+            .iter()
+            .find(|i| i.name == "publish_to_resource_account")
+            .unwrap();
+        assert!(
+            !pub_fn
+                .unbound_accounts
+                .contains(&"resource_account".to_string()),
+            "shadowed borrow_global param must be bound: {:?}",
+            pub_fn.unbound_accounts
+        );
     }
 }

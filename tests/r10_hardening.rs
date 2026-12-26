@@ -769,7 +769,7 @@ module demo::hardening {
         cap_ep
             .accounts
             .iter()
-            .any(|a| a.is_signer() && a.name == "_cap"),
+            .any(|a| a.is_signer() && a.name == "admin_cap"),
         "&AdminCap must be modeled as signer capability"
     );
     assert!(
