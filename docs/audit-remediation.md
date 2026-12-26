@@ -28,57 +28,57 @@ Full before/after evidence is recorded in `eval/audit-remediation/native_inversi
 
 Full per-repo measurements (1 warmup + 5 sequential timed runs) are recorded in `eval/audit-remediation/runtime_quiet.json`.
 
-> **Important Idle-Box Disclosure:** During measurement, an orphaned background `cargo-mutants` loop from the stopped R11 run was still active on the 8-core host (`load average` 13.80 before, 22.34 after; `box_idle: false`). Because we do not kill processes we did not create, **wall-ms timings below are noisy upper bounds and must NOT be used for speedup/regression claims until re-run on a truly idle box.** Deterministic metrics (`instructions`, `cells`, `IR Unknowns`, `LOC`, and single-process `peak RSS`) are exact.
+> **Idle-Box Measurement:** The orphaned R11 `cargo-mutants` loop (PID 287112 and its verified child processes) was stopped, and the benchmark was re-run on the idle 8-core host (`box_idle: true`; 1-minute `load average` 0.79 before and 0.98 after; 0 concurrent `cargo`/`rustc` processes before and after). The 5- and 15-minute load averages (9.46/16.13 before, 8.81/15.74 after) still reflect the earlier mutants activity, but no competing build was running during timing. Wall-ms figures below are therefore quiet measurements, comparable to the quiet R9 baseline. Against quiet R9, the remediated binary is slower on the existing repos: Solana 665.61 vs 587.68 ms (+13.3%), Foundry 194.73 vs 169.74 ms (+14.7%), Vyper 89.33 vs 54.97 ms (+62.5%). No speedup is claimed.
 
 ### Ecosystem Summary
 
 | Corpus | Ecosystem | Repos | Sum Median Wall (ms) | Min–Max Sum (ms) | Quiet R9 Baseline (ms) | Max Peak RSS (MB) | Instructions | Cells | IR Unknowns |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| existing_22 | solana | 7 | 798.57 | 691.12–1066.78 | 587.68 | 46.37 | 187 | 1122 | 609 |
-| existing_22 | foundry | 4 | 222.59 | 184.37–279.60 | 169.74 | 29.92 | 722 | 1453 | 582 |
-| existing_22 | vyper | 3 | 85.59 | 72.35–106.75 | 54.97 | 27.92 | 693 | 2016 | 288 |
-| existing_22 | move | 4 | 378.91 | 313.19–497.97 | — | 29.58 | 2432 | 3969 | 2099 |
-| existing_22 | cosmwasm | 4 | 1084.38 | 821.77–1424.41 | — | 66.55 | 434 | 1184 | 592 |
-| unseen_8 | solana | 2 | 3537.24 | 2717.60–3928.72 | — | 159.59 | 42 | 298 | 21 |
-| unseen_8 | foundry | 2 | 26.84 | 25.15–31.33 | — | 29.58 | 69 | 184 | 53 |
-| unseen_8 | vyper | 1 | 5.91 | 5.70–6.15 | — | 29.58 | 74 | 217 | 6 |
-| unseen_8 | move | 1 | 28.29 | 27.78–28.89 | — | 29.58 | 357 | 666 | 121 |
-| unseen_8 | cosmwasm | 2 | 168.40 | 153.95–305.01 | — | 29.58 | 103 | 249 | 80 |
+| existing_22 | solana | 7 | 665.61 | 638.96–717.96 | 587.68 | 46.36 | 187 | 1122 | 609 |
+| existing_22 | foundry | 4 | 194.73 | 175.00–240.17 | 169.74 | 30.01 | 722 | 1453 | 582 |
+| existing_22 | vyper | 3 | 89.33 | 62.96–98.92 | 54.97 | 27.86 | 693 | 2016 | 288 |
+| existing_22 | move | 4 | 333.33 | 312.68–391.30 | — | 29.52 | 2432 | 3969 | 2099 |
+| existing_22 | cosmwasm | 4 | 701.83 | 649.20–769.82 | — | 66.84 | 434 | 1184 | 592 |
+| unseen_8 | solana | 2 | 2179.41 | 2108.18–2282.37 | — | 159.91 | 42 | 298 | 21 |
+| unseen_8 | foundry | 2 | 26.75 | 24.42–32.79 | — | 29.52 | 69 | 184 | 53 |
+| unseen_8 | vyper | 1 | 7.93 | 6.99–8.32 | — | 29.52 | 74 | 217 | 6 |
+| unseen_8 | move | 1 | 35.18 | 29.04–40.68 | — | 29.52 | 357 | 666 | 121 |
+| unseen_8 | cosmwasm | 2 | 157.09 | 150.18–165.87 | — | 29.52 | 103 | 249 | 80 |
 
 ### Per-Repo Honest `Unknown` Counts (All 30 Repos)
 
 | Corpus | Ecosystem | Repo | Instructions | Cells | IR Unknowns | Median Wall (ms) | Peak RSS (MB) |
 |---|---|---|---:|---:|---:|---:|---:|
-| existing_22 | solana | `light-protocol-v1` | 2 | 18 | 0 | 339.03 | 46.37 |
-| existing_22 | solana | `squads-mpl` | 33 | 154 | 31 | 47.88 | 14.03 |
-| existing_22 | solana | `clockwork` | 49 | 244 | 133 | 196.27 | 18.28 |
-| existing_22 | solana | `token-vesting` | 4 | 20 | 0 | 31.73 | 15.35 |
-| existing_22 | solana | `perpetuals` | 34 | 253 | 302 | 129.61 | 18.31 |
-| existing_22 | solana | `multisig` | 7 | 17 | 2 | 4.70 | 15.35 |
-| existing_22 | solana | `quarry` | 58 | 416 | 141 | 49.35 | 16.40 |
-| existing_22 | foundry | `solady` | 185 | 459 | 213 | 85.82 | 29.92 |
-| existing_22 | foundry | `permit2` | 12 | 44 | 9 | 5.75 | 17.39 |
-| existing_22 | foundry | `openzeppelin-contracts` | 475 | 824 | 232 | 96.63 | 23.48 |
-| existing_22 | foundry | `v4-periphery` | 50 | 126 | 128 | 34.39 | 19.56 |
-| existing_22 | vyper | `curve-dao-contracts` | 634 | 1850 | 231 | 72.64 | 27.92 |
-| existing_22 | vyper | `vyper-agentic-payments` | 46 | 114 | 21 | 9.56 | 27.92 |
-| existing_22 | vyper | `yearn-vesting-escrow` | 13 | 52 | 36 | 3.39 | 27.92 |
-| existing_22 | move | `deepbookv3` | 1007 | 2235 | 355 | 170.80 | 29.58 |
-| existing_22 | move | `contracts-sui` | 472 | 596 | 62 | 50.48 | 29.58 |
-| existing_22 | move | `aptos-aave-v3` | 579 | 541 | 1305 | 68.89 | 29.58 |
-| existing_22 | move | `aux-exchange` | 374 | 597 | 377 | 88.74 | 29.58 |
-| existing_22 | cosmwasm | `cw-plus` | 63 | 156 | 37 | 186.01 | 32.84 |
-| existing_22 | cosmwasm | `cw-nfts` | 20 | 8 | 4 | 190.85 | 29.58 |
-| existing_22 | cosmwasm | `skip-go-cosmwasm-contracts` | 98 | 159 | 72 | 203.68 | 29.58 |
-| existing_22 | cosmwasm | `launchpad` | 253 | 861 | 479 | 503.84 | 66.55 |
-| unseen_8 | solana | `stake-pool` | 27 | 268 | 3 | 400.49 | 36.02 |
-| unseen_8 | solana | `drift-protocol-v2` | 15 | 30 | 18 | 3136.75 | 159.59 |
-| unseen_8 | foundry | `eas-contracts` | 30 | 52 | 15 | 12.93 | 29.58 |
-| unseen_8 | foundry | `seaport` | 39 | 132 | 38 | 13.91 | 29.58 |
-| unseen_8 | vyper | `curve-xdao` | 74 | 217 | 6 | 5.91 | 29.58 |
-| unseen_8 | move | `suins-contracts` | 357 | 666 | 121 | 28.29 | 29.58 |
-| unseen_8 | cosmwasm | `cw-tokens` | 42 | 145 | 50 | 72.29 | 29.58 |
-| unseen_8 | cosmwasm | `nois-contracts` | 61 | 104 | 30 | 96.11 | 29.58 |
+| existing_22 | solana | `light-protocol-v1` | 2 | 18 | 0 | 342.41 | 46.36 |
+| existing_22 | solana | `squads-mpl` | 33 | 154 | 31 | 24.23 | 14.02 |
+| existing_22 | solana | `clockwork` | 49 | 244 | 133 | 93.33 | 18.34 |
+| existing_22 | solana | `token-vesting` | 4 | 20 | 0 | 24.82 | 15.26 |
+| existing_22 | solana | `perpetuals` | 34 | 253 | 302 | 125.76 | 18.17 |
+| existing_22 | solana | `multisig` | 7 | 17 | 2 | 4.66 | 15.34 |
+| existing_22 | solana | `quarry` | 58 | 416 | 141 | 50.40 | 16.38 |
+| existing_22 | foundry | `solady` | 185 | 459 | 213 | 71.24 | 30.01 |
+| existing_22 | foundry | `permit2` | 12 | 44 | 9 | 3.37 | 17.43 |
+| existing_22 | foundry | `openzeppelin-contracts` | 475 | 824 | 232 | 96.84 | 23.32 |
+| existing_22 | foundry | `v4-periphery` | 50 | 126 | 128 | 23.28 | 19.41 |
+| existing_22 | vyper | `curve-dao-contracts` | 634 | 1850 | 231 | 79.12 | 27.86 |
+| existing_22 | vyper | `vyper-agentic-payments` | 46 | 114 | 21 | 6.29 | 27.86 |
+| existing_22 | vyper | `yearn-vesting-escrow` | 13 | 52 | 36 | 3.92 | 27.86 |
+| existing_22 | move | `deepbookv3` | 1007 | 2235 | 355 | 129.45 | 29.52 |
+| existing_22 | move | `contracts-sui` | 472 | 596 | 62 | 54.01 | 29.52 |
+| existing_22 | move | `aptos-aave-v3` | 579 | 541 | 1305 | 68.80 | 29.52 |
+| existing_22 | move | `aux-exchange` | 374 | 597 | 377 | 81.07 | 29.52 |
+| existing_22 | cosmwasm | `cw-plus` | 63 | 156 | 37 | 141.50 | 32.74 |
+| existing_22 | cosmwasm | `cw-nfts` | 20 | 8 | 4 | 91.36 | 29.52 |
+| existing_22 | cosmwasm | `skip-go-cosmwasm-contracts` | 98 | 159 | 72 | 116.13 | 29.52 |
+| existing_22 | cosmwasm | `launchpad` | 253 | 861 | 479 | 352.84 | 66.84 |
+| unseen_8 | solana | `stake-pool` | 27 | 268 | 3 | 289.89 | 36.04 |
+| unseen_8 | solana | `drift-protocol-v2` | 15 | 30 | 18 | 1889.52 | 159.91 |
+| unseen_8 | foundry | `eas-contracts` | 30 | 52 | 15 | 12.16 | 29.52 |
+| unseen_8 | foundry | `seaport` | 39 | 132 | 38 | 14.59 | 29.52 |
+| unseen_8 | vyper | `curve-xdao` | 74 | 217 | 6 | 7.93 | 29.52 |
+| unseen_8 | move | `suins-contracts` | 357 | 666 | 121 | 35.18 | 29.52 |
+| unseen_8 | cosmwasm | `cw-tokens` | 42 | 145 | 50 | 72.75 | 29.52 |
+| unseen_8 | cosmwasm | `nois-contracts` | 61 | 104 | 30 | 84.34 | 29.52 |
 
 ## 4. Brand-New Unseen-Repo Evaluation — Single Automated Source-Verified Pass (Human Adjudication Pending)
 
@@ -113,5 +113,5 @@ From the resulting **1,614 unseen population cells** (`eval/audit-remediation/un
 ### Next Steps
 
 1. Score `eval/audit-remediation/human_review_packet.md` / `human_review_packet.jsonl` with a human reviewer to replace `PENDING_HUMAN_REVIEW`.
-2. Re-run `eval/audit-remediation/runtime_quiet.json` once the orphaned R11 `cargo-mutants` loop finishes and host load average is `< 2.0`.
+2. Done: `eval/audit-remediation/runtime_quiet.json` was re-run on the idle box after stopping the orphaned R11 `cargo-mutants` loop (`box_idle: true`).
 3. Fix the newly surfaced unseen-repo frontend bugs (especially Solidity `if (cond) revert` guard polarity and CosmWasm `sudo` `no_signer`) before any future release.
