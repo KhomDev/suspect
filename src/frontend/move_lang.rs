@@ -2831,4 +2831,45 @@ module demo::edge {
         let prog2 = parse_files(&[("sources/sl.move".into(), single_line_test.into())], None);
         assert!(prog2.entry_points.is_empty());
     }
+
+    #[test]
+    fn pr39_mutant_coverage() {
+        let mut imports = BTreeMap::new();
+        parse_move_use_line("use 0x1::coin::{Self, Coin};", &mut imports);
+        assert_eq!(imports.get("coin").map(String::as_str), Some("0x1::coin"));
+        assert!(!imports.contains_key("Coin"));
+
+        parse_move_use_line("use demo::math::{Self as m, helper};", &mut imports);
+        assert_eq!(imports.get("m").map(String::as_str), Some("demo::math"));
+        assert!(!imports.contains_key("helper"));
+
+        parse_move_use_line(
+            "use 0x1::{table as t, 123bad as bad1, okmod as 123bad};",
+            &mut imports,
+        );
+        assert_eq!(imports.get("t").map(String::as_str), Some("0x1::table"));
+        assert!(!imports.contains_key("bad1"));
+        assert!(!imports.contains_key("123bad"));
+
+        let sp = Span::new("sources/m.move", 1, 1);
+        let mut u = Vec::new();
+        collect_cross_module_unknowns("foo::", &sp, &imports, &mut u);
+        assert!(u.is_empty());
+
+        collect_cross_module_unknowns("a::f()", &sp, &imports, &mut u);
+        assert_eq!(u.len(), 1);
+        assert!(u[0].reason.contains("a::f"), "{u:?}");
+
+        u.clear();
+        collect_cross_module_unknowns("a::f", &sp, &imports, &mut u);
+        assert!(u.is_empty());
+
+        collect_cross_module_unknowns("demo::math::weird  (1)", &sp, &imports, &mut u);
+        assert_eq!(u.len(), 1);
+        assert!(u[0].reason.contains("demo::math::weird"), "{u:?}");
+
+        u.clear();
+        collect_cross_module_unknowns("demo::math::weird   ", &sp, &imports, &mut u);
+        assert!(u.is_empty());
+    }
 }

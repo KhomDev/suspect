@@ -2542,4 +2542,154 @@ contract Child is Base {
         let r = run("require(balances == 1);");
         assert!(r.reads.is_empty(), "{:?}", r.reads);
     }
+
+    #[test]
+    fn pr39_mutant_coverage() {
+        let empty_prog = parse_files(&[], None);
+        assert!(empty_prog.entry_points.is_empty());
+        assert!(empty_prog.unknowns.is_empty());
+
+        let tok = |s: &str| tokenize(s);
+        let txt = |ts: &[Tok]| {
+            ts.iter()
+                .map(|t| t.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+
+        assert_eq!(txt(strip_outer_parens(&tok("(a)"))), "a");
+        assert_eq!(txt(strip_outer_parens(&tok("((a))"))), "a");
+        assert_eq!(
+            txt(strip_outer_parens(&tok("(a) && (b)"))),
+            "( a ) && ( b )"
+        );
+        assert_eq!(txt(strip_outer_parens(&tok("a"))), "a");
+        assert_eq!(txt(strip_outer_parens(&tok("()"))), "");
+
+        let t_op1 = tok("(a && b) || c");
+        assert_eq!(split_top_level_op(&t_op1, "&&").len(), 1);
+        let t_op2 = tok("a[b || c] || d");
+        assert_eq!(split_top_level_op(&t_op2, "||").len(), 2);
+        let t_op3 = tok("((a) && b) && c");
+        assert_eq!(split_top_level_op(&t_op3, "&&").len(), 2);
+
+        assert_eq!(
+            find_top_level_cmp(&tok("(a == b) != c")).map(|(_, op)| op),
+            Some("==")
+        );
+        assert_eq!(
+            find_top_level_cmp(&tok("(a != b) == c")).map(|(_, op)| op),
+            Some("!=")
+        );
+        assert_eq!(
+            find_top_level_cmp(&tok("a < b")).map(|(_, op)| op),
+            Some(">=")
+        );
+        assert_eq!(
+            find_top_level_cmp(&tok("a <= b")).map(|(_, op)| op),
+            Some(">")
+        );
+        assert_eq!(
+            find_top_level_cmp(&tok("a > b")).map(|(_, op)| op),
+            Some("<=")
+        );
+        assert_eq!(
+            find_top_level_cmp(&tok("a >= b")).map(|(_, op)| op),
+            Some("<")
+        );
+        assert_eq!(find_top_level_cmp(&tok("(a < b)")), None);
+        assert_eq!(find_top_level_cmp(&tok("(a <= b)")), None);
+        assert_eq!(find_top_level_cmp(&tok("(a > b)")), None);
+        assert_eq!(find_top_level_cmp(&tok("(a >= b)")), None);
+        assert_eq!(find_top_level_cmp(&tok("(a == b)")), None);
+        assert_eq!(find_top_level_cmp(&tok("(a != b)")), None);
+
+        assert!(is_sender_expr(&tok("msg.sender")));
+        assert!(is_sender_expr(&tok("(msg.sender)")));
+        assert!(is_sender_expr(&tok("_msgSender()")));
+        assert!(is_sender_expr(&tok("_msgSender")));
+        assert!(!is_sender_expr(&tok("msg.value")));
+        assert!(!is_sender_expr(&tok("other.sender")));
+        assert!(!is_sender_expr(&tok("msg,sender")));
+        assert!(!is_sender_expr(&tok("_msgSender(x)")));
+        assert!(!is_sender_expr(&tok("foo()")));
+        assert!(!is_sender_expr(&tok("owner")));
+        assert!(!is_sender_expr(&tok("a b c")));
+
+        let mut states = BTreeSet::new();
+        states.insert("owner".to_string());
+        states.insert("balances".to_string());
+        assert_eq!(
+            direct_sender_state_field(&tok("msg.sender == owner"), &states).as_deref(),
+            Some("owner")
+        );
+        assert_eq!(
+            direct_sender_state_field(&tok("owner == msg.sender"), &states).as_deref(),
+            Some("owner")
+        );
+        assert_eq!(
+            direct_sender_state_field(&tok("x && balances[msg.sender] > 0"), &states).as_deref(),
+            Some("balances")
+        );
+        assert_eq!(direct_sender_state_field(&tok("owner"), &states), None);
+
+        let params = BTreeSet::new();
+        let sp = Span::new("C.sol", 1, 1);
+
+        let mut r1 = BodyAnalysis::default();
+        record_negated_guard_expr(
+            &tok("!(msg.sender == owner)"),
+            sp.clone(),
+            &states,
+            &params,
+            &mut r1,
+        );
+        assert!(r1.caller_authorized);
+        assert!(r1.caller_auth_fields.contains("owner"));
+
+        let mut r2 = BodyAnalysis::default();
+        record_negated_guard_expr(&tok("!"), sp.clone(), &states, &params, &mut r2);
+        assert!(!r2.caller_authorized);
+
+        let mut r3 = BodyAnalysis::default();
+        record_negated_guard_expr(&tok("!(a) && b"), sp.clone(), &states, &params, &mut r3);
+        assert!(!r3.caller_authorized);
+
+        let mut r4 = BodyAnalysis::default();
+        record_negated_guard_expr(&tok("!isOwner"), sp.clone(), &states, &params, &mut r4);
+        assert_eq!(r4.guards.len(), 1);
+        assert_eq!(r4.guards[0].detail, "isOwner");
+
+        let mut r5 = BodyAnalysis::default();
+        record_guard_expr(
+            &tok("msg.sender == owner && amount > 0"),
+            sp.clone(),
+            &states,
+            &params,
+            &mut r5,
+        );
+        assert!(r5.caller_authorized);
+        assert_eq!(r5.guards.len(), 2);
+
+        let mut r6 = BodyAnalysis::default();
+        record_guard_expr(
+            &tok("msg.sender == owner || isOpen"),
+            sp,
+            &states,
+            &params,
+            &mut r6,
+        );
+        assert!(!r6.caller_authorized);
+        assert!(r6.caller_auth_fields.is_empty());
+
+        let dup_ext =
+            "contract C { function f(address to) external { bank.pay(to); bank.pay(to); } }";
+        let prog = parse_files(&[("C.sol".into(), dup_ext.into())], None);
+        let ext_u: Vec<_> = prog.entry_points[0]
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("bank.pay"))
+            .collect();
+        assert_eq!(ext_u.len(), 1, "{ext_u:?}");
+    }
 }
