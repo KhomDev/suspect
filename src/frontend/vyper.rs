@@ -1164,4 +1164,278 @@ def (",
         assert!(!ml.arith.is_empty());
         assert!(p.entry_points.iter().any(|e| e.name == "__default__"));
     }
+
+    #[test]
+    fn vyper_kills_parse_files_and_entry_point_mutants() {
+        let a = concat!(
+            "owner: public(address)\n",
+            "count: public(uint256)\n",
+            "@deploy\n",
+            "def init_deploy():\n",
+            "    self.owner = msg.sender\n",
+            "@external\n",
+            "def __init__():\n",
+            "    self.owner = msg.sender\n",
+            "@external\n",
+            "@view\n",
+            "def get_count() -> uint256:\n",
+            "    return self.count\n",
+            "@external\n",
+            "@pure\n",
+            "def add_one(x: uint256) -> uint256:\n",
+            "    return x + 1\n",
+            "@internal\n",
+            "def _step2():\n",
+            "    self.count += 1\n",
+            "@internal\n",
+            "def _step1():\n",
+            "    self._step2()\n",
+            "@external\n",
+            "def bump(to: address, tok: IERC20):\n",
+            "    self._step1()\n",
+            "@external\n",
+            "def read_only_ext():\n",
+            "    x: uint256 = self.count\n",
+            "@external\n",
+            "@nonreentrant\n",
+            "def guarded_send(to: address):\n",
+            "    send(to, 1)\n",
+        );
+        let b = concat!(
+            "val: public(uint256)\n",
+            "@external\n",
+            "def set_val(v: uint256):\n",
+            "    self.val = v\n",
+        );
+        let p_single = parse_files(&[("src/alpha.vy".into(), a.into())], None);
+        assert_eq!(p_single.loc, a.lines().count());
+        assert_eq!(p_single.entry_points.len(), 3);
+        let bump = p_single
+            .entry_points
+            .iter()
+            .find(|e| e.name == "bump")
+            .unwrap();
+        assert!(!bump.writes.is_empty());
+        assert!(
+            bump.accounts
+                .iter()
+                .any(|ac| ac.name == "self" && ac.constraints.contains(&Constraint::Mut))
+        );
+        assert!(
+            !bump
+                .guards
+                .iter()
+                .any(|g| g.detail.contains("nonreentrant"))
+        );
+        let to_acc = bump.accounts.iter().find(|ac| ac.name == "to").unwrap();
+        assert_eq!(to_acc.kind, AccountKind::UncheckedAccount);
+        let tok_acc = bump.accounts.iter().find(|ac| ac.name == "tok").unwrap();
+        assert_eq!(
+            tok_acc.kind,
+            AccountKind::Other {
+                ty: "IERC20".into()
+            }
+        );
+
+        let ro = p_single
+            .entry_points
+            .iter()
+            .find(|e| e.name == "read_only_ext")
+            .unwrap();
+        assert!(ro.writes.is_empty());
+        let ro_self = ro.accounts.iter().find(|ac| ac.name == "self").unwrap();
+        assert!(!ro_self.constraints.contains(&Constraint::Mut));
+
+        let gs = p_single
+            .entry_points
+            .iter()
+            .find(|e| e.name == "guarded_send")
+            .unwrap();
+        assert!(gs.guards.iter().any(|g| g.detail.contains("nonreentrant")));
+        assert_eq!(gs.sinks[0].args.len(), 1);
+        assert_eq!(gs.sinks[0].args[0].account, "to");
+
+        let p_multi = parse_files(
+            &[
+                ("src/alpha.vy".into(), a.into()),
+                ("src/beta.vy".into(), b.into()),
+            ],
+            None,
+        );
+        assert_eq!(p_multi.loc, a.lines().count() + b.lines().count());
+        assert!(p_multi.entry_points.iter().any(|e| e.name == "Alpha::bump"));
+        assert!(
+            p_multi
+                .entry_points
+                .iter()
+                .any(|e| e.name == "Beta::set_val")
+        );
+    }
+
+    #[test]
+    fn vyper_kills_helper_and_parser_mutants() {
+        assert!(is_address_like_vy_type("address"));
+        assert!(is_address_like_vy_type("IERC20"));
+        assert!(!is_address_like_vy_type("uint256"));
+        assert!(!is_address_like_vy_type("int128"));
+        assert!(!is_address_like_vy_type("bytes32"));
+        assert!(!is_address_like_vy_type("Bytes[32]"));
+        assert!(!is_address_like_vy_type("String[64]"));
+        assert!(!is_address_like_vy_type("DynArray[uint256, 10]"));
+        assert!(!is_address_like_vy_type("bool"));
+        assert!(!is_address_like_vy_type("decimal"));
+        assert!(!is_address_like_vy_type("lower"));
+
+        assert_eq!(strip_comment("\"\\\"\" # tail").trim(), "\"\\\"\"");
+
+        assert!(parse_vy_state_var("from x import y: uint256").is_none());
+        assert!(parse_vy_state_var("import x: uint256").is_none());
+        assert!(parse_vy_state_var("implements: IERC20").is_none());
+        assert!(parse_vy_state_var("uses: ownable").is_none());
+        assert!(parse_vy_state_var("initializes: ownable").is_none());
+        assert!(parse_vy_state_var("exports: ownable.__interface__").is_none());
+        assert!(parse_vy_state_var("# comment: uint256").is_none());
+        assert!(parse_vy_state_var(": uint256").is_none());
+        assert!(parse_vy_state_var("bad-name: uint256").is_none());
+        assert!(parse_vy_state_var("x: ").is_none());
+        let (n1, t1, imm1) = parse_vy_state_var("MAX_FEE: constant(uint256) = 100").unwrap();
+        assert_eq!(n1, "MAX_FEE");
+        assert_eq!(t1, "constant(uint256)");
+        assert!(imm1);
+        let (n2, t2, imm2) = parse_vy_state_var("OWNER: immutable(address)").unwrap();
+        assert_eq!(n2, "OWNER");
+        assert_eq!(t2, "immutable(address)");
+        assert!(imm2);
+        let (n3, t3, imm3) = parse_vy_state_var("my_var: public(uint256)").unwrap();
+        assert_eq!(n3, "my_var");
+        assert_eq!(t3, "public(uint256)");
+        assert!(!imm3);
+
+        let (fname, params) = parse_def_signature(
+            "foo(a: uint256 = bar(1, 2), : uint256, b: , c: address):",
+            5,
+        );
+        assert_eq!(fname, "foo");
+        assert_eq!(params.len(), 2);
+        assert_eq!(params[0].name, "a");
+        assert_eq!(params[1].name, "c");
+
+        assert_eq!(split_top_level("a,b(1,2),c", ','), vec!["a", "b(1,2)", "c"]);
+
+        let src = concat!(
+            "interface IFoo:\n",
+            "    x: uint256\n",
+            "\n",
+            "    y: uint256\n",
+            "struct Pair:\n",
+            "    s_a: uint256\n",
+            "event Moved:\n",
+            "    e_a: address\n",
+            "flag Role:\n",
+            "    ADMIN\n",
+            "enum Mode:\n",
+            "    OPEN\n",
+            "    indented_var: uint256\n",
+            "owner: public(address)\n",
+            "my_val: public(uint256)\n",
+            "@external\n",
+            "def act(to: address, tok: address):\n",
+            "    \"\"\"\n",
+            "    doc\n",
+            "    \"\"\"\n",
+            "    if msg.sender != self.owner: raise \"no\"\n",
+            "    if to == empty(address):\n",
+            "        raise \"zero\"\n",
+            "    if self.my_val > 0:\n",
+            "        self.my_val = 1\n",
+            "    raw_call(to, b\"\", is_delegate_call = True)\n",
+            "    mysend(to, 1)\n",
+            "    extcall IERC20(tok).transferFrom(msg.sender, to, 1)\n",
+            "    IERC20(tok).transferFrom(msg.sender, to, 2)\n",
+            "    self._noop()\n",
+            "    z: uint256 = self.unknown_field + self.my_val\n",
+            "    self.my_val = z\n",
+        );
+        let c = parse_vyper_file("src/test.vy", src);
+        let var_names: Vec<&str> = c.state_vars.iter().map(|(n, _, _)| n.as_str()).collect();
+        assert_eq!(var_names, vec!["owner", "my_val"]);
+        let act = c.functions.iter().find(|f| f.name == "act").unwrap();
+        assert_eq!(act.span.start, 16);
+        assert_eq!(act.span.end, 32);
+
+        let p = parse_files(&[("src/test.vy".into(), src.into())], None);
+        let ep = p.entry_points.iter().find(|e| e.name == "act").unwrap();
+        assert_eq!(ep.guards.len(), 2);
+        assert_eq!(ep.guards[0].span.start, 21);
+        assert_eq!(ep.guards[1].span.start, 22);
+        assert!(ep.sinks.iter().any(|s| s.kind
+            == SinkKind::Other {
+                name: "delegatecall".into()
+            }
+            && s.args.len() == 1));
+        assert!(!ep.sinks.iter().any(|s| s.target == "send"));
+        let erc20_sinks: Vec<_> = ep
+            .sinks
+            .iter()
+            .filter(|s| s.kind == SinkKind::Erc20Transfer)
+            .collect();
+        assert_eq!(erc20_sinks.len(), 2);
+        assert!(ep.reads.iter().any(|r| r.field == "my_val"));
+        assert!(
+            !ep.reads
+                .iter()
+                .any(|r| r.field == "_noop" || r.field == "unknown_field")
+        );
+
+        let mut res_empty = VyAnalysis::default();
+        let empty_states = BTreeSet::new();
+        detect_vy_self_access(
+            "self.any_var = 1",
+            Span::new("t.vy", 1, 1),
+            &empty_states,
+            &mut res_empty,
+        );
+        assert_eq!(res_empty.writes.len(), 1);
+        let mut res_nonempty = VyAnalysis::default();
+        let mut some_states = BTreeSet::new();
+        some_states.insert("known".to_string());
+        detect_vy_self_access(
+            "self.other = 1",
+            Span::new("t.vy", 1, 1),
+            &some_states,
+            &mut res_nonempty,
+        );
+        assert!(res_nonempty.writes.is_empty());
+        let top_indent_src =
+            "    top_indented: uint256\nreal_var: uint256\n@external\ndef empty_ep():\n";
+        let c_ti = parse_vyper_file("src/ti.vy", top_indent_src);
+        assert_eq!(c_ti.state_vars.len(), 1);
+        assert_eq!(c_ti.state_vars[0].0, "real_var");
+        let empty_ep = c_ti
+            .functions
+            .iter()
+            .find(|f| f.name == "empty_ep")
+            .unwrap();
+        assert_eq!(empty_ep.span.end, 4);
+
+        let same_indent_src = concat!(
+            "my_val: public(uint256)\n",
+            "@external\n",
+            "def same_ind():\n",
+            "    if self.my_val > 0: self.my_val = 1\n",
+            "    raise \"after\"\n",
+        );
+        let p_si = parse_files(&[("src/si.vy".into(), same_indent_src.into())], None);
+        assert!(p_si.entry_points[0].guards.is_empty());
+
+        let mut res_dot = VyAnalysis::default();
+        detect_vy_self_access(
+            "self. = 1",
+            Span::new("t.vy", 1, 1),
+            &empty_states,
+            &mut res_dot,
+        );
+        assert!(res_dot.writes.is_empty());
+        assert!(res_dot.reads.is_empty());
+    }
 }

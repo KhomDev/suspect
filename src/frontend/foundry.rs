@@ -1193,22 +1193,20 @@ fn analyze_body(
                         args: sink_target_arg(&receiver, param_names),
                     });
                 }
-                "transfer" | "send" => {
-                    if i + 2 < tokens.len() && tokens[i + 2].text == "(" {
-                        let kind = if method == "send" || is_eth_transfer_receiver(tokens, i) {
-                            SinkKind::CallValue
-                        } else {
-                            SinkKind::Erc20Transfer
-                        };
-                        res.sinks.push(Sink {
-                            kind,
-                            target: format!("{receiver}.{method}"),
-                            authority_signer: None,
-                            uses_signer_seeds: false,
-                            span,
-                            args: sink_target_arg(&receiver, param_names),
-                        });
-                    }
+                "transfer" | "send" if i + 2 < tokens.len() && tokens[i + 2].text == "(" => {
+                    let kind = if method == "send" || is_eth_transfer_receiver(tokens, i) {
+                        SinkKind::CallValue
+                    } else {
+                        SinkKind::Erc20Transfer
+                    };
+                    res.sinks.push(Sink {
+                        kind,
+                        target: format!("{receiver}.{method}"),
+                        authority_signer: None,
+                        uses_signer_seeds: false,
+                        span,
+                        args: sink_target_arg(&receiver, param_names),
+                    });
                 }
                 "mint" | "burn" if i + 2 < tokens.len() && tokens[i + 2].text == "(" => {
                     res.sinks.push(Sink {
@@ -1620,5 +1618,254 @@ contract Proxy is Ownable {
         ] {
             let _ = parse_files(&[("bad.sol".into(), bad.into())], None);
         }
+    }
+
+    #[test]
+    fn foundry_kills_tokenize_and_helper_mutants() {
+        let src = concat!(
+            "a / b // line comment\n",
+            "/* block\n",
+            "comment */\n",
+            "\"dq \\\"esc\\\" \\\n",
+            "next\"\n",
+            "'sq\n",
+            "ln'\n",
+            "1_000 == 2 != 3 <= 4 >= 5 && 6 || 7 += 8\n",
+            "// eof comment",
+        );
+        let toks = tokenize(src);
+        let texts: Vec<&str> = toks.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(texts[0], "a");
+        assert_eq!(texts[1], "/");
+        assert_eq!(texts[2], "b");
+        assert_eq!(toks[0].line, 1);
+        assert_eq!(toks[3].line, 4);
+        assert!(toks[3].text.starts_with('"') && toks[3].text.ends_with('"'));
+        assert_eq!(toks[4].line, 6);
+        assert!(toks[4].text.starts_with('\'') && toks[4].text.ends_with('\''));
+        assert_eq!(toks[5].text, "1_000");
+        assert_eq!(toks[5].line, 8);
+        assert!(texts.contains(&"=="));
+        assert!(texts.contains(&"!="));
+        assert!(texts.contains(&"<="));
+        assert!(texts.contains(&">="));
+        assert!(texts.contains(&"&&"));
+        assert!(texts.contains(&"||"));
+        assert!(texts.contains(&"+="));
+        assert!(!texts.contains(&"eof"));
+
+        let unclosed_block = tokenize("x /* open");
+        assert_eq!(unclosed_block.len(), 1);
+        let unclosed_str = tokenize("x \"open");
+        assert_eq!(unclosed_str.len(), 2);
+
+        assert!(is_auth_modifier("onlyOwner"));
+        assert!(is_auth_modifier("onlyCustom"));
+        assert!(is_auth_modifier("requireAuth"));
+        assert!(!is_auth_modifier("requireBalance"));
+        assert!(!is_auth_modifier("checkAuth"));
+        assert!(!is_auth_modifier("nonReentrant"));
+        assert!(is_auth_helper("_checkOwner"));
+        assert!(!is_auth_helper("_doWork"));
+
+        assert!(is_address_like_type("address"));
+        assert!(is_address_like_type("address payable"));
+        assert!(is_address_like_type("IERC20"));
+        assert!(!is_address_like_type("IERC20[]"));
+        assert!(!is_address_like_type("uint256"));
+        assert!(!is_address_like_type("int128"));
+        assert!(!is_address_like_type("bytes32"));
+        assert!(!is_address_like_type("bool"));
+        assert!(!is_address_like_type("string"));
+
+        assert_eq!(classify_param_kind("uint256"), ParamKind::Numeric);
+        assert_eq!(classify_param_kind("int128"), ParamKind::Numeric);
+        assert_eq!(classify_param_kind("address"), ParamKind::Identity);
+        assert_eq!(classify_param_kind("address payable"), ParamKind::Identity);
+        assert_eq!(classify_param_kind("bytes32"), ParamKind::Identity);
+        assert_eq!(classify_param_kind("bool"), ParamKind::Other);
+
+        let mt = tokenize("{ { } }");
+        assert_eq!(find_matching(&mt, 0, "{", "}"), Some(3));
+        assert_eq!(find_matching(&mt, 1, "(", ")"), None);
+        assert_eq!(find_matching(&mt, 10, "{", "}"), None);
+
+        assert!(has_msg_sender(&tokenize("msg.sender")));
+        assert!(!has_msg_sender(&tokenize("msg.value")));
+        assert!(!has_msg_sender(&tokenize("other.sender")));
+        assert!(has_msg_sender(&tokenize("_msgSender()")));
+        assert!(!has_msg_sender(&tokenize("foo")));
+
+        let mut st = BTreeSet::new();
+        st.insert("owner".to_string());
+        assert_eq!(
+            format_cond(&tokenize("msg.sender == owner"), &st),
+            "msg_sender == self.owner"
+        );
+        assert_eq!(
+            format_cond(&tokenize("_msgSender() == x.owner"), &st),
+            "msg_sender == x . owner"
+        );
+        assert_eq!(format_cond(&tokenize("msg.val"), &st), "msg . val");
+
+        assert!(parse_state_var(&tokenize("x")).is_none());
+        assert!(parse_state_var(&tokenize("x = 1")).is_none());
+        assert!(parse_state_var(&tokenize("uint256 public")).is_none());
+        assert!(parse_state_var(&tokenize("public owner")).is_none());
+        let sv = parse_state_var(&tokenize("address public immutable owner = address(0)")).unwrap();
+        assert_eq!(sv.0, "owner");
+        assert_eq!(sv.1, "address");
+    }
+
+    #[test]
+    fn foundry_kills_parser_and_modifier_mutants() {
+        let src = concat!(
+            "pragma solidity ^0.8.24;\n",
+            "interface IExt { function ext() external; }\n",
+            "abstract contract Base {\n",
+            "    address public owner;\n",
+            "    uint256 public count;\n",
+            "    modifier onlyRole(bytes32 role) virtual {\n",
+            "        require(msg.sender == owner);\n",
+            "        _;\n",
+            "    }\n",
+            "    modifier abstractMod(uint256 x);\n",
+            "    function _unimpl() internal virtual;\n",
+            "    function _step2() internal { count += 1; }\n",
+            "    function _step1() internal { _step2(); }\n",
+            "}\n",
+            "contract Child is Base {\n",
+            "    struct Info { uint256 a; }\n",
+            "    event Ping(address who);\n",
+            "    error Nope();\n",
+            "    using SafeLib for uint256;\n",
+            "    { uint256 stray; }\n",
+            "    function act(uint256 x) external payable virtual override(Base) returns (uint256) onlyRole(bytes32(0)) {\n",
+            "        _step1();\n",
+            "        count += x;\n",
+            "        return count;\n",
+            "    }\n",
+            "    function vfn() external view returns (uint256) { return count; }\n",
+            "    function pfn() external pure returns (uint256) { return 1; }\n",
+            "    function ifaceOnly() external;\n",
+            "}\n",
+        );
+        let p = parse_files(
+            &[("src/Child.sol".into(), src.into())],
+            Some("foundry".into()),
+        );
+        assert_eq!(p.loc, src.lines().count());
+        assert_eq!(p.entry_points.len(), 2);
+        let ep = p
+            .entry_points
+            .iter()
+            .find(|e| e.name == "Child::act")
+            .unwrap();
+        assert!(!ep.guards.is_empty());
+        assert!(!ep.writes.is_empty());
+
+        let m_bad = tokenize("modifier ;");
+        assert!(parse_modifier("t.sol", &m_bad, 0).0.is_none());
+        let m_semi = tokenize("modifier foo(uint256 a) virtual ;");
+        let (pm_semi, next_i) = parse_modifier("t.sol", &m_semi, 0);
+        assert!(pm_semi.is_none());
+        assert_eq!(next_i, m_semi.len());
+        let m_eof = tokenize("modifier foo");
+        assert!(parse_modifier("t.sol", &m_eof, 0).0.is_none());
+        let m_ok = tokenize("modifier bar(uint256 a) virtual { require(a > 0); _; }");
+        let (pm_ok, _) = parse_modifier("t.sol", &m_ok, 0);
+        let pm = pm_ok.unwrap();
+        assert_eq!(pm.name, "bar");
+        assert_eq!(pm.body_tokens[0].text, "require");
+
+        let c_abs_only = tokenize("abstract foo {}");
+        let (cs, _) = parse_contracts("t.sol", &c_abs_only);
+        assert!(cs.is_empty());
+        let c_trailing = tokenize("contract T { uint256 x }");
+        let (cs2, _) = parse_contracts("t.sol", &c_trailing);
+        assert_eq!(cs2.len(), 1);
+    }
+
+    #[test]
+    fn foundry_kills_analyze_body_and_state_access_mutants() {
+        let body = concat!(
+            ".leading();\n",
+            "target.staticcall(data);\n",
+            "token.safeTransfer(to, 1);\n",
+            "token.transfer(to, 1);\n",
+            "payable(to).transfer(1);\n",
+            "to.send(1);\n",
+            "token.mint(to, 1);\n",
+            "uint256 m = token.mint;\n",
+            "uint256 tr = token.transfer;\n",
+            "_mint(to, 1);\n",
+            "uint256 um = _mint;\n",
+            "myHelper(1);\n",
+            "obj.memberHelper(1);\n",
+            "balances[msg.sender].amount = 1;\n",
+            "balances[user].amount += 1;\n",
+            "uint256 r = balances[msg.sender].amount;\n",
+            "other.balances = 2;\n",
+            "uint256 q = a / b;\n",
+            "uint256 end_div = a /",
+        );
+        let toks = tokenize(body);
+        let mut states = BTreeSet::new();
+        states.insert("balances".to_string());
+        let mut params = BTreeSet::new();
+        params.insert("to".to_string());
+        params.insert("target".to_string());
+        let res = analyze_body("t.sol", &toks, &states, &params);
+
+        assert!(
+            res.sinks
+                .iter()
+                .any(|s| s.target == "target.staticcall" && s.kind == SinkKind::Invoke)
+        );
+        assert!(
+            res.sinks
+                .iter()
+                .any(|s| s.target == "token.safeTransfer" && s.kind == SinkKind::Erc20Transfer)
+        );
+        assert!(
+            res.sinks
+                .iter()
+                .any(|s| s.target == "token.transfer" && s.kind == SinkKind::Erc20Transfer)
+        );
+        assert!(
+            res.sinks
+                .iter()
+                .any(|s| s.target == ").transfer" && s.kind == SinkKind::CallValue)
+        );
+        assert!(
+            res.sinks
+                .iter()
+                .any(|s| s.target == "to.send" && s.kind == SinkKind::CallValue)
+        );
+        assert_eq!(
+            res.sinks
+                .iter()
+                .filter(|s| s.target == "token.mint")
+                .count(),
+            1
+        );
+        assert_eq!(res.sinks.iter().filter(|s| s.target == "_mint").count(), 1);
+        assert!(res.called_helpers.contains("myHelper"));
+        assert!(!res.called_helpers.contains("memberHelper"));
+        assert!(!res.called_helpers.contains("require"));
+        assert_eq!(res.writes.len(), 2);
+        assert_eq!(res.reads.len(), 1);
+        assert!(res.caller_authorized);
+        assert_eq!(res.arith.len(), 1);
+        assert_eq!(res.arith[0].expr, "a / b");
+
+        let t_lead = tokenize("/ b");
+        let r_lead = analyze_body("t.sol", &t_lead, &states, &params);
+        assert!(r_lead.arith.is_empty());
+
+        let t_end = tokenize("balances[msg.sender].amount");
+        let (iw, ims) = inspect_state_access(&t_end, 0);
+        assert!(!iw);
+        assert!(ims);
     }
 }
