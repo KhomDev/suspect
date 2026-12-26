@@ -321,6 +321,65 @@ fn confirm_resolve_so_picks_up_a_deployed_binary() {
     );
 }
 
+fn initialisation_id(program: &std::path::Path) -> String {
+    let out = run(&[
+        "scan",
+        program.to_str().unwrap(),
+        "--json",
+        "--experimental",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    v["hypotheses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["mechanism"] == "initialisation")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn program_with(root: &std::path::Path, declared_id: &str) -> std::path::PathBuf {
+    let program = root.join("prog");
+    let src = program.join("programs/pool/src");
+    std::fs::create_dir_all(&src).unwrap();
+    let text = std::fs::read_to_string(sx08().join("programs/pool/src/lib.rs")).unwrap();
+    std::fs::write(
+        src.join("lib.rs"),
+        text.replace("SX08MustFire111111111111111111111111111111", declared_id),
+    )
+    .unwrap();
+    program
+}
+
+#[test]
+fn confirm_writes_no_harness_for_an_id_that_is_not_one() {
+    let root = tempfile::tempdir().unwrap();
+    let program = program_with(root.path(), "{std::process::exit(7)}");
+    let id = initialisation_id(&program);
+    let emit = root.path().join("emit");
+    let out = run(&[
+        "confirm",
+        &id,
+        "--program",
+        program.to_str().unwrap(),
+        "--emit",
+        emit.to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        v["note"].as_str().unwrap().contains("valid program id"),
+        "{v}"
+    );
+    assert!(!emit.join("route_l_initialisation.rs").exists());
+}
+
 #[cfg(unix)]
 mod fake_tools {
     use super::*;
