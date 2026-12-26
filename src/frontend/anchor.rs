@@ -75,7 +75,15 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
         let mut flatten_seen: BTreeSet<String> = BTreeSet::new();
         if let Some(t) = &accounts_type {
             if model.accounts.contains_key(t) {
-                flatten_accounts(&model, t, &f.file, "", 0, &mut accounts, &mut flatten_seen);
+                program.unknowns.extend(flatten_accounts(
+                    &model,
+                    t,
+                    &f.file,
+                    "",
+                    0,
+                    &mut accounts,
+                    &mut flatten_seen,
+                ));
             } else {
                 program.unknowns.push(Unknown::at(
                     format!(
@@ -85,6 +93,15 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
                     f.span.clone(),
                 ));
             }
+        } else {
+            program.unknowns.push(Unknown::at(
+                format!(
+                    "instruction {} does not take a `Context<..>` this frontend can read; its \
+                     accounts are not listed",
+                    f.name
+                ),
+                f.span.clone(),
+            ));
         }
         let map: BTreeMap<String, AccountParam> = accounts
             .iter()
@@ -2260,7 +2277,7 @@ fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) 
                 | Constraint::Init { .. }
                 | Constraint::Close
                 | Constraint::Realloc { .. }
-        )
+        ) || matches!(c, Constraint::Other { name, .. } if name == "zero")
     });
     let start = f
         .attrs
@@ -2289,7 +2306,7 @@ fn parse_account_constraints(list: &syn::MetaList) -> Vec<Constraint> {
         }
         match split_assign(&seg) {
             None => {
-                let key = seg.to_string().replace(' ', "");
+                let key = strip_at(seg.clone()).replace(' ', "");
                 match key.as_str() {
                     "signer" => out.push(Constraint::Signer),
                     "mut" => out.push(Constraint::Mut),
@@ -2545,19 +2562,33 @@ fn flatten_accounts(
     depth: usize,
     out: &mut Vec<AccountParam>,
     seen: &mut BTreeSet<String>,
-) {
-    if depth > MAX_COMPOSITE_DEPTH {
-        return;
-    }
+) -> Vec<Unknown> {
+    let mut unlisted = Vec::new();
     let Some(raw) = model.account_for(name, caller_file) else {
-        return;
+        return unlisted;
     };
+    if depth > MAX_COMPOSITE_DEPTH {
+        unlisted.push(Unknown::at(
+            format!(
+                "the accounts of `{prefix}{name}` are nested more than {MAX_COMPOSITE_DEPTH} \
+                 levels deep; they are not listed"
+            ),
+            raw.span.clone(),
+        ));
+        return unlisted;
+    }
     for p in &raw.params {
         let full = format!("{prefix}{}", p.name);
         if let AccountKind::Other { ty } = &p.kind
             && model.accounts.contains_key(ty)
         {
-            flatten_accounts(
+            if !p.constraints.is_empty() {
+                unlisted.push(Unknown::at(
+                    format!("the constraints on the nested accounts field `{full}` are not listed"),
+                    p.span.clone(),
+                ));
+            }
+            unlisted.extend(flatten_accounts(
                 model,
                 ty,
                 &raw.span.file,
@@ -2565,15 +2596,21 @@ fn flatten_accounts(
                 depth + 1,
                 out,
                 seen,
-            );
+            ));
             continue;
         }
         if seen.insert(full.clone()) {
             let mut q = p.clone();
             q.name = full;
             out.push(q);
+        } else {
+            unlisted.push(Unknown::at(
+                format!("`{full}` is declared more than once; only the first is listed"),
+                p.span.clone(),
+            ));
         }
     }
+    unlisted
 }
 
 // ---------------------------------------------------------------------------
