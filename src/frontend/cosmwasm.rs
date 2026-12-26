@@ -220,10 +220,8 @@ fn collect_items(
                     storage_items.insert(st.const_name.clone(), st);
                 }
             }
-            Item::Struct(s) => {
-                if !has_cfg_test(&s.attrs) {
-                    collect_struct_state_type(file, s, state_types, seen_state_types);
-                }
+            Item::Struct(s) if !has_cfg_test(&s.attrs) => {
+                collect_struct_state_type(file, s, state_types, seen_state_types);
             }
             Item::Fn(f) => {
                 if has_cfg_test(&f.attrs) {
