@@ -1,0 +1,66 @@
+suspect map - account-constraint map (suspect 0.2.0)
+framework: cosmwasm; 6 instructions; 13 accounts; 2 unbound; 195 LOC
+
+instruction instantiate
+  config                   Account<Config>              writable  [src/contract.rs:41]
+      constraint: mut                                      [src/contract.rs:41] at attribute
+
+instruction execute::deposit
+  balances                 Account<Uint128>             writable  [src/contract.rs:80]
+      constraint: mut                                      [src/contract.rs:80] at attribute
+  config                   Account<Config>              read-only  [src/contract.rs:67]
+
+instruction execute::set_fee_recipient
+  config                   Account<Config>              writable  [src/contract.rs:97]
+      constraint: mut                                      [src/contract.rs:97] at attribute
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:97] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:94] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:88-102]
+      constraint: signer                                   [src/contract.rs:88-102] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:94] at handler
+      bound to:   config (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [src/contract.rs:91]
+      bound to:   nothing
+  accounts with no binding to anything: recipient
+
+instruction execute::withdraw
+  balances                 Account<Uint128>             writable  [src/contract.rs:119]
+      constraint: mut                                      [src/contract.rs:119] at attribute
+  config                   Account<Config>              read-only  [src/contract.rs:111]
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:111] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:112] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:104-131]
+      constraint: signer                                   [src/contract.rs:104-131] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:112] at handler
+      bound to:   config (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [src/contract.rs:109]
+      bound to:   nothing
+  accounts with no binding to anything: recipient
+
+instruction execute::set_fee_bps
+  config                   Account<Config>              writable  [src/contract.rs:142]
+      constraint: mut                                      [src/contract.rs:142] at attribute
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:142] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:139] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:133-147]
+      constraint: signer                                   [src/contract.rs:133-147] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:139] at handler
+      bound to:   config (guard `key-eq`)
+
+instruction migrate
+  config                   Account<Config>              read-only  [src/contract.rs:155]
+
+cross-instruction disagreements
+  Config: admin == info_sender.key()
+    enforced in: execute::set_fee_bps, execute::set_fee_recipient, execute::withdraw
+    missing in:  instantiate
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 42 of 42 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: 42 of 42 cells read; the map runs no generator, so none is hypothesised over

@@ -1,0 +1,84 @@
+suspect map - account-constraint map (suspect 0.2.0)
+framework: move; 4 instructions; 13 accounts; 0 unbound; 82 LOC
+
+instruction deposit
+  vault                    Account<Vault>               writable  [sources/vault.move:41]
+      constraint: mut                                      [sources/vault.move:41] at attribute
+  payment                  Coin                         writable  [sources/vault.move:41]
+
+instruction set_fee_recipient
+  _cap                     Signer                       read-only, signer  [sources/vault.move:47]
+      constraint: signer                                   [sources/vault.move:47] at attribute
+      constraint: capability = AdminCap                    [sources/vault.move:47] at attribute
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:48] at handler
+      bound to:   vault (guard `key-eq`)
+  vault                    Account<Vault>               writable  [sources/vault.move:48]
+      constraint: mut                                      [sources/vault.move:48] at attribute
+      constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:48] at attribute
+      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:48] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:52] at handler
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:48] at handler
+      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [sources/vault.move:49]
+      constraint: constraint = checked(recipient)          [sources/vault.move:49] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:53] at handler
+  tx_sender                Signer                       read-only, signer  [sources/vault.move:46-55]
+      constraint: signer                                   [sources/vault.move:46-55] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:52] at handler
+      bound to:   vault (guard `key-eq`)
+
+instruction withdraw
+  _cap                     Signer                       read-only, signer  [sources/vault.move:58]
+      constraint: signer                                   [sources/vault.move:58] at attribute
+      constraint: capability = AdminCap                    [sources/vault.move:58] at attribute
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:59] at handler
+      bound to:   vault (guard `key-eq`)
+  vault                    Account<Vault>               writable  [sources/vault.move:59]
+      constraint: mut                                      [sources/vault.move:59] at attribute
+      constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:59] at attribute
+      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:59] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:64] at handler
+      guard:      balance::value(&vault.balance) >= amount [sources/vault.move:66] at handler
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:59] at handler
+      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [sources/vault.move:61]
+      constraint: constraint = checked(recipient)          [sources/vault.move:61] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:65] at handler
+  tx_sender                Signer                       read-only, signer  [sources/vault.move:57-70]
+      constraint: signer                                   [sources/vault.move:57-70] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:64] at handler
+      bound to:   vault (guard `key-eq`)
+
+instruction set_fee_bps
+  _cap                     Signer                       read-only, signer  [sources/vault.move:73]
+      constraint: signer                                   [sources/vault.move:73] at attribute
+      constraint: capability = AdminCap                    [sources/vault.move:73] at attribute
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:74] at handler
+      bound to:   vault (guard `key-eq`)
+  vault                    Account<Vault>               writable  [sources/vault.move:74]
+      constraint: mut                                      [sources/vault.move:74] at attribute
+      constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:74] at attribute
+      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:74] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:78] at handler
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:74] at handler
+      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+  tx_sender                Signer                       read-only, signer  [sources/vault.move:72-81]
+      constraint: signer                                   [sources/vault.move:72-81] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:78] at handler
+      bound to:   vault (guard `key-eq`)
+
+cross-instruction disagreements
+  Vault: admin == tx_sender.key()
+    enforced in: set_fee_bps, set_fee_recipient, withdraw
+    missing in:  deposit
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+  Vault: capability == _cap.key()
+    enforced in: set_fee_bps, set_fee_recipient, withdraw
+    missing in:  deposit
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: 28 of 28 cells read; the map runs no generator, so none is hypothesised over

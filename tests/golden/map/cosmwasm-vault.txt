@@ -1,0 +1,53 @@
+suspect map - account-constraint map (suspect 0.2.0)
+framework: cosmwasm; 6 instructions; 11 accounts; 2 unbound; 193 LOC
+
+instruction instantiate
+  config                   Account<Config>              writable  [src/contract.rs:41]
+      constraint: mut                                      [src/contract.rs:41] at attribute
+
+instruction execute::deposit
+  balances                 Account<Uint128>             writable  [src/contract.rs:80]
+      constraint: mut                                      [src/contract.rs:80] at attribute
+  config                   Account<Config>              read-only  [src/contract.rs:67]
+
+instruction execute::set_fee_recipient
+  config                   Account<Config>              writable  [src/contract.rs:96]
+      constraint: mut                                      [src/contract.rs:96] at attribute
+  recipient                UncheckedAccount             read-only  [src/contract.rs:91]
+      bound to:   nothing
+  accounts with no binding to anything: recipient
+
+instruction execute::withdraw
+  balances                 Account<Uint128>             writable  [src/contract.rs:117]
+      constraint: mut                                      [src/contract.rs:117] at attribute
+  config                   Account<Config>              read-only  [src/contract.rs:110]
+  recipient                UncheckedAccount             read-only  [src/contract.rs:108]
+      bound to:   nothing
+  accounts with no binding to anything: recipient
+  no signer: this instruction moves tokens or lamports, and no account is declared or checked as a signer [src/contract.rs:119-122]
+
+instruction execute::set_fee_bps
+  config                   Account<Config>              writable  [src/contract.rs:140]
+      constraint: mut                                      [src/contract.rs:140] at attribute
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:140] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:137] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:131-145]
+      constraint: signer                                   [src/contract.rs:131-145] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:137] at handler
+      bound to:   config (guard `key-eq`)
+
+instruction migrate
+  config                   Account<Config>              read-only  [src/contract.rs:153]
+
+cross-instruction disagreements
+  Config: admin == info_sender.key()
+    enforced in: execute::set_fee_bps
+    missing in:  instantiate, execute::set_fee_recipient
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 42 of 42 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: 42 of 42 cells read; the map runs no generator, so none is hypothesised over
