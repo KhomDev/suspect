@@ -138,7 +138,11 @@ pub fn sink_kind_str(k: &SinkKind) -> String {
 pub fn is_supported(f: Framework) -> bool {
     matches!(
         f,
-        Framework::Anchor | Framework::Native | Framework::Pinocchio
+        Framework::Anchor
+            | Framework::Native
+            | Framework::Pinocchio
+            | Framework::Solidity
+            | Framework::Vyper
     )
 }
 

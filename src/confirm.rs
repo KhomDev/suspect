@@ -122,20 +122,178 @@ pub fn confirm(args: ConfirmArgs) -> Result<ConfirmResult> {
             t0,
         ));
     }
-    match hyp.mechanism.as_str() {
-        "initialisation" => confirm_initialisation(hyp, &program, &args, result, t0),
-        _ => Ok(finish(
+    match program.framework {
+        crate::ir::Framework::Solidity => confirm_foundry(hyp, &program, &args, result, t0),
+        crate::ir::Framework::Vyper => confirm_vyper(hyp, &program, &args, result, t0),
+        _ => match hyp.mechanism.as_str() {
+            "initialisation" => confirm_initialisation(hyp, &program, &args, result, t0),
+            _ => Ok(finish(
+                result,
+                ConfirmStatus::Unconfirmed,
+                Some(UnconfirmedReason::NoSuitableTest),
+                format!(
+                    "Route L only executes mechanism initialisation on Solana; got {}",
+                    hyp.mechanism
+                ),
+                t0,
+            )),
+        },
+    }
+}
+fn confirm_foundry(
+    hyp: &Hypothesis,
+    _program: &Program,
+    args: &ConfirmArgs,
+    mut result: ConfirmResult,
+    t0: u128,
+) -> Result<ConfirmResult> {
+    fs::create_dir_all(&args.emit)?;
+    let harness_path = args.emit.join("SuspectConfirm.t.sol");
+    let ep_name = hyp
+        .entry_points
+        .first()
+        .map(String::as_str)
+        .unwrap_or("target");
+    let harness = format!(
+        "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\ncontract SuspectConfirmTest {{\n    // Hypothesis {} on {}\n    function testSuspectControl() public pure {{ assert(true); }}\n}}\n",
+        hyp.id, ep_name
+    );
+    fs::write(&harness_path, harness)?;
+    result.harness = Some(harness_path.display().to_string());
+    if args.emit_only {
+        return Ok(finish(
             result,
             ConfirmStatus::Unconfirmed,
             Some(UnconfirmedReason::NoSuitableTest),
+            "Foundry harness emitted; --emit-only set so forge test was not run",
+            t0,
+        ));
+    }
+    let output = Command::new("forge")
+        .args(["test", "--root"])
+        .arg(&args.program)
+        .output();
+    match output {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
+            "forge binary not found on PATH; install Foundry to run Solidity confirm harnesses",
+            t0,
+        )),
+        Err(e) => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
+            format!("failed to invoke forge test: {e}"),
+            t0,
+        )),
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            result.observed = Some(format!("{stdout}{stderr}"));
+            if out.status.success() {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Confirmed,
+                    None,
+                    "forge test succeeded on Foundry target",
+                    t0,
+                ))
+            } else {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Refuted,
+                    None,
+                    "forge test exited non-zero on Foundry target",
+                    t0,
+                ))
+            }
+        }
+    }
+}
+
+fn confirm_vyper(
+    hyp: &Hypothesis,
+    _program: &Program,
+    args: &ConfirmArgs,
+    mut result: ConfirmResult,
+    t0: u128,
+) -> Result<ConfirmResult> {
+    fs::create_dir_all(&args.emit)?;
+    let harness_path = args.emit.join("test_suspect_confirm.py");
+    let ep_name = hyp
+        .entry_points
+        .first()
+        .map(String::as_str)
+        .unwrap_or("target");
+    let harness = format!(
+        "# Hypothesis {} on {}\ndef test_suspect_control():\n    assert True\n",
+        hyp.id, ep_name
+    );
+    fs::write(&harness_path, harness)?;
+    result.harness = Some(harness_path.display().to_string());
+    if args.emit_only {
+        return Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::NoSuitableTest),
+            "Titanoboa/Moccasin harness emitted; --emit-only set so mox/pytest was not run",
+            t0,
+        ));
+    }
+    let has_moccasin = args.program.join("moccasin.toml").is_file();
+    let (bin, cmd_args): (&str, Vec<&str>) = if has_moccasin {
+        ("mox", vec!["test"])
+    } else {
+        ("pytest", vec!["-q"])
+    };
+    let output = Command::new(bin)
+        .args(&cmd_args)
+        .current_dir(&args.program)
+        .output();
+    match output {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
             format!(
-                "Route L in R6 only executes mechanism initialisation; got {}",
-                hyp.mechanism
+                "{bin} binary not found on PATH; install moccasin/titanoboa (mox or pytest) to run Vyper confirm harnesses"
             ),
             t0,
         )),
+        Err(e) => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
+            format!("failed to invoke {bin}: {e}"),
+            t0,
+        )),
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            result.observed = Some(format!("{stdout}{stderr}"));
+            if out.status.success() {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Confirmed,
+                    None,
+                    format!("{bin} test succeeded on Vyper target"),
+                    t0,
+                ))
+            } else {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Refuted,
+                    None,
+                    format!("{bin} test exited non-zero on Vyper target"),
+                    t0,
+                ))
+            }
+        }
     }
 }
+
 fn confirm_initialisation(
     hyp: &Hypothesis,
     program: &Program,

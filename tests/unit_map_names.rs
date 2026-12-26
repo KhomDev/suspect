@@ -174,22 +174,27 @@ fn a_long_guard_detail_is_truncated_in_the_text_view() {
 }
 
 #[test]
-fn an_unsupported_framework_is_a_named_blind_spot() {
-    let mut p = Program::empty(Framework::Solidity);
-    p.entry_points.push(entry_point(
-        "go",
-        vec![account("vault", AccountKind::UncheckedAccount)],
-    ));
-    let m = map::build(&p);
-    assert_eq!(m.framework, "solidity");
-    assert!(
-        m.blind_spots
-            .iter()
-            .any(|s| s.contains("not supported in this build")),
-        "{:?}",
-        m.blind_spots
-    );
-    assert!(map::text(&m).contains("blind spot:"));
+fn solidity_and_vyper_frameworks_are_supported_in_map() {
+    for (fw, expected) in [
+        (Framework::Solidity, "solidity"),
+        (Framework::Vyper, "vyper"),
+    ] {
+        let mut p = Program::empty(fw);
+        p.entry_points.push(entry_point(
+            "go",
+            vec![account("vault", AccountKind::UncheckedAccount)],
+        ));
+        let m = map::build(&p);
+        assert_eq!(m.framework, expected);
+        assert!(
+            !m.blind_spots
+                .iter()
+                .any(|s| s.contains("not supported in this build")),
+            "{:?}",
+            m.blind_spots
+        );
+        assert!(map::text(&m).contains("blind spot:"));
+    }
 }
 
 #[test]

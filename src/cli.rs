@@ -11,7 +11,7 @@ use crate::scan::{self, FrameworkChoice};
 #[command(
     name = "suspect",
     version,
-    about = "Account-constraint map for Solana programs, plus experimental hypotheses. Never a verdict."
+    about = "Account-constraint map for Solana, Foundry (Solidity), and Titanoboa/Moccasin (Vyper) programs. Never a verdict."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -48,8 +48,10 @@ pub struct MapArgs {
     #[arg(help = "Target directory or file")]
     #[arg(default_value = ".")]
     pub target: PathBuf,
-    #[arg(help = "Framework: auto|anchor|native|pinocchio|solidity")]
-    #[arg(long, default_value = "auto")]
+    #[arg(
+        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin"
+    )]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
     #[arg(long, group = "format")]
     pub json: bool,
@@ -68,8 +70,10 @@ pub struct ScanArgs {
     #[arg(help = "Target directory or file")]
     #[arg(default_value = ".")]
     pub target: PathBuf,
-    #[arg(help = "Framework: auto|anchor|native|pinocchio|solidity")]
-    #[arg(long, default_value = "auto")]
+    #[arg(
+        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin"
+    )]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
     #[arg(help = "Top-K budget")]
     #[arg(long, default_value_t = 25)]
@@ -145,7 +149,7 @@ pub struct FalsifyArgs {
     #[arg(help = "Target tree to rescan for the hypothesis")]
     #[arg(long, default_value = ".")]
     pub target: PathBuf,
-    #[arg(long, default_value = "auto")]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
     #[arg(long, default_value_t = 200)]
     pub budget: usize,
@@ -156,7 +160,7 @@ pub struct CardArgs {
     pub id: String,
     #[arg(long, default_value = ".")]
     pub target: PathBuf,
-    #[arg(long, default_value = "auto")]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
     #[arg(long, default_value_t = 200)]
     pub budget: usize,
@@ -224,7 +228,7 @@ fn cmd_map(args: MapArgs) -> Result<()> {
 
 fn framework(s: &str) -> Result<FrameworkChoice> {
     FrameworkChoice::parse(s).ok_or_else(|| {
-        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|solidity")
+        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin")
     })
 }
 
