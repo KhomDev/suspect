@@ -2,9 +2,9 @@
 
 `suspect map <target> [--json] [--framework auto|anchor|native|pinocchio|solidity]`
 
-The map is the part of `suspect` that is **measured to work** (see the README's
-"what is measured" table). It is not the hypothesis generator: it reports what
-the IR resolved, and nothing beyond it.
+The map is the product; the generators are experimental. What was measured is
+in the README. The map is not the hypothesis generator: it reports what the IR
+resolved, and nothing beyond it.
 
 ## What it prints, per instruction
 
@@ -21,7 +21,10 @@ the IR resolved, and nothing beyond it.
 3. **The accounts with no binding to anything**: no own check, no relation, and
    no implicit framework check (a typed account's owner + discriminator, a
    signer, a token account or a sysvar are implicit checks and are not listed as
-   "unbound").
+   "unbound"). An account whose key or owner is compared with anything, also a
+   constant, is not listed. `Program<..>` and `SystemAccount` accounts are
+   listed, although Anchor checks a program's address and a system account's
+   owner.
 4. **An instruction that moves value and has no signer**: one `no signer:` line
    when the instruction moves tokens or lamports and no account is declared or
    checked as a signer. A generic `invoke` gets different words, because the map
@@ -54,8 +57,7 @@ a resolved body. So the line is **absent** when it might matter:
   unchecked `authority: AccountInfo`);
 - the body reads `is_signer` without rejecting on it;
 - the body was not resolved (the map prints that instead);
-- lamports move in a form the frontend does not record, such as
-  `**account.lamports.borrow_mut() -= x` in an Anchor program.
+- lamports move in a form the frontend does not record.
 
 And it is **present** where a signature may still be required:
 
@@ -72,8 +74,9 @@ And it is **present** where a signature may still be required:
 - It does not see deployed state: an admin-set config, a live oracle account, an
   upgrade authority or a deployed program hash is invisible offline, and the
   footer says so.
-- An account the frontend could not resolve is reported as an IR `Unknown`, never
-  omitted; the footer counts them.
+- An account or a check the frontend could not resolve is missing from the map.
+  The footer counts them as IR `Unknown`s, and `suspect scan <target> --dump-ir`
+  lists each with its reason.
 
 ## Range, honestly
 

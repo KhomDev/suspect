@@ -50,12 +50,19 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
         .with_context(|| format!("cannot read target {}", target.display()))?;
     let mut files = Vec::new();
     let mut warnings = Vec::new();
+    let mut vendored = Vec::new();
 
-    for entry in WalkDir::new(&root)
+    let walk = WalkDir::new(&root)
         .follow_links(false)
         .into_iter()
-        .filter_entry(|e| !is_skipped_dir(e.path()))
-    {
+        .filter_entry(|e| {
+            let skipped = e.depth() > 0 && is_skipped_dir(e.path());
+            if skipped && e.file_name() == "vendor" && e.file_type().is_dir() {
+                vendored.push(rel(&root, e.path()));
+            }
+            !skipped
+        });
+    for entry in walk {
         let entry = match entry {
             Ok(e) => e,
             Err(e) => {
@@ -63,6 +70,12 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
                 continue;
             }
         };
+        if entry.path_is_symlink() && entry.depth() > 0 {
+            warnings.push((
+                rel(&root, entry.path()),
+                "symbolic link; not followed".into(),
+            ));
+        }
         if !entry.file_type().is_file() {
             continue;
         }
@@ -83,6 +96,11 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
             Err(e) => warnings.push((rel(&root, path), format!("not read as UTF-8: {e}"))),
         }
     }
+    warnings.extend(
+        vendored
+            .into_iter()
+            .map(|dir| (dir, "vendored directory; not read".to_string())),
+    );
     files.sort_by(|a, b| a.0.cmp(&b.0));
     Ok((files, warnings))
 }
@@ -105,15 +123,13 @@ fn is_skipped_dir(p: &Path) -> bool {
 }
 
 fn rel(root: &Path, p: &Path) -> String {
-    let stripped = p.strip_prefix(root).unwrap_or(p);
-    let s = stripped.to_string_lossy().replace('\\', "/");
-    if s.is_empty() {
-        p.file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| p.to_string_lossy().replace('\\', "/"))
+    let inside = p.strip_prefix(root).unwrap_or(p);
+    let named = if inside.as_os_str().is_empty() {
+        p.file_name().map_or(p, Path::new)
     } else {
-        s
-    }
+        inside
+    };
+    named.to_string_lossy().replace('\\', "/")
 }
 
 fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
@@ -124,7 +140,7 @@ fn cargo_manifests(target: &Path) -> Vec<(String, String)> {
     for entry in WalkDir::new(&root)
         .follow_links(false)
         .into_iter()
-        .filter_entry(|e| !is_skipped_dir(e.path()))
+        .filter_entry(|e| e.depth() == 0 || !is_skipped_dir(e.path()))
         .flatten()
     {
         if !entry.file_type().is_file() || entry.file_name() != "Cargo.toml" {
@@ -372,7 +388,7 @@ fn has_project_file(target: &Path, name: &str) -> bool {
 
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
     let single_file_target = target.is_file();
-    let (files, warnings) = collect(target)?;
+    let (files, mut warnings) = collect(target)?;
     let manifests = cargo_manifests(target);
     let move_manifests = named_manifests(target, "Move.toml");
     let has_move_toml = has_project_file(target, "Move.toml") || !move_manifests.is_empty();
@@ -388,7 +404,10 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
     // R3 B4: Pinocchio programs use `program_entrypoint!`/`AccountView` and no
     // Anchor macro, so they would otherwise be labelled native.
     let has_pinocchio = files.iter().any(|(_, s)| {
-        s.contains("program_entrypoint")
+        s.contains("pinocchio")
+            || s.contains(" program_entrypoint!")
+            || s.starts_with("program_entrypoint!")
+            || s.contains("\nprogram_entrypoint!")
             || s.contains("AccountView")
             || s.contains("solana_account_view")
     });
@@ -422,7 +441,7 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         FrameworkChoice::Cosmwasm => Framework::Cosmwasm,
     };
 
-    let program = match framework {
+    let mut program = match framework {
         Framework::Anchor => {
             let version = anchor_version_from(&manifests);
             let rs: Vec<(String, String)> = files
@@ -505,6 +524,17 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             cosmwasm::parse_files(&cw, Some("cosmwasm".to_string()))
         }
     };
+    program.unknowns.extend(
+        warnings
+            .iter()
+            .map(|(path, why)| crate::ir::Unknown::new(format!("{path}: {why}"))),
+    );
+    if program.entry_points.is_empty() && !program.files.is_empty() {
+        warnings.push((
+            rel(target, target),
+            "no entry points found in scanned source files".to_string(),
+        ));
+    }
     Ok((program, warnings))
 }
 

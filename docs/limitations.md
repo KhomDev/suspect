@@ -28,6 +28,34 @@ Honest scope of this build (0.3.0).
   methods and `try_borrow_mut_lamports`, and `close` (attribute or constraint).
 - Direct body facts: field read/write sets, division and `as` casts.
 
+## How a check is read
+
+- An `if` is a check only when a branch rejects. The map prints what a passing
+  call satisfies: `if a != b { return Err(..) }` is `a == b`, and
+  `if a == b { return Err(..) }` is `a != b`.
+- A branch rejects when it returns an error or panics. `return;`, `return Ok(())`
+  and a returned value that cannot be classified are not rejections. The last
+  gives an `Unknown` when its condition compares or checks an account.
+- A check inside a helper counts only when the caller passes the failure on: `?`,
+  a returned or tail call, `unwrap`, `expect`, or an `if`, `match` or `let else`
+  that rejects on the error. A dropped `Result` gives an `Unknown`, except for a
+  panic. A `bool` helper counts only when the caller rejects its answer in an
+  `if`. A bool helper called inside `require!` is not opened; the `require!` is
+  printed as it is written.
+- Checks and calls inside a closure count only when they panic; the rest are
+  `Unknown`s. So are other ways of passing an error on, such as `ok_or(..)?` on
+  a helper that returns `Option`.
+- A condition with `||` that does not force a comparison is printed whole and
+  binds nothing as an equality.
+- A check inside an outer `if`, a `match` arm or a `#[cfg]` is printed without
+  that condition.
+- In native programs, accounts read from `accounts.iter()` by a helper, a struct
+  literal or a call without a name are counted as `Unknown`, not listed.
+  Comparison functions such as `pubkey_eq` are not read as checks, and the
+  disagreement section stays empty: native accounts have no state type.
+- Two accounts of one state type in one instruction are not told apart in the
+  disagreement section: if one is checked, the instruction counts as enforcing.
+
 ## Resolution gaps (reported, never guessed)
 
 - A call this build cannot resolve becomes an `Unknown` with a reason. An
@@ -82,8 +110,8 @@ Honest scope of this build (0.3.0).
 
 SX03/04/05/09/10/11/13/14/15/16/17/18/19/20, the Solidity frontend, the
 MCP server, the kill ledger, dossier and upstream priors, mutation mode, the
-skeleton compile matrix and the three-tool integration against pinned binaries. One fuzz
-target exists, for the Anchor parser. The weekly CI job that should run it failed before
+skeleton compile matrix and the three-tool integration against pinned binaries. Three fuzz
+targets exist: the Anchor parser, the native parser and map determinism. The weekly CI job that should run it failed before
 executing an input on all three scheduled runs (2026-12-07 to 2026-12-21); `.github/workflows/fuzz.yml` was
 repaired on 2026-12-22. It is not run on Windows.
 

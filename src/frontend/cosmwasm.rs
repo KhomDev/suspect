@@ -28,6 +28,7 @@ struct CwFnDef {
     file: String,
     span: Span,
     item: ItemFn,
+    cw_std_imports: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -43,6 +44,7 @@ struct CwAnalysis {
     written_items: BTreeMap<String, Span>,
     read_items: BTreeMap<String, Span>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -91,9 +93,11 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
     let mut seen_state_types = BTreeSet::new();
 
     for (path, ast) in &parsed_files {
+        let cw_std_imports = collect_cosmwasm_std_imports(&ast.items);
         collect_items(
             path,
             &ast.items,
+            &cw_std_imports,
             &mut storage_items,
             &mut fn_index,
             &mut entry_fns,
@@ -136,6 +140,12 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
             }
             program.entry_points.push(ep);
         }
+    }
+
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no CosmWasm entry points found in scanned source files",
+        ));
     }
 
     program.entry_points.sort_by(|a, b| {
@@ -183,9 +193,9 @@ fn has_cfg_test(attrs: &[Attribute]) -> bool {
 }
 
 fn is_entry_point_path(path: &syn::Path) -> bool {
-    let path_str = path.to_token_stream().to_string();
-    let compact: String = path_str.chars().filter(|c| !c.is_whitespace()).collect();
-    compact == "entry_point" || compact.ends_with("::entry_point")
+    path.segments
+        .last()
+        .is_some_and(|seg| seg.ident == "entry_point")
 }
 
 fn has_entry_point_attr(attrs: &[Attribute]) -> bool {
@@ -208,6 +218,70 @@ fn is_chain_invoked_entry_point(name: &str) -> bool {
     matches!(name, "reply" | "sudo")
 }
 
+const KNOWN_COSMWASM_STD_FNS: &[&str] = &[
+    "from_json",
+    "to_json_binary",
+    "to_json_vec",
+    "to_json_string",
+    "from_binary",
+    "to_binary",
+    "instantiate2_address",
+    "instantiate2_address_raw",
+    "wasm_execute",
+    "wasm_instantiate",
+    "keccak256",
+    "secp256k1_verify",
+    "ed25519_verify",
+];
+
+fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
+    fn walk_tree(tree: &syn::UseTree, in_cw_std: bool, out: &mut BTreeSet<String>) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                let next_in = in_cw_std || p.ident == "cosmwasm_std";
+                walk_tree(&p.tree, next_in, out);
+            }
+            syn::UseTree::Name(n) => {
+                if in_cw_std {
+                    out.insert(n.ident.to_string());
+                }
+            }
+            syn::UseTree::Rename(r) => {
+                if in_cw_std {
+                    out.insert(r.rename.to_string());
+                }
+            }
+            syn::UseTree::Glob(_) => {
+                if in_cw_std {
+                    out.insert("*".to_string());
+                }
+            }
+            syn::UseTree::Group(g) => {
+                for sub in &g.items {
+                    walk_tree(sub, in_cw_std, out);
+                }
+            }
+        }
+    }
+    let mut out = BTreeSet::new();
+    for item in items {
+        if let Item::Use(u) = item {
+            walk_tree(&u.tree, false, &mut out);
+        }
+    }
+    out
+}
+
+fn is_known_cw_std_call(compact: &str, last: &str, cw_std_imports: &BTreeSet<String>) -> bool {
+    if compact.starts_with("cosmwasm_std::") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
+        return true;
+    }
+    if cw_std_imports.contains(last) {
+        return true;
+    }
+    cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last)
+}
+
 fn is_query_signature(f: &ItemFn) -> bool {
     let has_deps_mut = f.sig.inputs.iter().any(|arg| {
         if let FnArg::Typed(pt) = arg {
@@ -227,9 +301,11 @@ fn is_query_signature(f: &ItemFn) -> bool {
     has_deps_ro && !has_deps_mut
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_items(
     file: &str,
     items: &[Item],
+    cw_std_imports: &BTreeSet<String>,
     storage_items: &mut BTreeMap<String, CwStorageItem>,
     fn_index: &mut BTreeMap<String, CwFnDef>,
     entry_fns: &mut Vec<CwFnDef>,
@@ -257,6 +333,7 @@ fn collect_items(
                     file: file.to_string(),
                     span: span_of(file, f.span()),
                     item: f.clone(),
+                    cw_std_imports: cw_std_imports.clone(),
                 };
                 if has_entry_point_attr(&f.attrs) {
                     entry_fns.push(def.clone());
@@ -268,9 +345,12 @@ fn collect_items(
                 content: Some((_, inner)),
                 ..
             }) if !has_cfg_test(attrs) => {
+                let mut inner_imports = cw_std_imports.clone();
+                inner_imports.extend(collect_cosmwasm_std_imports(inner));
                 collect_items(
                     file,
                     inner,
+                    &inner_imports,
                     storage_items,
                     fn_index,
                     entry_fns,
@@ -638,7 +718,8 @@ fn build_dispatch_arm_entry_point(
 
     let info_name = info_param_name(&entry_fn.item).unwrap_or_else(|| "info".to_string());
     let param_set: BTreeSet<String> = arm.bound_vars.iter().cloned().collect();
-    let mut visitor = CwBodyVisitor::new(&entry_fn.file, &info_name, storage_items, &param_set);
+    let mut visitor = CwBodyVisitor::new(&entry_fn.file, &info_name, storage_items, &param_set)
+        .with_cw_std_imports(&entry_fn.cw_std_imports);
     visitor.visit_expr(&arm.body);
     let mut analysis = visitor.finish();
     let mut handler_spans = Vec::new();
@@ -698,7 +779,8 @@ fn analyze_fn_as_entry_point(
         param_set.insert(v.clone());
     }
 
-    let mut visitor = CwBodyVisitor::new(&target_fn.file, &info_name, storage_items, &param_set);
+    let mut visitor = CwBodyVisitor::new(&target_fn.file, &info_name, storage_items, &param_set)
+        .with_cw_std_imports(&target_fn.cw_std_imports);
     visitor.visit_block(&target_fn.item.block);
     let mut analysis = visitor.finish();
     let mut handler_spans = Vec::new();
@@ -742,7 +824,8 @@ fn resolve_helpers(
                     pset.insert(pi.ident.to_string());
                 }
             }
-            let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, storage_items, &pset);
+            let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, storage_items, &pset)
+                .with_cw_std_imports(&hf.cw_std_imports);
             visitor.visit_block(&hf.item.block);
             let h_res = visitor.finish();
             for next in &h_res.called_helpers {
@@ -751,11 +834,17 @@ fn resolve_helpers(
                 }
             }
             merge_cw_analysis(analysis, h_res);
+        } else {
+            let reason = format!("unresolved helper call `{hname}`");
+            if !analysis.unknowns.iter().any(|u| u.reason == reason) {
+                analysis.unknowns.push(Unknown::new(reason));
+            }
         }
     }
 }
 
 fn merge_cw_analysis(dst: &mut CwAnalysis, src: CwAnalysis) {
+    dst.unknowns.extend(src.unknowns);
     dst.guards.extend(src.guards);
     dst.writes.extend(src.writes);
     dst.reads.extend(src.reads);
@@ -931,7 +1020,7 @@ fn finalize_entry_point(
         uses_remaining_accounts: false,
         called_by_chain: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
@@ -940,6 +1029,7 @@ struct CwBodyVisitor<'a> {
     info_name: String,
     storage_items: &'a BTreeMap<String, CwStorageItem>,
     param_names: &'a BTreeSet<String>,
+    cw_std_imports: BTreeSet<String>,
     sender_aliases: BTreeSet<String>,
     loaded_vars: BTreeMap<String, String>,
     sink_lines: BTreeSet<u32>,
@@ -958,11 +1048,17 @@ impl<'a> CwBodyVisitor<'a> {
             info_name: info_name.to_string(),
             storage_items,
             param_names,
+            cw_std_imports: BTreeSet::new(),
             sender_aliases: BTreeSet::new(),
             loaded_vars: BTreeMap::new(),
             sink_lines: BTreeSet::new(),
             out: CwAnalysis::default(),
         }
+    }
+
+    fn with_cw_std_imports(mut self, imports: &BTreeSet<String>) -> Self {
+        self.cw_std_imports = imports.clone();
+        self
     }
 
     fn finish(self) -> CwAnalysis {
@@ -1276,13 +1372,24 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
             || compact.contains("SubMsg::new")
             || compact.contains("SubMsg::reply_")
         {
-            self.record_sink(SinkKind::Invoke, &compact, sp, &full);
+            self.record_sink(SinkKind::Invoke, &compact, sp.clone(), &full);
+            if compact.contains("CosmosMsg::Wasm") || compact.contains("SubMsg::") {
+                let reason = format!("dynamic CosmWasm message `{compact}` effects not resolved");
+                if !self.out.unknowns.iter().any(|u| u.reason == reason) {
+                    self.out.unknowns.push(Unknown::at(reason, sp));
+                }
+            }
         } else if let Some(last) = path_last_ident(node.func.as_ref())
             && !matches!(
                 last.as_str(),
                 "Ok" | "Err" | "Some" | "None" | "vec" | "to_json_binary"
             )
+            && !is_known_cw_std_call(&compact, &last, &self.cw_std_imports)
             && !last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+            && !compact
+                .rsplit("::")
+                .nth(1)
+                .is_some_and(|seg| seg.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         {
             self.out.called_helpers.insert(last);
         }

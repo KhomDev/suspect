@@ -1,6 +1,12 @@
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
+
 use crate::ir::{Program, Unknown};
 
 pub(crate) const MAX_NESTING: usize = 256;
+
+const MAX_POSTFIX_CHAIN: usize = 256;
+
+const MAX_OPERATOR_RUN: usize = 1000;
 
 const PARSE_STACK_BYTES: usize = 64 * 1024 * 1024;
 
@@ -18,7 +24,71 @@ pub(crate) fn nesting_too_deep(src: &str) -> bool {
             _ => {}
         }
     }
+    src.parse::<TokenStream>().is_ok_and(has_a_run_too_long)
+}
+
+fn has_a_run_too_long(tokens: TokenStream) -> bool {
+    let mut angles = 0usize;
+    let mut operators = 0usize;
+    let mut chain = 0usize;
+    let mut previous = ' ';
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        let mut current = ' ';
+        match token {
+            TokenTree::Group(group) => {
+                let ends_a_statement = group.delimiter() == Delimiter::Brace
+                    && !continues_an_expression(tokens.peek());
+                if has_a_run_too_long(group.stream()) {
+                    return true;
+                }
+                if ends_a_statement {
+                    (angles, operators, chain) = (0, 0, 0);
+                }
+            }
+            TokenTree::Punct(punct) => {
+                current = punct.as_char();
+                match current {
+                    ';' => (angles, operators, chain) = (0, 0, 0),
+                    ',' => (operators, chain) = (0, 0),
+                    '.' | '?' => chain += 1,
+                    ':' | '#' | '$' | '\'' => {}
+                    '<' => {
+                        angles += 1;
+                        operators += 1;
+                    }
+                    '>' if matches!(previous, '-' | '=') => {}
+                    '>' => {
+                        angles = angles.saturating_sub(1);
+                        operators += 1;
+                    }
+                    _ => {
+                        operators += 1;
+                        chain = 0;
+                    }
+                }
+            }
+            TokenTree::Ident(word) => {
+                if word == "else" || word == "return" || word == "break" || word == "as" {
+                    operators += 1;
+                }
+            }
+            TokenTree::Literal(_) => {}
+        }
+        previous = current;
+        if angles > MAX_NESTING || operators > MAX_OPERATOR_RUN || chain > MAX_POSTFIX_CHAIN {
+            return true;
+        }
+    }
     false
+}
+
+fn continues_an_expression(next: Option<&TokenTree>) -> bool {
+    match next {
+        Some(TokenTree::Punct(punct)) => !matches!(punct.as_char(), '#' | ';' | ','),
+        Some(TokenTree::Ident(word)) => word == "else" || word == "as",
+        _ => false,
+    }
 }
 
 pub(crate) fn aborted_program(
@@ -58,6 +128,60 @@ mod tests {
     fn ordinary_nesting_is_accepted() {
         assert!(!nesting_too_deep("fn f() { let x = (1 + (2 * 3)); }"));
         assert!(!nesting_too_deep(""));
+    }
+
+    #[test]
+    fn long_runs_without_brackets_are_refused() {
+        let over = MAX_NESTING + 1;
+        for (what, src) in [
+            (
+                "generics",
+                format!("let x: {}u8{};", "Vec<".repeat(over), ">".repeat(over)),
+            ),
+            (
+                "generics after a comma",
+                format!("let x: {}u8{};", "R<u8, ".repeat(over), ">".repeat(over)),
+            ),
+            (
+                "references",
+                format!("let x: {}u8 = y;", "&".repeat(MAX_OPERATOR_RUN + 1)),
+            ),
+            (
+                "operators",
+                format!("let x = {}a;", "a + ".repeat(MAX_OPERATOR_RUN + 1)),
+            ),
+            (
+                "calls",
+                format!("let x = a{};", ".b()".repeat(MAX_POSTFIX_CHAIN + 1)),
+            ),
+            (
+                "fields",
+                format!(
+                    "fn f() {{ let x = a{}; }}",
+                    ".b".repeat(MAX_POSTFIX_CHAIN + 1)
+                ),
+            ),
+            (
+                "else if",
+                format!("if a {{}} {}", "else if a {} ".repeat(MAX_OPERATOR_RUN + 1)),
+            ),
+        ] {
+            assert!(nesting_too_deep(&src), "{what}");
+        }
+    }
+
+    #[test]
+    fn long_files_of_short_statements_are_accepted() {
+        let repeat = MAX_OPERATOR_RUN * 2;
+        for src in [
+            "let a: Vec<u8> = b.c.d(e)? + 1;".repeat(repeat),
+            "if a.b == c { d(); }\n".repeat(repeat),
+            "#[x] pub fn f() -> R<u8> { a }\n".repeat(repeat),
+            "// -------- a + b < c.d\n".repeat(repeat),
+            format!("[{}]", "a.b + 1, ".repeat(repeat)),
+        ] {
+            assert!(!nesting_too_deep(&src), "{}", &src[..30]);
+        }
     }
 
     #[test]

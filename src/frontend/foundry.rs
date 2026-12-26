@@ -71,6 +71,7 @@ struct BodyAnalysis {
     checked_params: BTreeSet<String>,
     called_helpers: BTreeSet<String>,
     called_super: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -129,6 +130,14 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         if c.kind == "interface" || c.kind == "library" {
             continue;
         }
+        for base in &c.bases {
+            if !contract_by_name.contains_key(base) {
+                program.unknowns.push(Unknown::at(
+                    format!("unresolved base contract `{base}` on `{}`", c.name),
+                    c.span.clone(),
+                ));
+            }
+        }
         let state_vars = collect_inherited_state(c, &contracts, &contract_by_name);
         let state_names: BTreeSet<String> = state_vars.iter().map(|(n, _, _)| n.clone()).collect();
         let modifiers = collect_inherited_modifiers(c, &contracts, &contract_by_name);
@@ -157,6 +166,12 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             );
             program.entry_points.push(ep);
         }
+    }
+
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no Solidity entry points found in scanned source files",
+        ));
     }
 
     program.entry_points.sort_by(|a, b| {
@@ -344,29 +359,27 @@ fn build_entry_point(
     };
 
     let mut handler_spans = Vec::new();
-    let mut unknowns = Vec::new();
     let mut has_reentrancy_guard = false;
 
     for (mod_name, mod_line) in &func.modifiers {
         let mod_span = Span::new(&contract.file, *mod_line, *mod_line);
-        let is_reent = is_reentrancy_modifier(mod_name);
-        if is_reent {
-            has_reentrancy_guard = true;
-            analysis.guards.push(Guard {
-                kind: GuardKind::Other,
-                detail: format!("modifier {mod_name} (self)"),
-                span: mod_span.clone(),
-            });
-        }
         if let Some(m) = modifiers.get(mod_name) {
+            if is_reentrancy_modifier(mod_name) {
+                has_reentrancy_guard = true;
+                analysis.guards.push(Guard {
+                    kind: GuardKind::Other,
+                    detail: format!("modifier {mod_name} (self)"),
+                    span: mod_span.clone(),
+                });
+            }
             handler_spans.push(m.span.clone());
             let m_res = analyze_body(&m.span.file, &m.body_tokens, state_names, &param_names);
             merge_analysis(&mut analysis, m_res);
-        } else if !is_reent {
-            unknowns.push(Unknown {
-                reason: format!("unresolved modifier {mod_name}"),
-                span: Some(mod_span),
-            });
+        } else {
+            analysis.unknowns.push(Unknown::at(
+                format!("unresolved modifier `{mod_name}`"),
+                mod_span,
+            ));
         }
     }
 
@@ -491,7 +504,7 @@ fn build_entry_point(
         uses_remaining_accounts: false,
         called_by_chain: false,
         handler_spans,
-        unknowns,
+        unknowns: analysis.unknowns,
     }
 }
 
@@ -506,6 +519,7 @@ fn merge_analysis(dst: &mut BodyAnalysis, src: BodyAnalysis) {
     dst.checked_params.extend(src.checked_params);
     dst.called_helpers.extend(src.called_helpers);
     dst.called_super.extend(src.called_super);
+    dst.unknowns.extend(src.unknowns);
 }
 
 fn is_reentrancy_modifier(name: &str) -> bool {
@@ -763,7 +777,9 @@ fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unkn
 
         let end_line = tokens[close_brace].line;
         let body = &tokens[i + 1..close_brace];
-        let (state_vars, modifiers, functions) = parse_contract_body(file, body);
+        let record_using = kind != "interface" && kind != "library";
+        let (state_vars, modifiers, functions) =
+            parse_contract_body(file, body, record_using, &mut unknowns);
         out.push(ParsedContract {
             name,
             kind,
@@ -785,6 +801,8 @@ type StateVar = (String, String, u32);
 fn parse_contract_body(
     file: &str,
     tokens: &[Tok],
+    record_using: bool,
+    unknowns: &mut Vec<Unknown>,
 ) -> (Vec<StateVar>, Vec<ParsedModifier>, Vec<ParsedFunction>) {
     let mut state_vars = Vec::new();
     let mut modifiers = Vec::new();
@@ -823,7 +841,21 @@ fn parse_contract_body(
                     i += 1;
                 }
             }
-            "event" | "error" | "using" | "type" => {
+            "using" => {
+                if record_using && i + 1 < tokens.len() {
+                    let lib_name = &tokens[i + 1].text;
+                    let line = tokens[i].line;
+                    unknowns.push(Unknown::at(
+                        format!("library attachment `using {lib_name}` not resolved"),
+                        Span::new(file, line, line),
+                    ));
+                }
+                while i < tokens.len() && tokens[i].text != ";" {
+                    i += 1;
+                }
+                i += 1;
+            }
+            "event" | "error" | "type" => {
                 while i < tokens.len() && tokens[i].text != ";" {
                     i += 1;
                 }
@@ -1149,7 +1181,6 @@ fn analyze_body(
             let span = Span::new(file, tokens[i].line, tokens[close].line);
             record_guard_expr(
                 cond_tokens,
-                false,
                 span,
                 state_names,
                 param_names,
@@ -1169,9 +1200,8 @@ fn analyze_body(
             let cond_tokens = &tokens[i + 2..close];
             if branch_reverts(tokens, close + 1) {
                 let span = Span::new(file, tokens[i].line, tokens[close].line);
-                record_guard_expr(
+                record_negated_guard_expr(
                     cond_tokens,
-                    true,
                     span,
                     state_names,
                     param_names,
@@ -1225,6 +1255,15 @@ fn analyze_body(
             continue;
         }
 
+        if t == "assembly"
+            && i + 1 < tokens.len()
+            && (tokens[i + 1].text == "{" || tokens[i + 1].text == "(")
+        {
+            let span = Span::new(file, tokens[i].line, tokens[i].line);
+            res.unknowns
+                .push(Unknown::at("inline assembly block not analyzed", span));
+        }
+
         if t == "selfdestruct" && i + 1 < tokens.len() && tokens[i + 1].text == "(" {
             let span = Span::new(file, tokens[i].line, tokens[i].line);
             res.sinks.push(Sink {
@@ -1261,9 +1300,13 @@ fn analyze_body(
                         target: format!("{receiver}.call"),
                         authority_signer: None,
                         uses_signer_seeds: false,
-                        span,
+                        span: span.clone(),
                         args: sink_target_arg(&receiver, param_names),
                     });
+                    res.unknowns.push(Unknown::at(
+                        format!("low-level `{receiver}.call` target/effects not resolved"),
+                        span,
+                    ));
                 }
                 "delegatecall" => {
                     res.sinks.push(Sink {
@@ -1273,9 +1316,13 @@ fn analyze_body(
                         target: format!("{receiver}.delegatecall"),
                         authority_signer: None,
                         uses_signer_seeds: false,
-                        span,
+                        span: span.clone(),
                         args: sink_target_arg(&receiver, param_names),
                     });
+                    res.unknowns.push(Unknown::at(
+                        format!("low-level `{receiver}.delegatecall` target/effects not resolved"),
+                        span,
+                    ));
                 }
                 "staticcall" => {
                     res.sinks.push(Sink {
@@ -1283,9 +1330,13 @@ fn analyze_body(
                         target: format!("{receiver}.staticcall"),
                         authority_signer: None,
                         uses_signer_seeds: false,
-                        span,
+                        span: span.clone(),
                         args: sink_target_arg(&receiver, param_names),
                     });
+                    res.unknowns.push(Unknown::at(
+                        format!("low-level `{receiver}.staticcall` target/effects not resolved"),
+                        span,
+                    ));
                 }
                 "safeTransfer" | "safeTransferFrom" | "transferFrom" => {
                     res.sinks.push(Sink {
@@ -1324,7 +1375,32 @@ fn analyze_body(
                         args: sink_target_arg(&receiver, param_names),
                     });
                 }
-                _ => {}
+                _ => {
+                    if i + 2 < tokens.len()
+                        && tokens[i + 2].text == "("
+                        && is_ident_word(&receiver)
+                        && !matches!(
+                            receiver.as_str(),
+                            "abi"
+                                | "msg"
+                                | "block"
+                                | "tx"
+                                | "type"
+                                | "super"
+                                | "this"
+                                | "bytes"
+                                | "string"
+                                | "address"
+                        )
+                        && !matches!(method, "push" | "pop" | "concat")
+                    {
+                        let reason =
+                            format!("library/external call `{receiver}.{method}` not resolved");
+                        if !res.unknowns.iter().any(|u| u.reason == reason) {
+                            res.unknowns.push(Unknown::at(reason, span));
+                        }
+                    }
+                }
             }
         }
 
@@ -1532,28 +1608,14 @@ fn has_msg_sender_or_alias(tokens: &[Tok], sender_aliases: &BTreeSet<String>) ->
     has_msg_sender(tokens) || tokens.iter().any(|t| sender_aliases.contains(&t.text))
 }
 
-fn strip_outer_parens(mut toks: &[Tok]) -> &[Tok] {
-    while toks.len() >= 2 && toks[0].text == "(" && toks[toks.len() - 1].text == ")" {
-        let mut depth = 0usize;
-        let mut wraps_all = true;
-        for (i, t) in toks.iter().enumerate() {
-            if t.text == "(" {
-                depth += 1;
-            } else if t.text == ")" {
-                depth = depth.saturating_sub(1);
-                if depth == 0 && i + 1 < toks.len() {
-                    wraps_all = false;
-                    break;
-                }
-            }
-        }
-        if wraps_all {
-            toks = &toks[1..toks.len() - 1];
-        } else {
-            break;
-        }
+fn strip_outer_parens(mut cond: &[Tok]) -> &[Tok] {
+    while cond.len() >= 2
+        && cond[0].text == "("
+        && find_matching(cond, 0, "(", ")") == Some(cond.len() - 1)
+    {
+        cond = &cond[1..cond.len() - 1];
     }
-    toks
+    cond
 }
 
 fn is_plain_sender_copy(rhs: &[Tok], sender_aliases: &BTreeSet<String>) -> bool {
@@ -1589,32 +1651,89 @@ fn plain_param_copy(
 }
 
 fn split_top_level_op<'a>(cond: &'a [Tok], op: &str) -> Vec<&'a [Tok]> {
-    let mut clauses = Vec::new();
-    let mut start = 0usize;
+    let mut parts = Vec::new();
     let mut depth = 0usize;
-    for (i, t) in cond.iter().enumerate() {
+    let mut start = 0usize;
+    for (idx, t) in cond.iter().enumerate() {
         match t.text.as_str() {
             "(" | "[" | "{" => depth += 1,
             ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            s if s == op && depth == 0 => {
-                if i > start {
-                    clauses.push(&cond[start..i]);
-                }
-                start = i + 1;
+            s if depth == 0 && s == op => {
+                parts.push(&cond[start..idx]);
+                start = idx + 1;
             }
             _ => {}
         }
     }
-    if start < cond.len() {
-        clauses.push(&cond[start..]);
+    parts.push(&cond[start..]);
+    parts
+}
+
+fn find_top_level_cmp(cond: &[Tok]) -> Option<(usize, &'static str)> {
+    let mut depth = 0usize;
+    for (idx, t) in cond.iter().enumerate() {
+        match t.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "!=" if depth == 0 => return Some((idx, "==")),
+            "==" if depth == 0 => return Some((idx, "!=")),
+            "<" if depth == 0 => return Some((idx, ">=")),
+            "<=" if depth == 0 => return Some((idx, ">")),
+            ">" if depth == 0 => return Some((idx, "<=")),
+            ">=" if depth == 0 => return Some((idx, "<")),
+            _ => {}
+        }
     }
-    clauses
+    None
+}
+
+fn is_sender_expr(tokens: &[Tok], sender_aliases: &BTreeSet<String>) -> bool {
+    let t = strip_outer_parens(tokens);
+    (t.len() == 3 && t[0].text == "msg" && t[1].text == "." && t[2].text == "sender")
+        || (t.len() == 3 && t[0].text == "_msgSender" && t[1].text == "(" && t[2].text == ")")
+        || (t.len() == 1 && (t[0].text == "_msgSender" || sender_aliases.contains(&t[0].text)))
+}
+
+fn direct_sender_state_field(
+    cond: &[Tok],
+    state_names: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+) -> Option<String> {
+    if let Some((eq_idx, _)) = find_top_level_cmp(cond)
+        && cond[eq_idx].text == "=="
+    {
+        let lhs = strip_outer_parens(&cond[..eq_idx]);
+        let rhs = strip_outer_parens(&cond[eq_idx + 1..]);
+        let other = if is_sender_expr(lhs, sender_aliases) {
+            Some(rhs)
+        } else if is_sender_expr(rhs, sender_aliases) {
+            Some(lhs)
+        } else {
+            None
+        };
+        if let Some(target) = other
+            && target.len() == 1
+            && state_names.contains(&target[0].text)
+        {
+            return Some(target[0].text.clone());
+        }
+    }
+    for (idx, tok) in cond.iter().enumerate() {
+        if state_names.contains(&tok.text)
+            && idx + 1 < cond.len()
+            && cond[idx + 1].text == "["
+            && let Some(close) = find_matching(cond, idx + 1, "[", "]")
+            && has_msg_sender_or_alias(&cond[idx + 2..close], sender_aliases)
+        {
+            return Some(tok.text.clone());
+        }
+    }
+    None
 }
 
 #[allow(clippy::too_many_arguments)]
-fn record_guard_expr(
+fn record_negated_guard_expr(
     cond: &[Tok],
-    is_revert_if: bool,
     span: Span,
     state_names: &BTreeSet<String>,
     param_names: &BTreeSet<String>,
@@ -1626,6 +1745,139 @@ fn record_guard_expr(
     if cond.is_empty() {
         return;
     }
+
+    let or_clauses = split_top_level_op(cond, "||");
+    if or_clauses.len() > 1 {
+        for cl in or_clauses {
+            record_negated_guard_expr(
+                cl,
+                span.clone(),
+                state_names,
+                param_names,
+                local_param_aliases,
+                local_sender_aliases,
+                res,
+            );
+        }
+        return;
+    }
+
+    let and_clauses = split_top_level_op(cond, "&&");
+    if and_clauses.len() > 1 {
+        if and_clauses
+            .iter()
+            .all(|b| has_msg_sender_or_alias(b, local_sender_aliases))
+        {
+            res.caller_authorized = true;
+        }
+        let raw = format!("!({})", format_cond(cond, state_names));
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: raw,
+            span,
+        });
+        return;
+    }
+
+    if cond[0].text == "!" && cond.len() > 1 {
+        let rest = &cond[1..];
+        if rest[0].text == "(" && find_matching(rest, 0, "(", ")") == Some(rest.len() - 1) {
+            record_guard_expr(
+                &rest[1..rest.len() - 1],
+                span,
+                state_names,
+                param_names,
+                local_param_aliases,
+                local_sender_aliases,
+                res,
+            );
+            return;
+        }
+        if find_top_level_cmp(rest).is_none() {
+            record_guard_expr(
+                rest,
+                span,
+                state_names,
+                param_names,
+                local_param_aliases,
+                local_sender_aliases,
+                res,
+            );
+            return;
+        }
+    }
+
+    if let Some((cmp_idx, inv_op)) = find_top_level_cmp(cond) {
+        let mut inverted = cond.to_vec();
+        inverted[cmp_idx].text = inv_op.to_string();
+        record_guard_expr(
+            &inverted,
+            span,
+            state_names,
+            param_names,
+            local_param_aliases,
+            local_sender_aliases,
+            res,
+        );
+        return;
+    }
+
+    let raw = format!("!{}", format_cond(cond, state_names));
+    res.guards.push(Guard {
+        kind: GuardKind::Require,
+        detail: raw,
+        span,
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_guard_expr(
+    cond: &[Tok],
+    span: Span,
+    state_names: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    local_param_aliases: &BTreeMap<String, BTreeSet<String>>,
+    local_sender_aliases: &BTreeSet<String>,
+    res: &mut BodyAnalysis,
+) {
+    let cond = strip_outer_parens(cond);
+    if cond.is_empty() {
+        return;
+    }
+
+    let and_clauses = split_top_level_op(cond, "&&");
+    if and_clauses.len() > 1 {
+        for cl in and_clauses {
+            record_guard_expr(
+                cl,
+                span.clone(),
+                state_names,
+                param_names,
+                local_param_aliases,
+                local_sender_aliases,
+                res,
+            );
+        }
+        return;
+    }
+
+    let or_clauses = split_top_level_op(cond, "||");
+    if or_clauses.len() > 1 {
+        if or_clauses
+            .iter()
+            .all(|b| has_msg_sender_or_alias(b, local_sender_aliases))
+        {
+            res.caller_authorized = true;
+        }
+        let raw = format_cond(cond, state_names);
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: raw,
+            span,
+        });
+        return;
+    }
+
     let raw = format_cond(cond, state_names);
 
     for tok in cond {
@@ -1637,50 +1889,11 @@ fn record_guard_expr(
         }
     }
 
-    let (enforced_clauses, has_escape_branch) = if is_revert_if {
-        let and_parts = split_top_level_op(cond, "&&");
-        if and_parts.len() > 1 {
-            (Vec::new(), true)
-        } else {
-            (split_top_level_op(cond, "||"), false)
-        }
-    } else {
-        let or_parts = split_top_level_op(cond, "||");
-        if or_parts.len() > 1 {
-            (Vec::new(), true)
-        } else {
-            (split_top_level_op(cond, "&&"), false)
-        }
-    };
-
-    let mut caller_enforced = false;
-    if has_escape_branch {
-        let escape_op = if is_revert_if { "&&" } else { "||" };
-        let branches = split_top_level_op(cond, escape_op);
-        if !branches.is_empty()
-            && branches
-                .iter()
-                .all(|b| has_msg_sender_or_alias(b, local_sender_aliases))
-        {
-            caller_enforced = true;
-        }
-    } else {
-        let eq_op = if is_revert_if { "!=" } else { "==" };
-        for clause in &enforced_clauses {
-            let clause = strip_outer_parens(clause);
-            if !has_msg_sender_or_alias(clause, local_sender_aliases) {
-                continue;
-            }
-            caller_enforced = true;
-            let direct_eq = clause.iter().any(|t| t.text == eq_op);
-            let direct_index = clause.iter().any(|t| t.text == "[");
-            if direct_eq || direct_index {
-                for sv in state_names {
-                    if clause.iter().any(|t| t.text == *sv) {
-                        res.caller_auth_fields.insert(sv.clone());
-                    }
-                }
-            }
+    let caller_enforced = has_msg_sender_or_alias(cond, local_sender_aliases);
+    if caller_enforced {
+        res.caller_authorized = true;
+        if let Some(field) = direct_sender_state_field(cond, state_names, local_sender_aliases) {
+            res.caller_auth_fields.insert(field);
         }
     }
 
@@ -1916,6 +2129,8 @@ contract Proxy is Ownable {
         let unclosed_str = tokenize("x \"open");
         assert_eq!(unclosed_str.len(), 2);
 
+        assert!(is_reentrancy_modifier("nonReentrant"));
+        assert!(!is_reentrancy_modifier("onlyOwner"));
         assert!(is_address_like_type("address"));
         assert!(is_address_like_type("address payable"));
         assert!(is_address_like_type("IERC20"));
@@ -2126,7 +2341,10 @@ contract Proxy is Ownable {
     }
 
     fn body_of(src: &str) -> (Vec<StateVar>, Vec<ParsedModifier>, Vec<ParsedFunction>) {
-        parse_contract_body("t.sol", &tokenize(src))
+        {
+            let mut u = Vec::new();
+            parse_contract_body("t.sol", &tokenize(src), true, &mut u)
+        }
     }
 
     fn names(v: &[StateVar]) -> Vec<String> {

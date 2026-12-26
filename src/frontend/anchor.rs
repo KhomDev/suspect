@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use super::rejection::{Demand, Needed, Outcomes, Returns};
 use proc_macro2::Span as PmSpan;
 use quote::ToTokens;
 use syn::spanned::Spanned;
@@ -10,6 +11,7 @@ use crate::ir::*;
 use crate::span::Span;
 
 const MAX_DEPTH: usize = 8;
+const MAX_EXPANSIONS: usize = 512;
 const MAX_COMPOSITE_DEPTH: usize = 4;
 
 pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -> Program {
@@ -75,7 +77,15 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
         let mut flatten_seen: BTreeSet<String> = BTreeSet::new();
         if let Some(t) = &accounts_type {
             if model.accounts.contains_key(t) {
-                flatten_accounts(&model, t, &f.file, "", 0, &mut accounts, &mut flatten_seen);
+                program.unknowns.extend(flatten_accounts(
+                    &model,
+                    t,
+                    &f.file,
+                    "",
+                    0,
+                    &mut accounts,
+                    &mut flatten_seen,
+                ));
             } else {
                 program.unknowns.push(Unknown::at(
                     format!(
@@ -85,6 +95,15 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
                     f.span.clone(),
                 ));
             }
+        } else {
+            program.unknowns.push(Unknown::at(
+                format!(
+                    "instruction {} does not take a `Context<..>` this frontend can read; its \
+                     accounts are not listed",
+                    f.name
+                ),
+                f.span.clone(),
+            ));
         }
         let map: BTreeMap<String, AccountParam> = accounts
             .iter()
@@ -128,7 +147,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
             ));
         } else if !body_complete && unknowns.is_empty() {
             unknowns.push(Unknown::at(
-                "instruction body has an effect-affecting gap; cells are reported as not examined",
+                "instruction body has an effect-affecting gap; a write or a check may be missing",
                 f.span.clone(),
             ));
         } else if unknowns.is_empty() && no_facts {
@@ -229,6 +248,7 @@ struct FnDef {
     params: Vec<(String, String)>,
     attrs: Vec<syn::Attribute>,
     span: Span,
+    returns: Returns,
     block: syn::Block,
 }
 
@@ -501,6 +521,7 @@ fn make_fn(
         params,
         attrs: f.attrs.clone(),
         span,
+        returns: Returns::of(&f.sig),
         block: (*f.block).clone(),
     }
 }
@@ -556,6 +577,14 @@ enum Ctx {
     AccountsMethod,
 }
 
+struct Pending<'a> {
+    def: &'a FnDef,
+    ctx: Ctx,
+    demand: Demand,
+    depth: usize,
+    param_accounts: BTreeMap<String, String>,
+}
+
 fn effective_accounts_type(def: &FnDef, top: Option<&str>) -> Option<String> {
     match def.ctx_type.as_deref() {
         Some("Self") => def.impl_ty.clone(),
@@ -585,15 +614,36 @@ impl<'a> Expander<'a> {
         let mut complete = true;
         let mut resolved = true;
         let mut unresolved_handler = false;
-        let mut visited: BTreeSet<(usize, Ctx)> = BTreeSet::new();
-        let mut queue: VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)> =
-            VecDeque::new();
-        queue.push_back((f, Ctx::Top, 0, BTreeMap::new()));
+        let mut unresolved_delegate = false;
+        let mut visited: BTreeSet<(usize, Ctx, Demand, BTreeMap<String, String>)> = BTreeSet::new();
+        let mut queue: VecDeque<Pending<'a>> = VecDeque::new();
+        let mut examined: BTreeSet<(usize, Ctx, BTreeMap<String, String>)> = BTreeSet::new();
+        queue.push_back(Pending {
+            def: f,
+            ctx: Ctx::Top,
+            demand: Demand::NoError,
+            depth: 0,
+            param_accounts: BTreeMap::new(),
+        });
 
-        while let Some((def, ctx, depth, param_accounts)) = queue.pop_front() {
-            let key = (fn_key(def), ctx.clone());
-            if !visited.insert(key) {
+        while let Some(Pending {
+            def,
+            ctx,
+            demand,
+            depth,
+            param_accounts,
+        }) = queue.pop_front()
+        {
+            if !visited.insert((fn_key(def), ctx.clone(), demand, param_accounts.clone())) {
                 continue;
+            }
+            if visited.len() > MAX_EXPANSIONS {
+                out.unknowns.push(Unknown::at(
+                    format!("more than {MAX_EXPANSIONS} helper calls; the rest were not examined"),
+                    def.span.clone(),
+                ));
+                complete = false;
+                break;
             }
             if depth > MAX_DEPTH {
                 out.unknowns.push(Unknown::at(
@@ -604,13 +654,21 @@ impl<'a> Expander<'a> {
                 continue;
             }
             handler_spans.push(def.span.clone());
+            let seen_before = !examined.insert((fn_key(def), ctx.clone(), param_accounts.clone()));
+            let known = out.unknowns.len();
             if primary_handler.is_none() && !def.is_instruction {
                 primary_handler = Some(def.qualname());
             }
 
             let accounts = self.accounts_for(def, top_accounts);
             let acct_type = effective_accounts_type(def, top_accounts_type);
-            let scan = scan_fn(def, &accounts, acct_type.as_deref(), &param_accounts);
+            let scan = scan_fn(
+                def,
+                demand,
+                &accounts,
+                acct_type.as_deref(),
+                &param_accounts,
+            );
             let mut eff = scan;
             if !param_accounts.is_empty() {
                 rewrite_guard_params(&mut eff.base.guards, &param_accounts);
@@ -665,6 +723,18 @@ impl<'a> Expander<'a> {
                 }
             }
 
+            if seen_before {
+                eff.base = Effects {
+                    guards: eff
+                        .base
+                        .guards
+                        .into_iter()
+                        .filter(|g| !out.guards.contains(g))
+                        .collect(),
+                    unknowns: eff.base.unknowns,
+                    ..Effects::default()
+                };
+            }
             merge(&mut out, eff.base);
             if eff.effect_unknown {
                 complete = false;
@@ -680,6 +750,8 @@ impl<'a> Expander<'a> {
                         span,
                         arg_accounts,
                         arg_fields,
+                        passes_context,
+                        demand,
                     } => {
                         // `AccountsStruct::instruction(ctx, ..)` is an
                         // associated function on the accounts type, not an
@@ -694,7 +766,14 @@ impl<'a> Expander<'a> {
                             } else {
                                 Ctx::Top
                             };
-                            queue.push_back((m, ctx, depth + 1, BTreeMap::new()));
+                            let bindings = bind_params(m, &arg_accounts, &arg_fields);
+                            queue.push_back(Pending {
+                                def: m,
+                                ctx,
+                                demand,
+                                depth: depth + 1,
+                                param_accounts: bindings,
+                            });
                             continue;
                         }
                         if is_external_path(&path) {
@@ -708,18 +787,14 @@ impl<'a> Expander<'a> {
                         ) {
                             Resolve::One(idx) => {
                                 let callee = &self.model.free[idx];
-                                let mut pmap = BTreeMap::new();
-                                for (i, (name, _)) in callee.params.iter().enumerate() {
-                                    if let Some(Some(acc)) = arg_accounts.get(i) {
-                                        pmap.insert(name.clone(), acc.clone());
-                                    }
-                                    if let Some(fs) = arg_fields.get(i) {
-                                        for (field, acc) in fs {
-                                            pmap.insert(format!("{name}.{field}"), acc.clone());
-                                        }
-                                    }
-                                }
-                                queue.push_back((callee, Ctx::Free, depth + 1, pmap));
+                                let pmap = bind_params(callee, &arg_accounts, &arg_fields);
+                                queue.push_back(Pending {
+                                    def: callee,
+                                    ctx: Ctx::Free,
+                                    demand,
+                                    depth: depth + 1,
+                                    param_accounts: pmap,
+                                });
                             }
                             Resolve::Ambiguous => {
                                 out.unknowns.push(Unknown::at(
@@ -736,6 +811,7 @@ impl<'a> Expander<'a> {
                                 if matches!(last, "handler" | "process" | "process_instruction") {
                                     unresolved_handler = true;
                                 }
+                                unresolved_delegate |= passes_context;
                                 out.unknowns.push(Unknown::at(
                                     format!(
                                         "unresolved crate call `{}`; a write or sink may be hidden there",
@@ -752,6 +828,7 @@ impl<'a> Expander<'a> {
                         name,
                         span,
                         criteria,
+                        demand,
                     } => {
                         self.expand_method(
                             &mut queue,
@@ -762,6 +839,7 @@ impl<'a> Expander<'a> {
                             &name,
                             &span,
                             &criteria,
+                            demand,
                             depth,
                             &accounts,
                             acct_type.as_deref(),
@@ -769,8 +847,13 @@ impl<'a> Expander<'a> {
                     }
                 }
             }
+            if seen_before {
+                super::rejection::drop_repeated(&mut out.unknowns, known);
+            }
         }
 
+        let only_delegates = out.guards.is_empty() && out.writes.is_empty() && out.sinks.is_empty();
+        let unresolved_handler = unresolved_handler || (unresolved_delegate && only_delegates);
         Expanded {
             effects: out,
             body_resolved: resolved && !unresolved_handler,
@@ -808,7 +891,7 @@ impl<'a> Expander<'a> {
     #[allow(clippy::too_many_arguments)]
     fn expand_method(
         &self,
-        queue: &mut VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)>,
+        queue: &mut VecDeque<Pending<'a>>,
         out: &mut Effects,
         complete: &mut bool,
         current_ctx: &Ctx,
@@ -816,6 +899,7 @@ impl<'a> Expander<'a> {
         name: &str,
         span: &Span,
         criteria: &[String],
+        demand: Demand,
         depth: usize,
         accounts: &BTreeMap<String, AccountParam>,
         accounts_type: Option<&str>,
@@ -929,7 +1013,13 @@ impl<'a> Expander<'a> {
                 // Carry the caller's type criteria (the Accounts type) so a
                 // `handler` disambiguation can use it.
                 let _ = criteria;
-                queue.push_back((m, ctx, depth + 1, pmap));
+                queue.push_back(Pending {
+                    def: m,
+                    ctx,
+                    demand,
+                    depth: depth + 1,
+                    param_accounts: pmap,
+                });
             }
             Resolve::Ambiguous => {
                 out.unknowns.push(Unknown::at(
@@ -1270,37 +1360,58 @@ fn crate_prefix(file: &str) -> &str {
     file.find("/src/").map(|i| &file[..i + 5]).unwrap_or("")
 }
 
-fn rewrite_guard_params(guards: &mut [Guard], param_accounts: &BTreeMap<String, String>) {
-    let mut pairs: Vec<(&str, &str)> = param_accounts
-        .iter()
-        .map(|(k, v)| (k.as_str(), v.as_str()))
-        .collect();
-    pairs.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
-    for g in guards {
-        let mut detail = crate::pretty::rust_spacing(&g.detail);
-        for &(from, to) in &pairs {
-            detail = replace_dotted_path(&detail, from, to);
+fn bind_params(
+    callee: &FnDef,
+    arg_accounts: &[Option<String>],
+    arg_fields: &[Vec<(String, String)>],
+) -> BTreeMap<String, String> {
+    let leading_context = usize::from(callee.ctx_type.is_some());
+    let mut out = BTreeMap::new();
+    if callee.params.len() + leading_context != arg_accounts.len() {
+        return out;
+    }
+    for (i, (name, _)) in callee.params.iter().enumerate() {
+        let at = i + leading_context;
+        if let Some(Some(account)) = arg_accounts.get(at) {
+            out.insert(name.clone(), account.clone());
         }
-        g.detail = detail;
+        for (field, account) in arg_fields.get(at).into_iter().flatten() {
+            out.insert(format!("{name}.{field}"), account.clone());
+        }
+    }
+    out
+}
+
+fn rewrite_guard_params(guards: &mut [Guard], param_accounts: &BTreeMap<String, String>) {
+    for g in guards {
+        g.detail = substitute_params(&crate::pretty::rust_spacing(&g.detail), param_accounts);
     }
 }
 
-fn replace_dotted_path(text: &str, from: &str, to: &str) -> String {
-    let bytes = text.as_bytes();
+fn substitute_params(text: &str, param_accounts: &BTreeMap<String, String>) -> String {
     let is_id = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
-    let mut last = 0;
-    for (idx, _) in text.match_indices(from) {
-        let end = idx + from.len();
-        let before_ok = idx == 0 || !is_id(bytes[idx - 1]);
-        let after_ok = end == bytes.len() || !is_id(bytes[end]);
-        if before_ok && after_ok {
-            out.push_str(&text[last..idx]);
-            out.push_str(to);
-            last = end;
+    let mut at = 0;
+    while at < text.len() {
+        let starts_a_path = at == 0 || !(is_id(bytes[at - 1]) || bytes[at - 1] == b'.');
+        let longest = param_accounts
+            .iter()
+            .filter(|(param, _)| {
+                starts_a_path
+                    && text[at..].starts_with(param.as_str())
+                    && bytes.get(at + param.len()).is_none_or(|b| !is_id(*b))
+            })
+            .max_by_key(|(param, _)| param.len());
+        if let Some((param, account)) = longest.filter(|(param, _)| !param.is_empty()) {
+            out.push_str(account);
+            at += param.len();
+        } else {
+            let c = text[at..].chars().next().unwrap_or_default();
+            out.push(c);
+            at += c.len_utf8();
         }
     }
-    out.push_str(&text[last..]);
     out
 }
 
@@ -1352,12 +1463,15 @@ enum CallSite {
         span: Span,
         arg_accounts: Vec<Option<String>>,
         arg_fields: Vec<Vec<(String, String)>>,
+        passes_context: bool,
+        demand: Demand,
     },
     Method {
         recv: RecvInfo,
         name: String,
         span: Span,
         criteria: Vec<String>,
+        demand: Demand,
     },
 }
 
@@ -1377,11 +1491,14 @@ struct Scan<'a> {
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
+    conditions: super::syntax::LocalConditions<'a>,
+    outcomes: Outcomes,
     out: ScanOut,
 }
 
 fn scan_fn<'a>(
     def: &'a FnDef,
+    demand: Demand,
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
@@ -1392,6 +1509,8 @@ fn scan_fn<'a>(
         accounts,
         accounts_type,
         param_accounts,
+        conditions: super::syntax::collect_conditions(&def.block),
+        outcomes: Outcomes::of_function(&def.block, def.returns, demand),
         out: ScanOut {
             base: Effects::default(),
             self_writes: Vec::new(),
@@ -1403,8 +1522,25 @@ fn scan_fn<'a>(
         },
     };
     collect_aliases(&def.block, &mut scan.aliases, accounts, param_accounts);
-    collect_access_control(def, accounts, &mut scan.out.calls);
+    let access_functions = collect_access_control(
+        def,
+        accounts,
+        &mut scan.out.calls,
+        &mut scan.out.base.unknowns,
+    );
+    for f in &access_functions {
+        scan.outcomes.include(Outcomes::of_propagated(f));
+        scan.visit_expr(f);
+    }
     scan.visit_block(&def.block);
+    if def.returns == Returns::Bool
+        && let Some(syn::Stmt::Expr(answer, None)) = def.block.stmts.last()
+    {
+        match scan.outcomes.rejecting_answer() {
+            Some(rejecting) => scan.record_condition(answer, !rejecting, answer.span()),
+            None => scan.note_unproven(answer, answer.span()),
+        }
+    }
     scan.out
 }
 
@@ -1412,7 +1548,9 @@ fn collect_access_control(
     def: &FnDef,
     accounts: &BTreeMap<String, AccountParam>,
     calls: &mut Vec<CallSite>,
-) {
+    unreadable: &mut Vec<Unknown>,
+) -> Vec<Expr> {
+    let mut functions = Vec::new();
     for attr in &def.attrs {
         if !attr.path().is_ident("access_control") {
             continue;
@@ -1422,6 +1560,10 @@ fn collect_access_control(
         };
         for seg in split_top_commas(list.tokens.clone()) {
             let Ok(expr) = syn::parse2::<Expr>(seg) else {
+                unreadable.push(Unknown::at(
+                    "an `#[access_control(..)]` argument is not an expression; it was not examined",
+                    Span::new(def.file.clone(), line(attr.span()), line(attr.span())),
+                ));
                 continue;
             };
             if let Expr::MethodCall(m) = unwrap_expr(&expr) {
@@ -1440,10 +1582,14 @@ fn collect_access_control(
                     name: m.method.to_string(),
                     span: Span::new(def.file.clone(), line(attr.span()), line(attr.span())),
                     criteria: def.ctx_type.iter().cloned().collect(),
+                    demand: Demand::NoError,
                 });
+            } else {
+                functions.push(expr);
             }
         }
     }
+    functions
 }
 
 fn collect_aliases(
@@ -1899,6 +2045,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             name: name.clone(),
             span,
             criteria,
+            demand: self.outcomes.demand_on(node),
         });
         syn::visit::visit_expr_method_call(self, node);
     }
@@ -1981,6 +2128,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                     span,
                     arg_accounts,
                     arg_fields,
+                    passes_context: node.args.iter().any(is_context_argument),
+                    demand: self.outcomes.demand_on(node),
                 });
             }
         }
@@ -1994,112 +2143,231 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .last()
             .map(|s| s.ident.to_string())
             .unwrap_or_default();
+        let recorded = self.out.base.guards.len();
         match id.as_str() {
             "require" | "assert" | "invariant" => {
-                let detail = normalize_address(node.tokens.to_string());
-                // `to_token_stream().to_string()` puts spaces between every
-                // token (`ctx . input_vault . key ()`), so match on a compact
-                // form. Without this, a direction-dependent `require!` that
-                // compares keys is recorded as a generic Require and the
-                // relation parser never sees it (review E4).
-                let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
-                let kind = if compact.contains(".key()") {
-                    if compact.contains("!=") && !compact.contains("==") {
-                        GuardKind::KeyNeq
-                    } else {
-                        GuardKind::KeyEq
-                    }
-                } else if compact.contains("is_signer") {
-                    GuardKind::Signer
+                let condition = super::syntax::macro_condition(node.tokens.clone());
+                let whole = condition.as_ref().is_none_or(|c| {
+                    every_comparison_holds_as_written(c) && !self.names_a_condition(c)
+                });
+                if let Some(cond) = condition.as_ref().filter(|_| !whole) {
+                    self.record_condition(cond, true, node.span());
                 } else {
-                    GuardKind::Require
-                };
-                let bare_signer_read = compact.contains("is_signer")
-                    && !compact.contains(".key()")
-                    && !anchor_macro_requires_signer(&node.tokens);
-                if !bare_signer_read {
-                    self.out.base.guards.push(Guard {
-                        kind,
-                        detail,
-                        span: Span::new(
-                            self.def.file.clone(),
-                            line(node.span()),
-                            line(node.span()),
-                        ),
-                    });
+                    self.record_whole_require(node);
                 }
             }
-            "require_eq" | "require_neq" | "require_gt" | "require_gte" | "require_keys_eq"
-            | "require_keys_neq" | "assert_keys_eq" | "assert_keys_neq" => {
-                let kind = if id.contains("keys_neq") {
+            "assert_eq" | "assert_ne" | "require_eq" | "require_neq" | "require_gt"
+            | "require_gte" | "require_keys_eq" | "require_keys_neq" | "assert_keys_eq"
+            | "assert_keys_neq" => {
+                let detail = normalize_address(node.tokens.to_string());
+                let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+                let on_keys = compact.contains(".key()");
+                let kind = if id.contains("keys_neq")
+                    || on_keys && matches!(id.as_str(), "assert_ne" | "require_neq")
+                {
                     GuardKind::KeyNeq
-                } else if id.contains("keys_eq") {
+                } else if id.contains("keys_eq")
+                    || on_keys && matches!(id.as_str(), "assert_eq" | "require_eq")
+                {
                     GuardKind::KeyEq
                 } else {
                     GuardKind::Require
                 };
                 self.out.base.guards.push(Guard {
                     kind,
-                    detail: normalize_address(node.tokens.to_string()),
+                    detail,
                     span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
                 });
             }
-            _ => {}
+            name if is_effect_free_macro(name) => {}
+            name => {
+                let at = Span::new(self.def.file.clone(), line(node.span()), line(node.span()));
+                self.out.base.unknowns.push(Unknown::at(
+                    format!("macro `{name}!` is not expanded; a check or a write may be inside it"),
+                    at,
+                ));
+            }
+        }
+        if self.out.base.guards.len() > recorded && !self.outcomes.macro_rejects(node) {
+            self.out.base.guards.truncate(recorded);
+            self.push_unproven(&format!("{id}!({})", node.tokens), node.span());
         }
         syn::visit::visit_macro(self, node);
     }
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
-        let cond = normalize_address(node.cond.to_token_stream().to_string());
-        let compact: String = cond.chars().filter(|c| !c.is_whitespace()).collect();
-        // `if self.admin != signer { return Err(..) }` is an equality guard in
-        // a helper method (`require_admin`). Record it as a KeyEq guard with
-        // `!=` rewritten to `==`; only when the branch rejects, so an ordinary
-        // `if a != b { do_work() }` is not mistaken for a guard (review E4).
-        let then_text = node.then_branch.to_token_stream().to_string();
-        if compact.contains("!=")
-            && compact.contains("self.")
-            && (then_text.contains("Err")
-                || then_text.contains("err!")
-                || then_text.contains("error!")
-                || then_text.contains("bail!"))
-            && let Some(pos) = cond.find("!=")
-        {
-            let mut detail = cond.clone();
-            detail.replace_range(pos..pos + 2, "==");
-            self.out.base.guards.push(Guard {
-                kind: GuardKind::KeyEq,
-                detail,
-                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-            });
-        }
-        if compact.contains(".key()") || compact.contains("is_signer") || compact.contains("owner")
-        {
-            let kind = if compact.contains(".key()") {
-                GuardKind::KeyEq
-            } else if compact.contains("is_signer") {
-                GuardKind::Signer
-            } else {
-                GuardKind::OwnerEq
-            };
-            let detail = cond;
-            let bare_signer_read = compact.contains("is_signer")
-                && !compact.contains(".key()")
-                && !compact.contains("owner")
-                && super::syntax::signers_required_by_if(node).is_empty();
-            if !bare_signer_read {
-                self.out.base.guards.push(Guard {
-                    kind,
-                    detail,
-                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-                });
-            }
+        match self.outcomes.needed(node) {
+            Needed::Condition(want) => self.record_condition(&node.cond, want, node.span()),
+            Needed::Unproven => self.note_unproven(&node.cond, node.span()),
+            Needed::Nothing => {}
         }
         syn::visit::visit_expr_if(self, node);
     }
 }
 
+fn is_context_argument(arg: &Expr) -> bool {
+    field_chain(unwrap_expr(arg)).is_some_and(|chain| chain == ["ctx"])
+}
+
+fn is_effect_free_macro(name: &str) -> bool {
+    matches!(
+        name,
+        "msg"
+            | "emit"
+            | "emit_cpi"
+            | "err"
+            | "error"
+            | "bail"
+            | "panic"
+            | "todo"
+            | "unimplemented"
+            | "unreachable"
+            | "format"
+            | "format_args"
+            | "print"
+            | "println"
+            | "eprintln"
+            | "write"
+            | "writeln"
+            | "dbg"
+            | "vec"
+            | "matches"
+            | "concat"
+            | "stringify"
+            | "line"
+            | "file"
+            | "env"
+            | "include_bytes"
+            | "include_str"
+            | "pubkey"
+            | "declare_id"
+            | "solana_program_msg"
+            | "debug_assert"
+            | "debug_assert_eq"
+            | "debug_assert_ne"
+            | "size_of"
+            | "sol_log"
+            | "sol_log_data"
+            | "try_from_slice"
+            | "json"
+    )
+}
+
+fn every_comparison_holds_as_written(cond: &Expr) -> bool {
+    let required = super::syntax::comparisons_required_when(cond, true, &BTreeMap::new());
+    required.len() == super::syntax::count_comparisons(cond)
+        && required.iter().all(|c| c.required_equal == c.written_equal)
+}
+
+fn reads_a_key(compact: &str) -> bool {
+    compact.contains(".key()") || compact.ends_with(".key")
+}
+
 impl<'a> Scan<'a> {
+    fn push_guard(&mut self, kind: GuardKind, detail: String, at: PmSpan) {
+        self.out.base.guards.push(Guard {
+            kind,
+            detail,
+            span: Span::new(self.def.file.clone(), line(at), line(at)),
+        });
+    }
+
+    fn push_unproven(&mut self, check: &str, at: PmSpan) {
+        self.out.base.unknowns.push(Unknown::at(
+            super::rejection::unproven_reason(&normalize_address(check.to_string())),
+            Span::new(self.def.file.clone(), line(at), line(at)),
+        ));
+    }
+
+    fn note_unproven(&mut self, cond: &Expr, at: PmSpan) {
+        let recorded = self.out.base.guards.len();
+        self.record_condition(cond, true, at);
+        self.record_condition(cond, false, at);
+        if self.out.base.guards.len() > recorded {
+            self.out.base.guards.truncate(recorded);
+            self.push_unproven(&cond.to_token_stream().to_string(), at);
+        }
+    }
+
+    fn names_a_condition(&self, cond: &Expr) -> bool {
+        matches!(cond, Expr::Path(p) if p.path.get_ident()
+            .is_some_and(|name| self.conditions.contains_key(&name.to_string())))
+    }
+
+    fn record_whole_require(&mut self, node: &syn::Macro) {
+        let detail = normalize_address(node.tokens.to_string());
+        // `to_token_stream().to_string()` puts spaces between every
+        // token (`ctx . input_vault . key ()`), so match on a compact
+        // form. Without this, a direction-dependent `require!` that
+        // compares keys is recorded as a generic Require and the
+        // relation parser never sees it (review E4).
+        let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+        let kind = if compact.contains(".key()") {
+            if compact.contains("!=") && !compact.contains("==") {
+                GuardKind::KeyNeq
+            } else {
+                GuardKind::KeyEq
+            }
+        } else if compact.contains("is_signer") {
+            GuardKind::Signer
+        } else {
+            GuardKind::Require
+        };
+        let bare_signer_read = compact.contains("is_signer")
+            && !compact.contains(".key()")
+            && !anchor_macro_requires_signer(&node.tokens);
+        if !bare_signer_read {
+            self.push_guard(kind, detail, node.span());
+        }
+    }
+
+    fn record_condition(&mut self, cond: &Expr, want: bool, at: PmSpan) {
+        let text = |e: &Expr| normalize_address(e.to_token_stream().to_string());
+        let compact = |s: &str| -> String { s.chars().filter(|c| !c.is_whitespace()).collect() };
+        for signer in super::syntax::signers_required_when(cond, want) {
+            self.push_guard(
+                GuardKind::Signer,
+                format!("{} . is_signer", text(signer)),
+                at,
+            );
+        }
+        let required = super::syntax::comparisons_required_when(cond, want, &self.conditions);
+        for c in &required {
+            let (left, right) = (text(c.left), text(c.right));
+            let (l, r) = (compact(&left), compact(&right));
+            let reads = |needle: &str| l.contains(needle) || r.contains(needle);
+            let keyed = reads_a_key(&l)
+                || reads_a_key(&r)
+                || (c.required_equal && !c.written_equal && reads("self."));
+            let kind = match (keyed, c.required_equal) {
+                (true, true) => GuardKind::KeyEq,
+                (true, false) => GuardKind::KeyNeq,
+                (false, true) if reads("owner") => GuardKind::OwnerEq,
+                _ => continue,
+            };
+            let op = if c.required_equal { "==" } else { "!=" };
+            self.push_guard(kind, format!("{left} {op} {right}"), at);
+        }
+        let named = match cond {
+            Expr::Unary(u) => &*u.expr,
+            _ => cond,
+        };
+        if self.names_a_condition(named) && !required.is_empty() {
+            return;
+        }
+        let whole = text(cond);
+        let w = compact(&whole);
+        let account_condition = w.contains(".key()") || w.contains("owner");
+        if account_condition && required.len() < super::syntax::count_comparisons(cond).max(1) {
+            let detail = match cond {
+                _ if want => whole,
+                Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => text(&u.expr),
+                _ => format!("!({whole})"),
+            };
+            self.push_guard(GuardKind::Require, detail, at);
+        }
+    }
+
     fn record_write(&mut self, left: &Expr) {
         let span = Span::new(self.def.file.clone(), line(left.span()), line(left.span()));
         if self.def.impl_ty.is_some()
@@ -2261,7 +2529,7 @@ fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) 
                 | Constraint::Init { .. }
                 | Constraint::Close
                 | Constraint::Realloc { .. }
-        )
+        ) || matches!(c, Constraint::Other { name, .. } if name == "zero")
     });
     let start = f
         .attrs
@@ -2290,7 +2558,7 @@ fn parse_account_constraints(list: &syn::MetaList) -> Vec<Constraint> {
         }
         match split_assign(&seg) {
             None => {
-                let key = seg.to_string().replace(' ', "");
+                let key = strip_at(seg.clone()).replace(' ', "");
                 match key.as_str() {
                     "signer" => out.push(Constraint::Signer),
                     "mut" => out.push(Constraint::Mut),
@@ -2546,19 +2814,33 @@ fn flatten_accounts(
     depth: usize,
     out: &mut Vec<AccountParam>,
     seen: &mut BTreeSet<String>,
-) {
-    if depth > MAX_COMPOSITE_DEPTH {
-        return;
-    }
+) -> Vec<Unknown> {
+    let mut unlisted = Vec::new();
     let Some(raw) = model.account_for(name, caller_file) else {
-        return;
+        return unlisted;
     };
+    if depth > MAX_COMPOSITE_DEPTH {
+        unlisted.push(Unknown::at(
+            format!(
+                "the accounts of `{prefix}{name}` are nested more than {MAX_COMPOSITE_DEPTH} \
+                 levels deep; they are not listed"
+            ),
+            raw.span.clone(),
+        ));
+        return unlisted;
+    }
     for p in &raw.params {
         let full = format!("{prefix}{}", p.name);
         if let AccountKind::Other { ty } = &p.kind
             && model.accounts.contains_key(ty)
         {
-            flatten_accounts(
+            if !p.constraints.is_empty() {
+                unlisted.push(Unknown::at(
+                    format!("the constraints on the nested accounts field `{full}` are not listed"),
+                    p.span.clone(),
+                ));
+            }
+            unlisted.extend(flatten_accounts(
                 model,
                 ty,
                 &raw.span.file,
@@ -2566,15 +2848,21 @@ fn flatten_accounts(
                 depth + 1,
                 out,
                 seen,
-            );
+            ));
             continue;
         }
         if seen.insert(full.clone()) {
             let mut q = p.clone();
             q.name = full;
             out.push(q);
+        } else {
+            unlisted.push(Unknown::at(
+                format!("`{full}` is declared more than once; only the first is listed"),
+                p.span.clone(),
+            ));
         }
     }
+    unlisted
 }
 
 // ---------------------------------------------------------------------------
@@ -3858,6 +4146,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64, pub fee: u64 }
             params: Vec::new(),
             attrs: Vec::new(),
             span: Span::new("src/lib.rs", 1, 1),
+            returns: Returns::Nothing,
             block: syn::parse_quote!({}),
         }
     }
@@ -6683,9 +6972,12 @@ pub struct ClaimRewards<'info> {
     }
 
     #[test]
-    fn replace_dotted_path_respects_boundaries() {
+    fn substitute_params_respects_boundaries() {
         assert_eq!(
-            replace_dotted_path("x, self.mm, self.mm_owner", "self.mm", "stake.mm"),
+            substitute_params(
+                "x, self.mm, self.mm_owner",
+                &BTreeMap::from([("self.mm".to_string(), "stake.mm".to_string())])
+            ),
             "x, stake.mm, self.mm_owner"
         );
     }

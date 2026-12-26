@@ -154,7 +154,7 @@ pub fn build(program: &Program) -> Map {
             let mut guards: Vec<GuardFact> = ep
                 .guards
                 .iter()
-                .filter(|g| mention(&crate::pretty::rust_spacing(&g.detail), &a.name))
+                .filter(|g| mentions_account(&crate::pretty::rust_spacing(&g.detail), &a.name))
                 .map(|g| GuardFact {
                     kind: guard_kind(g.kind).to_string(),
                     detail: crate::pretty::rust_spacing(&g.detail),
@@ -192,7 +192,7 @@ pub fn build(program: &Program) -> Map {
                     if other.name == a.name {
                         continue;
                     }
-                    if mention(&g.detail, &other.name) {
+                    if mentions_account(&g.detail, &other.name) {
                         bound.insert(Binding {
                             account: other.name.clone(),
                             via: format!("guard `{}`", g.kind),
@@ -228,7 +228,8 @@ pub fn build(program: &Program) -> Map {
                 && !implicitly_checked(&a.kind)
                 && constraints
                     .iter()
-                    .all(|c| matches!(c.kind.as_str(), "mut" | "other"));
+                    .all(|c| matches!(c.kind.as_str(), "mut" | "other"))
+                && !guards.iter().any(|g| pins_the_account(g, &a.name));
             if is_unbound {
                 unbound += 1;
             }
@@ -292,8 +293,8 @@ pub fn build(program: &Program) -> Map {
     let n_unknown = program.all_unknowns().count();
     if n_unknown > 0 {
         blind_spots.push(format!(
-            "{n_unknown} IR Unknown(s): an account or check the frontend did not resolve is \
-             listed as unknown, never omitted"
+            "{n_unknown} IR Unknown(s): an account or a check the frontend did not resolve is \
+             missing above; `suspect scan <target> --dump-ir` lists each with its reason"
         ));
     }
     if !crate::facts::is_supported(program.framework) {
@@ -429,6 +430,22 @@ fn implicitly_checked(kind: &AccountKind) -> bool {
     )
 }
 
+fn pins_the_account(guard: &GuardFact, account: &str) -> bool {
+    let identity = match guard.kind.as_str() {
+        "key-eq" => ["key", "address"].as_slice(),
+        "owner-eq" => ["owner"].as_slice(),
+        _ => return false,
+    };
+    let compact: String = guard
+        .detail
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    identity
+        .iter()
+        .any(|field| mentions_account(&compact, &format!("{account}.{field}")))
+}
+
 fn bindings_of(r: &Relation) -> Vec<(String, String)> {
     match r {
         Relation::FieldEq { target, .. } => vec![(target.clone(), "field equality".into())],
@@ -451,28 +468,33 @@ fn bindings_of(r: &Relation) -> Vec<(String, String)> {
     }
 }
 
+fn mentions_account(text: &str, account: &str) -> bool {
+    word_matches(text, account).any(|at| {
+        let before = &text[..at];
+        !before.ends_with('.')
+            || ["accounts.", "self."]
+                .iter()
+                .any(|root| before.ends_with(root))
+    })
+}
+
 fn mention(text: &str, name: &str) -> bool {
+    word_matches(text, name).next().is_some()
+}
+
+fn word_matches<'t>(text: &'t str, name: &'t str) -> impl Iterator<Item = usize> + 't {
     // A word-boundary match on the account name; `vault` must not match
     // `vault_authority`.
-    let bytes = text.as_bytes();
-    let needle = name.as_bytes();
-    if needle.is_empty() || bytes.len() < needle.len() {
-        return false;
-    }
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let mut i = 0usize;
-    while i + needle.len() <= bytes.len() {
-        if &bytes[i..i + needle.len()] == needle {
-            let before_ok = i == 0 || !is_word(bytes[i - 1]);
-            let after = i + needle.len();
-            let after_ok = after == bytes.len() || !is_word(bytes[after]);
-            if before_ok && after_ok {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
+    let bytes = text.as_bytes();
+    text.match_indices(name)
+        .map(|(at, _)| at)
+        .filter(move |at| {
+            let after = at + name.len();
+            !name.is_empty()
+                && (*at == 0 || !is_word(bytes[at - 1]))
+                && (after == bytes.len() || !is_word(bytes[after]))
+        })
 }
 
 fn constraint_kind(c: &Constraint) -> &'static str {
@@ -600,16 +622,21 @@ fn framework_name(f: Framework) -> String {
 }
 
 fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) -> Vec<Disagreement> {
-    // (state type, relation) -> (enforced in, missing in)
-    let mut enforced: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
-    let mut writers: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    let mut establishes: BTreeMap<(usize, String), BTreeSet<String>> = BTreeMap::new();
+    type StateInCrate = (String, String);
+    let state_of = |i: usize, ty: &str| -> StateInCrate {
+        let file = &program.entry_points[i].span.file;
+        let crate_root = file.find("src/").map_or("", |at| &file[..at]);
+        (ty.to_string(), crate_root.to_string())
+    };
+    let mut enforced: BTreeMap<(StateInCrate, String), BTreeSet<usize>> = BTreeMap::new();
+    let mut writers: BTreeMap<StateInCrate, BTreeSet<usize>> = BTreeMap::new();
+    let mut establishes: BTreeMap<(usize, StateInCrate), BTreeSet<String>> = BTreeMap::new();
 
     for (i, ep) in program.entry_points.iter().enumerate() {
         for a in &ep.accounts {
             let Some(ty) = a.state_type() else { continue };
             if a.writable && !a.has(|c| matches!(c, Constraint::Init { .. })) {
-                writers.entry(ty.to_string()).or_default().push(i);
+                writers.entry(state_of(i, ty)).or_default().insert(i);
             }
         }
         for ar in &rels[i].accounts {
@@ -621,30 +648,33 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
                     disagreement_relation_text(rel, &ar.relations),
                 );
                 enforced
-                    .entry((ty.clone(), text))
+                    .entry((state_of(i, ty), text))
                     .or_default()
-                    .insert(ep.name.clone());
+                    .insert(i);
             }
             for rel in &ar.established {
                 let text =
                     normalize_disagreement_for_roles(program.framework, ep, relation_text(rel));
-                establishes.entry((i, ty.clone())).or_default().insert(text);
+                establishes
+                    .entry((i, state_of(i, ty)))
+                    .or_default()
+                    .insert(text);
             }
         }
     }
 
     let mut out = Vec::new();
-    for ((ty, rel), enforced_in) in &enforced {
-        let Some(eps) = writers.get(ty) else {
+    for ((state, rel), enforced_in) in &enforced {
+        let Some(eps) = writers.get(state) else {
             continue;
         };
         let mut missing = Vec::new();
         for &i in eps {
-            if enforced_in.contains(&program.entry_points[i].name) {
+            if enforced_in.contains(&i) {
                 continue;
             }
             if establishes
-                .get(&(i, ty.clone()))
+                .get(&(i, state.clone()))
                 .map(|s| s.contains(rel))
                 .unwrap_or(false)
             {
@@ -655,10 +685,13 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
         if missing.is_empty() {
             continue;
         }
-        let mut enforced_list: Vec<String> = enforced_in.iter().cloned().collect();
+        let mut enforced_list: Vec<String> = enforced_in
+            .iter()
+            .map(|&i| program.entry_points[i].name.clone())
+            .collect();
         enforced_list.sort();
         out.push(Disagreement {
-            state_type: ty.clone(),
+            state_type: state.0.clone(),
             relation: rel.clone(),
             enforced_in: enforced_list,
             missing_in: missing,
@@ -1160,7 +1193,7 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
         );
         assert_eq!(
             constraint_lines(&m, "process_instruction", "buffer_info"),
-            vec![k("owner", 16), k("address", 22), k("mut", 9)]
+            vec![k("owner", 16), k("address", 22), k("mut", 28)]
         );
     }
 
