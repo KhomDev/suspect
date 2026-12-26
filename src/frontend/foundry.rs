@@ -689,10 +689,9 @@ fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unkn
 
         let end_line = tokens[close_brace].line;
         let body = &tokens[i + 1..close_brace];
-        if kind != "interface" && kind != "library" {
-            collect_using_unknowns(file, body, &mut unknowns);
-        }
-        let (state_vars, modifiers, functions) = parse_contract_body(file, body);
+        let record_using = kind != "interface" && kind != "library";
+        let (state_vars, modifiers, functions) =
+            parse_contract_body(file, body, record_using, &mut unknowns);
         out.push(ParsedContract {
             name,
             kind,
@@ -711,30 +710,11 @@ fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unkn
 
 type StateVar = (String, String, u32);
 
-fn collect_using_unknowns(file: &str, tokens: &[Tok], unknowns: &mut Vec<Unknown>) {
-    let mut depth = 0usize;
-    let mut i = 0usize;
-    while i < tokens.len() {
-        let t = tokens[i].text.as_str();
-        if t == "{" {
-            depth += 1;
-        } else if t == "}" {
-            depth = depth.saturating_sub(1);
-        } else if depth == 0 && t == "using" && i + 1 < tokens.len() {
-            let lib_name = &tokens[i + 1].text;
-            let line = tokens[i].line;
-            unknowns.push(Unknown::at(
-                format!("library attachment `using {lib_name}` not resolved"),
-                Span::new(file, line, line),
-            ));
-        }
-        i += 1;
-    }
-}
-
 fn parse_contract_body(
     file: &str,
     tokens: &[Tok],
+    record_using: bool,
+    unknowns: &mut Vec<Unknown>,
 ) -> (Vec<StateVar>, Vec<ParsedModifier>, Vec<ParsedFunction>) {
     let mut state_vars = Vec::new();
     let mut modifiers = Vec::new();
@@ -773,7 +753,21 @@ fn parse_contract_body(
                     i += 1;
                 }
             }
-            "event" | "error" | "using" | "type" => {
+            "using" => {
+                if record_using && i + 1 < tokens.len() {
+                    let lib_name = &tokens[i + 1].text;
+                    let line = tokens[i].line;
+                    unknowns.push(Unknown::at(
+                        format!("library attachment `using {lib_name}` not resolved"),
+                        Span::new(file, line, line),
+                    ));
+                }
+                while i < tokens.len() && tokens[i].text != ";" {
+                    i += 1;
+                }
+                i += 1;
+            }
+            "event" | "error" | "type" => {
                 while i < tokens.len() && tokens[i].text != ";" {
                     i += 1;
                 }
@@ -1081,7 +1075,7 @@ fn analyze_body(
             let cond_tokens = &tokens[i + 2..close];
             if branch_reverts(tokens, close + 1) {
                 let span = Span::new(file, tokens[i].line, tokens[close].line);
-                record_guard_expr(cond_tokens, span, state_names, param_names, &mut res);
+                record_negated_guard_expr(cond_tokens, span, state_names, param_names, &mut res);
             }
         }
 
@@ -1219,10 +1213,21 @@ fn analyze_body(
                 _ => {
                     if i + 2 < tokens.len()
                         && tokens[i + 2].text == "("
-                        && receiver
-                            .chars()
-                            .next()
-                            .is_some_and(|c| c.is_ascii_uppercase())
+                        && is_ident_word(&receiver)
+                        && !matches!(
+                            receiver.as_str(),
+                            "abi"
+                                | "msg"
+                                | "block"
+                                | "tx"
+                                | "type"
+                                | "super"
+                                | "this"
+                                | "bytes"
+                                | "string"
+                                | "address"
+                        )
+                        && !matches!(method, "push" | "pop" | "concat")
                     {
                         let reason =
                             format!("library/external call `{receiver}.{method}` not resolved");
@@ -1413,6 +1418,157 @@ fn has_msg_sender(tokens: &[Tok]) -> bool {
     tokens.iter().any(|t| t.text == "_msgSender")
 }
 
+fn strip_outer_parens(mut cond: &[Tok]) -> &[Tok] {
+    while cond.len() >= 2
+        && cond[0].text == "("
+        && find_matching(cond, 0, "(", ")") == Some(cond.len() - 1)
+    {
+        cond = &cond[1..cond.len() - 1];
+    }
+    cond
+}
+
+fn split_top_level_op<'a>(cond: &'a [Tok], op: &str) -> Vec<&'a [Tok]> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (idx, t) in cond.iter().enumerate() {
+        match t.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            s if depth == 0 && s == op => {
+                parts.push(&cond[start..idx]);
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&cond[start..]);
+    parts
+}
+
+fn find_top_level_cmp(cond: &[Tok]) -> Option<(usize, &'static str)> {
+    let mut depth = 0usize;
+    for (idx, t) in cond.iter().enumerate() {
+        match t.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "!=" if depth == 0 => return Some((idx, "==")),
+            "==" if depth == 0 => return Some((idx, "!=")),
+            "<" if depth == 0 => return Some((idx, ">=")),
+            "<=" if depth == 0 => return Some((idx, ">")),
+            ">" if depth == 0 => return Some((idx, "<=")),
+            ">=" if depth == 0 => return Some((idx, "<")),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn is_sender_expr(tokens: &[Tok]) -> bool {
+    let t = strip_outer_parens(tokens);
+    (t.len() == 3 && t[0].text == "msg" && t[1].text == "." && t[2].text == "sender")
+        || (t.len() == 3 && t[0].text == "_msgSender" && t[1].text == "(" && t[2].text == ")")
+        || (t.len() == 1 && t[0].text == "_msgSender")
+}
+
+fn direct_sender_state_field(cond: &[Tok], state_names: &BTreeSet<String>) -> Option<String> {
+    if let Some((eq_idx, _)) = find_top_level_cmp(cond)
+        && cond[eq_idx].text == "=="
+    {
+        let lhs = strip_outer_parens(&cond[..eq_idx]);
+        let rhs = strip_outer_parens(&cond[eq_idx + 1..]);
+        let other = if is_sender_expr(lhs) {
+            Some(rhs)
+        } else if is_sender_expr(rhs) {
+            Some(lhs)
+        } else {
+            None
+        };
+        if let Some(target) = other
+            && target.len() == 1
+            && state_names.contains(&target[0].text)
+        {
+            return Some(target[0].text.clone());
+        }
+    }
+    for (idx, tok) in cond.iter().enumerate() {
+        if state_names.contains(&tok.text)
+            && idx + 1 < cond.len()
+            && cond[idx + 1].text == "["
+            && let Some(close) = find_matching(cond, idx + 1, "[", "]")
+            && has_msg_sender(&cond[idx + 2..close])
+        {
+            return Some(tok.text.clone());
+        }
+    }
+    None
+}
+
+fn record_negated_guard_expr(
+    cond: &[Tok],
+    span: Span,
+    state_names: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    res: &mut BodyAnalysis,
+) {
+    let cond = strip_outer_parens(cond);
+    if cond.is_empty() {
+        return;
+    }
+
+    let or_clauses = split_top_level_op(cond, "||");
+    if or_clauses.len() > 1 {
+        for cl in or_clauses {
+            record_negated_guard_expr(cl, span.clone(), state_names, param_names, res);
+        }
+        return;
+    }
+
+    let and_clauses = split_top_level_op(cond, "&&");
+    if and_clauses.len() > 1 {
+        let raw = format!("!({})", format_cond(cond, state_names));
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: raw,
+            span,
+        });
+        return;
+    }
+
+    if cond[0].text == "!" && cond.len() > 1 {
+        let rest = &cond[1..];
+        if rest[0].text == "(" && find_matching(rest, 0, "(", ")") == Some(rest.len() - 1) {
+            record_guard_expr(
+                &rest[1..rest.len() - 1],
+                span,
+                state_names,
+                param_names,
+                res,
+            );
+            return;
+        }
+        if find_top_level_cmp(rest).is_none() {
+            record_guard_expr(rest, span, state_names, param_names, res);
+            return;
+        }
+    }
+
+    if let Some((cmp_idx, inv_op)) = find_top_level_cmp(cond) {
+        let mut inverted = cond.to_vec();
+        inverted[cmp_idx].text = inv_op.to_string();
+        record_guard_expr(&inverted, span, state_names, param_names, res);
+        return;
+    }
+
+    let raw = format!("!{}", format_cond(cond, state_names));
+    res.guards.push(Guard {
+        kind: GuardKind::Require,
+        detail: raw,
+        span,
+    });
+}
+
 fn record_guard_expr(
     cond: &[Tok],
     span: Span,
@@ -1420,9 +1576,30 @@ fn record_guard_expr(
     param_names: &BTreeSet<String>,
     res: &mut BodyAnalysis,
 ) {
+    let cond = strip_outer_parens(cond);
     if cond.is_empty() {
         return;
     }
+
+    let and_clauses = split_top_level_op(cond, "&&");
+    if and_clauses.len() > 1 {
+        for cl in and_clauses {
+            record_guard_expr(cl, span.clone(), state_names, param_names, res);
+        }
+        return;
+    }
+
+    let or_clauses = split_top_level_op(cond, "||");
+    if or_clauses.len() > 1 {
+        let raw = format_cond(cond, state_names);
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: raw,
+            span,
+        });
+        return;
+    }
+
     let raw = format_cond(cond, state_names);
     let mentions_sender = has_msg_sender(cond);
 
@@ -1434,10 +1611,8 @@ fn record_guard_expr(
 
     if mentions_sender {
         res.caller_authorized = true;
-        for sv in state_names {
-            if cond.iter().any(|t| t.text == *sv) {
-                res.caller_auth_fields.insert(sv.clone());
-            }
+        if let Some(field) = direct_sender_state_field(cond, state_names) {
+            res.caller_auth_fields.insert(field);
         }
         res.guards.push(Guard {
             kind: GuardKind::Signer,
@@ -1882,7 +2057,10 @@ contract Proxy is Ownable {
     }
 
     fn body_of(src: &str) -> (Vec<StateVar>, Vec<ParsedModifier>, Vec<ParsedFunction>) {
-        parse_contract_body("t.sol", &tokenize(src))
+        {
+            let mut u = Vec::new();
+            parse_contract_body("t.sol", &tokenize(src), true, &mut u)
+        }
     }
 
     fn names(v: &[StateVar]) -> Vec<String> {

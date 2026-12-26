@@ -56,20 +56,9 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         program.files.push(path.clone());
         program.loc += src.lines().count();
         program.sources.push((path.clone(), src.clone()));
-        for (idx, line) in src.lines().enumerate() {
-            let trimmed = line.trim();
-            if trimmed.starts_with("import ")
-                || (trimmed.starts_with("from ") && trimmed.contains(" import "))
-                || trimmed.starts_with("uses:")
-            {
-                let ln = (idx + 1) as u32;
-                program.unknowns.push(Unknown::at(
-                    format!("imported Vyper module not resolved: {trimmed}"),
-                    Span::new(path, ln, ln),
-                ));
-            }
-        }
-        contracts.push(parse_vyper_file(path, src));
+        let (contract, file_unknowns) = parse_vyper_file(path, src);
+        program.unknowns.extend(file_unknowns);
+        contracts.push(contract);
     }
 
     let multi_contract = contracts.len() > 1;
@@ -381,7 +370,8 @@ fn indent_of(line: &str) -> usize {
         .sum()
 }
 
-fn parse_vyper_file(file: &str, src: &str) -> VyContract {
+fn parse_vyper_file(file: &str, src: &str) -> (VyContract, Vec<Unknown>) {
+    let mut unknowns = Vec::new();
     let raw_lines: Vec<&str> = src.lines().collect();
     let total_lines = raw_lines.len().max(1) as u32;
     let name = contract_name_from_path(file);
@@ -421,6 +411,18 @@ fn parse_vyper_file(file: &str, src: &str) -> VyContract {
 
         let indent = indent_of(&cleaned);
         if indent > 0 {
+            i += 1;
+            continue;
+        }
+
+        if trimmed.starts_with("import ")
+            || (trimmed.starts_with("from ") && trimmed.contains(" import "))
+            || trimmed.starts_with("uses:")
+        {
+            unknowns.push(Unknown::at(
+                format!("imported Vyper module not resolved: {trimmed}"),
+                Span::new(file, line_no, line_no),
+            ));
             i += 1;
             continue;
         }
@@ -525,14 +527,17 @@ fn parse_vyper_file(file: &str, src: &str) -> VyContract {
         i += 1;
     }
 
-    VyContract {
-        name,
-        file: file.to_string(),
-        span: Span::new(file, 1, total_lines),
-        state_vars,
-        immutables,
-        functions,
-    }
+    (
+        VyContract {
+            name,
+            file: file.to_string(),
+            span: Span::new(file, 1, total_lines),
+            state_vars,
+            immutables,
+            functions,
+        },
+        unknowns,
+    )
 }
 
 fn starts_unclosed_triple_quote(s: &str) -> Option<&'static str> {
@@ -693,6 +698,102 @@ fn analyze_lines(
     res
 }
 
+fn split_vy_top_level_kw<'a>(s: &'a str, kw: &str) -> Vec<&'a str> {
+    let mut parts = Vec::new();
+    let bytes = s.as_bytes();
+    let kw_bytes = kw.as_bytes();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ if depth == 0 && bytes[i..].starts_with(kw_bytes) => {
+                let left_ok = i > 0 && bytes[i - 1].is_ascii_whitespace();
+                let right_idx = i + kw_bytes.len();
+                let right_ok = right_idx < bytes.len() && bytes[right_idx].is_ascii_whitespace();
+                if left_ok && right_ok {
+                    parts.push(s[start..i].trim());
+                    start = right_idx;
+                    i = right_idx;
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    parts.push(s[start..].trim());
+    parts
+}
+
+fn strip_vy_outer_parens(mut s: &str) -> &str {
+    loop {
+        let t = s.trim();
+        if !(t.starts_with('(') && t.ends_with(')')) {
+            return t;
+        }
+        let mut depth = 0usize;
+        let mut wraps_all = true;
+        for (idx, b) in t.bytes().enumerate() {
+            match b {
+                b'(' => depth += 1,
+                b')' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && idx + 1 < t.len() {
+                        wraps_all = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if wraps_all {
+            s = &t[1..t.len() - 1];
+        } else {
+            return t;
+        }
+    }
+}
+
+fn vy_direct_sender_field(
+    clause: &str,
+    state_names: &BTreeSet<String>,
+    immutables: &BTreeSet<String>,
+) -> Option<String> {
+    if let Some((lhs, rhs)) = clause.split_once("==") {
+        let l = lhs.trim();
+        let r = rhs.trim();
+        let other = if l == "msg_sender" {
+            Some(r)
+        } else if r == "msg_sender" {
+            Some(l)
+        } else {
+            None
+        };
+        if let Some(target) = other {
+            if let Some(field) = target.strip_prefix("self.")
+                && state_names.contains(field)
+            {
+                return Some(field.to_string());
+            }
+            if immutables.contains(target) {
+                return Some(target.to_string());
+            }
+        }
+    }
+    for sv in state_names {
+        let prefix = format!("self.{sv}[");
+        if let Some(idx) = clause.find(&prefix)
+            && clause[idx + prefix.len()..].contains("msg_sender")
+        {
+            return Some(sv.clone());
+        }
+    }
+    None
+}
+
 fn record_vy_guard(
     cond: &str,
     span: Span,
@@ -701,10 +802,30 @@ fn record_vy_guard(
     param_names: &BTreeSet<String>,
     res: &mut VyAnalysis,
 ) {
+    let cond = strip_vy_outer_parens(cond);
     if cond.is_empty() {
         return;
     }
+
+    let and_clauses = split_vy_top_level_kw(cond, "and");
+    if and_clauses.len() > 1 {
+        for cl in and_clauses {
+            record_vy_guard(cl, span.clone(), state_names, immutables, param_names, res);
+        }
+        return;
+    }
+
     let normalized = cond.replace("msg.sender", "msg_sender");
+    let or_clauses = split_vy_top_level_kw(&normalized, "or");
+    if or_clauses.len() > 1 {
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: normalized,
+            span,
+        });
+        return;
+    }
+
     for p in param_names {
         if contains_ident(&normalized, p) {
             res.checked_params.insert(p.clone());
@@ -713,15 +834,8 @@ fn record_vy_guard(
 
     if normalized.contains("msg_sender") {
         res.caller_authorized = true;
-        for sv in state_names {
-            if contains_ident(&normalized, sv) {
-                res.caller_auth_fields.insert(sv.clone());
-            }
-        }
-        for imm in immutables {
-            if contains_ident(&normalized, imm) {
-                res.caller_auth_fields.insert(imm.clone());
-            }
+        if let Some(field) = vy_direct_sender_field(&normalized, state_names, immutables) {
+            res.caller_auth_fields.insert(field);
         }
         res.guards.push(Guard {
             kind: GuardKind::Signer,
@@ -1405,7 +1519,7 @@ def (",
             "    z: uint256 = self.unknown_field + self.my_val\n",
             "    self.my_val = z\n",
         );
-        let c = parse_vyper_file("src/test.vy", src);
+        let (c, _) = parse_vyper_file("src/test.vy", src);
         let var_names: Vec<&str> = c.state_vars.iter().map(|(n, _, _)| n.as_str()).collect();
         assert_eq!(var_names, vec!["owner", "my_val"]);
         let act = c.functions.iter().find(|f| f.name == "act").unwrap();
@@ -1457,7 +1571,7 @@ def (",
         assert!(res_nonempty.writes.is_empty());
         let top_indent_src =
             "    top_indented: uint256\nreal_var: uint256\n@external\ndef empty_ep():\n";
-        let c_ti = parse_vyper_file("src/ti.vy", top_indent_src);
+        let (c_ti, _) = parse_vyper_file("src/ti.vy", top_indent_src);
         assert_eq!(c_ti.state_vars.len(), 1);
         assert_eq!(c_ti.state_vars[0].0, "real_var");
         let empty_ep = c_ti

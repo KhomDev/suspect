@@ -1,4 +1,89 @@
 {
+  "cosmwasm_corpora": {
+    "note": "R10 permissive-licensed (Apache-2.0) real production CosmWasm repositories, shallow-cloned (--depth 1) and pinned by exact HEAD commit SHA.",
+    "repos": [
+      {
+        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/cw-plus",
+        "clone": "git clone --depth 1",
+        "commit": "2be5732a555e98d4f7ba759d9f1cd5b8bf126972",
+        "commit_date": "2026-06-26T15:38:10+02:00",
+        "ecosystem": "cosmwasm",
+        "extension": ".rs",
+        "licence": "Apache-2.0",
+        "licence_note": "repo LICENSE is Apache License Version 2.0",
+        "name": "cw-plus",
+        "repo_files": 87,
+        "repo_loc": 17672,
+        "repo_nonblank_loc": 15482,
+        "source_root": "contracts",
+        "source_root_files": 58,
+        "source_root_loc": 15527,
+        "source_root_nonblank_loc": 13574,
+        "tooling": "Cargo.toml workspace with cosmwasm-std (14 Cargo.toml files, 9 entry_point files)",
+        "url": "https://github.com/CosmWasm/cw-plus"
+      },
+      {
+        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/cw-nfts",
+        "clone": "git clone --depth 1",
+        "commit": "b11876a65890cf9ee2201f768e81b0a00ae395e9",
+        "commit_date": "2026-04-01T10:00:05-06:00",
+        "ecosystem": "cosmwasm",
+        "extension": ".rs",
+        "licence": "Apache-2.0",
+        "licence_note": "repo LICENSE-APACHE is Apache License Version 2.0",
+        "name": "cw-nfts",
+        "repo_files": 58,
+        "repo_loc": 15820,
+        "repo_nonblank_loc": 14600,
+        "source_root": "contracts",
+        "source_root_files": 42,
+        "source_root_loc": 5489,
+        "source_root_nonblank_loc": 4975,
+        "tooling": "Cargo.toml workspace with cosmwasm-std (9 Cargo.toml files, 7 entry_point files)",
+        "url": "https://github.com/public-awesome/cw-nfts"
+      },
+      {
+        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/skip-go-cosmwasm-contracts",
+        "clone": "git clone --depth 1",
+        "commit": "fa3bd852056c59c849248bd7dda59d38a2515b64",
+        "commit_date": "2026-11-16T14:23:28+09:00",
+        "ecosystem": "cosmwasm",
+        "extension": ".rs",
+        "licence": "Apache-2.0",
+        "licence_note": "repo LICENSE is Apache License Version 2.0",
+        "name": "skip-go-cosmwasm-contracts",
+        "repo_files": 174,
+        "repo_loc": 32389,
+        "repo_nonblank_loc": 29407,
+        "source_root": "contracts",
+        "source_root_files": 161,
+        "source_root_loc": 30016,
+        "source_root_nonblank_loc": 27390,
+        "tooling": "Cargo.toml workspace with cosmwasm-std (23 Cargo.toml files, 83 entry_point files)",
+        "url": "https://github.com/skip-mev/skip-go-cosmwasm-contracts"
+      },
+      {
+        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/launchpad",
+        "clone": "git clone --depth 1",
+        "commit": "d1388140e33d36402fe30bc90f748f3eca2d3511",
+        "commit_date": "2025-03-07T09:24:39-06:00",
+        "ecosystem": "cosmwasm",
+        "extension": ".rs",
+        "licence": "Apache-2.0",
+        "licence_note": "repo LICENSE is Apache License Version 2.0",
+        "name": "launchpad",
+        "repo_files": 367,
+        "repo_loc": 44504,
+        "repo_nonblank_loc": 39325,
+        "source_root": "contracts",
+        "source_root_files": 236,
+        "source_root_loc": 28894,
+        "source_root_nonblank_loc": 25270,
+        "tooling": "Cargo.toml workspace with cosmwasm-std (38 Cargo.toml files, 32 entry_point files)",
+        "url": "https://github.com/public-awesome/launchpad"
+      }
+    ]
+  },
   "evm_corpora": {
     "foundry": [
       {
@@ -237,7 +322,7 @@
       "instructions": 1,
       "path": "programs/0-signer-authorization/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "dc2a7403d5510cf618ef77f98b109a3d48daa2e2b9e7c54798e9c747d06816cc",
+      "sha256": "5c09602c960443589006c4108f0ec092ab1060024102cb8dffc58314bb8205c0",
       "unbound_accounts": 1
     },
     {
@@ -246,7 +331,7 @@
       "instructions": 1,
       "path": "programs/0-signer-authorization/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "c41ea8f043c030b6e7f7db0352566340ecf6def1d106eea6d10fa6d16ff884f2",
+      "sha256": "a48d7184b0330d57b26adbe114d7bc194dac6d62143c1a29c75d2cd168215ae1",
       "unbound_accounts": 0
     },
     {
@@ -255,7 +340,7 @@
       "instructions": 1,
       "path": "programs/0-signer-authorization/secure",
       "repo": "sealevel-attacks",
-      "sha256": "b3719fa98cf29c6c224f055ade4beeed2ff4ab39761dd9fca832799b99e92b84",
+      "sha256": "eb819a2a00bc7a03141abbeef0fc0ce91b17f3aa80790ac540e1fabadb9a9b76",
       "unbound_accounts": 1
     },
     {
@@ -264,7 +349,7 @@
       "instructions": 1,
       "path": "programs/1-account-data-matching/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "50110f5c442d3e1a7f62cf408e946b74b6559ccd97e74f31ca16246dcd44e17d",
+      "sha256": "e2735933d059388a81d5701307e41d53ea21dfe7e590da3946fb6dac90fb396f",
       "unbound_accounts": 1
     },
     {
@@ -273,7 +358,7 @@
       "instructions": 1,
       "path": "programs/1-account-data-matching/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "0c3582921ccda8c5d90878ac5ad57fd9fed1b8241976a8b280c619000855a17a",
+      "sha256": "02d4cfaa58bc460d3248f52883a6541d511ad053f4ad8a9a58b681c6369843c5",
       "unbound_accounts": 0
     },
     {
@@ -282,7 +367,7 @@
       "instructions": 1,
       "path": "programs/1-account-data-matching/secure",
       "repo": "sealevel-attacks",
-      "sha256": "693fa1923727323517bc879d76096b33ae34d9200738fb70194f2acd0f8f67cc",
+      "sha256": "066ee28ad28e2471b95bf808a822963054823cc6d55fc436310d289427cd18ad",
       "unbound_accounts": 0
     },
     {
@@ -291,7 +376,7 @@
       "instructions": 1,
       "path": "programs/10-sysvar-address-checking/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "a47ea9843ea34325d692e5f5434f16f83eba5cce5c2837fbab0b3bfa7bdbe0e2",
+      "sha256": "1d3be2c5278006d9420428d00a1af11e5b380d9017d666ac5bdeeecbee395ffd",
       "unbound_accounts": 1
     },
     {
@@ -300,7 +385,7 @@
       "instructions": 1,
       "path": "programs/10-sysvar-address-checking/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "85e81ebd168aee8026c9cc34a9698e5e17a3ebdd4112001c1fa03ed9b3a050f7",
+      "sha256": "f033efdb81297fc349945e9087e3b588d437ed4c8563d82e21f0d56d824d4fdd",
       "unbound_accounts": 0
     },
     {
@@ -309,7 +394,7 @@
       "instructions": 1,
       "path": "programs/10-sysvar-address-checking/secure",
       "repo": "sealevel-attacks",
-      "sha256": "f9bcf9908038fef1e5fc744c89eae8144cf4b8b9199f1e03460edb49d8c859ea",
+      "sha256": "d581acdc304d3267655297693a9ea1199332fc1a6cb4f950c9e41fa1f42db9dd",
       "unbound_accounts": 0
     },
     {
@@ -318,7 +403,7 @@
       "instructions": 1,
       "path": "programs/2-owner-checks/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "3983496504bb83172d8da58726627e3f63ee7dc0b8c41da482b8aa0dda5e5877",
+      "sha256": "629e8ae4d31be7d8806472a8707471b960118ec8ed7680b8cbdf2bd0867b440b",
       "unbound_accounts": 0
     },
     {
@@ -327,7 +412,7 @@
       "instructions": 1,
       "path": "programs/2-owner-checks/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "0c3582921ccda8c5d90878ac5ad57fd9fed1b8241976a8b280c619000855a17a",
+      "sha256": "02d4cfaa58bc460d3248f52883a6541d511ad053f4ad8a9a58b681c6369843c5",
       "unbound_accounts": 0
     },
     {
@@ -336,7 +421,7 @@
       "instructions": 1,
       "path": "programs/2-owner-checks/secure",
       "repo": "sealevel-attacks",
-      "sha256": "ecd9c90f20e50622f138643eb8309ee089023159216fe1698c94dfbadc5d3860",
+      "sha256": "264eeade29b94a1d601d99ebe8d06d21f6cbc0ec475ae8534a7b9374ff5135ba",
       "unbound_accounts": 0
     },
     {
@@ -345,7 +430,7 @@
       "instructions": 1,
       "path": "programs/3-type-cosplay/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "b268b4967f93c8df51c3e31755b26a35010f5aad09c9635d7cad7b97b0d28e39",
+      "sha256": "fa89f517323f279fea06de53ba348389792d19bec78267aaf3847d51861a01ac",
       "unbound_accounts": 0
     },
     {
@@ -354,7 +439,7 @@
       "instructions": 1,
       "path": "programs/3-type-cosplay/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "6d2fa76e0a891aa931dab7968118eacee7f52291274917d3bbd8e91c2c9d1205",
+      "sha256": "0e0185c5d4e519f5b075ddddafc5173012fcb6976d936c1973acd1502a074db3",
       "unbound_accounts": 0
     },
     {
@@ -363,7 +448,7 @@
       "instructions": 1,
       "path": "programs/3-type-cosplay/secure",
       "repo": "sealevel-attacks",
-      "sha256": "c82470c0b095b410205ca1535673772bf12466601756340e8b8f3ba25e9d66e9",
+      "sha256": "d32bad750379be531fb88f02dbb3c93a7524e7891fa10b9e19981c053656a1fa",
       "unbound_accounts": 0
     },
     {
@@ -372,7 +457,7 @@
       "instructions": 1,
       "path": "programs/4-initialization/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "2cae816ee39e1fc7320a957fef25314044c20d8dd63cd7f1b6149daac573844c",
+      "sha256": "ca0c40aad2d44dc0b8c4e00818c36e6bfc7d56df385b652c80d9c66f24045d18",
       "unbound_accounts": 1
     },
     {
@@ -381,7 +466,7 @@
       "instructions": 1,
       "path": "programs/4-initialization/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "389392185fd11fc39565f31a4ab7a16f82b460fab97112c5a60bf1851c397074",
+      "sha256": "a0da9944d84a480ce0d98f322db2c535f4401ce9d18f5a9683ff48999cea361e",
       "unbound_accounts": 1
     },
     {
@@ -390,7 +475,7 @@
       "instructions": 1,
       "path": "programs/4-initialization/secure",
       "repo": "sealevel-attacks",
-      "sha256": "7f5cf651ef796dbd94195a9e07e1de3b7a8eb7311b0f15c27a51f4b9cd78a54e",
+      "sha256": "f538ffe918d28a1b167a6f3ef2acfaf32e0a0df4bf38e9d7385f69d804b3e229",
       "unbound_accounts": 1
     },
     {
@@ -417,7 +502,7 @@
       "instructions": 1,
       "path": "programs/5-arbitrary-cpi/secure",
       "repo": "sealevel-attacks",
-      "sha256": "dc8e45963e6d19f9e9954a35f660262d6917e1d1e3ece7aa2e6ccd7e0a0f8b7a",
+      "sha256": "fe8da66bd68f2d68acee403651270f13a98f4f07dac12244642e1cf55b4acefe",
       "unbound_accounts": 3
     },
     {
@@ -444,7 +529,7 @@
       "instructions": 1,
       "path": "programs/6-duplicate-mutable-accounts/secure",
       "repo": "sealevel-attacks",
-      "sha256": "880bf4fbe4ff8cf9f7145db556922e14780924b9eb416cf33574981a4a101a9a",
+      "sha256": "4ff0b049e588431594282bf944647a2126a652c595b61db8939660220ff5af33",
       "unbound_accounts": 0
     },
     {
@@ -453,7 +538,7 @@
       "instructions": 1,
       "path": "programs/7-bump-seed-canonicalization/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "45b77491afba271af3c3b8863acac3d55a6222c1ea03fa9c0762632afd758276",
+      "sha256": "f558cb2348a6f685a3497306d92e462749c49e88cc9572c505a42420f509ebcf",
       "unbound_accounts": 0
     },
     {
@@ -471,7 +556,7 @@
       "instructions": 1,
       "path": "programs/7-bump-seed-canonicalization/secure",
       "repo": "sealevel-attacks",
-      "sha256": "67780575a2fd100f274c362cda375cf81918c56aa159add824191bd3ea58e70a",
+      "sha256": "4be30f152fd02da585dde014a1a89fa667ae63d4662df7c722d4addcc5a0b521",
       "unbound_accounts": 0
     },
     {
@@ -480,7 +565,7 @@
       "instructions": 1,
       "path": "programs/8-pda-sharing/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "28f0f7255ca8333e2c15ec2e0adb76787ed6a3e7993b6c8671385c43438dde20",
+      "sha256": "bb8a3c1b7b315b07fbabd671017e5b06bc927ce0181698dcd6413c1a3f95085f",
       "unbound_accounts": 1
     },
     {
@@ -489,7 +574,7 @@
       "instructions": 1,
       "path": "programs/8-pda-sharing/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "4aa6a1457aa0dce5cf2080305d32f38dc20ab8ff782f407443c92e636acc53f9",
+      "sha256": "e5f5f72e9f06a4876702808db45902a1ffb74345fefb5754521797a0c4242f5c",
       "unbound_accounts": 1
     },
     {
@@ -498,7 +583,7 @@
       "instructions": 1,
       "path": "programs/8-pda-sharing/secure",
       "repo": "sealevel-attacks",
-      "sha256": "23f8057dc020c9f3b9bdb70ac6b89f1984b167a4a5bc0316988f3232e913e0c2",
+      "sha256": "b56621ea75fd690c456286c5af69c273fea2c98fbbc20ca7b709c428fcd223c9",
       "unbound_accounts": 1
     },
     {
@@ -507,7 +592,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "b99d429614c37907610743542636fbc7a8860c5519bde61327d215d1f6bbddcc",
+      "sha256": "bab7967b0d37a0a4eacee36de6eb6b377004430cdeb95938f244b25d3a78aa63",
       "unbound_accounts": 1
     },
     {
@@ -516,7 +601,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/insecure-still",
       "repo": "sealevel-attacks",
-      "sha256": "d33922fa7317f0cb28b55931582bf64b4c049982961486b994da6a389ddf31bb",
+      "sha256": "8ca2bf549dc923e704dd78de62d6116eca0642b263b7cedc4cc15582031e4a5e",
       "unbound_accounts": 1
     },
     {
@@ -525,7 +610,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/insecure-still-still",
       "repo": "sealevel-attacks",
-      "sha256": "dc38f93d7df5bbf725c8f561cbcc1146127a15eae54de14eba66ab407ca5b3bc",
+      "sha256": "5c853e9ab2bf458ca6570b19dd443db9e9e4b100f35c31a361c68fe83e9e4ed5",
       "unbound_accounts": 1
     },
     {
@@ -543,7 +628,7 @@
       "instructions": 2,
       "path": "programs/9-closing-accounts/secure",
       "repo": "sealevel-attacks",
-      "sha256": "fb9f28660d7428ac5789c519451ebaec55f51fd758952de8ff8b57873aa87728",
+      "sha256": "5cc065c4a6c2b71a0eb569a7397ac658c27d4fc6479a93e18c2706edbebec7fc",
       "unbound_accounts": 3
     },
     {
@@ -552,7 +637,7 @@
       "instructions": 1,
       "path": "basics/account-data/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "c5be3d8e8add24bc7f216887ad97bffc6e0d43b37c4ada3463c3d9df57706de2",
+      "sha256": "c9ecc5281ef62f1f3017ecd93e58dfaae5f4f2dc4ed967625eead65386b1b718",
       "unbound_accounts": 1
     },
     {
@@ -561,7 +646,7 @@
       "instructions": 1,
       "path": "basics/checking-accounts/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "6ab2615aa99f4a05d837495ab7eda8ae1cbf714e6278e97d2aee8680118c8281",
+      "sha256": "f95d5bc9e418a1fdefd6c9b7d7e5a4c91b6db5506bd915286a834ced1510baf7",
       "unbound_accounts": 2
     },
     {
@@ -570,7 +655,7 @@
       "instructions": 2,
       "path": "basics/close-account/anchor/programs/close-account",
       "repo": "program-examples",
-      "sha256": "f0c07648ccfbd43083a3e06cab62bf72ccc6b07a6ba80cc80377773c859291ee",
+      "sha256": "de73d36c4f782804a5af034521eb6fb94e5d707af38fc0cc18ec51d9e07a1e2a",
       "unbound_accounts": 1
     },
     {
@@ -579,7 +664,7 @@
       "instructions": 2,
       "path": "basics/counter/anchor/programs/counter_anchor",
       "repo": "program-examples",
-      "sha256": "bef7962c0c135611119c1f01f51454f8d73efe2259cc3f88003c7e563fe02ccd",
+      "sha256": "ac40dae2ddf7f165b7e93be2640bce3532a57fa53f9d5e578035a588aabcf9c7",
       "unbound_accounts": 1
     },
     {
@@ -588,7 +673,7 @@
       "instructions": 1,
       "path": "basics/create-account/anchor/programs/create-system-account",
       "repo": "program-examples",
-      "sha256": "3c470731b3c7f69cb0ca302976dcfa47e343eff1f7bbc87e05e1e4ef329ab292",
+      "sha256": "7aa999db1bdd1ac14953735b24316b6a55a1ecb274579818a6af5867e4e158dc",
       "unbound_accounts": 1
     },
     {
@@ -597,7 +682,7 @@
       "instructions": 1,
       "path": "basics/cross-program-invocation/anchor/programs/hand",
       "repo": "program-examples",
-      "sha256": "318b988d556207a4f7b347b503a4243023750c83df4bc145c6200ffe06d8a1bf",
+      "sha256": "9f7d74921581a88cafe5e6ce9dafce2c63593b0cfdc80d5918fc7d11054cce45",
       "unbound_accounts": 1
     },
     {
@@ -606,7 +691,7 @@
       "instructions": 2,
       "path": "basics/cross-program-invocation/anchor/programs/lever",
       "repo": "program-examples",
-      "sha256": "569078260e7b3406da43aff196b3a3462e410df000ac3e1a7c6e40ad90710690",
+      "sha256": "89577a32dbaf08d7eee05bbb7fd495fd0e5e282f0b1178bd8c0b4b800f29d239",
       "unbound_accounts": 1
     },
     {
@@ -615,7 +700,7 @@
       "instructions": 1,
       "path": "basics/favorites/anchor/programs/favorites",
       "repo": "program-examples",
-      "sha256": "a9b05c2acb8f83fe2bcc0241b7912bd071f2669e477966badfb0ca38541bf574",
+      "sha256": "3b7b2e67d828eb724ee1441602159a96566cbf70bb7731240bb5dc790a347dc1",
       "unbound_accounts": 1
     },
     {
@@ -624,7 +709,7 @@
       "instructions": 1,
       "path": "basics/hello-solana/anchor/programs/hello-solana",
       "repo": "program-examples",
-      "sha256": "41f1591a1822d438da5c0b838cf50a3cbaf8733818324cefaa3ece15a55fc451",
+      "sha256": "bb01905ab8b4b23a0835794ff9fd0b8feb6b43c4741938603f16b992c2c95d77",
       "unbound_accounts": 0
     },
     {
@@ -633,7 +718,7 @@
       "instructions": 2,
       "path": "basics/pda-rent-payer/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "0cb86f1ee767db273c38cc24b054d598c5c23a4c2d405a0e70792d8bce919f09",
+      "sha256": "38e4f58be13f35d78dc8751bf1714a61e15e6f61367ce8bba3b3b179ddd6ada7",
       "unbound_accounts": 2
     },
     {
@@ -642,7 +727,7 @@
       "instructions": 1,
       "path": "basics/processing-instructions/anchor/programs/processing-instructions",
       "repo": "program-examples",
-      "sha256": "427067838bc00aff0068099415a3bcb178713ba4eb2e3afa3630a1adc99986fb",
+      "sha256": "7463eff110a3a8d5741003df28f975e98aa21f1178f7f93b083d23ee79d9e62f",
       "unbound_accounts": 0
     },
     {
@@ -651,7 +736,7 @@
       "instructions": 2,
       "path": "basics/program-derived-addresses/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "660bd551777a4eef1092ae5708794fae418987e2cdb566aa63c2579ab5c0f670",
+      "sha256": "134856d8078bceb9236a031f25135855c09a6041e027586c8d6946934ac15d8c",
       "unbound_accounts": 1
     },
     {
@@ -669,7 +754,7 @@
       "instructions": 3,
       "path": "basics/repository-layout/anchor/programs/carnival",
       "repo": "program-examples",
-      "sha256": "7a0b769ef369e484c70bcb2a8c4f6d36e4724179bc24afa7d664018a205d18d6",
+      "sha256": "a3c052f591b21e1a4df29601f60ebd8a2062c6a2eed7a88a6c7f8730f68a19de",
       "unbound_accounts": 0
     },
     {
@@ -678,7 +763,7 @@
       "instructions": 2,
       "path": "basics/transfer-sol/anchor/programs/transfer-sol",
       "repo": "program-examples",
-      "sha256": "23f7d3aba580d4631ecee9bcc251390210b1786e8c3bbc2aacd40b640eddbff6",
+      "sha256": "c5abb6d003f77154e0ecc88f0b97a94a9a96656f7c5c3d68b8adcab71a3e767a",
       "unbound_accounts": 3
     },
     {
@@ -687,7 +772,7 @@
       "instructions": 1,
       "path": "compression/cnft-burn/anchor/programs/cnft-burn",
       "repo": "program-examples",
-      "sha256": "22ba4de43d32f4c779478aa811de6e8b776944be3d1907dfbe8ccd957f3aee0a",
+      "sha256": "13ed3a4683a925e274ced9e14aef6ae9102339af600499eac9e884eacb91c4ba",
       "unbound_accounts": 4
     },
     {
@@ -696,7 +781,7 @@
       "instructions": 2,
       "path": "compression/cnft-vault/anchor/programs/cnft-vault",
       "repo": "program-examples",
-      "sha256": "252e32d0f2cef0d743f0a5b44af5b038bf4dbd8d6382afd8ffe40f33d4a06227",
+      "sha256": "0a776932f51aebab7c5ca01a1de5c0b883f515959e51860f8c81f5616f1d14d3",
       "unbound_accounts": 11
     },
     {
@@ -705,7 +790,7 @@
       "instructions": 2,
       "path": "compression/cutils/anchor/programs/cutils",
       "repo": "program-examples",
-      "sha256": "f984b63978ecbc2795396cd4ae57d9b5daa64eee69203fb4c25c273c18e63a26",
+      "sha256": "59150d24a487368cd0ef3306ba4192fc388c836a5fb09bcbcf28ed5c58a7ba29",
       "unbound_accounts": 15
     },
     {
@@ -714,7 +799,7 @@
       "instructions": 1,
       "path": "oracles/pyth/anchor/programs/pythexample",
       "repo": "program-examples",
-      "sha256": "0cda69f0b02a60029b29a395d61fa01996f4fe3552a0444b1836ce1e9a6c7e03",
+      "sha256": "6f7be1b15fafd3b198290cc85f22be971a87decdf89408776174f2c76beb0bdf",
       "unbound_accounts": 0
     },
     {
@@ -723,7 +808,7 @@
       "instructions": 1,
       "path": "tokens/create-token/anchor/programs/create-token",
       "repo": "program-examples",
-      "sha256": "b74edd3404722199ff46b4fd0a33c9ab0ba4163e2dddd6f9c765688751792724",
+      "sha256": "f7d01257bd77118d8b74bbb97704788b8b1b081c67d8798c2c35aa3ac0f6b63b",
       "unbound_accounts": 2
     },
     {
@@ -732,7 +817,7 @@
       "instructions": 3,
       "path": "tokens/escrow/anchor/programs/escrow",
       "repo": "program-examples",
-      "sha256": "877da4d0db1e876d335e6d96a7c4d3d3e4853c336555962d05aee4782808cf5f",
+      "sha256": "af424188f1e60d86d1d88e8144611910294853a116173c56e1315374b13476a9",
       "unbound_accounts": 4
     },
     {
@@ -741,7 +826,7 @@
       "instructions": 4,
       "path": "tokens/external-delegate-token-master/anchor/programs/external-delegate-token-master",
       "repo": "program-examples",
-      "sha256": "2f343166284bcedb320ff525d06082509d72ca9c55c73acdf731461c7a2b126d",
+      "sha256": "4b97f1c9aef5490f1619cc5e513e29b43a995941ffc41b848f62ef258a24a789",
       "unbound_accounts": 3
     },
     {
@@ -750,7 +835,7 @@
       "instructions": 3,
       "path": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer",
       "repo": "program-examples",
-      "sha256": "bdcca08fb3bb46be609492afb06e3c78e4fab59e2e1d40110f9821bad5778d76",
+      "sha256": "cd9321de97c8d01a8c83d166b58bf8c87629f478cc6c8caf407c5c6eb16c55a2",
       "unbound_accounts": 6
     },
     {
@@ -759,7 +844,7 @@
       "instructions": 3,
       "path": "tokens/nft-operations/anchor/programs/mint-nft",
       "repo": "program-examples",
-      "sha256": "aa4a53809b21ab2da265fa7c5f1ee87a231596f615a30ec038fee87ced004071",
+      "sha256": "c4c681a5dae72e1da705d1837bdfe2c675f79cbd88495b9daa5d46d747f6e1d0",
       "unbound_accounts": 14
     },
     {
@@ -768,7 +853,7 @@
       "instructions": 2,
       "path": "tokens/pda-mint-authority/anchor/programs/token-minter",
       "repo": "program-examples",
-      "sha256": "a04ea502091e25c1a9896970b149651747e9801351942568ddc5b169ec96150a",
+      "sha256": "ef32e26959f9b762a03ef73032eec68a3e697436299e9b67f6fbbf5a14c19163",
       "unbound_accounts": 5
     },
     {
@@ -777,7 +862,7 @@
       "instructions": 4,
       "path": "tokens/token-fundraiser/anchor/programs/fundraiser",
       "repo": "program-examples",
-      "sha256": "d376a5d9f07075c5259f702af210570b64c3c1a04d003c5a058f923b3dd96228",
+      "sha256": "f03d740c07ef169204933c63380b9e886985827e4369ce97dd5f921f313c2187",
       "unbound_accounts": 10
     },
     {
@@ -786,7 +871,7 @@
       "instructions": 5,
       "path": "tokens/token-swap/anchor/programs/token-swap",
       "repo": "program-examples",
-      "sha256": "da85e85b822e1ca78d1bdc8ed2e90476111f268a29db6ea4f4fa18ed638ece13",
+      "sha256": "2bad0c203d997f2b8dcb4176231021217944dc582af6094a2e6c971b22f12a1b",
       "unbound_accounts": 13
     },
     {
@@ -795,29 +880,55 @@
       "instructions": 3,
       "path": "tokens/transfer-tokens/anchor/programs/transfer-tokens",
       "repo": "program-examples",
-      "sha256": "8e8c349fdab2f2115acabbafc232684d29ddd3f00031ead06f583c1bdca0032e",
+      "sha256": "4f41cf1f2263be68e8b5531cae8945401e7289bb2b9da728e9b406378a122cc7",
       "unbound_accounts": 8
     }
   ],
-  "note": "R5 §3.4 (R4-D6). Public, non-bounty teaching repositories, pinned by URL and commit. Pointer plus hash only: no third-party text or code is committed. `golden` lists, per program directory, the SHA-256 of `suspect map` text and the map's counts. Regenerate with `UPDATE_GOLDEN=1 SUSPECT_PUBLIC_CORPUS=<dir> cargo test --test map_public`.",
-  "repos": [
-    {
-      "commit": "24555d044802db4022112a94d6d70e74291a4b6d",
-      "glob_depth": "programs/*/*",
-      "licence": "none declared (pointer and hash only)",
-      "name": "sealevel-attacks",
-      "url": "https://github.com/coral-xyz/sealevel-attacks"
-    },
-    {
-      "commit": "b8eec21190a91a652921e6b2a74c321151852044",
-      "glob_depth": "*/*/anchor/programs/*",
-      "licence": "MIT",
-      "name": "program-examples",
-      "url": "https://github.com/solana-developers/program-examples"
-    }
-  ],
-  "schema": "suspect.public_map_pins/v1",
   "move_corpora": {
+    "aptos": [
+      {
+        "checkout": "/workspace/suspect-r10/corpora/move/aptos-aave-v3",
+        "clone": "git clone --depth 1",
+        "commit": "919362ba93c6291b25a31282b25d3def6e6357b9",
+        "commit_date": "2026-03-30T16:30:01+03:00",
+        "dialect": "aptos",
+        "ecosystem": "move-aptos",
+        "extension": ".move",
+        "licence": "Apache-2.0",
+        "licence_note": "repo LICENSE is Apache License Version 2.0",
+        "name": "aptos-aave-v3",
+        "repo_files": 113,
+        "repo_loc": 73551,
+        "repo_nonblank_loc": 65820,
+        "source_root": "aave-core",
+        "source_root_files": 111,
+        "source_root_loc": 73264,
+        "source_root_nonblank_loc": 65559,
+        "tooling": "Move.toml (11 Move packages, primarily under aave-core/)",
+        "url": "https://github.com/aave/aptos-aave-v3"
+      },
+      {
+        "checkout": "/workspace/suspect-r10/corpora/move/aux-exchange",
+        "clone": "git clone --depth 1",
+        "commit": "e5b7cec8bd96e5f170457b34db01f8e8eee8f491",
+        "commit_date": "2023-03-17T07:29:16-04:00",
+        "dialect": "aptos",
+        "ecosystem": "move-aptos",
+        "extension": ".move",
+        "licence": "MIT",
+        "licence_note": "repo LICENSE is MIT License (East Rock Labs)",
+        "name": "aux-exchange",
+        "repo_files": 41,
+        "repo_loc": 24097,
+        "repo_nonblank_loc": 21119,
+        "source_root": "aptos/contract",
+        "source_root_files": 37,
+        "source_root_loc": 23390,
+        "source_root_nonblank_loc": 20499,
+        "tooling": "Move.toml (5 Move packages, primary Aptos DEX under aptos/contract/)",
+        "url": "https://github.com/aux-exchange/aux-exchange"
+      }
+    ],
     "note": "R10 permissive-licensed (MIT or Apache-2.0) real production Move repositories (2 Sui Move + 2 Aptos Move), shallow-cloned (--depth 1) and pinned by exact HEAD commit SHA.",
     "sui": [
       {
@@ -862,135 +973,24 @@
         "tooling": "Move.toml (9 Move packages across contracts/, collections/, math/)",
         "url": "https://github.com/OpenZeppelin/contracts-sui"
       }
-    ],
-    "aptos": [
-      {
-        "checkout": "/workspace/suspect-r10/corpora/move/aptos-aave-v3",
-        "clone": "git clone --depth 1",
-        "commit": "919362ba93c6291b25a31282b25d3def6e6357b9",
-        "commit_date": "2026-03-30T16:30:01+03:00",
-        "dialect": "aptos",
-        "ecosystem": "move-aptos",
-        "extension": ".move",
-        "licence": "Apache-2.0",
-        "licence_note": "repo LICENSE is Apache License Version 2.0",
-        "name": "aptos-aave-v3",
-        "repo_files": 113,
-        "repo_loc": 73551,
-        "repo_nonblank_loc": 65820,
-        "source_root": "aave-core",
-        "source_root_files": 111,
-        "source_root_loc": 73264,
-        "source_root_nonblank_loc": 65559,
-        "tooling": "Move.toml (11 Move packages, primarily under aave-core/)",
-        "url": "https://github.com/aave/aptos-aave-v3"
-      },
-      {
-        "checkout": "/workspace/suspect-r10/corpora/move/aux-exchange",
-        "clone": "git clone --depth 1",
-        "commit": "e5b7cec8bd96e5f170457b34db01f8e8eee8f491",
-        "commit_date": "2023-03-17T07:29:16-04:00",
-        "dialect": "aptos",
-        "ecosystem": "move-aptos",
-        "extension": ".move",
-        "licence": "MIT",
-        "licence_note": "repo LICENSE is MIT License (East Rock Labs)",
-        "name": "aux-exchange",
-        "repo_files": 41,
-        "repo_loc": 24097,
-        "repo_nonblank_loc": 21119,
-        "source_root": "aptos/contract",
-        "source_root_files": 37,
-        "source_root_loc": 23390,
-        "source_root_nonblank_loc": 20499,
-        "tooling": "Move.toml (5 Move packages, primary Aptos DEX under aptos/contract/)",
-        "url": "https://github.com/aux-exchange/aux-exchange"
-      }
     ]
   },
-  "cosmwasm_corpora": {
-    "note": "R10 permissive-licensed (Apache-2.0) real production CosmWasm repositories, shallow-cloned (--depth 1) and pinned by exact HEAD commit SHA.",
-    "repos": [
-      {
-        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/cw-plus",
-        "clone": "git clone --depth 1",
-        "commit": "2be5732a555e98d4f7ba759d9f1cd5b8bf126972",
-        "commit_date": "2026-06-26T15:38:10+02:00",
-        "ecosystem": "cosmwasm",
-        "extension": ".rs",
-        "licence": "Apache-2.0",
-        "licence_note": "repo LICENSE is Apache License Version 2.0",
-        "name": "cw-plus",
-        "repo_files": 87,
-        "repo_loc": 17672,
-        "repo_nonblank_loc": 15482,
-        "source_root": "contracts",
-        "source_root_files": 58,
-        "source_root_loc": 15527,
-        "source_root_nonblank_loc": 13574,
-        "tooling": "Cargo.toml workspace with cosmwasm-std (14 Cargo.toml files, 9 entry_point files)",
-        "url": "https://github.com/CosmWasm/cw-plus"
-      },
-      {
-        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/cw-nfts",
-        "clone": "git clone --depth 1",
-        "commit": "b11876a65890cf9ee2201f768e81b0a00ae395e9",
-        "commit_date": "2026-04-01T10:00:05-06:00",
-        "ecosystem": "cosmwasm",
-        "extension": ".rs",
-        "licence": "Apache-2.0",
-        "licence_note": "repo LICENSE-APACHE is Apache License Version 2.0",
-        "name": "cw-nfts",
-        "repo_files": 58,
-        "repo_loc": 15820,
-        "repo_nonblank_loc": 14600,
-        "source_root": "contracts",
-        "source_root_files": 42,
-        "source_root_loc": 5489,
-        "source_root_nonblank_loc": 4975,
-        "tooling": "Cargo.toml workspace with cosmwasm-std (9 Cargo.toml files, 7 entry_point files)",
-        "url": "https://github.com/public-awesome/cw-nfts"
-      },
-      {
-        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/skip-go-cosmwasm-contracts",
-        "clone": "git clone --depth 1",
-        "commit": "fa3bd852056c59c849248bd7dda59d38a2515b64",
-        "commit_date": "2026-11-16T14:23:28+09:00",
-        "ecosystem": "cosmwasm",
-        "extension": ".rs",
-        "licence": "Apache-2.0",
-        "licence_note": "repo LICENSE is Apache License Version 2.0",
-        "name": "skip-go-cosmwasm-contracts",
-        "repo_files": 174,
-        "repo_loc": 32389,
-        "repo_nonblank_loc": 29407,
-        "source_root": "contracts",
-        "source_root_files": 161,
-        "source_root_loc": 30016,
-        "source_root_nonblank_loc": 27390,
-        "tooling": "Cargo.toml workspace with cosmwasm-std (23 Cargo.toml files, 83 entry_point files)",
-        "url": "https://github.com/skip-mev/skip-go-cosmwasm-contracts"
-      },
-      {
-        "checkout": "/workspace/suspect-r10/corpora/cosmwasm/launchpad",
-        "clone": "git clone --depth 1",
-        "commit": "d1388140e33d36402fe30bc90f748f3eca2d3511",
-        "commit_date": "2025-03-07T09:24:39-06:00",
-        "ecosystem": "cosmwasm",
-        "extension": ".rs",
-        "licence": "Apache-2.0",
-        "licence_note": "repo LICENSE is Apache License Version 2.0",
-        "name": "launchpad",
-        "repo_files": 367,
-        "repo_loc": 44504,
-        "repo_nonblank_loc": 39325,
-        "source_root": "contracts",
-        "source_root_files": 236,
-        "source_root_loc": 28894,
-        "source_root_nonblank_loc": 25270,
-        "tooling": "Cargo.toml workspace with cosmwasm-std (38 Cargo.toml files, 32 entry_point files)",
-        "url": "https://github.com/public-awesome/launchpad"
-      }
-    ]
-  }
+  "note": "R5 §3.4 (R4-D6). Public, non-bounty teaching repositories, pinned by URL and commit. Pointer plus hash only: no third-party text or code is committed. `golden` lists, per program directory, the SHA-256 of `suspect map` text and the map's counts. Regenerate with `UPDATE_GOLDEN=1 SUSPECT_PUBLIC_CORPUS=<dir> cargo test --test map_public`.",
+  "repos": [
+    {
+      "commit": "24555d044802db4022112a94d6d70e74291a4b6d",
+      "glob_depth": "programs/*/*",
+      "licence": "none declared (pointer and hash only)",
+      "name": "sealevel-attacks",
+      "url": "https://github.com/coral-xyz/sealevel-attacks"
+    },
+    {
+      "commit": "b8eec21190a91a652921e6b2a74c321151852044",
+      "glob_depth": "*/*/anchor/programs/*",
+      "licence": "MIT",
+      "name": "program-examples",
+      "url": "https://github.com/solana-developers/program-examples"
+    }
+  ],
+  "schema": "suspect.public_map_pins/v1"
 }
