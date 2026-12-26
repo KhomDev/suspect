@@ -297,4 +297,30 @@ exclude_re = [
     '^src/frontend/vyper\.rs:898:23: replace \+= with -= in assignment_lhs$',
     '^src/frontend/vyper\.rs:910:11: replace \+= with \*= in assignment_lhs$',
     '^src/frontend/vyper\.rs:960:11: replace \+= with \*= in contains_ident$',
+
+    # R9 foundry.rs residual: after a `require`/`assert` condition, `i = close + 1`
+    # -> `close` lands on `)`, which the body loop steps over without effect.
+    '^src/frontend/foundry\.rs:1097:23: replace \+ with \* in analyze_body$',
+
+    # R9 foundry.rs residual: the slices `start + 1..close` of a `{ ... }` branch or
+    # call-options group -> `start..close` additionally include the opening `{`,
+    # which is never `revert` or `value`.
+    '^src/frontend/foundry\.rs:1333:29: replace \+ with \* in branch_reverts$',
+    '^src/frontend/foundry\.rs:1343:29: replace \+ with \* in has_call_value$',
+
+    # R9 foundry.rs residual: the index slice `j + 1..close` -> `j..close` or
+    # `j - 1..close` adds `[` (never part of `msg.sender`) or the indexed state
+    # variable / `]` / `.member` before it, none of which is `msg`, `.`, `sender`
+    # in sequence with the index contents or `_msgSender`.
+    '^src/frontend/foundry\.rs:1377:41: replace \+ with [-*] in inspect_state_access$',
+
+    # R9 foundry.rs residual: `j + 1 < tokens.len()` guards `j += 2` past a `.`;
+    # when the `.` is the last token, `<=`, `j - 1 < len` and `j < len` all let
+    # `j` move past the end, and the loop then exits exactly as the original does.
+    '^src/frontend/foundry\.rs:1383:43: replace < with <= in inspect_state_access$',
+    '^src/frontend/foundry\.rs:1383:39: replace \+ with [-*] in inspect_state_access$',
+
+    # R9 vyper.rs residual: `i += 2` -> `i *= 2` on the comparison-skip path keeps
+    # `i` at 0 when the line starts with `=`, so the scan never terminates (TIMEOUT).
+    '^src/frontend/vyper\.rs:898:23: replace \+= with \*= in assignment_lhs$',
 ]

@@ -1454,6 +1454,8 @@ def (",
         assert_eq!(assignment_lhs("x >="), None);
         assert_eq!(assignment_lhs("x -= 1"), Some("x"));
         assert_eq!(assignment_lhs("x == 1"), None);
+        assert_eq!(assignment_lhs("== 1"), None);
+        assert_eq!(assignment_lhs("=="), None);
         assert_eq!(assignment_lhs("x<=1"), None);
 
         let mut res = VyAnalysis::default();

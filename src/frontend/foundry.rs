@@ -2316,4 +2316,48 @@ contract Child is Base {
             assert!(u.is_empty(), "{src}");
         }
     }
+
+    #[test]
+    fn residual_foundry_body_analysis_mutants_are_killed_by_edge_inputs() {
+        let states = set(&["owner", "balances"]);
+        let params = set(&["to", "target"]);
+        let run = |src: &str| analyze_body("t.sol", &tokenize(src), &states, &params);
+
+        let r = run("delete balances;");
+        assert_eq!(r.writes.len(), 1);
+        assert_eq!(r.writes[0].field, "balances");
+        let r = run("delete\nbalances;");
+        assert_eq!(r.writes.len(), 1);
+        assert_eq!(r.writes[0].field, "balances");
+        assert_eq!(r.writes[0].span.start, 1);
+        assert_eq!(r.writes[0].span.end, 2);
+
+        assert!(branch_reverts(&tokenize("{ revert(); }"), 0));
+        assert!(branch_reverts(&tokenize("revert();"), 0));
+        assert!(!branch_reverts(&tokenize("{ x; }"), 0));
+
+        let r = run("to.call");
+        assert_eq!(r.sinks.len(), 1);
+        assert_eq!(r.sinks[0].kind, SinkKind::Invoke);
+        assert!(has_call_value(&tokenize("{value: 1}"), 0));
+        assert!(!has_call_value(&tokenize("{gas: 1}"), 0));
+        assert!(!has_call_value(&tokenize("{}"), 0));
+
+        let r = run("(to).transfer(1);");
+        assert_eq!(r.sinks.len(), 1);
+        assert_eq!(r.sinks[0].kind, SinkKind::Erc20Transfer);
+        let r = run("payable(to).transfer(1);");
+        assert_eq!(r.sinks.len(), 1);
+        assert_eq!(r.sinks[0].kind, SinkKind::CallValue);
+
+        assert_eq!(format_cond(&tokenize("msg"), &states), "msg");
+        assert_eq!(format_cond(&tokenize("msg."), &states), "msg .");
+        assert_eq!(format_cond(&tokenize("msg.sender"), &states), "msg_sender");
+
+        let r = run("require(owner);");
+        assert_eq!(r.guards.len(), 1);
+        assert!(r.reads.is_empty(), "{:?}", r.reads);
+        let r = run("require(balances == 1);");
+        assert!(r.reads.is_empty(), "{:?}", r.reads);
+    }
 }
