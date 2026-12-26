@@ -10,6 +10,7 @@ use crate::ir::*;
 use crate::span::Span;
 
 const MAX_DEPTH: usize = 8;
+const MAX_EXPANSIONS: usize = 512;
 const MAX_COMPOSITE_DEPTH: usize = 4;
 
 pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -> Program {
@@ -145,7 +146,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
             ));
         } else if !body_complete && unknowns.is_empty() {
             unknowns.push(Unknown::at(
-                "instruction body has an effect-affecting gap; cells are reported as not examined",
+                "instruction body has an effect-affecting gap; a write or a check may be missing",
                 f.span.clone(),
             ));
         } else if unknowns.is_empty() && no_facts {
@@ -601,15 +602,27 @@ impl<'a> Expander<'a> {
         let mut complete = true;
         let mut resolved = true;
         let mut unresolved_handler = false;
-        let mut visited: BTreeSet<(usize, Ctx)> = BTreeSet::new();
+        let mut unresolved_delegate = false;
+        let mut visited: BTreeSet<(usize, Ctx, Vec<(String, String)>)> = BTreeSet::new();
         let mut queue: VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)> =
             VecDeque::new();
         queue.push_back((f, Ctx::Top, 0, BTreeMap::new()));
 
         while let Some((def, ctx, depth, param_accounts)) = queue.pop_front() {
-            let key = (fn_key(def), ctx.clone());
-            if !visited.insert(key) {
+            let bindings = param_accounts
+                .iter()
+                .map(|(param, account)| (param.clone(), account.clone()))
+                .collect();
+            if !visited.insert((fn_key(def), ctx.clone(), bindings)) {
                 continue;
+            }
+            if visited.len() > MAX_EXPANSIONS {
+                out.unknowns.push(Unknown::at(
+                    format!("more than {MAX_EXPANSIONS} helper calls; the rest were not examined"),
+                    def.span.clone(),
+                ));
+                complete = false;
+                break;
             }
             if depth > MAX_DEPTH {
                 out.unknowns.push(Unknown::at(
@@ -696,6 +709,7 @@ impl<'a> Expander<'a> {
                         span,
                         arg_accounts,
                         arg_fields,
+                        passes_context,
                     } => {
                         // `AccountsStruct::instruction(ctx, ..)` is an
                         // associated function on the accounts type, not an
@@ -710,7 +724,8 @@ impl<'a> Expander<'a> {
                             } else {
                                 Ctx::Top
                             };
-                            queue.push_back((m, ctx, depth + 1, BTreeMap::new()));
+                            let bindings = bind_params(m, &arg_accounts, &arg_fields);
+                            queue.push_back((m, ctx, depth + 1, bindings));
                             continue;
                         }
                         if is_external_path(&path) {
@@ -724,17 +739,7 @@ impl<'a> Expander<'a> {
                         ) {
                             Resolve::One(idx) => {
                                 let callee = &self.model.free[idx];
-                                let mut pmap = BTreeMap::new();
-                                for (i, (name, _)) in callee.params.iter().enumerate() {
-                                    if let Some(Some(acc)) = arg_accounts.get(i) {
-                                        pmap.insert(name.clone(), acc.clone());
-                                    }
-                                    if let Some(fs) = arg_fields.get(i) {
-                                        for (field, acc) in fs {
-                                            pmap.insert(format!("{name}.{field}"), acc.clone());
-                                        }
-                                    }
-                                }
+                                let pmap = bind_params(callee, &arg_accounts, &arg_fields);
                                 queue.push_back((callee, Ctx::Free, depth + 1, pmap));
                             }
                             Resolve::Ambiguous => {
@@ -752,6 +757,7 @@ impl<'a> Expander<'a> {
                                 if matches!(last, "handler" | "process" | "process_instruction") {
                                     unresolved_handler = true;
                                 }
+                                unresolved_delegate |= passes_context;
                                 out.unknowns.push(Unknown::at(
                                     format!(
                                         "unresolved crate call `{}`; a write or sink may be hidden there",
@@ -787,6 +793,8 @@ impl<'a> Expander<'a> {
             }
         }
 
+        let only_delegates = out.guards.is_empty() && out.writes.is_empty() && out.sinks.is_empty();
+        let unresolved_handler = unresolved_handler || (unresolved_delegate && only_delegates);
         Expanded {
             effects: out,
             body_resolved: resolved && !unresolved_handler,
@@ -1286,37 +1294,58 @@ fn crate_prefix(file: &str) -> &str {
     file.find("/src/").map(|i| &file[..i + 5]).unwrap_or("")
 }
 
-fn rewrite_guard_params(guards: &mut [Guard], param_accounts: &BTreeMap<String, String>) {
-    let mut pairs: Vec<(&str, &str)> = param_accounts
-        .iter()
-        .map(|(k, v)| (k.as_str(), v.as_str()))
-        .collect();
-    pairs.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
-    for g in guards {
-        let mut detail = crate::pretty::rust_spacing(&g.detail);
-        for &(from, to) in &pairs {
-            detail = replace_dotted_path(&detail, from, to);
+fn bind_params(
+    callee: &FnDef,
+    arg_accounts: &[Option<String>],
+    arg_fields: &[Vec<(String, String)>],
+) -> BTreeMap<String, String> {
+    let leading_context = usize::from(callee.ctx_type.is_some());
+    let mut out = BTreeMap::new();
+    if callee.params.len() + leading_context != arg_accounts.len() {
+        return out;
+    }
+    for (i, (name, _)) in callee.params.iter().enumerate() {
+        let at = i + leading_context;
+        if let Some(Some(account)) = arg_accounts.get(at) {
+            out.insert(name.clone(), account.clone());
         }
-        g.detail = detail;
+        for (field, account) in arg_fields.get(at).into_iter().flatten() {
+            out.insert(format!("{name}.{field}"), account.clone());
+        }
+    }
+    out
+}
+
+fn rewrite_guard_params(guards: &mut [Guard], param_accounts: &BTreeMap<String, String>) {
+    for g in guards {
+        g.detail = substitute_params(&crate::pretty::rust_spacing(&g.detail), param_accounts);
     }
 }
 
-fn replace_dotted_path(text: &str, from: &str, to: &str) -> String {
-    let bytes = text.as_bytes();
+fn substitute_params(text: &str, param_accounts: &BTreeMap<String, String>) -> String {
     let is_id = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
-    let mut last = 0;
-    for (idx, _) in text.match_indices(from) {
-        let end = idx + from.len();
-        let before_ok = idx == 0 || !is_id(bytes[idx - 1]);
-        let after_ok = end == bytes.len() || !is_id(bytes[end]);
-        if before_ok && after_ok {
-            out.push_str(&text[last..idx]);
-            out.push_str(to);
-            last = end;
+    let mut at = 0;
+    while at < text.len() {
+        let starts_a_path = at == 0 || !(is_id(bytes[at - 1]) || bytes[at - 1] == b'.');
+        let longest = param_accounts
+            .iter()
+            .filter(|(param, _)| {
+                starts_a_path
+                    && text[at..].starts_with(param.as_str())
+                    && bytes.get(at + param.len()).is_none_or(|b| !is_id(*b))
+            })
+            .max_by_key(|(param, _)| param.len());
+        if let Some((param, account)) = longest.filter(|(param, _)| !param.is_empty()) {
+            out.push_str(account);
+            at += param.len();
+        } else {
+            let c = text[at..].chars().next().unwrap_or_default();
+            out.push(c);
+            at += c.len_utf8();
         }
     }
-    out.push_str(&text[last..]);
     out
 }
 
@@ -1368,6 +1397,7 @@ enum CallSite {
         span: Span,
         arg_accounts: Vec<Option<String>>,
         arg_fields: Vec<Vec<(String, String)>>,
+        passes_context: bool,
     },
     Method {
         recv: RecvInfo,
@@ -1421,7 +1451,15 @@ fn scan_fn<'a>(
         },
     };
     collect_aliases(&def.block, &mut scan.aliases, accounts, param_accounts);
-    collect_access_control(def, accounts, &mut scan.out.calls);
+    let access_functions = collect_access_control(
+        def,
+        accounts,
+        &mut scan.out.calls,
+        &mut scan.out.base.unknowns,
+    );
+    for f in &access_functions {
+        scan.visit_expr(f);
+    }
     scan.visit_block(&def.block);
     scan.out
 }
@@ -1430,7 +1468,9 @@ fn collect_access_control(
     def: &FnDef,
     accounts: &BTreeMap<String, AccountParam>,
     calls: &mut Vec<CallSite>,
-) {
+    unreadable: &mut Vec<Unknown>,
+) -> Vec<Expr> {
+    let mut functions = Vec::new();
     for attr in &def.attrs {
         if !attr.path().is_ident("access_control") {
             continue;
@@ -1440,6 +1480,10 @@ fn collect_access_control(
         };
         for seg in split_top_commas(list.tokens.clone()) {
             let Ok(expr) = syn::parse2::<Expr>(seg) else {
+                unreadable.push(Unknown::at(
+                    "an `#[access_control(..)]` argument is not an expression; it was not examined",
+                    Span::new(def.file.clone(), line(attr.span()), line(attr.span())),
+                ));
                 continue;
             };
             if let Expr::MethodCall(m) = unwrap_expr(&expr) {
@@ -1459,9 +1503,12 @@ fn collect_access_control(
                     span: Span::new(def.file.clone(), line(attr.span()), line(attr.span())),
                     criteria: def.ctx_type.iter().cloned().collect(),
                 });
+            } else {
+                functions.push(expr);
             }
         }
     }
+    functions
 }
 
 fn collect_aliases(
@@ -1999,6 +2046,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                     span,
                     arg_accounts,
                     arg_fields,
+                    passes_context: node.args.iter().any(is_context_argument),
                 });
             }
         }
@@ -6816,9 +6864,12 @@ pub struct ClaimRewards<'info> {
     }
 
     #[test]
-    fn replace_dotted_path_respects_boundaries() {
+    fn substitute_params_respects_boundaries() {
         assert_eq!(
-            replace_dotted_path("x, self.mm, self.mm_owner", "self.mm", "stake.mm"),
+            substitute_params(
+                "x, self.mm, self.mm_owner",
+                &BTreeMap::from([("self.mm".to_string(), "stake.mm".to_string())])
+            ),
             "x, stake.mm, self.mm_owner"
         );
     }
