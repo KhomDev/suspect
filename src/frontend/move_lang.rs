@@ -2671,8 +2671,13 @@ module demo::edge {
         );
         assert!(!caller.sinks[0].args.iter().any(|a| a.account == "amount"));
 
-        // Single-line test_only module (o == c == 1) breaks out of file
-        let single_line_test = "#[test_only]\nmodule a::t { public entry fun x() {} }\nmodule a::after { public entry fun y() {} }\n";
+        // Empty test_only module followed by real module kills <= -> > in skip_until_depth
+        let empty_test_mod = "#[test_only]\nmodule a::empty {\n}\nmodule a::after {\n    public entry fun ok() {}\n}\n";
+        let prog_empty = parse_files(&[("sources/em.move".into(), empty_test_mod.into())], None);
+        assert!(prog_empty.entry_points.iter().any(|e| e.name == "ok"));
+
+        // Single-line test_only module (o == c) breaks out of file, killing > -> >=
+        let single_line_test = "#[test_only]\nmodule a::t { public entry fun x() {} }\nmodule a::skip {}\nmodule a::third {\n    public entry fun z() {}\n}\n";
         let prog2 = parse_files(&[("sources/sl.move".into(), single_line_test.into())], None);
         assert!(prog2.entry_points.is_empty());
     }
