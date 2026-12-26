@@ -741,9 +741,10 @@ fn join_multiline_stmt(lines: &[(u32, String)], start_idx: usize) -> (String, u3
     let mut joined = first.trim().to_string();
     let mut depth = bracket_balance(&joined);
     let mut end_line = *start_line;
-    let mut j = start_idx + 1;
-    while depth > 0 && j < lines.len() {
-        let (ln, next_raw) = &lines[j];
+    for (ln, next_raw) in lines.iter().skip(start_idx + 1) {
+        if depth <= 0 {
+            break;
+        }
         let part = next_raw.trim();
         if !part.is_empty() {
             joined.push(' ');
@@ -751,7 +752,6 @@ fn join_multiline_stmt(lines: &[(u32, String)], start_idx: usize) -> (String, u3
             depth += bracket_balance(part);
             end_line = *ln;
         }
-        j += 1;
     }
     (joined, end_line)
 }
@@ -1754,5 +1754,30 @@ def initialize(token: address, yield_recipient: address):
                 && g.detail.contains("self.revoker")
         }));
         assert_eq!(bracket_balance(r#"assert x not in ["(", ']']"#), 0);
+    }
+
+    #[test]
+    fn vyper_multiline_and_bracket_balance_mutants() {
+        assert_eq!(bracket_balance("assert (a == \"(ok)\""), 1);
+        assert_eq!(bracket_balance("assert (a == '(ok)'"), 1);
+        assert_eq!(bracket_balance("assert [a, {b: 1}]"), 0);
+        assert_eq!(bracket_balance("a)"), -1);
+
+        let lines = vec![
+            (1, "x = 1".to_string()),
+            (2, "y = 2".to_string()),
+            (3, "assert (".to_string()),
+            (4, "    ".to_string()),
+            (5, "    a == (1 + 2)".to_string()),
+            (6, "    and b == 3".to_string()),
+            (7, ")".to_string()),
+            (8, "z = 4".to_string()),
+        ];
+        let (joined, end_ln) = join_multiline_stmt(&lines, 2);
+        assert_eq!(joined, "assert ( a == (1 + 2) and b == 3 )");
+        assert_eq!(end_ln, 7);
+        let (single, single_ln) = join_multiline_stmt(&lines, 0);
+        assert_eq!(single, "x = 1");
+        assert_eq!(single_ln, 1);
     }
 }

@@ -1713,47 +1713,41 @@ fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {
 }
 
 fn detect_assert_helper_calls(stmt: &str, span: &Span, res: &mut MoveAnalysis) {
-    let bytes = stmt.as_bytes();
-    let mut pos = 0usize;
-    while let Some(rel) = stmt[pos..].find("assert_") {
-        let start = pos + rel;
-        pos = start + 7;
-        if start > 0 {
-            let prev = bytes[start - 1];
-            if prev.is_ascii_alphanumeric() || prev == b'_' {
-                continue;
-            }
-        }
-        let mut end_ident = start + 7;
-        while end_ident < bytes.len()
-            && (bytes[end_ident].is_ascii_alphanumeric() || bytes[end_ident] == b'_')
+    for (start, _) in stmt.match_indices("assert_") {
+        let before = &stmt[..start];
+        if before
+            .as_bytes()
+            .last()
+            .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
         {
-            end_ident += 1;
-        }
-        let mut open = end_ident;
-        while open < bytes.len() && bytes[open].is_ascii_whitespace() {
-            open += 1;
-        }
-        if open >= bytes.len() || bytes[open] != b'(' {
             continue;
         }
-        let short_name = stmt[start..end_ident].to_string();
-        let mut full_start = start;
-        if full_start >= 2 && &bytes[full_start - 2..full_start] == b"::" {
-            let mut m_start = full_start - 2;
-            while m_start > 0
-                && (bytes[m_start - 1].is_ascii_alphanumeric() || bytes[m_start - 1] == b'_')
-            {
-                m_start -= 1;
-            }
-            if m_start < full_start - 2 {
-                full_start = m_start;
-            }
+        let tail = &stmt[start..];
+        let ident_len = tail
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+            .count();
+        let after_ident = tail[ident_len..].trim_start();
+        if !after_ident.starts_with('(') {
+            continue;
         }
-        let full_name = stmt[full_start..end_ident].to_string();
+        let short_name = tail[..ident_len].to_string();
+        let full_name = if let Some(prefix) = before.strip_suffix("::") {
+            let mod_len = prefix
+                .bytes()
+                .rev()
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .count();
+            if mod_len > 0 {
+                format!("{}::{}", &prefix[prefix.len() - mod_len..], short_name)
+            } else {
+                short_name.clone()
+            }
+        } else {
+            short_name.clone()
+        };
         res.assert_helper_calls
             .push((full_name, short_name, span.clone()));
-        pos = open + 1;
     }
 }
 
@@ -3232,6 +3226,75 @@ module demo::deployer {
                 .contains(&"resource_account".to_string()),
             "shadowed borrow_global param must be bound: {:?}",
             pub_fn.unbound_accounts
+        );
+    }
+
+    #[test]
+    fn move_r11_helper_mutants() {
+        let span = Span::new("t.move", 1, 1);
+        let mut res = MoveAnalysis::default();
+        detect_assert_helper_calls(
+            "foo_assert_skip(); debug::assert_logged (a); assert_owner(b); ::assert_bare(c); assert_not_call;",
+            &span,
+            &mut res,
+        );
+        let got: Vec<(String, String)> = res
+            .assert_helper_calls
+            .iter()
+            .map(|(f, s, _)| (f.clone(), s.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "debug::assert_logged".to_string(),
+                    "assert_logged".to_string()
+                ),
+                ("assert_owner".to_string(), "assert_owner".to_string()),
+                ("assert_bare".to_string(), "assert_bare".to_string()),
+            ]
+        );
+        let tparams = parse_move_type_params(
+            "public fun swap<CoinA: store, phantom CoinB>(x: CoinA)",
+            "swap",
+        );
+        assert!(tparams.contains("CoinA"));
+        assert!(tparams.contains("CoinB"));
+        assert!(parse_move_type_params("public fun swap(x: u64)", "swap").is_empty());
+
+        let m = MoveModule {
+            file: "sources/pool.move".into(),
+            name: "pool".into(),
+            structs: vec![MoveStruct {
+                name: "LocalPool".into(),
+                fields: vec![],
+                span: Span::new("sources/pool.move", 1, 1),
+            }],
+            functions: vec![],
+            imports: BTreeMap::new(),
+        };
+        let mut all_s: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        all_s.insert("OtherVault".into(), vec!["vault".into()]);
+        all_s.insert("Dup".into(), vec!["a".into(), "b".into()]);
+        assert_eq!(
+            qualify_move_type("&mut LocalPool", "LocalPool", &m, false, &all_s),
+            "LocalPool"
+        );
+        assert_eq!(
+            qualify_move_type("&mut LocalPool", "LocalPool", &m, true, &all_s),
+            "pool::LocalPool"
+        );
+        assert_eq!(
+            qualify_move_type("&mut ext::Pool<SUI>", "Pool", &m, true, &all_s),
+            "ext::Pool"
+        );
+        assert_eq!(
+            qualify_move_type("&OtherVault", "OtherVault", &m, true, &all_s),
+            "vault::OtherVault"
+        );
+        assert_eq!(
+            qualify_move_type("&Dup", "Dup", &m, true, &all_s),
+            "pool::Dup"
         );
     }
 }

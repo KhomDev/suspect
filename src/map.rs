@@ -751,27 +751,28 @@ fn camel_to_snake(s: &str) -> String {
 }
 
 fn replace_ident_token(text: &str, from: &str, to: &str) -> String {
-    let bytes = text.as_bytes();
-    let fbytes = from.as_bytes();
-    if fbytes.is_empty() || bytes.len() < fbytes.len() {
+    if from.is_empty() {
         return text.to_string();
     }
     let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if i + fbytes.len() <= bytes.len() && &bytes[i..i + fbytes.len()] == fbytes {
-            let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
-            let next_ok = i + fbytes.len() == bytes.len()
-                || !(bytes[i + fbytes.len()].is_ascii_alphanumeric()
-                    || bytes[i + fbytes.len()] == b'_');
-            if prev_ok && next_ok {
-                out.push_str(to);
-                i += fbytes.len();
-                continue;
+    let mut token_start: Option<usize> = None;
+    for (idx, ch) in text.char_indices() {
+        let is_id = ch.is_ascii_alphanumeric() || ch == '_';
+        if is_id {
+            if token_start.is_none() {
+                token_start = Some(idx);
             }
+        } else {
+            if let Some(start) = token_start.take() {
+                let tok = &text[start..idx];
+                out.push_str(if tok == from { to } else { tok });
+            }
+            out.push(ch);
         }
-        out.push(bytes[i] as char);
-        i += 1;
+    }
+    if let Some(start) = token_start {
+        let tok = &text[start..];
+        out.push_str(if tok == from { to } else { tok });
     }
     out
 }
@@ -1287,6 +1288,78 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
         assert_eq!(
             disagreement_relation_text(&callee, &all),
             "spl_token::transfer binds it to miner_token_account (with miner.key() != miner_token_account.key(), miner_token_account.key() != zeta.key(), token_vault_key != miner_token_account.key())"
+        );
+    }
+
+    #[test]
+    fn role_normalization_helpers_kill_mutants() {
+        assert_eq!(camel_to_snake("OwnerCap"), "owner_cap");
+        assert_eq!(camel_to_snake("admin"), "admin");
+        assert_eq!(
+            replace_ident_token("payer.key()", "", "signer"),
+            "payer.key()"
+        );
+        assert_eq!(
+            replace_ident_token(
+                "payer.key() == owner && payer_2 == payer",
+                "payer",
+                "signer"
+            ),
+            "signer.key() == owner && payer_2 == signer"
+        );
+        assert_eq!(
+            replace_ident_token("my_payer", "payer", "signer"),
+            "my_payer"
+        );
+
+        let mut ep = entry_point();
+        ep.accounts = vec![
+            crate::ir::AccountParam {
+                name: "admin_cap".into(),
+                kind: crate::ir::AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![crate::ir::Constraint::Other {
+                    name: "capability".into(),
+                    value: "AdminCap".into(),
+                }],
+                span: Span::new("m.move", 1, 1),
+            },
+            crate::ir::AccountParam {
+                name: "creator".into(),
+                kind: crate::ir::AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![crate::ir::Constraint::Other {
+                    name: "other".into(),
+                    value: "Ignored".into(),
+                }],
+                span: Span::new("m.move", 1, 1),
+            },
+            crate::ir::AccountParam {
+                name: "tx_sender".into(),
+                kind: crate::ir::AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![],
+                span: Span::new("m.move", 1, 1),
+            },
+        ];
+        assert_eq!(
+            normalize_disagreement_for_roles(
+                Framework::Anchor,
+                &ep,
+                "owner == creator.key()".into()
+            ),
+            "owner == creator.key()"
+        );
+        assert_eq!(
+            normalize_disagreement_for_roles(
+                Framework::Move,
+                &ep,
+                "owner == creator.key() && cap == admin_cap.key() && s == tx_sender.key()".into()
+            ),
+            "owner == signer.key() && cap == admin_cap.key() && s == tx_sender.key()"
         );
     }
 }

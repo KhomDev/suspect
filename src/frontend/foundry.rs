@@ -2997,4 +2997,98 @@ contract SubERC20 is BaseERC20 {
         assert!(st_names.contains(&"src/ERC20::ERC20"), "{st_names:?}");
         assert!(st_names.contains(&"test/MockERC20::ERC20"), "{st_names:?}");
     }
+
+    #[test]
+    fn foundry_r11_helper_mutants() {
+        let toks = tokenize("foo(a; b[1]; {c;}); bar();");
+        assert_eq!(find_stmt_end(&toks, 0), 14);
+        let no_semi = tokenize("a + b");
+        assert_eq!(find_stmt_end(&no_semi, 0), no_semi.len());
+
+        assert!(branch_reverts(&tokenize("Err.revertWith();"), 0));
+        assert!(branch_reverts(&tokenize("{ Err.revertWith(); }"), 0));
+        assert!(branch_reverts(&tokenize("revert Custom();"), 0));
+        assert!(!branch_reverts(&tokenize("x = 1;"), 0));
+        assert!(!branch_reverts(&tokenize(""), 0));
+
+        let aliases: BTreeSet<String> = ["caller".to_string()].into_iter().collect();
+        assert!(is_plain_sender_copy(&tokenize("msg.sender"), &aliases));
+        assert!(is_plain_sender_copy(&tokenize("(msg.sender)"), &aliases));
+        assert!(is_plain_sender_copy(&tokenize("_msgSender()"), &aliases));
+        assert!(is_plain_sender_copy(&tokenize("caller"), &aliases));
+        assert!(!is_plain_sender_copy(
+            &tokenize("hits[msg.sender]"),
+            &aliases
+        ));
+        assert!(!is_plain_sender_copy(&tokenize("other"), &aliases));
+
+        assert!(is_sender_expr(&tokenize("msg.sender"), &aliases));
+        assert!(is_sender_expr(&tokenize("_msgSender()"), &aliases));
+        assert!(is_sender_expr(&tokenize("_msgSender"), &aliases));
+        assert!(is_sender_expr(&tokenize("caller"), &aliases));
+        assert!(!is_sender_expr(&tokenize("other"), &aliases));
+
+        let params: BTreeSet<String> = ["to".to_string()].into_iter().collect();
+        let mut p_aliases: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        p_aliases.insert("dest".into(), ["to".to_string()].into_iter().collect());
+        assert_eq!(
+            plain_param_copy(&tokenize("to"), &params, &p_aliases),
+            Some(["to".to_string()].into_iter().collect())
+        );
+        assert_eq!(
+            plain_param_copy(&tokenize("(dest)"), &params, &p_aliases),
+            Some(["to".to_string()].into_iter().collect())
+        );
+        assert!(plain_param_copy(&tokenize("to.code.length + 1"), &params, &p_aliases).is_none());
+        assert!(plain_param_copy(&tokenize("other"), &params, &p_aliases).is_none());
+
+        let states: BTreeSet<String> = ["owner".to_string(), "allow".to_string()]
+            .into_iter()
+            .collect();
+        assert_eq!(
+            direct_sender_state_field(&tokenize("caller == owner"), &states, &aliases),
+            Some("owner".to_string())
+        );
+        assert_eq!(
+            direct_sender_state_field(&tokenize("owner == caller"), &states, &aliases),
+            Some("owner".to_string())
+        );
+        assert_eq!(
+            direct_sender_state_field(&tokenize("allow[caller]"), &states, &aliases),
+            Some("allow".to_string())
+        );
+        assert_eq!(
+            direct_sender_state_field(&tokenize("caller != owner"), &states, &aliases),
+            None
+        );
+
+        let mut counts = BTreeMap::new();
+        counts.insert("ERC20".to_string(), 2usize);
+        counts.insert("Vault".to_string(), 1usize);
+        let c1 = ParsedContract {
+            file: "src/tokens/ERC20.sol".into(),
+            name: "ERC20".into(),
+            bases: vec![],
+            kind: "contract".into(),
+            span: Span::new("src/tokens/ERC20.sol", 1, 1),
+            state_vars: vec![],
+            modifiers: vec![],
+            functions: vec![],
+        };
+        let c2 = ParsedContract {
+            file: "src/Vault.sol".into(),
+            name: "Vault".into(),
+            bases: vec![],
+            kind: "contract".into(),
+            span: Span::new("src/Vault.sol", 1, 1),
+            state_vars: vec![],
+            modifiers: vec![],
+            functions: vec![],
+        };
+        assert_eq!(
+            qualified_contract_name(&c1, &counts),
+            "src/tokens/ERC20::ERC20"
+        );
+        assert_eq!(qualified_contract_name(&c2, &counts), "Vault");
+    }
 }
