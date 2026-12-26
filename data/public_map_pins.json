@@ -6,7 +6,7 @@
       "instructions": 1,
       "path": "programs/0-signer-authorization/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "060d44b6f5a81436a07d42ea37cc036b05715f56780eb4ff1cc40dd95bda661b",
+      "sha256": "dc2a7403d5510cf618ef77f98b109a3d48daa2e2b9e7c54798e9c747d06816cc",
       "unbound_accounts": 1
     },
     {
@@ -15,7 +15,7 @@
       "instructions": 1,
       "path": "programs/0-signer-authorization/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "0620cbd1eae69d1542efadfaf4e5b3f7cae6009ad5db184ef8a4a22b31ac7987",
+      "sha256": "c41ea8f043c030b6e7f7db0352566340ecf6def1d106eea6d10fa6d16ff884f2",
       "unbound_accounts": 0
     },
     {
@@ -24,7 +24,7 @@
       "instructions": 1,
       "path": "programs/0-signer-authorization/secure",
       "repo": "sealevel-attacks",
-      "sha256": "fc5c6e1cbdf297db512a2daafdb745450772a15f40773b385c7e6c249514bbe8",
+      "sha256": "b3719fa98cf29c6c224f055ade4beeed2ff4ab39761dd9fca832799b99e92b84",
       "unbound_accounts": 1
     },
     {
@@ -33,7 +33,7 @@
       "instructions": 1,
       "path": "programs/1-account-data-matching/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "d786cfd10e2014dfeb2013843da0b44cc098648ae954bd399a086d33e323571b",
+      "sha256": "50110f5c442d3e1a7f62cf408e946b74b6559ccd97e74f31ca16246dcd44e17d",
       "unbound_accounts": 1
     },
     {
@@ -42,7 +42,7 @@
       "instructions": 1,
       "path": "programs/1-account-data-matching/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "f8f0c0de97a06f54065d4c174c259b7660aadf57097e59c47dee580560121081",
+      "sha256": "0c3582921ccda8c5d90878ac5ad57fd9fed1b8241976a8b280c619000855a17a",
       "unbound_accounts": 0
     },
     {
@@ -51,7 +51,7 @@
       "instructions": 1,
       "path": "programs/1-account-data-matching/secure",
       "repo": "sealevel-attacks",
-      "sha256": "e164e53ffdc9db8e9962db969d7fa6e20fa0775e22df217a6680c2132ba3b0d1",
+      "sha256": "693fa1923727323517bc879d76096b33ae34d9200738fb70194f2acd0f8f67cc",
       "unbound_accounts": 0
     },
     {
@@ -60,7 +60,7 @@
       "instructions": 1,
       "path": "programs/10-sysvar-address-checking/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "5e4e2ddef00940bf566355089996eac68c87eabfe57de32be7bba4b3798bdeae",
+      "sha256": "a47ea9843ea34325d692e5f5434f16f83eba5cce5c2837fbab0b3bfa7bdbe0e2",
       "unbound_accounts": 1
     },
     {
@@ -69,7 +69,7 @@
       "instructions": 1,
       "path": "programs/10-sysvar-address-checking/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "216bf642c189e1e69b9162925db9e8a32545251d9e6f1b8f59d51c8e9426ebf7",
+      "sha256": "85e81ebd168aee8026c9cc34a9698e5e17a3ebdd4112001c1fa03ed9b3a050f7",
       "unbound_accounts": 0
     },
     {
@@ -78,8 +78,8 @@
       "instructions": 1,
       "path": "programs/10-sysvar-address-checking/secure",
       "repo": "sealevel-attacks",
-      "sha256": "8d9f8d7e914dc695557c3f4f5089eb4bc205ab8edf683a19ff38b8eb84729090",
-      "unbound_accounts": 1
+      "sha256": "f9bcf9908038fef1e5fc744c89eae8144cf4b8b9199f1e03460edb49d8c859ea",
+      "unbound_accounts": 0
     },
     {
       "accounts": 2,
@@ -87,7 +87,7 @@
       "instructions": 1,
       "path": "programs/2-owner-checks/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "f575f42669d6dcbe2b33247722cb0e2e5b62d85a2f25a2f51bc25a8788a60125",
+      "sha256": "3983496504bb83172d8da58726627e3f63ee7dc0b8c41da482b8aa0dda5e5877",
       "unbound_accounts": 0
     },
     {
@@ -96,7 +96,7 @@
       "instructions": 1,
       "path": "programs/2-owner-checks/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "f8f0c0de97a06f54065d4c174c259b7660aadf57097e59c47dee580560121081",
+      "sha256": "0c3582921ccda8c5d90878ac5ad57fd9fed1b8241976a8b280c619000855a17a",
       "unbound_accounts": 0
     },
     {
@@ -105,7 +105,7 @@
       "instructions": 1,
       "path": "programs/2-owner-checks/secure",
       "repo": "sealevel-attacks",
-      "sha256": "b1923008c95c4b0a2af45e4a6ff521a0af7597278f9fec85dd4288a97121b3e3",
+      "sha256": "ecd9c90f20e50622f138643eb8309ee089023159216fe1698c94dfbadc5d3860",
       "unbound_accounts": 0
     },
     {
@@ -114,7 +114,7 @@
       "instructions": 1,
       "path": "programs/3-type-cosplay/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "c3191affb97ffd51633769b1e075047815d793895bce8a5fcb7bf4524ecd3b90",
+      "sha256": "b268b4967f93c8df51c3e31755b26a35010f5aad09c9635d7cad7b97b0d28e39",
       "unbound_accounts": 0
     },
     {
@@ -123,7 +123,7 @@
       "instructions": 1,
       "path": "programs/3-type-cosplay/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "72235cda94bfb8f1da45e1f27792099e25ea8008467f4319c6a56c99c7bda147",
+      "sha256": "6d2fa76e0a891aa931dab7968118eacee7f52291274917d3bbd8e91c2c9d1205",
       "unbound_accounts": 0
     },
     {
@@ -132,7 +132,7 @@
       "instructions": 1,
       "path": "programs/3-type-cosplay/secure",
       "repo": "sealevel-attacks",
-      "sha256": "508b43d554448e5c209a14551030ddc7c11eb1fd21532746bfee92ccacb5b2f2",
+      "sha256": "c82470c0b095b410205ca1535673772bf12466601756340e8b8f3ba25e9d66e9",
       "unbound_accounts": 0
     },
     {
@@ -141,7 +141,7 @@
       "instructions": 1,
       "path": "programs/4-initialization/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "81a9a17c5bf0740c8cb94fdf07e6516e4df35cadf8eaeb3e4189bcb143e91693",
+      "sha256": "2cae816ee39e1fc7320a957fef25314044c20d8dd63cd7f1b6149daac573844c",
       "unbound_accounts": 1
     },
     {
@@ -150,7 +150,7 @@
       "instructions": 1,
       "path": "programs/4-initialization/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "a4501b0d8e7703b1a034e994e69b53e898393d2652dbb15e6f173fb81cd5e675",
+      "sha256": "389392185fd11fc39565f31a4ab7a16f82b460fab97112c5a60bf1851c397074",
       "unbound_accounts": 1
     },
     {
@@ -159,7 +159,7 @@
       "instructions": 1,
       "path": "programs/4-initialization/secure",
       "repo": "sealevel-attacks",
-      "sha256": "6f6cc526f0fd6866ed0d90452d4e4e1fe3032934c2910b0b6c161c3c74c91b49",
+      "sha256": "7f5cf651ef796dbd94195a9e07e1de3b7a8eb7311b0f15c27a51f4b9cd78a54e",
       "unbound_accounts": 1
     },
     {
@@ -186,8 +186,8 @@
       "instructions": 1,
       "path": "programs/5-arbitrary-cpi/secure",
       "repo": "sealevel-attacks",
-      "sha256": "a152b961c307e09d3a7da20157690f7e8ab4438f5a15492c6e5d413c60847363",
-      "unbound_accounts": 4
+      "sha256": "dc8e45963e6d19f9e9954a35f660262d6917e1d1e3ece7aa2e6ccd7e0a0f8b7a",
+      "unbound_accounts": 3
     },
     {
       "accounts": 2,
@@ -213,7 +213,7 @@
       "instructions": 1,
       "path": "programs/6-duplicate-mutable-accounts/secure",
       "repo": "sealevel-attacks",
-      "sha256": "9fb052a61f14056d7bd8fe589a0f8cf083ac5f2df5d2611fed0e2f7dbe9ad2c5",
+      "sha256": "880bf4fbe4ff8cf9f7145db556922e14780924b9eb416cf33574981a4a101a9a",
       "unbound_accounts": 0
     },
     {
@@ -222,7 +222,7 @@
       "instructions": 1,
       "path": "programs/7-bump-seed-canonicalization/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "6977e091c166bade0744f7cec43b3e6f89a9950cf98cbeb39074cee4e74beac4",
+      "sha256": "45b77491afba271af3c3b8863acac3d55a6222c1ea03fa9c0762632afd758276",
       "unbound_accounts": 0
     },
     {
@@ -240,7 +240,7 @@
       "instructions": 1,
       "path": "programs/7-bump-seed-canonicalization/secure",
       "repo": "sealevel-attacks",
-      "sha256": "3cf0106309bf9c4a79159b736eaa3e5040a7d4b2eb7816ca79c72eac96067e93",
+      "sha256": "67780575a2fd100f274c362cda375cf81918c56aa159add824191bd3ea58e70a",
       "unbound_accounts": 0
     },
     {
@@ -249,7 +249,7 @@
       "instructions": 1,
       "path": "programs/8-pda-sharing/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "253e32a5fe5b33ff6c6815d394408e976195d751071106517d832b6b82cab012",
+      "sha256": "28f0f7255ca8333e2c15ec2e0adb76787ed6a3e7993b6c8671385c43438dde20",
       "unbound_accounts": 1
     },
     {
@@ -258,7 +258,7 @@
       "instructions": 1,
       "path": "programs/8-pda-sharing/recommended",
       "repo": "sealevel-attacks",
-      "sha256": "0eaf10c8ca3da5c623ba51a39ded19cdd74bf29f3420fef17b56138eefedf4ce",
+      "sha256": "4aa6a1457aa0dce5cf2080305d32f38dc20ab8ff782f407443c92e636acc53f9",
       "unbound_accounts": 1
     },
     {
@@ -267,7 +267,7 @@
       "instructions": 1,
       "path": "programs/8-pda-sharing/secure",
       "repo": "sealevel-attacks",
-      "sha256": "27fce2ef5d2fb7326e91e2419e14aa52c88b161206e063822601edca04d50ad3",
+      "sha256": "23f8057dc020c9f3b9bdb70ac6b89f1984b167a4a5bc0316988f3232e913e0c2",
       "unbound_accounts": 1
     },
     {
@@ -276,7 +276,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/insecure",
       "repo": "sealevel-attacks",
-      "sha256": "655c9baa5db0e0c2f242778d04fa31a5603f4d0be22053c928d04adb58b6794e",
+      "sha256": "b99d429614c37907610743542636fbc7a8860c5519bde61327d215d1f6bbddcc",
       "unbound_accounts": 1
     },
     {
@@ -285,7 +285,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/insecure-still",
       "repo": "sealevel-attacks",
-      "sha256": "5c76389a6ed2508099ecbb93a6ff524212dcfb82a5689aed863cea66038a5753",
+      "sha256": "d33922fa7317f0cb28b55931582bf64b4c049982961486b994da6a389ddf31bb",
       "unbound_accounts": 1
     },
     {
@@ -294,7 +294,7 @@
       "instructions": 1,
       "path": "programs/9-closing-accounts/insecure-still-still",
       "repo": "sealevel-attacks",
-      "sha256": "9ff8feec93e3c37b35a04f81906cae968351969c52efc62285334bd8af192a8e",
+      "sha256": "dc38f93d7df5bbf725c8f561cbcc1146127a15eae54de14eba66ab407ca5b3bc",
       "unbound_accounts": 1
     },
     {
@@ -312,7 +312,7 @@
       "instructions": 2,
       "path": "programs/9-closing-accounts/secure",
       "repo": "sealevel-attacks",
-      "sha256": "de9aec9ddc9bafcf74ddccd1c720166a48e7118ae7b2fcf25714d1d4a627585f",
+      "sha256": "fb9f28660d7428ac5789c519451ebaec55f51fd758952de8ff8b57873aa87728",
       "unbound_accounts": 3
     },
     {
@@ -321,7 +321,7 @@
       "instructions": 1,
       "path": "basics/account-data/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "5afad2953d6869ae6c3b25500a369102c598a00f1ff24323cbe557ed02722426",
+      "sha256": "c5be3d8e8add24bc7f216887ad97bffc6e0d43b37c4ada3463c3d9df57706de2",
       "unbound_accounts": 1
     },
     {
@@ -330,7 +330,7 @@
       "instructions": 1,
       "path": "basics/checking-accounts/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "d38781d76ee98d2cbfae574e7c7dd88407cef2b9d226b7db087f0bdc5627fa69",
+      "sha256": "6ab2615aa99f4a05d837495ab7eda8ae1cbf714e6278e97d2aee8680118c8281",
       "unbound_accounts": 2
     },
     {
@@ -339,7 +339,7 @@
       "instructions": 2,
       "path": "basics/close-account/anchor/programs/close-account",
       "repo": "program-examples",
-      "sha256": "b7b7ca49627f6aab5faa5ebe579afebba330711af44a4adb5a242e81d50dc1ff",
+      "sha256": "f0c07648ccfbd43083a3e06cab62bf72ccc6b07a6ba80cc80377773c859291ee",
       "unbound_accounts": 1
     },
     {
@@ -348,7 +348,7 @@
       "instructions": 2,
       "path": "basics/counter/anchor/programs/counter_anchor",
       "repo": "program-examples",
-      "sha256": "879b8c118f5abec3a1f8ef9c9804e09ec95ce74e615c20c109e955a419283be6",
+      "sha256": "bef7962c0c135611119c1f01f51454f8d73efe2259cc3f88003c7e563fe02ccd",
       "unbound_accounts": 1
     },
     {
@@ -357,7 +357,7 @@
       "instructions": 1,
       "path": "basics/create-account/anchor/programs/create-system-account",
       "repo": "program-examples",
-      "sha256": "601d724bab4180c9afb33055399b6c36dfee279733878d84e89f595292cad666",
+      "sha256": "3c470731b3c7f69cb0ca302976dcfa47e343eff1f7bbc87e05e1e4ef329ab292",
       "unbound_accounts": 1
     },
     {
@@ -366,7 +366,7 @@
       "instructions": 1,
       "path": "basics/cross-program-invocation/anchor/programs/hand",
       "repo": "program-examples",
-      "sha256": "e35b934bec5da7fcd7c22c4f391e5067c8ff2f250fb248cf62654b30e494bb3b",
+      "sha256": "318b988d556207a4f7b347b503a4243023750c83df4bc145c6200ffe06d8a1bf",
       "unbound_accounts": 1
     },
     {
@@ -375,7 +375,7 @@
       "instructions": 2,
       "path": "basics/cross-program-invocation/anchor/programs/lever",
       "repo": "program-examples",
-      "sha256": "ff67a31979482dc045f0817b95f9af2f53e5b1c8dad43bd98ee3e6996496eb97",
+      "sha256": "569078260e7b3406da43aff196b3a3462e410df000ac3e1a7c6e40ad90710690",
       "unbound_accounts": 1
     },
     {
@@ -384,7 +384,7 @@
       "instructions": 1,
       "path": "basics/favorites/anchor/programs/favorites",
       "repo": "program-examples",
-      "sha256": "ff0aa83d0da42e0da7e85806076956e5a2a68f2cd5931c22585f1884dda72734",
+      "sha256": "a9b05c2acb8f83fe2bcc0241b7912bd071f2669e477966badfb0ca38541bf574",
       "unbound_accounts": 1
     },
     {
@@ -393,7 +393,7 @@
       "instructions": 1,
       "path": "basics/hello-solana/anchor/programs/hello-solana",
       "repo": "program-examples",
-      "sha256": "069965328f8c011db22537c06f7d2335c1ce856652f76bc97961724cf8fbd3ed",
+      "sha256": "41f1591a1822d438da5c0b838cf50a3cbaf8733818324cefaa3ece15a55fc451",
       "unbound_accounts": 0
     },
     {
@@ -402,7 +402,7 @@
       "instructions": 2,
       "path": "basics/pda-rent-payer/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "653788e335045fc418caf9bd2ff7163f486a552f28e5a1dc24df57017694219e",
+      "sha256": "0cb86f1ee767db273c38cc24b054d598c5c23a4c2d405a0e70792d8bce919f09",
       "unbound_accounts": 2
     },
     {
@@ -411,7 +411,7 @@
       "instructions": 1,
       "path": "basics/processing-instructions/anchor/programs/processing-instructions",
       "repo": "program-examples",
-      "sha256": "dc27d1696a90086edcab6614e641836bb5a612fea6dcc42f9845e0dd17d0fd9a",
+      "sha256": "427067838bc00aff0068099415a3bcb178713ba4eb2e3afa3630a1adc99986fb",
       "unbound_accounts": 0
     },
     {
@@ -420,7 +420,7 @@
       "instructions": 2,
       "path": "basics/program-derived-addresses/anchor/programs/anchor-program-example",
       "repo": "program-examples",
-      "sha256": "ac1564a24f7b3addfe928b2d8a7b16344418545610d400cf323b9a94b3b13da3",
+      "sha256": "660bd551777a4eef1092ae5708794fae418987e2cdb566aa63c2579ab5c0f670",
       "unbound_accounts": 1
     },
     {
@@ -438,7 +438,7 @@
       "instructions": 3,
       "path": "basics/repository-layout/anchor/programs/carnival",
       "repo": "program-examples",
-      "sha256": "05911c058fdccf27a95565ddd4169181a34a90d97e6eeca9c75be3b655c038e8",
+      "sha256": "7a0b769ef369e484c70bcb2a8c4f6d36e4724179bc24afa7d664018a205d18d6",
       "unbound_accounts": 0
     },
     {
@@ -447,7 +447,7 @@
       "instructions": 2,
       "path": "basics/transfer-sol/anchor/programs/transfer-sol",
       "repo": "program-examples",
-      "sha256": "b6c08cc30f66aeee98429bab6021afaf1936dba47898cf9dcab80b0a34c9f88a",
+      "sha256": "23f7d3aba580d4631ecee9bcc251390210b1786e8c3bbc2aacd40b640eddbff6",
       "unbound_accounts": 3
     },
     {
@@ -456,7 +456,7 @@
       "instructions": 1,
       "path": "compression/cnft-burn/anchor/programs/cnft-burn",
       "repo": "program-examples",
-      "sha256": "7fce8863a88870448b416ccf2ca53063f3d3dfad9836973815e514fe587c3fd4",
+      "sha256": "22ba4de43d32f4c779478aa811de6e8b776944be3d1907dfbe8ccd957f3aee0a",
       "unbound_accounts": 4
     },
     {
@@ -465,7 +465,7 @@
       "instructions": 2,
       "path": "compression/cnft-vault/anchor/programs/cnft-vault",
       "repo": "program-examples",
-      "sha256": "a1affb915b71fa94d728ae154ee10352b25a5fdb4adb6726812426bf811964a9",
+      "sha256": "252e32d0f2cef0d743f0a5b44af5b038bf4dbd8d6382afd8ffe40f33d4a06227",
       "unbound_accounts": 11
     },
     {
@@ -474,7 +474,7 @@
       "instructions": 2,
       "path": "compression/cutils/anchor/programs/cutils",
       "repo": "program-examples",
-      "sha256": "c248b09cce644c3c85c0466ab01a129ea0e39e2bb2e74844637f100f4d264ee2",
+      "sha256": "f984b63978ecbc2795396cd4ae57d9b5daa64eee69203fb4c25c273c18e63a26",
       "unbound_accounts": 15
     },
     {
@@ -483,7 +483,7 @@
       "instructions": 1,
       "path": "oracles/pyth/anchor/programs/pythexample",
       "repo": "program-examples",
-      "sha256": "717b187c63d61eb45eb28aaf29e37d160730b72a004ab48d31f3a7bb31d24616",
+      "sha256": "0cda69f0b02a60029b29a395d61fa01996f4fe3552a0444b1836ce1e9a6c7e03",
       "unbound_accounts": 0
     },
     {
@@ -492,7 +492,7 @@
       "instructions": 1,
       "path": "tokens/create-token/anchor/programs/create-token",
       "repo": "program-examples",
-      "sha256": "7f728ad0137aca282cecff79f9f32618b553a98588111cba6be945b64c0bd1c5",
+      "sha256": "b74edd3404722199ff46b4fd0a33c9ab0ba4163e2dddd6f9c765688751792724",
       "unbound_accounts": 2
     },
     {
@@ -501,7 +501,7 @@
       "instructions": 3,
       "path": "tokens/escrow/anchor/programs/escrow",
       "repo": "program-examples",
-      "sha256": "f39211f1ad1396ab2796960c1fee346d4f56b90d034461f2d49a99faa6d48502",
+      "sha256": "877da4d0db1e876d335e6d96a7c4d3d3e4853c336555962d05aee4782808cf5f",
       "unbound_accounts": 4
     },
     {
@@ -510,7 +510,7 @@
       "instructions": 4,
       "path": "tokens/external-delegate-token-master/anchor/programs/external-delegate-token-master",
       "repo": "program-examples",
-      "sha256": "63def05bf6dd3996762bc4afcdb035cf6918286b573b55b9e4361db12ae3cd1e",
+      "sha256": "2f343166284bcedb320ff525d06082509d72ca9c55c73acdf731461c7a2b126d",
       "unbound_accounts": 3
     },
     {
@@ -519,7 +519,7 @@
       "instructions": 3,
       "path": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer",
       "repo": "program-examples",
-      "sha256": "7d45ba0b634d6be1d2bf478d65b4b8ed215145aa1b105a617f20b60233af95fa",
+      "sha256": "bdcca08fb3bb46be609492afb06e3c78e4fab59e2e1d40110f9821bad5778d76",
       "unbound_accounts": 6
     },
     {
@@ -528,7 +528,7 @@
       "instructions": 3,
       "path": "tokens/nft-operations/anchor/programs/mint-nft",
       "repo": "program-examples",
-      "sha256": "cc089ba22affe0a9069d13a566ce3c683a250cbdc2bbfd82a69379dee80898df",
+      "sha256": "aa4a53809b21ab2da265fa7c5f1ee87a231596f615a30ec038fee87ced004071",
       "unbound_accounts": 14
     },
     {
@@ -537,7 +537,7 @@
       "instructions": 2,
       "path": "tokens/pda-mint-authority/anchor/programs/token-minter",
       "repo": "program-examples",
-      "sha256": "9eacf6704d729bd21333cdcc5fca0891e2819abdd0d8e36fddc2b545b69c4ba7",
+      "sha256": "a04ea502091e25c1a9896970b149651747e9801351942568ddc5b169ec96150a",
       "unbound_accounts": 5
     },
     {
@@ -546,7 +546,7 @@
       "instructions": 4,
       "path": "tokens/token-fundraiser/anchor/programs/fundraiser",
       "repo": "program-examples",
-      "sha256": "ee438d757c31cf507b9d97a8398bdad552606860dcb23108ce96eaa24b9b2bd9",
+      "sha256": "d376a5d9f07075c5259f702af210570b64c3c1a04d003c5a058f923b3dd96228",
       "unbound_accounts": 10
     },
     {
@@ -555,7 +555,7 @@
       "instructions": 5,
       "path": "tokens/token-swap/anchor/programs/token-swap",
       "repo": "program-examples",
-      "sha256": "abb30e09ffa809742b79b7d44266bb7bf8ae9829c93d755a16efda9c090f7dae",
+      "sha256": "da85e85b822e1ca78d1bdc8ed2e90476111f268a29db6ea4f4fa18ed638ece13",
       "unbound_accounts": 13
     },
     {
@@ -564,7 +564,7 @@
       "instructions": 3,
       "path": "tokens/transfer-tokens/anchor/programs/transfer-tokens",
       "repo": "program-examples",
-      "sha256": "10f86deba5581e200ed051fbc79457bb25909b4f4721f52d6c663a7b93ab5637",
+      "sha256": "8e8c349fdab2f2115acabbafc232684d29ddd3f00031ead06f583c1bdca0032e",
       "unbound_accounts": 8
     }
   ],
