@@ -40,8 +40,8 @@ struct CwAnalysis {
     caller_authorized: bool,
     caller_auth_fields: BTreeMap<String, BTreeSet<String>>,
     checked_params: BTreeSet<String>,
-    written_items: BTreeMap<String, u32>,
-    read_items: BTreeMap<String, u32>,
+    written_items: BTreeMap<String, Span>,
+    read_items: BTreeMap<String, Span>,
     called_helpers: BTreeSet<String>,
 }
 
@@ -119,14 +119,29 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
             String::new()
         };
 
+        let vm_callback = is_vm_callback_entry_point(&ef.name);
         if let Some(arms) = find_dispatch_match(&ef.item) {
             for arm in arms {
-                let ep =
+                let mut ep =
                     build_dispatch_arm_entry_point(&prefix, ef, &arm, &storage_items, &fn_index);
+                if vm_callback {
+                    ep.guards.push(Guard {
+                        kind: GuardKind::Signer,
+                        detail: "vm_runtime.is_signer".into(),
+                        span: ep.span.clone(),
+                    });
+                }
                 program.entry_points.push(ep);
             }
         } else {
-            let ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
+            let mut ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
+            if vm_callback {
+                ep.guards.push(Guard {
+                    kind: GuardKind::Signer,
+                    detail: "vm_runtime.is_signer".into(),
+                    span: ep.span.clone(),
+                });
+            }
             program.entry_points.push(ep);
         }
     }
@@ -175,12 +190,42 @@ fn has_cfg_test(attrs: &[Attribute]) -> bool {
     })
 }
 
+fn is_entry_point_path(path: &syn::Path) -> bool {
+    let path_str = path.to_token_stream().to_string();
+    let compact: String = path_str.chars().filter(|c| !c.is_whitespace()).collect();
+    compact == "entry_point" || compact.ends_with("::entry_point")
+}
+
 fn has_entry_point_attr(attrs: &[Attribute]) -> bool {
     attrs.iter().any(|a| {
-        let path_str = a.path().to_token_stream().to_string();
-        let compact: String = path_str.chars().filter(|c| !c.is_whitespace()).collect();
-        compact == "entry_point" || compact.ends_with("::entry_point")
+        if is_entry_point_path(a.path()) {
+            return true;
+        }
+        if a.path().is_ident("cfg_attr")
+            && let Ok(metas) = a.parse_args_with(
+                syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
+            )
+        {
+            return metas.iter().skip(1).any(|m| is_entry_point_path(m.path()));
+        }
+        false
     })
+}
+
+fn is_vm_callback_entry_point(name: &str) -> bool {
+    matches!(
+        name,
+        "reply"
+            | "sudo"
+            | "ibc_packet_receive"
+            | "ibc_packet_ack"
+            | "ibc_packet_timeout"
+            | "ibc_source_callback"
+            | "ibc_destination_callback"
+            | "ibc_channel_open"
+            | "ibc_channel_connect"
+            | "ibc_channel_close"
+    )
 }
 
 fn is_query_signature(f: &ItemFn) -> bool {
@@ -763,27 +808,27 @@ fn finalize_entry_point(
     let mut params = Vec::new();
     let mut primary_state_type: Option<String> = None;
 
-    let mut touched_storage: BTreeMap<String, (u32, bool)> = BTreeMap::new();
-    for (k, line) in &analysis.read_items {
-        touched_storage.insert(k.clone(), (*line, false));
+    let mut touched_storage: BTreeMap<String, (Span, bool)> = BTreeMap::new();
+    for (k, item_span) in &analysis.read_items {
+        touched_storage.insert(k.clone(), (item_span.clone(), false));
     }
-    for (k, line) in &analysis.written_items {
-        touched_storage.insert(k.clone(), (*line, true));
+    for (k, item_span) in &analysis.written_items {
+        touched_storage.insert(k.clone(), (item_span.clone(), true));
     }
     for k in analysis.caller_auth_fields.keys() {
         touched_storage
             .entry(k.clone())
-            .or_insert((span.start, false));
+            .or_insert((span.clone(), false));
     }
 
     if touched_storage.is_empty() && (!analysis.writes.is_empty() || analysis.caller_authorized) {
         touched_storage.insert(
             "state".to_string(),
-            (span.start, !analysis.writes.is_empty()),
+            (span.clone(), !analysis.writes.is_empty()),
         );
     }
 
-    for (item_key, (line, writable)) in touched_storage {
+    for (item_key, (item_span, writable)) in touched_storage {
         let state_ty = storage_items
             .get(&item_key)
             .map(|s| s.value_ty.clone())
@@ -826,7 +871,7 @@ fn finalize_entry_point(
             writable,
             optional: false,
             constraints,
-            span: Span::new(&span.file, line, line),
+            span: item_span,
         });
     }
 
@@ -1166,7 +1211,7 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 self.out
                     .written_items
                     .entry(recv_ident.to_string())
-                    .or_insert(sp.start);
+                    .or_insert(Span::new(&sp.file, sp.start, sp.start));
                 self.out.writes.push(StateRef {
                     account: recv_ident.to_ascii_lowercase(),
                     field: method.clone(),
@@ -1177,7 +1222,7 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 self.out
                     .read_items
                     .entry(recv_ident.to_string())
-                    .or_insert(sp.start);
+                    .or_insert(Span::new(&sp.file, sp.start, sp.start));
                 self.out.reads.push(StateRef {
                     account: recv_ident.to_ascii_lowercase(),
                     field: method.clone(),
@@ -1188,7 +1233,7 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 self.out
                     .written_items
                     .entry("state".to_string())
-                    .or_insert(sp.start);
+                    .or_insert(Span::new(&sp.file, sp.start, sp.start));
                 self.out.writes.push(StateRef {
                     account: "state".into(),
                     field: method.clone(),
@@ -2205,7 +2250,9 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> 
         assert!(!ep_empty.accounts.iter().any(|a| a.name == "state"));
 
         let mut a_dup = CwAnalysis::default();
-        a_dup.read_items.insert("CONFIG".into(), 2);
+        a_dup
+            .read_items
+            .insert("CONFIG".into(), Span::new("src/contract.rs", 2, 2));
         a_dup
             .caller_auth_fields
             .entry("CONFIG".into())
@@ -2256,5 +2303,97 @@ fn hop_two(deps: DepsMut) -> Result<Response, Error> {
                 .iter()
                 .any(|w| w.account == "vault")
         );
+    }
+
+    #[test]
+    fn r11_cfg_attr_entry_point_helper_file_and_vm_callbacks() {
+        let lib_src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Reply, Response, StdResult, BankMsg, Coin};
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn instantiate(deps: DepsMut, env: Env, info: MessageInfo, msg: InstantiateMsg) -> StdResult<Response> {
+    _instantiate(deps, env, info, msg)
+}
+#[cfg_attr(not(feature = "library"), cosmwasm_std::entry_point)]
+pub fn reply(_deps: DepsMut, _env: Env, _msg: Reply) -> StdResult<Response> {
+    Ok(Response::new().add_message(BankMsg::Send { to_address: "a".into(), amount: vec![Coin::new(1u128, "uatom")] }))
+}
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn sudo(_deps: DepsMut, _env: Env, msg: SudoMsg) -> StdResult<Response> {
+    match msg {
+        SudoMsg::Drain {} => Ok(Response::new().add_message(BankMsg::Send { to_address: "a".into(), amount: vec![] })),
+    }
+}
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn ibc_destination_callback(_deps: DepsMut, _env: Env, _msg: IbcMsg) -> StdResult<Response> {
+    Ok(Response::new().add_message(BankMsg::Send { to_address: "a".into(), amount: vec![] }))
+}
+#[cfg_attr(not(feature = "library"), allow(dead_code))]
+pub fn not_an_entry_point(_deps: DepsMut) {}
+"#;
+        let contract_src = r#"
+use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, StdResult};
+use cw_storage_plus::Item;
+pub const CONFIG: Item<Config> = Item::new("config");
+pub fn _instantiate(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: InstantiateMsg) -> StdResult<Response> {
+    CONFIG.save(deps.storage, &Config {})?;
+    Ok(Response::new())
+}
+"#;
+        let prog = parse_files(
+            &[
+                ("src/lib.rs".into(), lib_src.into()),
+                ("src/contract.rs".into(), contract_src.into()),
+            ],
+            None,
+        );
+        let map = crate::map::build(&prog);
+        let names: Vec<&str> = map.instructions.iter().map(|i| i.name.as_str()).collect();
+        assert!(
+            names.contains(&"instantiate"),
+            "missing instantiate: {names:?}"
+        );
+        assert!(names.contains(&"reply"), "missing reply: {names:?}");
+        assert!(
+            names.contains(&"sudo::drain"),
+            "missing sudo::drain: {names:?}"
+        );
+        assert!(
+            names.contains(&"ibc_destination_callback"),
+            "missing ibc_destination_callback: {names:?}"
+        );
+        assert!(!names.contains(&"not_an_entry_point"));
+
+        let inst = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "instantiate")
+            .unwrap();
+        let cfg = inst.accounts.iter().find(|a| a.name == "config").unwrap();
+        assert_eq!(cfg.span.file, "src/contract.rs");
+
+        for cb in ["reply", "sudo::drain", "ibc_destination_callback"] {
+            let ins = map.instructions.iter().find(|i| i.name == cb).unwrap();
+            assert!(
+                ins.no_signer.is_none(),
+                "{cb} should not be flagged no_signer"
+            );
+        }
+
+        for name in [
+            "reply",
+            "sudo",
+            "ibc_packet_receive",
+            "ibc_packet_ack",
+            "ibc_packet_timeout",
+            "ibc_source_callback",
+            "ibc_destination_callback",
+            "ibc_channel_open",
+            "ibc_channel_connect",
+            "ibc_channel_close",
+        ] {
+            assert!(is_vm_callback_entry_point(name));
+        }
+        assert!(!is_vm_callback_entry_point("execute"));
+        assert!(!is_vm_callback_entry_point("instantiate"));
     }
 }

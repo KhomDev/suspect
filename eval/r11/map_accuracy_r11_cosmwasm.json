@@ -1,0 +1,158 @@
+{
+  "schema": "suspect.eval.r11-map-accuracy/v1",
+  "ecosystem": "cosmwasm",
+  "packet_file": "map_packet_cosmwasm.jsonl",
+  "packet_cells": 36,
+  "overall": {
+    "stratum": "overall",
+    "n": 36,
+    "counts": {
+      "correct": 23,
+      "ambiguous": 0,
+      "incorrect": 13
+    },
+    "strict_rate": 0.6389,
+    "wilson_95_low": 0.4758,
+    "wilson_95_high": 0.7752,
+    "lenient_rate": 0.6389,
+    "lenient_wilson_95_low": 0.4758,
+    "lenient_wilson_95_high": 0.7752
+  },
+  "inter_reader": {
+    "n": 36,
+    "exact_matches": 33,
+    "agreement_rate": 0.9167,
+    "cohen_kappa": 0.8305
+  },
+  "by_stratum": {
+    "binding": {
+      "stratum": "binding",
+      "n": 10,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 2
+      },
+      "strict_rate": 0.8,
+      "wilson_95_low": 0.4902,
+      "wilson_95_high": 0.9433,
+      "lenient_rate": 0.8,
+      "lenient_wilson_95_low": 0.4902,
+      "lenient_wilson_95_high": 0.9433
+    },
+    "unbound": {
+      "stratum": "unbound",
+      "n": 10,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 2
+      },
+      "strict_rate": 0.8,
+      "wilson_95_low": 0.4902,
+      "wilson_95_high": 0.9433,
+      "lenient_rate": 0.8,
+      "lenient_wilson_95_low": 0.4902,
+      "lenient_wilson_95_high": 0.9433
+    },
+    "disagreement": {
+      "stratum": "disagreement",
+      "n": 6,
+      "counts": {
+        "correct": 1,
+        "ambiguous": 0,
+        "incorrect": 5
+      },
+      "strict_rate": 0.1667,
+      "wilson_95_low": 0.0301,
+      "wilson_95_high": 0.5635,
+      "lenient_rate": 0.1667,
+      "lenient_wilson_95_low": 0.0301,
+      "lenient_wilson_95_high": 0.5635
+    },
+    "no_signer": {
+      "stratum": "no_signer",
+      "n": 10,
+      "counts": {
+        "correct": 6,
+        "ambiguous": 0,
+        "incorrect": 4
+      },
+      "strict_rate": 0.6,
+      "wilson_95_low": 0.3127,
+      "wilson_95_high": 0.8318,
+      "lenient_rate": 0.6,
+      "lenient_wilson_95_low": 0.3127,
+      "lenient_wilson_95_high": 0.8318
+    }
+  },
+  "by_program": {
+    "cw-nfts": {
+      "stratum": "cw-nfts",
+      "n": 5,
+      "counts": {
+        "correct": 4,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.8,
+      "wilson_95_low": 0.3755,
+      "wilson_95_high": 0.9638,
+      "lenient_rate": 0.8,
+      "lenient_wilson_95_low": 0.3755,
+      "lenient_wilson_95_high": 0.9638
+    },
+    "cw-plus": {
+      "stratum": "cw-plus",
+      "n": 13,
+      "counts": {
+        "correct": 7,
+        "ambiguous": 0,
+        "incorrect": 6
+      },
+      "strict_rate": 0.5385,
+      "wilson_95_low": 0.2914,
+      "wilson_95_high": 0.7679,
+      "lenient_rate": 0.5385,
+      "lenient_wilson_95_low": 0.2914,
+      "lenient_wilson_95_high": 0.7679
+    },
+    "launchpad": {
+      "stratum": "launchpad",
+      "n": 9,
+      "counts": {
+        "correct": 4,
+        "ambiguous": 0,
+        "incorrect": 5
+      },
+      "strict_rate": 0.4444,
+      "wilson_95_low": 0.1888,
+      "wilson_95_high": 0.7333,
+      "lenient_rate": 0.4444,
+      "lenient_wilson_95_low": 0.1888,
+      "lenient_wilson_95_high": 0.7333
+    },
+    "skip-go-cosmwasm-contracts": {
+      "stratum": "skip-go-cosmwasm-contracts",
+      "n": 9,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.8889,
+      "wilson_95_low": 0.565,
+      "wilson_95_high": 0.9801,
+      "lenient_rate": 0.8889,
+      "lenient_wilson_95_low": 0.565,
+      "lenient_wilson_95_high": 0.9801
+    }
+  },
+  "non_correct_root_causes": {
+    "cross_crate_helper_collision": 5,
+    "unqualified_cosmwasm_state_type_collision": 4,
+    "self_scoped_map_info_sender": 2,
+    "local_field_alias_miss": 1,
+    "helper_allowance_spend_miss": 1
+  }
+}

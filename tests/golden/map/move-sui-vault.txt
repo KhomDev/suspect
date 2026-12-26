@@ -4,7 +4,7 @@ framework: move; 4 instructions; 9 accounts; 0 unbound; 78 LOC
 instruction deposit
   vault                    Account<Vault>               writable  [sources/vault.move:41]
       constraint: mut                                      [sources/vault.move:41] at attribute
-  payment                  Coin                         writable  [sources/vault.move:41]
+  payment                  Coin                         read-only  [sources/vault.move:41]
 
 instruction set_fee_recipient
   vault                    Account<Vault>               writable  [sources/vault.move:47]
@@ -23,18 +23,18 @@ instruction withdraw
   no signer: this instruction moves tokens or lamports, and no account is declared or checked as a signer [sources/vault.move:63]
 
 instruction set_fee_bps
-  _cap                     Signer                       read-only, signer  [sources/vault.move:69]
+  admin_cap                Signer                       read-only, signer  [sources/vault.move:69]
       constraint: signer                                   [sources/vault.move:69] at attribute
       constraint: capability = AdminCap                    [sources/vault.move:69] at attribute
-      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:70] at handler
+      guard:      admin_cap (AdminCap) authorizes vault    [sources/vault.move:70] at handler
       bound to:   vault (guard `key-eq`)
   vault                    Account<Vault>               writable  [sources/vault.move:70]
       constraint: mut                                      [sources/vault.move:70] at attribute
       constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:70] at attribute
-      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:70] at attribute
+      constraint: constraint = vault.capability == admin_cap.key() [sources/vault.move:70] at attribute
       guard:      vault.admin == tx_sender.key()           [sources/vault.move:74] at handler
-      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:70] at handler
-      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+      guard:      admin_cap (AdminCap) authorizes vault    [sources/vault.move:70] at handler
+      bound to:   admin_cap (field equality); admin_cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
   tx_sender                Signer                       read-only, signer  [sources/vault.move:68-77]
       constraint: signer                                   [sources/vault.move:68-77] at attribute
       guard:      vault.admin == tx_sender.key()           [sources/vault.move:74] at handler
@@ -45,7 +45,7 @@ cross-instruction disagreements
     enforced in: set_fee_bps
     missing in:  deposit, set_fee_recipient, withdraw
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
-  Vault: capability == _cap.key()
+  Vault: capability == admin_cap.key()
     enforced in: set_fee_bps
     missing in:  deposit, set_fee_recipient, withdraw
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.

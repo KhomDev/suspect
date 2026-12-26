@@ -130,11 +130,18 @@ fn has_decorator(f: &VyFunc, name: &str) -> bool {
     })
 }
 
+fn is_ellipsis_stub(f: &VyFunc) -> bool {
+    f.body_lines.is_empty() || f.body_lines.iter().all(|(_, l)| l.trim() == "...")
+}
+
 fn is_entry_func(f: &VyFunc) -> bool {
     if f.name == "__init__" || has_decorator(f, "deploy") {
         return false;
     }
     if has_decorator(f, "view") || has_decorator(f, "pure") {
+        return false;
+    }
+    if is_ellipsis_stub(f) {
         return false;
     }
     has_decorator(f, "external") || f.name == "__default__"
@@ -431,7 +438,10 @@ fn parse_vyper_file(file: &str, src: &str) -> VyContract {
             let start_line = decorators.first().map(|(_, l)| *l).unwrap_or(line_no);
             let mut sig = rest.to_string();
             let mut sig_end_idx = i;
-            while !sig.trim_end().ends_with(':') && sig_end_idx + 1 < raw_lines.len() {
+            while !sig.trim_end().ends_with(':')
+                && !sig.trim_end().ends_with(": ...")
+                && sig_end_idx + 1 < raw_lines.len()
+            {
                 sig_end_idx += 1;
                 sig.push(' ');
                 sig.push_str(strip_comment(raw_lines[sig_end_idx]).trim());
@@ -625,7 +635,9 @@ fn analyze_lines(
         let trimmed = raw.trim();
         let span = Span::new(file, *line_no, *line_no);
 
-        if let Some(rest) = trimmed.strip_prefix("assert ") {
+        if trimmed.starts_with("assert ") {
+            let (joined, end_line) = join_multiline_stmt(lines, idx);
+            let rest = joined.trim().strip_prefix("assert ").unwrap_or("");
             let cond = split_top_level(rest, ',')
                 .into_iter()
                 .next()
@@ -633,7 +645,7 @@ fn analyze_lines(
                 .trim();
             record_vy_guard(
                 cond,
-                span.clone(),
+                Span::new(file, *line_no, end_line),
                 state_names,
                 immutables,
                 param_names,
@@ -664,6 +676,51 @@ fn analyze_lines(
     }
 
     res
+}
+
+fn bracket_balance(s: &str) -> i32 {
+    let mut depth = 0i32;
+    let mut in_quote: Option<char> = None;
+    let mut prev_escape = false;
+    for ch in s.chars() {
+        if let Some(q) = in_quote {
+            if prev_escape {
+                prev_escape = false;
+            } else if ch == '\\' {
+                prev_escape = true;
+            } else if ch == q {
+                in_quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => in_quote = Some(ch),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth
+}
+
+fn join_multiline_stmt(lines: &[(u32, String)], start_idx: usize) -> (String, u32) {
+    let (start_line, first) = &lines[start_idx];
+    let mut joined = first.trim().to_string();
+    let mut depth = bracket_balance(&joined);
+    let mut end_line = *start_line;
+    let mut j = start_idx + 1;
+    while depth > 0 && j < lines.len() {
+        let (ln, next_raw) = &lines[j];
+        let part = next_raw.trim();
+        if !part.is_empty() {
+            joined.push(' ');
+            joined.push_str(part);
+            depth += bracket_balance(part);
+            end_line = *ln;
+        }
+        j += 1;
+    }
+    (joined, end_line)
 }
 
 fn record_vy_guard(
@@ -718,7 +775,10 @@ fn record_vy_guard(
 }
 
 fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: &mut VyAnalysis) {
-    if line.contains("raw_call(") {
+    if line.contains("raw_call(")
+        && !line.contains("is_static_call=True")
+        && !line.contains("is_static_call = True")
+    {
         let kind =
             if line.contains("is_delegate_call=True") || line.contains("is_delegate_call = True") {
                 SinkKind::Other {
@@ -797,14 +857,6 @@ fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: 
             args: Vec::new(),
         });
     } else if line.contains("staticcall ") {
-        res.sinks.push(Sink {
-            kind: SinkKind::Invoke,
-            target: "staticcall".into(),
-            authority_signer: None,
-            uses_signer_seeds: false,
-            span: span.clone(),
-            args: Vec::new(),
-        });
     } else if line.contains(".transfer(") || line.contains(".transferFrom(") {
         res.sinks.push(Sink {
             kind: SinkKind::Erc20Transfer,
@@ -1472,5 +1524,67 @@ def (",
         assert!(contains_ident("x owner y", "owner"));
         assert!(!contains_ident("own", "owner"));
         assert!(!contains_ident("owner2", "owner"));
+    }
+
+    #[test]
+    fn r11_ellipsis_stubs_staticcall_and_multiline_assert() {
+        let iface = r#"
+@external
+def transferFrom(_from: address, _to: address, _tokenId: uint256):
+    ...
+
+@external
+def approve(approved: address, tokenId: uint256): ...
+"#;
+        let concrete = r#"
+vault: public(address)
+revoker: public(address)
+
+@external
+def initialize(token: address, yield_recipient: address):
+    bal: uint256 = staticcall IERC20(token).balanceOf(self)
+    raw_call(token, b"", is_static_call=True)
+    assert yield_recipient not in [
+        empty(address),
+        self,
+        self.vault,
+        self.revoker
+    ], "bad recipient"
+    self.vault = token
+"#;
+        let prog = parse_files(
+            &[
+                ("contracts/IERC721.vy".into(), iface.into()),
+                ("contracts/Escrow.vy".into(), concrete.into()),
+            ],
+            None,
+        );
+        let map = crate::map::build(&prog);
+        assert_eq!(map.instructions.len(), 1);
+        let init = &map.instructions[0];
+        assert_eq!(init.name, "Escrow::initialize");
+        assert!(
+            init.sinks.is_empty(),
+            "staticcall should not emit sink: {:?}",
+            init.sinks
+        );
+        assert!(init.no_signer.is_none());
+        let yr = init
+            .accounts
+            .iter()
+            .find(|a| a.name == "yield_recipient")
+            .unwrap();
+        assert!(
+            !init
+                .unbound_accounts
+                .contains(&"yield_recipient".to_string()),
+            "multiline assert should bind yield_recipient: {yr:?}"
+        );
+        assert!(prog.entry_points[0].guards.iter().any(|g| {
+            g.detail.contains("yield_recipient")
+                && g.detail.contains("self.vault")
+                && g.detail.contains("self.revoker")
+        }));
+        assert_eq!(bracket_balance(r#"assert x not in ["(", ']']"#), 0);
     }
 }
