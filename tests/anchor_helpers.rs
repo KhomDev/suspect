@@ -91,3 +91,31 @@ fn a_body_that_only_hands_its_context_to_unseen_code_is_not_read() {
     ));
     assert_eq!(instruction(&m, "go")["body_resolved"], false);
 }
+
+#[test]
+fn more_helper_calls_than_the_cap_are_an_unknown_and_not_a_hang() {
+    const NAMES: usize = 24;
+    let fields: String = (0..NAMES)
+        .map(|i| format!("pub a{i}: Signer<'info>, pub b{i}: Signer<'info>,\n"))
+        .collect();
+    let calls: String = (0..NAMES * NAMES)
+        .map(|n| {
+            format!(
+                "chk(&ctx.accounts.a{}, &ctx.accounts.b{})?;\n",
+                n / NAMES,
+                n % NAMES
+            )
+        })
+        .collect();
+    let reasons = unknown_reasons(&anchor(
+        &format!("pub fn go(ctx: Context<Go>) -> Result<()> {{ {calls} Ok(()) }}"),
+        &(accounts("Go", &fields)
+            + "fn chk(a: &Signer, b: &Signer) -> Result<()> { require_keys_neq!(a.key(), b.key()); Ok(()) }"),
+    ));
+    assert!(
+        reasons
+            .iter()
+            .any(|r| r.contains("the rest were not examined")),
+        "{reasons:?}"
+    );
+}
