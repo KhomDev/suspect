@@ -626,7 +626,6 @@ fn arm_instruction(
                 arith: Vec::new(),
                 guards: Vec::new(),
                 uses_remaining_accounts: false,
-                called_by_chain: false,
                 handler_spans: vec![arm_span.clone()],
                 unknowns: vec![Unknown::at(
                     format!("instruction arm {detail}; its body was not examined"),
@@ -714,7 +713,6 @@ fn entry_point_for(
         arith: effects.arith,
         guards: effects.guards,
         uses_remaining_accounts: effects.uses_remaining_accounts,
-        called_by_chain: false,
         handler_spans: dedup_spans(spans),
         unknowns,
     }
@@ -776,10 +774,7 @@ fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<PreDispatchGuard> 
             brace_token: Default::default(),
             stmts: pre_stmts,
         };
-        let mut acc_col = AccCollector {
-            file: f.file.clone(),
-            ..AccCollector::default()
-        };
+        let mut acc_col = AccCollector::default();
         acc_col.visit_block(&pre_block);
         let accounts_in_order: Vec<String> = acc_col.out.iter().map(|a| a.name.clone()).collect();
         let acct_map: BTreeMap<String, AccountParam> = acc_col
@@ -871,8 +866,6 @@ fn pat_label(p: &Pat) -> Option<String> {
         Pat::Struct(s) => s.path.segments.last().map(|s| s.ident.to_string()),
         Pat::Lit(l) => Some(l.lit.to_token_stream().to_string()),
         Pat::Wild(_) => Some("_".to_string()),
-        Pat::Or(o) => o.cases.iter().find_map(pat_label),
-        Pat::Paren(p) => pat_label(&p.pat),
         Pat::Ident(i) => Some(i.ident.to_string()),
         _ => None,
     }
@@ -1236,7 +1229,7 @@ fn effects_for(
                         ),
                         f.span.clone(),
                     );
-                    if !effects.unknowns.contains(&ambiguous) || !seen_before {
+                    if !effects.unknowns.contains(&ambiguous) {
                         effects.unknowns.push(ambiguous);
                     }
                     continue;
@@ -2269,19 +2262,21 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
                 return;
             }
             let text = node.tokens.to_string().replace(' ', "");
-            let mut kind = GuardKind::Require;
-            if text.contains(".is_signer") {
-                kind = GuardKind::Signer;
+            let reads_signer = text.contains(".is_signer");
+            let requires_signer = reads_signer && macro_requires_signer(node);
+            let kind = if requires_signer {
+                GuardKind::Signer
+            } else if reads_signer {
+                GuardKind::Require
             } else if text.contains(".owner") {
-                kind = GuardKind::OwnerEq;
+                GuardKind::OwnerEq
             } else if text.contains("key") || text.contains("address") {
-                kind = GuardKind::KeyEq;
-            }
-            let bare_signer_read = text.contains(".is_signer")
-                && !text.contains("key")
-                && !text.contains("owner")
-                && !macro_requires_signer(node);
-            if !bare_signer_read {
+                GuardKind::KeyEq
+            } else {
+                GuardKind::Require
+            };
+            let reads_an_address = text.contains("key") || text.contains("owner");
+            if !reads_signer || requires_signer || reads_an_address {
                 self.out.guards.push(Guard {
                     kind,
                     detail: short(&text),
@@ -2967,7 +2962,10 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
             "a tuple-struct arm is labelled by its variant"
         );
         assert_eq!(pat_label(&pat("0")), Some("0".to_string()));
-        assert_eq!(pat_label(&pat("Tag::A | Tag::B")), Some("A".to_string()));
+        assert_eq!(
+            pat_labels(&pat("(Tag::A | Tag::B)")),
+            [Some("A".to_string()), Some("B".to_string())]
+        );
         assert_eq!(pat_label(&pat("other")), Some("other".to_string()));
         assert_eq!(pat_label(&pat("_")), Some("_".to_string()));
     }
@@ -4362,5 +4360,29 @@ fn create_non_canonical_pda(
         assert!(pda_var_in_expr(&bump_field, &vars).is_none());
         let key_field: Expr = syn::parse_str("a.0").unwrap();
         assert!(pda_var_in_expr(&key_field, &vars).is_some());
+    }
+
+    #[test]
+    fn a_guard_checks_an_account_only_through_its_own_name_and_member() {
+        for (kind, detail, checks) in [
+            (GuardKind::KeyEq, "vault . key == x", true),
+            (GuardKind::KeyEq, "vault.address() == x", true),
+            (GuardKind::KeyEq, "vault.owner == x", false),
+            (GuardKind::OwnerEq, "vault.owner == x", true),
+            (GuardKind::OwnerEq, "vault.key == x", false),
+            (GuardKind::KeyEq, "my_vault.key == x", false),
+            (GuardKind::KeyEq, "myvault.key == x", false),
+            (GuardKind::KeyEq, "state.vault.key == x", false),
+            (GuardKind::Signer, "vault.is_signer", true),
+            (GuardKind::Signer, "vault_b.is_signer", false),
+            (GuardKind::Signer, "vault2.is_signer", false),
+        ] {
+            let guard = Guard {
+                kind,
+                detail: detail.to_string(),
+                span: Span::new("src/lib.rs", 1, 1),
+            };
+            assert_eq!(guard_checks_account(&guard, "vault"), checks, "{detail}");
+        }
     }
 }

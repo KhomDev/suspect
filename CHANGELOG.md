@@ -5,15 +5,15 @@ version is the crate version.
 
 ## [Unreleased]
 
-### Fixed
-
-- **`suspect map` states what a passing call satisfies.** `if a != b { return Err }` was printed as an inequality and
+- **`suspect map` states what holds once a check has passed.** `if a != b { return Err }` was printed as an inequality and
   `if a == b { return Err }` as an equality; an `if` that rejects nothing was printed as a check. Conditions with `||`
   and `!` no longer claim an equality.
 - A silent early return (`return;`, `return false`, `return 0`) and a check in a helper whose error the caller drops
   (`let _ = check(..)`, `.ok()`) are no longer printed as enforced. What cannot be proven to reject is an `Unknown`.
+- Docs: a printed check may still be skipped by some successful calls, and the map does not mark it (`limitations.md`).
 - Native programs: a `match` arm with its code inline is an instruction with accounts, every label of an or-pattern is
   listed, and a helper that receives `account.key` counts as a check of that account.
+- Native programs: `require!(a.is_signer || other_check(b))` no longer prints `a` as a required signer.
 - Anchor programs: `mut @ Err`, `signer @ Err`, `zero`, the function form of `access_control` and a second call of one
   helper are read. Accounts and macros the frontend cannot read are `Unknown`s.
 - `suspect confirm` refuses to run when `--emit` is inside `--program`, and escapes the binary path in the harness.
@@ -48,12 +48,13 @@ The rounds below are measured in `docs/research-r7.md` to `docs/research-r10.md`
 ### Changed
 
 - The licence is now MITNC-1.1 (MIT + No Capture) instead of MITNC-1.0. The README still said MIT.
-- Solana map checks on locked packets (R7/R8; single-script AI labels, not independent human readers, and 11
-  native cells later found to print inverted rejection conditions): see `docs/research-r7.md`, `docs/research-r8.md`,
-  and `docs/research-r11.md`.
-- Locked packets for the new frontends (R9/R10; single-author AI review where Reader A and Reader B shared
-  identical evidence text in all 133/133 cells — not independent readers): Foundry 26/40, Vyper 32/40, Move 27/40,
-  CosmWasm 8/13 (short population because `#[cfg_attr(not(feature = "library"), entry_point)]` was missed).
+- Solana map accuracy, measured by AI readers on locked packets: R7 raised a 62-cell packet from 58.1% to 90.3%
+  strict. R8 fixed native PDA helpers, stdlib receiver disambiguation, composite `validate`, and the `confirm`
+  A10 polarity on Linux; across 162 disjoint Solana cells strict accuracy is 148/162 (91.36%).
+- Locked adjudicated packets for the new frontends: Foundry 26/40 strict (65.00%), Vyper 32/40 strict (80.00%),
+  Move 27/40 strict (67.50%), CosmWasm 8/13 strict (61.54%; the population is short because
+  `#[cfg_attr(not(feature = "library"), entry_point)]` is not recognised). Adding the new frontends left the
+  earlier packets unchanged: 162/162 Solana cells in R9, and 242/242 Solana, Foundry, and Vyper cells in R10.
 - `suspect --help` lists all five ecosystems.
 
 ## [0.2.0] - 2026-12-22

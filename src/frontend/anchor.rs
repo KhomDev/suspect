@@ -181,7 +181,6 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
             arith: expanded.effects.arith,
             guards: expanded.effects.guards,
             uses_remaining_accounts: expanded.effects.uses_remaining_accounts,
-            called_by_chain: false,
             handler_spans: dedup_spans(expanded.handler_spans),
             unknowns,
         });
@@ -2347,13 +2346,6 @@ impl<'a> Scan<'a> {
             };
             let op = if c.required_equal { "==" } else { "!=" };
             self.push_guard(kind, format!("{left} {op} {right}"), at);
-        }
-        let named = match cond {
-            Expr::Unary(u) => &*u.expr,
-            _ => cond,
-        };
-        if self.names_a_condition(named) && !required.is_empty() {
-            return;
         }
         let whole = text(cond);
         let w = compact(&whole);

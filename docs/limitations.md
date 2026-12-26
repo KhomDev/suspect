@@ -30,9 +30,19 @@ Honest scope of this build (0.3.0).
 
 ## How a check is read
 
-- An `if` is a check only when a branch rejects. The map prints what a passing
-  call satisfies: `if a != b { return Err(..) }` is `a == b`, and
-  `if a == b { return Err(..) }` is `a != b`.
+- An `if` is a check only when a branch rejects. The map prints what holds after
+  a call reaches the check and passes it: `if a != b { return Err(..) }` is
+  `a == b`, and `if a == b { return Err(..) }` is `a != b`.
+- **A printed check may not run on every successful call.** The map does not say
+  when a call can skip a check. These three shapes print the same binding as an
+  unconditional check, and the instruction counts as enforcing it in the
+  disagreement section:
+  - a helper that can return `Ok(())` before its check:
+    `if v.total == 0 { return Ok(()); } if v.authority != s.key() { return Err(..) }`;
+  - a handler that can return `Ok(())` before its check:
+    `if vault.total == 0 { return Ok(()); } require_keys_eq!(..);`;
+  - a check inside an outer `if`, a `match` arm or a `#[cfg]`:
+    `if vault.total == 0 { require_keys_eq!(..); }`.
 - A branch rejects when it returns an error or panics. `return;`, `return Ok(())`
   and a returned value that cannot be classified are not rejections. The last
   gives an `Unknown` when its condition compares or checks an account.
@@ -47,8 +57,6 @@ Honest scope of this build (0.3.0).
   a helper that returns `Option`.
 - A condition with `||` that does not force a comparison is printed whole and
   binds nothing as an equality.
-- A check inside an outer `if`, a `match` arm or a `#[cfg]` is printed without
-  that condition.
 - In native programs, accounts read from `accounts.iter()` by a helper, a struct
   literal or a call without a name are counted as `Unknown`, not listed.
   Comparison functions such as `pubkey_eq` are not read as checks, and the

@@ -49,3 +49,45 @@ fn every_input_that_was_not_read_is_named_in_the_result() {
         );
     }
 }
+
+#[test]
+fn a_build_directory_is_not_called_vendored() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("lib.rs"), source()).unwrap();
+    std::fs::create_dir(dir.path().join("target")).unwrap();
+    std::fs::write(dir.path().join("vendor"), "a file").unwrap();
+    assert_eq!(reasons(dir.path()), Vec::<String>::new());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symbolic_link_is_named_and_not_followed() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("lib.rs"), source()).unwrap();
+    std::os::unix::fs::symlink(dir.path().join("lib.rs"), dir.path().join("link.rs")).unwrap();
+    assert_eq!(
+        reasons(dir.path()),
+        ["link.rs: symbolic link; not followed"]
+    );
+}
+
+#[test]
+fn each_sign_of_a_pinocchio_program_is_enough() {
+    for sign in [
+        "use pinocchio::pubkey::Pubkey;",
+        "program_entrypoint!(process);",
+        "// entry\nprogram_entrypoint!(process);",
+        "mod e { program_entrypoint!(process); }",
+        "fn f(a: &AccountView) {}",
+        "use solana_account_view as view;",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("lib.rs"), sign).unwrap();
+        let (program, _) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
+        assert_eq!(
+            program.framework,
+            suspect::ir::Framework::Pinocchio,
+            "{sign}"
+        );
+    }
+}

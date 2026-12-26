@@ -56,6 +56,25 @@ pub fn unknown_reasons(source: &str) -> Vec<String> {
     program.all_unknowns().map(|u| u.reason.clone()).collect()
 }
 
+pub fn entry_guards(source: &str, instruction_name: &str) -> Vec<String> {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), source).unwrap();
+    let (program, _) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
+    program
+        .entry_points
+        .iter()
+        .find(|e| e.name == instruction_name)
+        .unwrap()
+        .guards
+        .iter()
+        .map(|g| {
+            let kind = serde_json::to_value(g.kind).unwrap();
+            format!("{} {}", kind.as_str().unwrap(), g.detail)
+        })
+        .collect()
+}
+
 pub fn instruction<'m>(map: &'m Value, name: &str) -> &'m Value {
     map["instructions"]
         .as_array()

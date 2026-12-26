@@ -70,7 +70,7 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
                 continue;
             }
         };
-        if entry.path_is_symlink() && entry.depth() > 0 {
+        if entry.path_is_symlink() {
             warnings.push((
                 rel(&root, entry.path()),
                 "symbolic link; not followed".into(),
@@ -1400,5 +1400,18 @@ pub struct Vault { pub total: u64 }
         .unwrap();
         let (prog, _w) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
         assert_eq!(prog.framework, Framework::Move);
+    }
+
+    #[test]
+    fn manifests_in_skipped_directories_are_not_read() {
+        for root in ["project", "vendor"] {
+            let dir = tempdir().unwrap();
+            let root = dir.path().join(root);
+            fs::create_dir_all(root.join("target/dep")).unwrap();
+            fs::write(root.join("Cargo.toml"), "[package]").unwrap();
+            fs::write(root.join("target/dep/Cargo.toml"), "[package]").unwrap();
+            let found: Vec<String> = cargo_manifests(&root).into_iter().map(|m| m.0).collect();
+            assert_eq!(found, ["Cargo.toml"]);
+        }
     }
 }

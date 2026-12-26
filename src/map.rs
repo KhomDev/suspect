@@ -1362,4 +1362,27 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
             "owner == signer.key() && cap == admin_cap.key() && s == tx_sender.key()"
         );
     }
+
+    #[test]
+    fn an_owner_or_key_guard_pins_the_account_it_names() {
+        let guard = |kind: &str, detail: &str| GuardFact {
+            kind: kind.into(),
+            detail: detail.into(),
+            span: Span::new("src/a.rs", 1, 1),
+            enforced_at: EnforcedAt::Handler,
+        };
+        for (kind, detail, pinned) in [
+            ("owner-eq", "vault . owner == program_id", true),
+            ("owner-eq", "vault.key == program_id", false),
+            ("key-eq", "vault.key == expected", true),
+            ("key-eq", "vault.owner == expected", false),
+            ("require", "vault.owner == program_id", false),
+        ] {
+            assert_eq!(
+                pins_the_account(&guard(kind, detail), "vault"),
+                pinned,
+                "{kind} {detail}"
+            );
+        }
+    }
 }

@@ -1014,4 +1014,13 @@ mod tests {
             assert_eq!(r.reason, Some(UnconfirmedReason::InconclusiveEffect), "{p}");
         }
     }
+
+    #[test]
+    fn a_program_id_needs_both_its_length_and_its_alphabet() {
+        assert!(is_program_id(&"1".repeat(32)));
+        assert!(is_program_id(&"1".repeat(44)));
+        assert!(!is_program_id(&"1".repeat(31)));
+        assert!(!is_program_id(&"1".repeat(45)));
+        assert!(!is_program_id(&"\"".repeat(32)));
+    }
 }
