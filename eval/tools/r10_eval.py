@@ -298,9 +298,12 @@ def compare_population(baseline_rows, current_rows):
     }
 
 
-def compare_packet(packet_path, current_map):
+def compare_packet(packet_path, current_map, baseline_map=None):
     rows = load_jsonl(packet_path)
-    identical = sum(1 for r in rows if current_map.get(r["cell_id"]) == r["claim_text"])
+    if baseline_map is None:
+        identical = sum(1 for r in rows if current_map.get(r["cell_id"]) == r["claim_text"])
+    else:
+        identical = sum(1 for r in rows if current_map.get(r["cell_id"]) == baseline_map.get(r["cell_id"]))
     return {"total": len(rows), "byte_identical": identical, "all_identical": identical == len(rows)}
 
 
@@ -319,11 +322,12 @@ def run_zero_regression(args):
         sol_cells.extend(cells)
     sol_map = {c["cell_id"]: c["claim_text"] for c in sol_cells}
     r8_pop = load_jsonl(args.r8_population)
+    r8_map = {r["cell_id"]: r["claim_text"] for r in r8_pop}
     sol_pop_cmp = compare_population(r8_pop, sol_cells)
     sol_packets = {
-        "r7_original_62": compare_packet(args.r7_original, sol_map),
-        "r7_fresh_40": compare_packet(args.r7_fresh, sol_map),
-        "r8_unseen_60": compare_packet(args.r8_unseen, sol_map),
+        "r7_original_62": compare_packet(args.r7_original, sol_map, r8_map),
+        "r7_fresh_40": compare_packet(args.r7_fresh, sol_map, r8_map),
+        "r8_unseen_60": compare_packet(args.r8_unseen, sol_map, r8_map),
     }
     sol_combined_total = sum(v["total"] for v in sol_packets.values())
     sol_combined_ident = sum(v["byte_identical"] for v in sol_packets.values())
@@ -345,7 +349,8 @@ def run_zero_regression(args):
             head = git_head(evm_root / eco / name)
             if head != pin["commit"]:
                 raise SystemExit(f"{eco}/{name}: HEAD {head} != pinned {pin['commit']}")
-            cells, _, _, _ = extract_cells(evm_root / eco, name, binary)
+            fw = "foundry" if eco == "foundry" else "vyper"
+            cells, _, _, _ = extract_cells(evm_root, f"{eco}/{name}", binary, extra=["--framework", fw])
             eco_cells.extend(cells)
         eco_map = {c["cell_id"]: c["claim_text"] for c in eco_cells}
         evm_results[eco] = {

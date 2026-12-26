@@ -1,0 +1,114 @@
+{
+  "schema": "suspect.eval.r10-map-packet/v1",
+  "ecosystem": "move",
+  "binary": "/workspace/suspect-r10/r10-suspect",
+  "frontend_flag": "auto",
+  "seed": 2026122610,
+  "per_stratum_target": 10,
+  "population_file": "map_population_move_r10.jsonl",
+  "population_sha256": "7f2512e08fc66ac66a22264b7f844b9c4977217ca6bc4ac36f7772cd8fa643d2",
+  "population_cells": 2156,
+  "population_by_claim_type": {
+    "binding": 1885,
+    "no_signer": 42,
+    "unbound": 169,
+    "disagreement": 60
+  },
+  "packet_file": "map_packet_move.jsonl",
+  "packet_sha256": "0dc8b2768f47203eb53e91f55efdfa6ab9f8d33dfb74ed9f5ec63f36e3fc9c96",
+  "packet_cells": 40,
+  "packet_by_claim_type": {
+    "binding": 10,
+    "unbound": 10,
+    "disagreement": 10,
+    "no_signer": 10
+  },
+  "packet_by_program": {
+    "aptos-aave-v3": 9,
+    "aux-exchange": 13,
+    "contracts-sui": 9,
+    "deepbookv3": 9
+  },
+  "shortfalls": {},
+  "repos": [
+    {
+      "name": "deepbookv3",
+      "url": "https://github.com/MystenLabs/deepbookv3",
+      "commit": "93700b224fb3c2d6866fc2b9a3e62efb4925f454",
+      "licence": "Apache-2.0",
+      "dialect": "sui",
+      "scan_target": "packages",
+      "framework": "move",
+      "unsupported": false,
+      "instructions": 1007,
+      "accounts": 2190,
+      "cells": 908,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 844,
+        "no_signer": 5,
+        "unbound": 21,
+        "disagreement": 38
+      }
+    },
+    {
+      "name": "contracts-sui",
+      "url": "https://github.com/OpenZeppelin/contracts-sui",
+      "commit": "57399c7c9bd51c0cf11d5ea8c5e31091198293c4",
+      "licence": "MIT",
+      "dialect": "sui",
+      "scan_target": ".",
+      "framework": "move",
+      "unsupported": false,
+      "instructions": 472,
+      "accounts": 574,
+      "cells": 409,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 376,
+        "unbound": 11,
+        "no_signer": 11,
+        "disagreement": 11
+      }
+    },
+    {
+      "name": "aptos-aave-v3",
+      "url": "https://github.com/aave/aptos-aave-v3",
+      "commit": "919362ba93c6291b25a31282b25d3def6e6357b9",
+      "licence": "Apache-2.0",
+      "dialect": "aptos",
+      "scan_target": ".",
+      "framework": "move",
+      "unsupported": false,
+      "instructions": 579,
+      "accounts": 535,
+      "cells": 370,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 271,
+        "unbound": 93,
+        "disagreement": 6
+      }
+    },
+    {
+      "name": "aux-exchange",
+      "url": "https://github.com/aux-exchange/aux-exchange",
+      "commit": "e5b7cec8bd96e5f170457b34db01f8e8eee8f491",
+      "licence": "MIT",
+      "dialect": "aptos",
+      "scan_target": ".",
+      "framework": "move",
+      "unsupported": false,
+      "instructions": 374,
+      "accounts": 566,
+      "cells": 469,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 394,
+        "no_signer": 26,
+        "unbound": 44,
+        "disagreement": 5
+      }
+    }
+  ]
+}
