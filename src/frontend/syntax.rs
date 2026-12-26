@@ -187,7 +187,242 @@ pub(crate) fn branch_rejects(e: &syn::Expr) -> bool {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Comparison<'e> {
+    pub left: &'e syn::Expr,
+    pub right: &'e syn::Expr,
+    pub required_equal: bool,
+    pub written_equal: bool,
+}
+
+pub(crate) type LocalConditions<'e> = std::collections::BTreeMap<String, &'e syn::Expr>;
+
+pub(crate) fn collect_conditions(block: &syn::Block) -> LocalConditions<'_> {
+    let mut out = LocalConditions::new();
+    let mut declared = std::collections::BTreeSet::new();
+    for stmt in &block.stmts {
+        let syn::Stmt::Local(local) = stmt else {
+            continue;
+        };
+        let (syn::Pat::Ident(name), Some(init)) = (&local.pat, &local.init) else {
+            continue;
+        };
+        let id = name.ident.to_string();
+        let first = declared.insert(id.clone());
+        if first && name.mutability.is_none() && count_comparisons(&init.expr) > 0 {
+            out.insert(id, &*init.expr);
+        } else {
+            out.remove(&id);
+        }
+    }
+    out
+}
+
+fn written_comparison(e: &syn::Expr) -> Option<(&syn::Expr, &syn::Expr, bool)> {
+    match e {
+        syn::Expr::Binary(b) => match b.op {
+            syn::BinOp::Eq(_) => Some((&b.left, &b.right, true)),
+            syn::BinOp::Ne(_) => Some((&b.left, &b.right, false)),
+            _ => None,
+        },
+        syn::Expr::MethodCall(m) if m.args.len() == 1 && m.method == "eq" => {
+            Some((&m.receiver, &m.args[0], true))
+        }
+        syn::Expr::MethodCall(m) if m.args.len() == 1 && m.method == "ne" => {
+            Some((&m.receiver, &m.args[0], false))
+        }
+        _ => None,
+    }
+}
+
+fn block_value(b: &syn::Block) -> Option<&syn::Expr> {
+    match b.stmts.last()? {
+        syn::Stmt::Expr(e, None) => Some(e),
+        _ => None,
+    }
+}
+
+fn collect_comparisons<'e>(
+    e: &'e syn::Expr,
+    want: bool,
+    locals: &LocalConditions<'e>,
+    depth: usize,
+    out: &mut Vec<Comparison<'e>>,
+) {
+    const MAX_CONDITION_DEPTH: usize = 64;
+    if depth > MAX_CONDITION_DEPTH {
+        return;
+    }
+    let e = peel(e);
+    if let Some((left, right, written_equal)) = written_comparison(e) {
+        let found = Comparison {
+            left,
+            right,
+            required_equal: written_equal == want,
+            written_equal,
+        };
+        if !out.contains(&found) {
+            out.push(found);
+        }
+        return;
+    }
+    let mut both = |a: &'e syn::Expr, b: &'e syn::Expr| {
+        collect_comparisons(a, want, locals, depth + 1, out);
+        collect_comparisons(b, want, locals, depth + 1, out);
+    };
+    match e {
+        syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => {
+            collect_comparisons(&u.expr, !want, locals, depth + 1, out);
+        }
+        syn::Expr::Binary(b) => match (&b.op, want) {
+            (syn::BinOp::And(_), true) | (syn::BinOp::Or(_), false) => both(&b.left, &b.right),
+            (syn::BinOp::Or(_), true) | (syn::BinOp::And(_), false) => {
+                let (mut l, mut r) = (Vec::new(), Vec::new());
+                collect_comparisons(&b.left, want, locals, depth + 1, &mut l);
+                collect_comparisons(&b.right, want, locals, depth + 1, &mut r);
+                for c in l {
+                    if r.contains(&c) && !out.contains(&c) {
+                        out.push(c);
+                    }
+                }
+            }
+            _ => {}
+        },
+        // A direction-dependent `if zero_for_one { a == x } else { a == y }`
+        // keeps the comparisons of both branches, as the map documents.
+        syn::Expr::If(i) => {
+            if let (Some(then), Some((_, other))) = (block_value(&i.then_branch), &i.else_branch) {
+                both(then, other);
+            }
+        }
+        syn::Expr::Block(b) => {
+            if let Some(v) = block_value(&b.block) {
+                collect_comparisons(v, want, locals, depth + 1, out);
+            }
+        }
+        syn::Expr::Path(p) => {
+            if let Some(local) = p.path.get_ident().and_then(|i| locals.get(&i.to_string())) {
+                collect_comparisons(local, want, locals, depth + 1, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(crate) fn comparisons_required_when<'e>(
+    cond: &'e syn::Expr,
+    want: bool,
+    locals: &LocalConditions<'e>,
+) -> Vec<Comparison<'e>> {
+    let mut out = Vec::new();
+    collect_comparisons(cond, want, locals, 0, &mut out);
+    out
+}
+
+pub(crate) fn count_comparisons(e: &syn::Expr) -> usize {
+    struct Counter(usize);
+    impl<'ast> syn::visit::Visit<'ast> for Counter {
+        fn visit_expr(&mut self, e: &'ast syn::Expr) {
+            if written_comparison(e).is_some() {
+                self.0 += 1;
+            }
+            if let syn::Expr::If(i) = e {
+                self.visit_block(&i.then_branch);
+                if let Some((_, other)) = &i.else_branch {
+                    self.visit_expr(other);
+                }
+                return;
+            }
+            syn::visit::visit_expr(self, e);
+        }
+    }
+    let mut c = Counter(0);
+    syn::visit::Visit::visit_expr(&mut c, e);
+    c.0
+}
+
+fn macro_name(m: &syn::Macro) -> String {
+    m.path
+        .segments
+        .last()
+        .map(|s| s.ident.to_string())
+        .unwrap_or_default()
+}
+
+fn is_diverging_macro(m: &syn::Macro) -> bool {
+    matches!(
+        macro_name(m).as_str(),
+        "panic" | "unreachable" | "unimplemented" | "todo" | "bail"
+    )
+}
+
+fn is_error_value_macro(m: &syn::Macro) -> bool {
+    matches!(macro_name(m).as_str(), "err" | "error")
+}
+
+fn is_call_to(e: &syn::Expr, name: &str) -> bool {
+    match peel(e) {
+        syn::Expr::Call(c) => {
+            matches!(&*c.func, syn::Expr::Path(p)
+                if p.path.segments.last().is_some_and(|s| s.ident == name))
+        }
+        syn::Expr::MethodCall(m) => is_call_to(&m.receiver, name),
+        _ => false,
+    }
+}
+
+fn is_error_value(e: &syn::Expr) -> bool {
+    match peel(e) {
+        syn::Expr::Macro(m) => is_error_value_macro(&m.mac),
+        other => is_call_to(other, "Err"),
+    }
+}
+
+fn expr_aborts(e: &syn::Expr, is_value: bool) -> bool {
+    match peel(e) {
+        syn::Expr::Return(r) => !r.expr.as_ref().is_some_and(|v| is_call_to(v, "Ok")),
+        syn::Expr::Block(b) => block_aborts(&b.block),
+        syn::Expr::Macro(m) => {
+            is_diverging_macro(&m.mac) || (is_value && is_error_value_macro(&m.mac))
+        }
+        syn::Expr::Try(t) => is_error_value(&t.expr) || expr_aborts(&t.expr, false),
+        syn::Expr::If(i) => {
+            block_aborts(&i.then_branch)
+                && i.else_branch
+                    .as_ref()
+                    .is_some_and(|(_, other)| expr_aborts(other, is_value))
+        }
+        other => is_value && is_error_value(other),
+    }
+}
+
+pub(crate) fn block_aborts(b: &syn::Block) -> bool {
+    b.stmts.iter().any(|stmt| match stmt {
+        syn::Stmt::Expr(e, semi) => expr_aborts(e, semi.is_none()),
+        syn::Stmt::Macro(m) => {
+            is_diverging_macro(&m.mac) || (m.semi_token.is_none() && is_error_value_macro(&m.mac))
+        }
+        _ => false,
+    })
+}
+
+pub(crate) fn condition_needed_to_pass(node: &syn::ExprIf) -> Option<bool> {
+    let then_aborts = block_aborts(&node.then_branch);
+    let else_aborts = node
+        .else_branch
+        .as_ref()
+        .is_some_and(|(_, e)| expr_aborts(e, true));
+    match (then_aborts, else_aborts) {
+        (true, false) => Some(false),
+        (false, true) => Some(true),
+        _ => None,
+    }
+}
+
 pub(crate) fn signers_required_by_if(node: &syn::ExprIf) -> Vec<&syn::Expr> {
+    if let Some(want) = condition_needed_to_pass(node) {
+        return signers_required_when(&node.cond, want);
+    }
     let then_rejects = block_rejects(&node.then_branch);
     let else_rejects = match &node.else_branch {
         Some((_, e)) => branch_rejects(e),
@@ -202,11 +437,19 @@ pub(crate) fn signers_required_by_if(node: &syn::ExprIf) -> Vec<&syn::Expr> {
     }
 }
 
-pub(crate) fn macro_condition(tokens: proc_macro2::TokenStream) -> Option<syn::Expr> {
+fn macro_arguments(tokens: proc_macro2::TokenStream) -> Option<Vec<syn::Expr>> {
     use syn::parse::Parser;
     let parser = syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
-    let args = parser.parse2(tokens).ok()?;
-    args.into_iter().next()
+    Some(parser.parse2(tokens).ok()?.into_iter().collect())
+}
+
+pub(crate) fn macro_condition(tokens: proc_macro2::TokenStream) -> Option<syn::Expr> {
+    macro_arguments(tokens)?.into_iter().next()
+}
+
+pub(crate) fn macro_pair(tokens: proc_macro2::TokenStream) -> Option<(syn::Expr, syn::Expr)> {
+    let mut args = macro_arguments(tokens)?.into_iter();
+    Some((args.next()?, args.next()?))
 }
 
 #[cfg(test)]
