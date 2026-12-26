@@ -467,3 +467,33 @@ fn an_option_turned_into_an_error_is_an_unknown() {
     assert_not_enforced(&source);
     assert_eq!(unproven(&source), 1);
 }
+
+#[test]
+fn a_check_inside_a_closure_counts_only_when_it_panics() {
+    let source = |check: &str| {
+        anchor_go(
+            &format!(
+                "let quiet = || -> Result<()> {{ {check}(ctx.accounts.vault.authority, ctx.accounts.authority.key()); Ok(()) }};
+                 let _ = quiet();"
+            ),
+            VAULT_AND_AUTHORITY,
+        )
+    };
+    let dropped = source("require_keys_eq!");
+    assert_not_enforced(&dropped);
+    assert_eq!(unproven(&dropped), 1);
+    assert_enforced(&source("assert_eq!"));
+}
+
+#[test]
+fn a_native_require_counts_only_when_the_caller_passes_its_error_on() {
+    let helpers = native_helper(
+        "-> ProgramResult",
+        "require!(v.key == a.key, ProgramError::InvalidArgument); Ok(())",
+    );
+    let kept = native_source("chk(vault, authority)?;", &helpers);
+    assert_eq!(native_guards(&kept), ["key-eq vault.key == authority.key"]);
+    let dropped = native_source("let _ = chk(vault, authority);", &helpers);
+    assert_eq!(native_guards(&dropped), Vec::<String>::new());
+    assert_eq!(unproven(&dropped), 1);
+}

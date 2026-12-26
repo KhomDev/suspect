@@ -270,4 +270,32 @@ mod tests {
         }
         assert_eq!(on_big_stack(|| depth(20_000)), Some(20_000));
     }
+
+    #[test]
+    fn every_run_cap_is_exclusive_at_its_boundary() {
+        for (what, piece, cap) in [
+            ("generics", "V<", MAX_NESTING),
+            ("function types in generics", "V<fn()->", MAX_NESTING),
+            ("operators", "&", MAX_OPERATOR_RUN),
+            ("else", "else ", MAX_OPERATOR_RUN),
+            ("return", "return ", MAX_OPERATOR_RUN),
+            ("break", "break ", MAX_OPERATOR_RUN),
+            ("as", "as ", MAX_OPERATOR_RUN),
+            ("fields", ".b", MAX_POSTFIX_CHAIN),
+            ("fields with a type", ".b:", MAX_POSTFIX_CHAIN),
+            ("fields of a block", "{}.b", MAX_POSTFIX_CHAIN),
+            ("comparisons", "a<b>", MAX_OPERATOR_RUN / 2),
+        ] {
+            assert!(!nesting_too_deep(&piece.repeat(cap)), "{what} at the cap");
+            assert!(nesting_too_deep(&piece.repeat(cap + 1)), "{what} over it");
+        }
+    }
+
+    #[test]
+    fn tokens_that_nest_nothing_are_not_counted() {
+        for piece in ["a ", "a::"] {
+            assert!(!nesting_too_deep(&piece.repeat(MAX_OPERATOR_RUN * 2)));
+        }
+        assert!(!nesting_too_deep(&"V<a> ".repeat(MAX_NESTING + 1)));
+    }
 }

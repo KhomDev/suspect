@@ -2347,13 +2347,6 @@ impl<'a> Scan<'a> {
             let op = if c.required_equal { "==" } else { "!=" };
             self.push_guard(kind, format!("{left} {op} {right}"), at);
         }
-        let named = match cond {
-            Expr::Unary(u) => &*u.expr,
-            _ => cond,
-        };
-        if self.names_a_condition(named) && !required.is_empty() {
-            return;
-        }
         let whole = text(cond);
         let w = compact(&whole);
         let account_condition = w.contains(".key()") || w.contains("owner");

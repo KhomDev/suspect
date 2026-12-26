@@ -684,6 +684,10 @@ mod tests {
     }
 
     fn demands_in(function: &str) -> Vec<Demand> {
+        demands_when(function, Demand::NoError)
+    }
+
+    fn demands_when(function: &str, demand: Demand) -> Vec<Demand> {
         struct Calls<'o>(&'o Outcomes, Vec<Demand>);
         impl<'ast> Visit<'ast> for Calls<'_> {
             fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
@@ -694,7 +698,7 @@ mod tests {
             }
         }
         let block: Block = syn::parse_str(function).unwrap();
-        let outcomes = Outcomes::of_function(&block, Returns::Value, Demand::NoError);
+        let outcomes = Outcomes::of_function(&block, Returns::Value, demand);
         let mut found = Calls(&outcomes, Vec::new());
         found.visit_block(&block);
         found.1
@@ -804,6 +808,203 @@ mod tests {
             ("!chk(a) || late", Demand::Answer(true)),
             ("!chk(a) && late", Demand::Nothing),
             ("!(chk(a) && late)", Demand::Answer(true)),
+        ] {
+            let body = format!("{{ if {condition} {{ return Err(E); }} Ok(()) }}");
+            assert_eq!(demands_in(&body), [demand], "{condition}");
+        }
+    }
+
+    fn assert_needed(cases: &[(&str, &[Needed])]) {
+        for (branch, needed) in cases {
+            let body = format!("{{ if a != b {{ {branch} }} Ok(()) }}");
+            assert_eq!(
+                needed_in(&body, Returns::Value, Demand::NoError),
+                *needed,
+                "{branch}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_return_type_is_nothing_only_when_it_is_the_empty_tuple() {
+        for (signature, returns) in [
+            ("fn f()", Returns::Nothing),
+            ("fn f() -> ()", Returns::Nothing),
+            ("fn f() -> (u8, u8)", Returns::Value),
+            ("fn f() -> bool", Returns::Bool),
+            ("fn f() -> u64", Returns::Value),
+        ] {
+            let signature: syn::Signature = syn::parse_str(signature).unwrap();
+            assert_eq!(Returns::of(&signature), returns);
+        }
+    }
+
+    #[test]
+    fn an_exit_code_method_other_than_into_proves_nothing() {
+        let body = "{ if a != b { return e.code(); } 0 }";
+        assert_eq!(
+            needed_in(body, Returns::ExitCode, Demand::NoError),
+            [Needed::Unproven]
+        );
+    }
+
+    #[test]
+    fn a_returned_value_rejects_only_when_it_is_known_to_be_an_error() {
+        assert_needed(&[
+            ("return ();", &[Needed::Nothing]),
+            ("return Ok(());", &[Needed::Nothing]),
+            ("return (x, y);", &[Needed::Unproven]),
+            ("return format!(\"x\");", &[Needed::Unproven]),
+            ("return Err(E).unwrap_or(0);", &[Needed::Unproven]),
+            ("return read()?;", &[Needed::Unproven]),
+            ("return Err(E)?;", &[REJECTED]),
+            ("return panic!();", &[REJECTED]),
+        ]);
+    }
+
+    #[test]
+    fn a_branch_rejects_through_every_kind_of_expression() {
+        assert_needed(&[
+            ("unsafe { return Err(E); }", &[REJECTED]),
+            ("bail!(E);", &[REJECTED]),
+            ("match c { _ => bail!(E) }", &[REJECTED]),
+            ("match c { _ => panic!() }", &[REJECTED]),
+            ("match c { _ => msg!(x) }", &[Needed::Nothing]),
+            ("read()?;", &[Needed::Nothing]),
+            (
+                "if c { return Err(E); } else { return Err(F); }",
+                &[REJECTED, Needed::Nothing],
+            ),
+            (
+                "match c { X => return Err(E), Y => return Err(F) }",
+                &[REJECTED],
+            ),
+            (
+                "match c { X => return Err(E), Y => () }",
+                &[Needed::Nothing],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn an_error_macro_with_braces_rejects_only_as_the_returned_value() {
+        let body = "{ if a != b { err! { E } } else { Ok(()) } }";
+        assert_eq!(needed_in(body, Returns::Value, Demand::NoError), [REJECTED]);
+        assert_needed(&[("err! { E }", &[Needed::Nothing])]);
+    }
+
+    #[test]
+    fn a_returned_match_that_errors_in_some_arms_is_like_a_nested_if() {
+        for (branch, needed) in [
+            (
+                "match c { X => Err(E), Y => Ok(()) }",
+                vec![Needed::Nothing],
+            ),
+            (
+                "if c { Err(E) } else { Ok(()) }",
+                vec![Needed::Nothing, REJECTED],
+            ),
+        ] {
+            let body = format!("{{ if a != b {{ {branch} }} else {{ Ok(()) }} }}");
+            assert_eq!(
+                needed_in(&body, Returns::Value, Demand::NoError)[0],
+                needed[0],
+                "{branch}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_way_out_before_the_end_of_a_branch_is_not_forgotten() {
+        for branch in [
+            "if c { return other(); } return Ok(());",
+            "if c { return other(); } return Err(E);",
+            "let x = if c { return other(); } else { 1 };",
+            "for i in x { return other(); } return Err(E);",
+            "while c { return other(); } return Err(E);",
+            "loop { return other(); } return Err(E);",
+            "if c { break; } return Err(E);",
+            "if c { continue; } return Err(E);",
+            "if c { for i in x {} break; } return Err(E);",
+            "if c { while d {} break; } return Err(E);",
+            "if c { loop {} break; } return Err(E);",
+            "while c { break 'outer; } return Err(E);",
+            "while c { continue 'outer; } return Err(E);",
+        ] {
+            let body = format!("{{ 'outer: loop {{ if a != b {{ {branch} }} }} }}");
+            assert_eq!(
+                needed_in(&body, Returns::Value, Demand::NoError)[0],
+                Needed::Unproven,
+                "{branch}"
+            );
+        }
+        for looped in ["for i in x", "while c", "loop"] {
+            for leave in ["break", "continue"] {
+                assert_needed(&[(
+                    &format!("{looped} {{ {leave}; }} return Err(E);"),
+                    &[REJECTED],
+                )]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_tail_call_must_succeed_only_when_the_caller_needs_it() {
+        assert_eq!(
+            demands_when("{ chk(a) }", Demand::NoError),
+            [Demand::NoError]
+        );
+        assert_eq!(
+            demands_when("{ chk(a) }", Demand::Nothing),
+            [Demand::Nothing]
+        );
+    }
+
+    #[test]
+    fn an_error_is_followed_through_what_passes_it_on() {
+        for (body, demand) in [
+            ("{ chk(a).map_err(f)?; Ok(()) }", Demand::NoError),
+            ("{ chk(a).or(other)?; Ok(()) }", Demand::Nothing),
+            ("{ match c { X => chk(a), Y => Ok(()) } }", Demand::NoError),
+            ("{ unsafe { chk(a) } }", Demand::NoError),
+            (
+                "{ match c { X => { chk(a)?; } Y => {} } Ok(()) }",
+                Demand::NoError,
+            ),
+        ] {
+            assert_eq!(demands_in(body), [demand], "{body}");
+        }
+    }
+
+    #[test]
+    fn a_local_result_is_followed_to_every_top_level_use() {
+        for user in [
+            "match r { Ok(v) => v, Err(e) => return Err(e) };",
+            "if r.is_err() { return Err(E); }",
+            "if let Err(e) = r { return Err(e); }",
+            "let Ok(v) = r else { return Err(E); };",
+            "r.unwrap();",
+            "{ other(); } r?;",
+            "match c { X => 1, _ => 2 }; r?;",
+        ] {
+            let body = format!("{{ let r = chk(a); {user} Ok(()) }}");
+            assert_eq!(demands_in(&body), [Demand::NoError], "{user}");
+        }
+        let nested = "{ let r = chk(a); if late { if !r { return Err(E); } } Ok(()) }";
+        assert_eq!(demands_in(nested), [Demand::Nothing]);
+    }
+
+    #[test]
+    fn a_test_of_a_result_requires_success_only_when_failure_rejects() {
+        for (condition, demand) in [
+            ("chk(a).is_err()", Demand::NoError),
+            ("!chk(a).is_ok()", Demand::NoError),
+            ("chk(a).is_ok()", Demand::Nothing),
+            ("!chk(a).is_err()", Demand::Nothing),
+            ("chk(a).is_late()", Demand::Nothing),
+            ("*chk(a)", Demand::Nothing),
+            ("let Err(e) = chk(a)", Demand::NoError),
+            ("let Some(x) = chk(a)", Demand::Nothing),
         ] {
             let body = format!("{{ if {condition} {{ return Err(E); }} Ok(()) }}");
             assert_eq!(demands_in(&body), [demand], "{condition}");

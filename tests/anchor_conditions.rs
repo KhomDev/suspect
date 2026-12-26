@@ -1,5 +1,7 @@
 mod support;
-use support::{VAULT_AND_AUTHORITY, anchor_go, bound_to, guard_lines, map_of, unknown_reasons};
+use support::{
+    VAULT_AND_AUTHORITY, anchor_go, bound_to, entry_guards, guard_lines, map_of, unknown_reasons,
+};
 
 const SAME: &str = "ctx.accounts.vault.authority == ctx.accounts.authority.key()";
 const DIFFERENT: &str = "ctx.accounts.vault.authority != ctx.accounts.authority.key()";
@@ -110,4 +112,44 @@ fn a_macro_of_the_program_is_an_unknown() {
         VAULT_AND_AUTHORITY,
     ));
     assert_eq!(reasons, Vec::<String>::new());
+}
+
+#[test]
+fn a_condition_that_is_not_fully_required_is_kept_whole() {
+    for (check, guard) in [
+        (
+            "require!(!(ctx.accounts.vault.owner == a.key() && late), E::X);",
+            "require !(vault.owner==a.key()&&late)",
+        ),
+        (
+            "if !(ctx.accounts.vault.owner == a.key() || late) { return err!(E::X); }",
+            "require (vault.owner==a.key()||late)",
+        ),
+        (
+            "if ctx.accounts.vault.owner == a.key() && late { return err!(E::X); }",
+            "require !(vault.owner==a.key()&&late)",
+        ),
+        (
+            "if *ctx.accounts.vault.owner_is_frozen { return err!(E::X); }",
+            "require !(*vault.owner_is_frozen)",
+        ),
+        (
+            "require_eq!(ctx.accounts.vault.total, 5, E::X);",
+            "require vault.total,5,E::X",
+        ),
+        (
+            "require_gt!(ctx.accounts.vault.key(), a.key(), E::X);",
+            "require vault.key(),a.key(),E::X",
+        ),
+    ] {
+        let recorded: Vec<String> = entry_guards(&anchor_go(check, VAULT_AND_AUTHORITY), "go")
+            .iter()
+            .map(|g| {
+                let (kind, detail) = g.split_once(' ').unwrap();
+                let detail = detail.replace(' ', "").replace("ctx.accounts.", "");
+                format!("{kind} {detail}")
+            })
+            .collect();
+        assert_eq!(recorded, [guard], "{check}");
+    }
 }
