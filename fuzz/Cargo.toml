@@ -31,3 +31,17 @@ path = "fuzz_targets/map_determinism.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "foundry_parse"
+path = "fuzz_targets/foundry_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vyper_parse"
+path = "fuzz_targets/vyper_parse.rs"
+test = false
+doc = false
+bench = false

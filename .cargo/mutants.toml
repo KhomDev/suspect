@@ -134,4 +134,26 @@ exclude_re = [
     # is killed (locally it exhausts memory; in CI it hits the 60 s TIMEOUT,
     # which fails the job like a survivor).
     '^src/frontend/anchor\.rs:1205:25: replace != with == in Expander<.a>::visible_fns$',
+
+    # R9: Framework has 5 variants (Anchor, Native, Pinocchio, Solidity, Vyper)
+    # and is_supported matches all 5, so returning true is equivalent for every
+    # possible Framework value.
+    '^src/facts\.rs:139:5: replace is_supported -> bool with true$',
+
+    # R9: suspect-mcp main loop exits on stdin EOF with ExitCode::SUCCESS either
+    # way; changing `writeln!.is_err() || flush.is_err()` to `&&` only changes
+    # whether a broken stdout pipe breaks before reading remaining stdin lines.
+    '^src/bin/suspect-mcp\.rs:28:50: replace \|\| with && in main$',
+
+    # R9 vyper.rs: loop-counter increments in while loops; mutating += 1 to
+    # -= 1 or *= 1 (or sig_end_idx + 1 to - 1 / * 1) spins forever until TIMEOUT.
+    '^src/frontend/vyper\.rs:345:11: replace \+= with \*= in strip_comment$',
+    '^src/frontend/vyper\.rs:385:15: replace \+= with \*= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:403:15: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:414:15: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:418:23: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:424:19: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:435:29: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:444:37: replace \+ with [-*] in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:454:23: replace \+= with [-*]= in parse_vyper_file$',
 ]

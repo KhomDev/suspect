@@ -1050,4 +1050,118 @@ def (",
             let _ = parse_files(&[("bad.vy".into(), bad.into())], None);
         }
     }
+
+    #[test]
+    fn vyper_helper_functions_cover_types_comments_indent_and_blocks() {
+        assert_eq!(contract_name_from_path("src/my_vault.vy"), "My_vault");
+        assert_eq!(contract_name_from_path("src/Vault.vy"), "Vault");
+        assert_eq!(contract_name_from_path("src/123.vy"), "123");
+
+        assert!(is_address_like_vy_type("address"));
+        assert!(is_address_like_vy_type("IERC20"));
+        assert!(!is_address_like_vy_type("uint256"));
+        assert!(!is_address_like_vy_type("int128"));
+        assert!(!is_address_like_vy_type("bytes32"));
+        assert!(!is_address_like_vy_type("Bytes[64]"));
+        assert!(!is_address_like_vy_type("String[32]"));
+        assert!(!is_address_like_vy_type("DynArray[address, 4]"));
+        assert!(!is_address_like_vy_type("bool"));
+        assert!(!is_address_like_vy_type("decimal"));
+        assert!(!is_address_like_vy_type("lower_ty"));
+
+        assert_eq!(classify_vy_param_kind("uint256"), ParamKind::Numeric);
+        assert_eq!(classify_vy_param_kind("int128"), ParamKind::Numeric);
+        assert_eq!(classify_vy_param_kind("decimal"), ParamKind::Numeric);
+        assert_eq!(classify_vy_param_kind("address"), ParamKind::Identity);
+        assert_eq!(classify_vy_param_kind("bytes32"), ParamKind::Identity);
+        assert_eq!(classify_vy_param_kind("bool"), ParamKind::Other);
+
+        assert_eq!(strip_comment("x = 1 # trailing"), "x = 1 ");
+        assert_eq!(strip_comment("x = \"a#b\" # c"), "x = \"a#b\" ");
+        assert_eq!(strip_comment("x = 'a#b' # c"), "x = 'a#b' ");
+        assert_eq!(strip_comment("x = \"a\\\"#b\" # c"), "x = \"a\\\"#b\" ");
+        assert_eq!(strip_comment("x = 'a\\\'#b' # c"), "x = 'a\\\'#b' ");
+        assert_eq!(strip_comment("plain"), "plain");
+        assert_eq!(strip_comment(""), "");
+
+        assert_eq!(indent_of("  x"), 2);
+        assert_eq!(indent_of("\tx"), 4);
+        assert_eq!(indent_of("\t  x"), 6);
+        assert_eq!(indent_of("x"), 0);
+
+        assert_eq!(starts_unclosed_triple_quote("\"\"\"open"), Some("\"\"\""));
+        assert_eq!(starts_unclosed_triple_quote("'''open"), Some("'''"));
+        assert_eq!(starts_unclosed_triple_quote("\"\"\"closed\"\"\""), None);
+        assert_eq!(starts_unclosed_triple_quote("plain"), None);
+
+        assert_eq!(
+            split_top_level("a: uint256, b: HashMap[address, uint256], c: address", ',').len(),
+            3
+        );
+        assert!(contains_ident("self.owner == msg.sender", "owner"));
+        assert!(!contains_ident("self.owner_id == msg.sender", "owner"));
+        assert_eq!(assignment_lhs("self.total = 1"), Some("self.total"));
+        assert_eq!(assignment_lhs("self.total += 1"), Some("self.total"));
+        assert_eq!(assignment_lhs("self.total == 1"), None);
+        assert_eq!(assignment_lhs("assert x != 1"), None);
+    }
+
+    #[test]
+    fn vyper_parser_handles_blocks_multiline_defs_triple_quotes_and_arith() {
+        let src = concat!(
+            "\"\"\"\n",
+            "top level block\n",
+            "\"\"\"\n",
+            "\n",
+            "    indented_ignored = 1\n",
+            "interface IFoo:\n",
+            "    def bar(): nonpayable\n",
+            "\n",
+            "    def baz(): view\n",
+            "struct Pair:\n",
+            "    a: uint256\n",
+            "event Moved:\n",
+            "    who: address\n",
+            "flag Role:\n",
+            "    ADMIN\n",
+            "enum Mode:\n",
+            "    OPEN\n",
+            "OWNER: public(immutable(address))\n",
+            "total: public(uint256)\n",
+            "balances: public(HashMap[address, uint256])\n",
+            "@external\n",
+            "@payable\n",
+            "def multi_line(\n",
+            "    to: address,\n",
+            "    amount: uint256,\n",
+            ") -> uint256:\n",
+            "    \"\"\"\n",
+            "    body note\n",
+            "    \"\"\"\n",
+            "    assert msg.sender == OWNER, \"unauth\"\n",
+            "    q: uint256 = (amount // 10) * 9\n",
+            "    self.total += q\n",
+            "    self.balances[to] = self.balances[to] + q\n",
+            "    send(to, q)\n",
+            "    return q\n",
+            "@external\n",
+            "def __default__():\n",
+            "    self.total += msg.value\n",
+        );
+        let p = parse_files(
+            &[("src/multi.vy".to_string(), src.to_string())],
+            Some("moccasin".to_string()),
+        );
+        assert_eq!(p.entry_points.len(), 2);
+        let ml = p
+            .entry_points
+            .iter()
+            .find(|e| e.name == "multi_line")
+            .unwrap();
+        assert!(!ml.guards.is_empty());
+        assert!(!ml.sinks.is_empty());
+        assert!(!ml.writes.is_empty());
+        assert!(!ml.arith.is_empty());
+        assert!(p.entry_points.iter().any(|e| e.name == "__default__"));
+    }
 }

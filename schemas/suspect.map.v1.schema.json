@@ -17,7 +17,7 @@
         "version": { "type": "string" }
       }
     },
-    "framework": { "type": "string", "enum": ["anchor", "native", "pinocchio", "solidity"] },
+    "framework": { "type": "string", "enum": ["anchor", "native", "pinocchio", "solidity", "vyper"] },
     "inputs": {
       "type": "array",
       "items": {
