@@ -1393,6 +1393,7 @@ struct Scan<'a> {
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
+    conditions: super::syntax::LocalConditions<'a>,
     out: ScanOut,
 }
 
@@ -1408,6 +1409,7 @@ fn scan_fn<'a>(
         accounts,
         accounts_type,
         param_accounts,
+        conditions: super::syntax::collect_conditions(&def.block),
         out: ScanOut {
             base: Effects::default(),
             self_writes: Vec::new(),
@@ -2012,110 +2014,205 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .unwrap_or_default();
         match id.as_str() {
             "require" | "assert" | "invariant" => {
-                let detail = normalize_address(node.tokens.to_string());
-                // `to_token_stream().to_string()` puts spaces between every
-                // token (`ctx . input_vault . key ()`), so match on a compact
-                // form. Without this, a direction-dependent `require!` that
-                // compares keys is recorded as a generic Require and the
-                // relation parser never sees it (review E4).
-                let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
-                let kind = if compact.contains(".key()") {
-                    if compact.contains("!=") && !compact.contains("==") {
-                        GuardKind::KeyNeq
-                    } else {
-                        GuardKind::KeyEq
-                    }
-                } else if compact.contains("is_signer") {
-                    GuardKind::Signer
+                let condition = super::syntax::macro_condition(node.tokens.clone());
+                let whole = condition.as_ref().is_none_or(|c| {
+                    every_comparison_holds_as_written(c) && !self.names_a_condition(c)
+                });
+                if let Some(cond) = condition.as_ref().filter(|_| !whole) {
+                    self.record_condition(cond, true, node.span());
                 } else {
-                    GuardKind::Require
-                };
-                let bare_signer_read = compact.contains("is_signer")
-                    && !compact.contains(".key()")
-                    && !anchor_macro_requires_signer(&node.tokens);
-                if !bare_signer_read {
-                    self.out.base.guards.push(Guard {
-                        kind,
-                        detail,
-                        span: Span::new(
-                            self.def.file.clone(),
-                            line(node.span()),
-                            line(node.span()),
-                        ),
-                    });
+                    self.record_whole_require(node);
                 }
             }
-            "require_eq" | "require_neq" | "require_gt" | "require_gte" | "require_keys_eq"
-            | "require_keys_neq" | "assert_keys_eq" | "assert_keys_neq" => {
-                let kind = if id.contains("keys_neq") {
+            "assert_eq" | "assert_ne" | "require_eq" | "require_neq" | "require_gt"
+            | "require_gte" | "require_keys_eq" | "require_keys_neq" | "assert_keys_eq"
+            | "assert_keys_neq" => {
+                let detail = normalize_address(node.tokens.to_string());
+                let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+                let on_keys = compact.contains(".key()");
+                let kind = if id.contains("keys_neq")
+                    || on_keys && matches!(id.as_str(), "assert_ne" | "require_neq")
+                {
                     GuardKind::KeyNeq
-                } else if id.contains("keys_eq") {
+                } else if id.contains("keys_eq")
+                    || on_keys && matches!(id.as_str(), "assert_eq" | "require_eq")
+                {
                     GuardKind::KeyEq
                 } else {
                     GuardKind::Require
                 };
                 self.out.base.guards.push(Guard {
                     kind,
-                    detail: normalize_address(node.tokens.to_string()),
+                    detail,
                     span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
                 });
             }
-            _ => {}
+            name if is_effect_free_macro(name) => {}
+            name => {
+                let at = Span::new(self.def.file.clone(), line(node.span()), line(node.span()));
+                self.out.base.unknowns.push(Unknown::at(
+                    format!("macro `{name}!` is not expanded; a check or a write may be inside it"),
+                    at,
+                ));
+            }
         }
         syn::visit::visit_macro(self, node);
     }
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
-        let cond = normalize_address(node.cond.to_token_stream().to_string());
-        let compact: String = cond.chars().filter(|c| !c.is_whitespace()).collect();
-        // `if self.admin != signer { return Err(..) }` is an equality guard in
-        // a helper method (`require_admin`). Record it as a KeyEq guard with
-        // `!=` rewritten to `==`; only when the branch rejects, so an ordinary
-        // `if a != b { do_work() }` is not mistaken for a guard (review E4).
-        let then_text = node.then_branch.to_token_stream().to_string();
-        if compact.contains("!=")
-            && compact.contains("self.")
-            && (then_text.contains("Err")
-                || then_text.contains("err!")
-                || then_text.contains("error!")
-                || then_text.contains("bail!"))
-            && let Some(pos) = cond.find("!=")
-        {
-            let mut detail = cond.clone();
-            detail.replace_range(pos..pos + 2, "==");
-            self.out.base.guards.push(Guard {
-                kind: GuardKind::KeyEq,
-                detail,
-                span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-            });
-        }
-        if compact.contains(".key()") || compact.contains("is_signer") || compact.contains("owner")
-        {
-            let kind = if compact.contains(".key()") {
-                GuardKind::KeyEq
-            } else if compact.contains("is_signer") {
-                GuardKind::Signer
-            } else {
-                GuardKind::OwnerEq
-            };
-            let detail = cond;
-            let bare_signer_read = compact.contains("is_signer")
-                && !compact.contains(".key()")
-                && !compact.contains("owner")
-                && super::syntax::signers_required_by_if(node).is_empty();
-            if !bare_signer_read {
-                self.out.base.guards.push(Guard {
-                    kind,
-                    detail,
-                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-                });
-            }
+        if let Some(want) = super::syntax::condition_needed_to_pass(node) {
+            self.record_condition(&node.cond, want, node.span());
         }
         syn::visit::visit_expr_if(self, node);
     }
 }
 
+fn is_context_argument(arg: &Expr) -> bool {
+    field_chain(unwrap_expr(arg)).is_some_and(|chain| chain == ["ctx"])
+}
+
+fn is_effect_free_macro(name: &str) -> bool {
+    matches!(
+        name,
+        "msg"
+            | "emit"
+            | "emit_cpi"
+            | "err"
+            | "error"
+            | "bail"
+            | "panic"
+            | "todo"
+            | "unimplemented"
+            | "unreachable"
+            | "format"
+            | "format_args"
+            | "print"
+            | "println"
+            | "eprintln"
+            | "write"
+            | "writeln"
+            | "dbg"
+            | "vec"
+            | "matches"
+            | "concat"
+            | "stringify"
+            | "line"
+            | "file"
+            | "env"
+            | "include_bytes"
+            | "include_str"
+            | "pubkey"
+            | "declare_id"
+            | "solana_program_msg"
+            | "debug_assert"
+            | "debug_assert_eq"
+            | "debug_assert_ne"
+            | "size_of"
+            | "sol_log"
+            | "sol_log_data"
+            | "try_from_slice"
+            | "json"
+    )
+}
+
+fn every_comparison_holds_as_written(cond: &Expr) -> bool {
+    let required = super::syntax::comparisons_required_when(cond, true, &BTreeMap::new());
+    required.len() == super::syntax::count_comparisons(cond)
+        && required.iter().all(|c| c.required_equal == c.written_equal)
+}
+
+fn reads_a_key(compact: &str) -> bool {
+    compact.contains(".key()") || compact.ends_with(".key")
+}
+
 impl<'a> Scan<'a> {
+    fn push_guard(&mut self, kind: GuardKind, detail: String, at: PmSpan) {
+        self.out.base.guards.push(Guard {
+            kind,
+            detail,
+            span: Span::new(self.def.file.clone(), line(at), line(at)),
+        });
+    }
+
+    fn names_a_condition(&self, cond: &Expr) -> bool {
+        matches!(cond, Expr::Path(p) if p.path.get_ident()
+            .is_some_and(|name| self.conditions.contains_key(&name.to_string())))
+    }
+
+    fn record_whole_require(&mut self, node: &syn::Macro) {
+        let detail = normalize_address(node.tokens.to_string());
+        // `to_token_stream().to_string()` puts spaces between every
+        // token (`ctx . input_vault . key ()`), so match on a compact
+        // form. Without this, a direction-dependent `require!` that
+        // compares keys is recorded as a generic Require and the
+        // relation parser never sees it (review E4).
+        let compact: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+        let kind = if compact.contains(".key()") {
+            if compact.contains("!=") && !compact.contains("==") {
+                GuardKind::KeyNeq
+            } else {
+                GuardKind::KeyEq
+            }
+        } else if compact.contains("is_signer") {
+            GuardKind::Signer
+        } else {
+            GuardKind::Require
+        };
+        let bare_signer_read = compact.contains("is_signer")
+            && !compact.contains(".key()")
+            && !anchor_macro_requires_signer(&node.tokens);
+        if !bare_signer_read {
+            self.push_guard(kind, detail, node.span());
+        }
+    }
+
+    fn record_condition(&mut self, cond: &Expr, want: bool, at: PmSpan) {
+        let text = |e: &Expr| normalize_address(e.to_token_stream().to_string());
+        let compact = |s: &str| -> String { s.chars().filter(|c| !c.is_whitespace()).collect() };
+        for signer in super::syntax::signers_required_when(cond, want) {
+            self.push_guard(
+                GuardKind::Signer,
+                format!("{} . is_signer", text(signer)),
+                at,
+            );
+        }
+        let required = super::syntax::comparisons_required_when(cond, want, &self.conditions);
+        for c in &required {
+            let (left, right) = (text(c.left), text(c.right));
+            let (l, r) = (compact(&left), compact(&right));
+            let reads = |needle: &str| l.contains(needle) || r.contains(needle);
+            let keyed = reads_a_key(&l)
+                || reads_a_key(&r)
+                || (c.required_equal && !c.written_equal && reads("self."));
+            let kind = match (keyed, c.required_equal) {
+                (true, true) => GuardKind::KeyEq,
+                (true, false) => GuardKind::KeyNeq,
+                (false, true) if reads("owner") => GuardKind::OwnerEq,
+                _ => continue,
+            };
+            let op = if c.required_equal { "==" } else { "!=" };
+            self.push_guard(kind, format!("{left} {op} {right}"), at);
+        }
+        let named = match cond {
+            Expr::Unary(u) => &*u.expr,
+            _ => cond,
+        };
+        if self.names_a_condition(named) && !required.is_empty() {
+            return;
+        }
+        let whole = text(cond);
+        let w = compact(&whole);
+        let account_condition = w.contains(".key()") || w.contains("owner");
+        if account_condition && required.len() < super::syntax::count_comparisons(cond).max(1) {
+            let detail = match cond {
+                _ if want => whole,
+                Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => text(&u.expr),
+                _ => format!("!({whole})"),
+            };
+            self.push_guard(GuardKind::Require, detail, at);
+        }
+    }
+
     fn record_write(&mut self, left: &Expr) {
         let span = Span::new(self.def.file.clone(), line(left.span()), line(left.span()));
         if self.def.impl_ty.is_some()
