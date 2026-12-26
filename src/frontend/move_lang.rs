@@ -1,0 +1,2184 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::frontend::parse;
+use crate::ir::{
+    AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
+    GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
+    Unknown,
+};
+use crate::span::Span;
+
+#[derive(Debug, Clone)]
+struct MoveParam {
+    name: String,
+    ty: String,
+    is_ref: bool,
+    is_mut_ref: bool,
+    line: u32,
+}
+
+#[derive(Debug, Clone)]
+struct MoveStruct {
+    name: String,
+    span: Span,
+    fields: Vec<StateField>,
+}
+
+#[derive(Debug, Clone)]
+struct MoveFunc {
+    name: String,
+    is_entry_candidate: bool,
+    is_helper: bool,
+    params: Vec<MoveParam>,
+    span: Span,
+    body_lines: Vec<(u32, String)>,
+}
+
+#[derive(Debug, Clone)]
+struct MoveModule {
+    name: String,
+    file: String,
+    structs: Vec<MoveStruct>,
+    functions: Vec<MoveFunc>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct MoveAnalysis {
+    guards: Vec<Guard>,
+    writes: Vec<StateRef>,
+    reads: Vec<StateRef>,
+    sinks: Vec<Sink>,
+    arith: Vec<ArithSite>,
+    sender_authorized: bool,
+    sender_auth_fields: BTreeMap<String, BTreeSet<String>>,
+    signer_auth_fields: BTreeMap<String, Vec<(String, String)>>,
+    checked_accounts: BTreeSet<String>,
+    global_mut_types: BTreeMap<String, u32>,
+    global_read_types: BTreeMap<String, u32>,
+    global_signer_binds: BTreeMap<String, String>,
+    called_helpers: BTreeSet<String>,
+}
+
+pub fn detect_dialect(
+    manifests: &[(String, String)],
+    files: &[(String, String)],
+) -> Option<String> {
+    let mut sui_score = 0usize;
+    let mut aptos_score = 0usize;
+
+    for (_, text) in manifests {
+        if text.contains("MystenLabs/sui")
+            || text.contains("sui-framework")
+            || text.contains("sui_framework")
+            || text.lines().any(|l| {
+                let t = l.trim();
+                !t.starts_with('#') && (t.starts_with("Sui ") || t.starts_with("Sui="))
+            })
+        {
+            sui_score += 4;
+        }
+        if text.contains("AptosFramework")
+            || text.contains("AptosStdlib")
+            || text.contains("aptos-core")
+            || text.contains("aptos_framework")
+        {
+            aptos_score += 4;
+        }
+    }
+
+    for (_, src) in files {
+        if src.contains("sui::") || src.contains("TxContext") || src.contains("tx_context::") {
+            sui_score += 2;
+        }
+        if src.contains("aptos_framework::")
+            || src.contains("aptos_std::")
+            || src.contains("signer::address_of")
+            || src.contains("borrow_global_mut")
+            || src.contains("&signer")
+        {
+            aptos_score += 2;
+        }
+    }
+
+    if sui_score > aptos_score && sui_score > 0 {
+        Some("sui-move".to_string())
+    } else if aptos_score > sui_score && aptos_score > 0 {
+        Some("aptos-move".to_string())
+    } else if sui_score > 0 {
+        Some("sui-move".to_string())
+    } else {
+        Some("move".to_string())
+    }
+}
+
+pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
+    let mut program = Program::empty(Framework::Move);
+    program.framework_variant = variant;
+
+    let mut modules = Vec::new();
+    for (raw_path, src) in files {
+        let path = raw_path.replace('\\', "/");
+        program.files.push(path.clone());
+        program.loc += src.lines().count();
+        program.sources.push((path.clone(), src.clone()));
+        if parse::nesting_too_deep(src) {
+            program.unknowns.push(Unknown::new(format!(
+                "{path}: nesting depth exceeds cap; skipped"
+            )));
+            continue;
+        }
+        modules.extend(parse_move_file(&path, src));
+    }
+
+    let multi_module = modules.len() > 1;
+    let mut seen_state_types = BTreeSet::new();
+
+    for m in &modules {
+        for s in &m.structs {
+            if seen_state_types.insert(s.name.clone()) {
+                program.state_types.push(StateType {
+                    name: s.name.clone(),
+                    span: s.span.clone(),
+                    fields: s.fields.clone(),
+                });
+            }
+        }
+
+        let mut helpers: BTreeMap<String, MoveFunc> = BTreeMap::new();
+        for f in &m.functions {
+            if f.is_helper {
+                helpers.insert(f.name.clone(), f.clone());
+            }
+        }
+
+        for f in &m.functions {
+            if !f.is_entry_candidate {
+                continue;
+            }
+            let ep_name = if multi_module {
+                format!("{}::{}", m.name, f.name)
+            } else {
+                f.name.clone()
+            };
+            let ep = build_entry_point(&ep_name, m, f, &helpers);
+            program.entry_points.push(ep);
+        }
+    }
+
+    program.entry_points.sort_by(|a, b| {
+        (&a.span.file, a.span.start, &a.name).cmp(&(&b.span.file, b.span.start, &b.name))
+    });
+    program.state_types.sort_by(|a, b| {
+        (&a.span.file, a.span.start, &a.name).cmp(&(&b.span.file, b.span.start, &b.name))
+    });
+    program
+}
+
+fn strip_comments_preserving_lines(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut in_line_comment = false;
+    let mut block_depth = 0usize;
+    let mut skip_next = false;
+
+    for (i, ch) in src.char_indices() {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        let next = bytes.get(i + 1).copied();
+        if in_line_comment {
+            if ch == '\n' {
+                in_line_comment = false;
+                out.push('\n');
+            } else {
+                out.push(' ');
+            }
+            continue;
+        }
+        if block_depth > 0 {
+            if ch == '/' && next == Some(b'*') {
+                block_depth += 1;
+                out.push(' ');
+                out.push(' ');
+                skip_next = true;
+            } else if ch == '*' && next == Some(b'/') {
+                block_depth -= 1;
+                out.push(' ');
+                out.push(' ');
+                skip_next = true;
+            } else if ch == '\n' {
+                out.push('\n');
+            } else {
+                out.push(' ');
+            }
+            continue;
+        }
+        if in_string {
+            out.push(ch);
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        if ch == '"' {
+            in_string = true;
+            out.push(ch);
+            continue;
+        }
+        if ch == '/' && next == Some(b'/') {
+            in_line_comment = true;
+            out.push(' ');
+            out.push(' ');
+            skip_next = true;
+            continue;
+        }
+        if ch == '/' && next == Some(b'*') {
+            block_depth = 1;
+            out.push(' ');
+            out.push(' ');
+            skip_next = true;
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn is_test_attribute(attr: &str) -> bool {
+    let compact: String = attr.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.contains("#[test]")
+        || compact.contains("#[test(")
+        || compact.contains("#[test_only]")
+        || compact.contains("test_only")
+        || compact.contains("expected_failure")
+}
+
+fn is_view_attribute(attr: &str) -> bool {
+    let compact: String = attr.chars().filter(|c| !c.is_whitespace()).collect();
+    compact == "#[view]" || compact.contains("#[view]")
+}
+
+fn brace_delta(line: &str) -> (usize, usize) {
+    let mut opens = 0usize;
+    let mut closes = 0usize;
+    let mut in_str = false;
+    let mut esc = false;
+    for ch in line.chars() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if ch == '\\' {
+                esc = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_str = true,
+            '{' => opens += 1,
+            '}' => closes += 1,
+            _ => {}
+        }
+    }
+    (opens, closes)
+}
+
+fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
+    let cleaned = strip_comments_preserving_lines(src);
+    let lines: Vec<String> = cleaned.lines().map(ToString::to_string).collect();
+    let total = lines.len();
+    let mut modules = Vec::new();
+    let mut pending_attrs: Vec<String> = Vec::new();
+
+    let mut current_module: Option<MoveModule> = None;
+    let mut module_brace_depth: Option<usize> = None;
+    let mut brace_depth = 0usize;
+    let mut skip_until_depth: Option<usize> = None;
+
+    let mut line_idx = 0usize;
+    for _step in 0..=total {
+        if line_idx >= total {
+            break;
+        }
+        let trimmed = lines[line_idx].trim();
+
+        if let Some(target_depth) = skip_until_depth {
+            let (o, c) = brace_delta(trimmed);
+            brace_depth = brace_depth.saturating_add(o).saturating_sub(c);
+            if brace_depth <= target_depth {
+                skip_until_depth = None;
+            }
+            line_idx += 1;
+            continue;
+        }
+
+        if trimmed.is_empty() {
+            line_idx += 1;
+            continue;
+        }
+
+        if trimmed.starts_with("#[") {
+            let mut attr = trimmed.to_string();
+            let mut end_idx = line_idx;
+            if !attr.contains(']') {
+                for (next_idx, next_line) in lines.iter().enumerate().skip(line_idx + 1) {
+                    attr.push(' ');
+                    attr.push_str(next_line.trim());
+                    end_idx = next_idx;
+                    if next_line.contains(']') {
+                        break;
+                    }
+                }
+            }
+            pending_attrs.push(attr);
+            line_idx = end_idx + 1;
+            continue;
+        }
+
+        if let Some(mod_name) = parse_module_header(trimmed) {
+            let is_test_mod = pending_attrs.iter().any(|a| is_test_attribute(a));
+            pending_attrs.clear();
+
+            if let Some(prev) = current_module.take() {
+                modules.push(prev);
+            }
+
+            let (o, c) = brace_delta(trimmed);
+            let before_depth = brace_depth;
+            brace_depth = brace_depth.saturating_add(o).saturating_sub(c);
+
+            if is_test_mod {
+                if o > c {
+                    skip_until_depth = Some(before_depth);
+                } else {
+                    break;
+                }
+                line_idx += 1;
+                continue;
+            }
+
+            module_brace_depth = if o > 0 { Some(before_depth) } else { None };
+            current_module = Some(MoveModule {
+                name: mod_name,
+                file: path.to_string(),
+                structs: Vec::new(),
+                functions: Vec::new(),
+            });
+            line_idx += 1;
+            continue;
+        }
+
+        let at_module_level = match module_brace_depth {
+            Some(d) => brace_depth == d + 1,
+            None => brace_depth == 0,
+        };
+
+        if at_module_level && looks_like_struct_start(trimmed) {
+            let is_test_item = pending_attrs.iter().any(|a| is_test_attribute(a));
+            pending_attrs.clear();
+            let (parsed_struct, end_idx, new_depth) =
+                collect_struct(&lines, line_idx, path, brace_depth);
+            brace_depth = new_depth;
+            if !is_test_item
+                && let Some(st) = parsed_struct
+                && let Some(m) = current_module.as_mut()
+            {
+                m.structs.push(st);
+            }
+            line_idx = end_idx + 1;
+            continue;
+        }
+
+        if at_module_level && looks_like_fun_start(trimmed) {
+            let is_test_item = pending_attrs.iter().any(|a| is_test_attribute(a));
+            let is_view_item = pending_attrs.iter().any(|a| is_view_attribute(a));
+            pending_attrs.clear();
+            let (parsed_fun, end_idx, new_depth) =
+                collect_function(&lines, line_idx, path, brace_depth, is_view_item);
+            brace_depth = new_depth;
+            if !is_test_item
+                && let Some(func) = parsed_fun
+                && let Some(m) = current_module.as_mut()
+            {
+                m.functions.push(func);
+            }
+            line_idx = end_idx + 1;
+            continue;
+        }
+
+        if trimmed != "}" {
+            pending_attrs.clear();
+        }
+
+        let (o, c) = brace_delta(trimmed);
+        brace_depth = brace_depth.saturating_add(o).saturating_sub(c);
+        if let Some(mod_d) = module_brace_depth
+            && brace_depth <= mod_d
+            && let Some(done) = current_module.take()
+        {
+            modules.push(done);
+            module_brace_depth = None;
+        }
+        line_idx += 1;
+    }
+
+    if let Some(last) = current_module {
+        modules.push(last);
+    }
+    modules
+}
+
+fn parse_module_header(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("module ")?.trim();
+    let name_part = rest.split(['{', ';']).next().unwrap_or("").trim();
+    if name_part.is_empty() {
+        return None;
+    }
+    let short = name_part.rsplit("::").next().unwrap_or(name_part).trim();
+    if short.is_empty() {
+        None
+    } else {
+        Some(short.to_string())
+    }
+}
+
+fn looks_like_struct_start(line: &str) -> bool {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    matches!(
+        words.as_slice(),
+        ["struct", ..] | ["public", "struct", ..] | ["public(package)", "struct", ..]
+    )
+}
+
+fn looks_like_fun_start(line: &str) -> bool {
+    let tokens: Vec<&str> = line.split_whitespace().collect();
+    for (idx, tok) in tokens.iter().enumerate() {
+        if *tok == "fun" {
+            let prefix = &tokens[..idx];
+            return prefix.iter().all(|p| {
+                matches!(
+                    *p,
+                    "public" | "entry" | "native" | "public(friend)" | "public(package)" | "inline"
+                ) || p.starts_with("public(")
+            });
+        }
+    }
+    false
+}
+
+fn collect_struct(
+    lines: &[String],
+    start_idx: usize,
+    path: &str,
+    mut brace_depth: usize,
+) -> (Option<MoveStruct>, usize, usize) {
+    let mut header = String::new();
+    let mut end_idx = start_idx;
+    let start_depth = brace_depth;
+    let mut opened = false;
+    let mut body_lines: Vec<String> = Vec::new();
+
+    for (idx, raw) in lines.iter().enumerate().skip(start_idx) {
+        end_idx = idx;
+        let t = raw.trim();
+        let (o, c) = brace_delta(t);
+        if !opened {
+            header.push(' ');
+            header.push_str(t);
+            if o > 0 {
+                opened = true;
+                if let Some((_, after)) = t.split_once('{') {
+                    body_lines.push(after.to_string());
+                }
+            }
+        } else {
+            body_lines.push(t.to_string());
+        }
+        brace_depth = brace_depth.saturating_add(o).saturating_sub(c);
+        if opened && brace_depth <= start_depth {
+            break;
+        }
+        if !opened && t.ends_with(';') {
+            break;
+        }
+    }
+
+    let Some(name) = extract_ident_after_keyword(&header, "struct") else {
+        return (None, end_idx, brace_depth);
+    };
+
+    let mut fields = Vec::new();
+    let joined = body_lines.join("\n");
+    let inner = joined.rsplit_once('}').map(|(l, _)| l).unwrap_or(&joined);
+    for part in split_top_level(inner, ',') {
+        let p = part.trim();
+        if p.is_empty() {
+            continue;
+        }
+        if let Some((fname, fty)) = p.split_once(':') {
+            let fname = fname.trim().trim_start_matches("public ").trim();
+            let fty = fty.trim();
+            if is_valid_ident(fname) && !fty.is_empty() {
+                fields.push(StateField {
+                    name: fname.to_string(),
+                    ty: fty.to_string(),
+                });
+            }
+        }
+    }
+
+    let span = Span::new(path, (start_idx + 1) as u32, (end_idx + 1) as u32);
+    (
+        Some(MoveStruct { name, span, fields }),
+        end_idx,
+        brace_depth,
+    )
+}
+
+fn collect_function(
+    lines: &[String],
+    start_idx: usize,
+    path: &str,
+    mut brace_depth: usize,
+    is_view: bool,
+) -> (Option<MoveFunc>, usize, usize) {
+    let mut sig_buf = String::new();
+    let mut sig_lines: Vec<(u32, String)> = Vec::new();
+    let mut body_lines: Vec<(u32, String)> = Vec::new();
+    let mut end_idx = start_idx;
+    let start_depth = brace_depth;
+    let mut opened = false;
+
+    for (idx, raw) in lines.iter().enumerate().skip(start_idx) {
+        end_idx = idx;
+        let line_no = (idx + 1) as u32;
+        let t = raw.trim();
+        let (o, c) = brace_delta(t);
+        if !opened {
+            if let Some((before, after)) = t.split_once('{') {
+                sig_buf.push(' ');
+                sig_buf.push_str(before);
+                sig_lines.push((line_no, before.to_string()));
+                opened = true;
+                if !after.trim().is_empty() {
+                    body_lines.push((line_no, after.trim().to_string()));
+                }
+            } else {
+                sig_buf.push(' ');
+                sig_buf.push_str(t);
+                sig_lines.push((line_no, t.to_string()));
+            }
+        } else {
+            body_lines.push((line_no, t.to_string()));
+        }
+        brace_depth = brace_depth.saturating_add(o).saturating_sub(c);
+        if opened && brace_depth <= start_depth {
+            break;
+        }
+        if !opened && t.ends_with(';') {
+            break;
+        }
+    }
+
+    if !opened {
+        return (None, end_idx, brace_depth);
+    }
+
+    let Some(name) = extract_ident_after_keyword(&sig_buf, "fun") else {
+        return (None, end_idx, brace_depth);
+    };
+
+    let before_fun = sig_buf.split("fun ").next().unwrap_or("");
+    let is_public_friend =
+        before_fun.contains("public(friend)") || before_fun.contains("public(package)");
+    let is_public = before_fun.split_whitespace().any(|w| w == "public");
+    let is_entry = before_fun.split_whitespace().any(|w| w == "entry");
+
+    let is_entry_candidate =
+        !is_view && !is_public_friend && name != "init" && (is_entry || is_public);
+    let is_helper = !is_entry_candidate;
+
+    let params = parse_move_params(&sig_buf, &sig_lines, (start_idx + 1) as u32);
+    let span = Span::new(path, (start_idx + 1) as u32, (end_idx + 1) as u32);
+
+    (
+        Some(MoveFunc {
+            name,
+            is_entry_candidate,
+            is_helper,
+            params,
+            span,
+            body_lines,
+        }),
+        end_idx,
+        brace_depth,
+    )
+}
+
+fn extract_ident_after_keyword(s: &str, kw: &str) -> Option<String> {
+    let mut iter = s.split_whitespace();
+    while let Some(tok) = iter.next() {
+        if tok == kw {
+            let raw = iter.next()?;
+            let ident: String = raw
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if is_valid_ident(&ident) {
+                return Some(ident);
+            }
+            return None;
+        }
+    }
+    None
+}
+
+fn is_valid_ident(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn parse_move_params(
+    sig_buf: &str,
+    sig_lines: &[(u32, String)],
+    default_line: u32,
+) -> Vec<MoveParam> {
+    let Some(fun_pos) = sig_buf.find("fun ") else {
+        return Vec::new();
+    };
+    let after_fun = &sig_buf[fun_pos + 4..];
+    let Some(open_paren) = after_fun.find('(') else {
+        return Vec::new();
+    };
+    let mut depth = 0usize;
+    let mut close_paren = None;
+    for (i, ch) in after_fun[open_paren..].char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close_paren = Some(open_paren + i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(close_paren) = close_paren else {
+        return Vec::new();
+    };
+    let inner = &after_fun[open_paren + 1..close_paren];
+    let mut params = Vec::new();
+    for raw_param in split_top_level(inner, ',') {
+        let p = raw_param.trim();
+        if p.is_empty() {
+            continue;
+        }
+        let Some((lhs, rhs)) = p.split_once(':') else {
+            continue;
+        };
+        let raw_name = lhs.trim().trim_start_matches("mut ").trim();
+        if !is_valid_ident(raw_name) {
+            continue;
+        }
+        let ty_raw = rhs.trim();
+        let is_mut_ref = ty_raw.starts_with("&mut ");
+        let is_ref = is_mut_ref || ty_raw.starts_with('&');
+        let line = sig_lines
+            .iter()
+            .find(|(_, l)| l.contains(raw_name) && l.contains(':'))
+            .map(|(ln, _)| *ln)
+            .unwrap_or(default_line);
+        params.push(MoveParam {
+            name: raw_name.to_string(),
+            ty: ty_raw.to_string(),
+            is_ref,
+            is_mut_ref,
+            line,
+        });
+    }
+    params
+}
+
+fn split_top_level(s: &str, sep: char) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut angle = 0usize;
+    let mut paren = 0usize;
+    let mut bracket = 0usize;
+    for ch in s.chars() {
+        match ch {
+            '<' => {
+                angle += 1;
+                cur.push(ch);
+            }
+            '>' => {
+                angle = angle.saturating_sub(1);
+                cur.push(ch);
+            }
+            '(' => {
+                paren += 1;
+                cur.push(ch);
+            }
+            ')' => {
+                paren = paren.saturating_sub(1);
+                cur.push(ch);
+            }
+            '[' => {
+                bracket += 1;
+                cur.push(ch);
+            }
+            ']' => {
+                bracket = bracket.saturating_sub(1);
+                cur.push(ch);
+            }
+            c if c == sep && angle == 0 && paren == 0 && bracket == 0 => {
+                out.push(std::mem::take(&mut cur));
+            }
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn base_move_type(ty: &str) -> String {
+    let t = ty
+        .trim()
+        .trim_start_matches("&mut ")
+        .trim_start_matches('&')
+        .trim();
+    let no_gen = t.split('<').next().unwrap_or(t).trim();
+    no_gen
+        .rsplit("::")
+        .next()
+        .unwrap_or(no_gen)
+        .trim()
+        .to_string()
+}
+
+fn is_primitive_move_type(base: &str) -> bool {
+    matches!(
+        base,
+        "u8" | "u16"
+            | "u32"
+            | "u64"
+            | "u128"
+            | "u256"
+            | "bool"
+            | "vector"
+            | "String"
+            | "Option"
+            | "ID"
+            | "UID"
+            | "TypeName"
+            | "Ascii"
+    )
+}
+
+fn is_tx_context_type(base: &str) -> bool {
+    base == "TxContext"
+}
+
+fn is_sysvar_move_type(base: &str) -> bool {
+    matches!(base, "Clock" | "Random" | "DenyList" | "UpgradeTicket")
+}
+
+fn is_token_move_type(base: &str) -> bool {
+    matches!(
+        base,
+        "Coin" | "Balance" | "FungibleAsset" | "FungibleStore" | "Treasury"
+    )
+}
+
+fn is_capability_type(base: &str) -> bool {
+    if base.is_empty() || is_primitive_move_type(base) || is_tx_context_type(base) {
+        return false;
+    }
+    base.ends_with("Cap")
+        || base.ends_with("Capability")
+        || base.ends_with("Witness")
+        || base.ends_with("Badge")
+        || base == "Publisher"
+        || base.contains("AdminCap")
+        || base.contains("OwnerCap")
+        || base.contains("TreasuryCap")
+        || base.contains("UpgradeCap")
+        || base.contains("Authority")
+        || base == "Admin"
+        || base == "Owner"
+}
+
+fn classify_move_param_kind(base: &str) -> ParamKind {
+    if matches!(base, "u8" | "u16" | "u32" | "u64" | "u128" | "u256") {
+        ParamKind::Numeric
+    } else if base == "address" || base == "ID" {
+        ParamKind::Identity
+    } else {
+        ParamKind::Other
+    }
+}
+
+fn to_snake_case(s: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn build_entry_point(
+    ep_name: &str,
+    module: &MoveModule,
+    func: &MoveFunc,
+    helpers: &BTreeMap<String, MoveFunc>,
+) -> EntryPoint {
+    let signer_params: BTreeSet<String> = func
+        .params
+        .iter()
+        .filter(|p| base_move_type(&p.ty) == "signer")
+        .map(|p| p.name.clone())
+        .collect();
+    let ctx_params: BTreeSet<String> = func
+        .params
+        .iter()
+        .filter(|p| is_tx_context_type(&base_move_type(&p.ty)))
+        .map(|p| p.name.clone())
+        .collect();
+    let account_names: BTreeSet<String> = func
+        .params
+        .iter()
+        .filter(|p| {
+            let b = base_move_type(&p.ty);
+            !is_primitive_move_type(&b) && !is_tx_context_type(&b)
+        })
+        .map(|p| p.name.clone())
+        .collect();
+
+    let mut analysis = analyze_move_body(
+        &module.file,
+        &func.body_lines,
+        &signer_params,
+        &ctx_params,
+        &account_names,
+    );
+
+    let mut handler_spans = Vec::new();
+    let mut visited = BTreeSet::new();
+    let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    for _step in 0..64 {
+        let Some(hname) = queue.pop() else {
+            break;
+        };
+        if !visited.insert(hname.clone()) {
+            continue;
+        }
+        if let Some(hf) = helpers.get(&hname) {
+            handler_spans.push(hf.span.clone());
+            let mut h_signers = signer_params.clone();
+            let mut h_ctx = ctx_params.clone();
+            let mut h_accts = account_names.clone();
+            for p in &hf.params {
+                let b = base_move_type(&p.ty);
+                if b == "signer" {
+                    h_signers.insert(p.name.clone());
+                } else if is_tx_context_type(&b) {
+                    h_ctx.insert(p.name.clone());
+                } else if !is_primitive_move_type(&b) {
+                    h_accts.insert(p.name.clone());
+                }
+            }
+            let h_res =
+                analyze_move_body(&hf.span.file, &hf.body_lines, &h_signers, &h_ctx, &h_accts);
+            for next in &h_res.called_helpers {
+                if !visited.contains(next) {
+                    queue.push(next.clone());
+                }
+            }
+            merge_move_analysis(&mut analysis, h_res);
+        }
+    }
+
+    let cap_params: Vec<(String, String)> = func
+        .params
+        .iter()
+        .filter_map(|p| {
+            let b = base_move_type(&p.ty);
+            if is_capability_type(&b) {
+                Some((p.name.clone(), b))
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    let mut accounts = Vec::new();
+    let mut params = Vec::new();
+    let mut primary_state_type: Option<String> = None;
+
+    for p in &func.params {
+        let base = base_move_type(&p.ty);
+        let p_span = Span::new(&module.file, p.line, p.line);
+
+        if is_tx_context_type(&base) {
+            continue;
+        }
+        if base == "signer" {
+            accounts.push(AccountParam {
+                name: p.name.clone(),
+                kind: AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![Constraint::Signer],
+                span: p_span,
+            });
+            continue;
+        }
+        if is_capability_type(&base) {
+            accounts.push(AccountParam {
+                name: p.name.clone(),
+                kind: AccountKind::Signer,
+                writable: p.is_mut_ref,
+                optional: false,
+                constraints: vec![
+                    Constraint::Signer,
+                    Constraint::Other {
+                        name: "capability".into(),
+                        value: base,
+                    },
+                ],
+                span: p_span,
+            });
+            continue;
+        }
+        if is_sysvar_move_type(&base) {
+            accounts.push(AccountParam {
+                name: p.name.clone(),
+                kind: AccountKind::Sysvar { ty: base },
+                writable: p.is_mut_ref,
+                optional: false,
+                constraints: Vec::new(),
+                span: p_span,
+            });
+            continue;
+        }
+        if is_token_move_type(&base) {
+            let mut constraints = Vec::new();
+            if p.is_mut_ref {
+                constraints.push(Constraint::Mut);
+            }
+            if analysis.checked_accounts.contains(&p.name) {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("checked({})", p.name),
+                });
+            }
+            accounts.push(AccountParam {
+                name: p.name.clone(),
+                kind: AccountKind::TokenAccount {
+                    ty: base,
+                    owners: Vec::new(),
+                    interface: false,
+                },
+                writable: p.is_mut_ref || !p.is_ref,
+                optional: false,
+                constraints,
+                span: p_span,
+            });
+            continue;
+        }
+        if base == "address" {
+            let mut constraints = Vec::new();
+            if analysis.checked_accounts.contains(&p.name) {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("checked({})", p.name),
+                });
+            }
+            accounts.push(AccountParam {
+                name: p.name.clone(),
+                kind: AccountKind::UncheckedAccount,
+                writable: false,
+                optional: false,
+                constraints,
+                span: p_span,
+            });
+            continue;
+        }
+        if is_primitive_move_type(&base) {
+            params.push(Param {
+                name: p.name.clone(),
+                ty: p.ty.clone(),
+                kind: classify_move_param_kind(&base),
+            });
+            continue;
+        }
+
+        let writable = p.is_mut_ref || !p.is_ref;
+        if primary_state_type.is_none() {
+            primary_state_type = Some(base.clone());
+        }
+        let mut constraints = Vec::new();
+        if writable {
+            constraints.push(Constraint::Mut);
+        }
+        if let Some(fields) = analysis.sender_auth_fields.get(&p.name) {
+            for field in fields {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("{}.{field} == tx_sender.key()", p.name),
+                });
+            }
+        }
+        if let Some(pairs) = analysis.signer_auth_fields.get(&p.name) {
+            for (field, signer_name) in pairs {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("{}.{field} == {signer_name}.key()", p.name),
+                });
+            }
+        }
+        for (cap_name, cap_ty) in &cap_params {
+            constraints.push(Constraint::Constraint {
+                expr: format!("{}.capability == {cap_name}.key()", p.name),
+            });
+            analysis.guards.push(Guard {
+                kind: GuardKind::KeyEq,
+                detail: format!("{cap_name} ({cap_ty}) authorizes {}", p.name),
+                span: p_span.clone(),
+            });
+        }
+        accounts.push(AccountParam {
+            name: p.name.clone(),
+            kind: AccountKind::Typed { ty: base },
+            writable,
+            optional: false,
+            constraints,
+            span: p_span,
+        });
+    }
+
+    let mut all_global_types: BTreeMap<String, (u32, bool)> = BTreeMap::new();
+    for (ty, line) in &analysis.global_read_types {
+        all_global_types.insert(ty.clone(), (*line, false));
+    }
+    for (ty, line) in &analysis.global_mut_types {
+        all_global_types.insert(ty.clone(), (*line, true));
+    }
+    for (ty, (line, writable)) in all_global_types {
+        let acct_name = to_snake_case(&ty);
+        if accounts.iter().any(|a| a.name == acct_name) {
+            continue;
+        }
+        if primary_state_type.is_none() {
+            primary_state_type = Some(ty.clone());
+        }
+        let mut constraints = Vec::new();
+        if writable {
+            constraints.push(Constraint::Mut);
+        }
+        if let Some(fields) = analysis.sender_auth_fields.get(&acct_name) {
+            for field in fields {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("{acct_name}.{field} == tx_sender.key()"),
+                });
+            }
+        }
+        if let Some(pairs) = analysis.signer_auth_fields.get(&acct_name) {
+            for (field, signer_name) in pairs {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("{acct_name}.{field} == {signer_name}.key()"),
+                });
+            }
+        }
+        if let Some(signer_name) = analysis.global_signer_binds.get(&ty) {
+            constraints.push(Constraint::Constraint {
+                expr: format!("{acct_name}.owner == {signer_name}.key()"),
+            });
+        }
+        accounts.push(AccountParam {
+            name: acct_name,
+            kind: AccountKind::Typed { ty },
+            writable,
+            optional: false,
+            constraints,
+            span: Span::new(&module.file, line, line),
+        });
+    }
+
+    if analysis.sender_authorized && !accounts.iter().any(|a| a.name == "tx_sender") {
+        accounts.push(AccountParam {
+            name: "tx_sender".into(),
+            kind: AccountKind::Signer,
+            writable: false,
+            optional: false,
+            constraints: vec![Constraint::Signer],
+            span: func.span.clone(),
+        });
+    }
+
+    EntryPoint {
+        name: ep_name.to_string(),
+        handler: format!("{}::{}", module.name, func.name),
+        body_resolved: true,
+        span: func.span.clone(),
+        accounts_type: primary_state_type,
+        params,
+        accounts,
+        writes: analysis.writes,
+        reads: analysis.reads,
+        sinks: analysis.sinks,
+        arith: analysis.arith,
+        guards: analysis.guards,
+        uses_remaining_accounts: false,
+        handler_spans,
+        unknowns: Vec::new(),
+    }
+}
+
+fn merge_move_analysis(dst: &mut MoveAnalysis, src: MoveAnalysis) {
+    dst.guards.extend(src.guards);
+    dst.writes.extend(src.writes);
+    dst.reads.extend(src.reads);
+    dst.sinks.extend(src.sinks);
+    dst.arith.extend(src.arith);
+    dst.sender_authorized |= src.sender_authorized;
+    for (k, v) in src.sender_auth_fields {
+        dst.sender_auth_fields.entry(k).or_default().extend(v);
+    }
+    for (k, v) in src.signer_auth_fields {
+        dst.signer_auth_fields.entry(k).or_default().extend(v);
+    }
+    dst.checked_accounts.extend(src.checked_accounts);
+    for (k, v) in src.global_mut_types {
+        dst.global_mut_types.entry(k).or_insert(v);
+    }
+    for (k, v) in src.global_read_types {
+        dst.global_read_types.entry(k).or_insert(v);
+    }
+    for (k, v) in src.global_signer_binds {
+        dst.global_signer_binds.entry(k).or_insert(v);
+    }
+}
+
+fn collect_statements(body_lines: &[(u32, String)]) -> Vec<(u32, u32, String)> {
+    let mut out = Vec::new();
+    let mut buf = String::new();
+    let mut start_line = 0u32;
+    let mut end_line = 0u32;
+    let mut paren_depth = 0usize;
+
+    for (line_no, raw) in body_lines {
+        let t = raw.trim();
+        if t.is_empty() || t == "{" || t == "}" {
+            if !buf.is_empty() && paren_depth == 0 {
+                out.push((start_line, end_line, std::mem::take(&mut buf)));
+            }
+            continue;
+        }
+        if buf.is_empty() {
+            start_line = *line_no;
+        } else {
+            buf.push(' ');
+        }
+        end_line = *line_no;
+        buf.push_str(t);
+        for ch in t.chars() {
+            match ch {
+                '(' => paren_depth += 1,
+                ')' => paren_depth = paren_depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        if paren_depth == 0 && (t.ends_with(';') || t.ends_with('{') || t.ends_with('}')) {
+            out.push((start_line, end_line, std::mem::take(&mut buf)));
+        }
+    }
+    if !buf.is_empty() {
+        out.push((start_line, end_line, buf));
+    }
+    out
+}
+
+fn analyze_move_body(
+    file: &str,
+    body_lines: &[(u32, String)],
+    signer_params: &BTreeSet<String>,
+    ctx_params: &BTreeSet<String>,
+    account_names: &BTreeSet<String>,
+) -> MoveAnalysis {
+    let mut res = MoveAnalysis::default();
+    let mut sender_aliases: BTreeSet<String> = BTreeSet::new();
+    let mut signer_addr_aliases: BTreeMap<String, String> = BTreeMap::new();
+    let mut global_var_aliases: BTreeMap<String, String> = BTreeMap::new();
+
+    let stmts = collect_statements(body_lines);
+    for (start_line, end_line, stmt) in &stmts {
+        let span = Span::new(file, *start_line, *end_line);
+
+        if let Some((var_name, rhs)) = parse_let_binding(stmt) {
+            if is_tx_sender_expr(rhs, ctx_params) {
+                sender_aliases.insert(var_name.clone());
+            } else if let Some(signer_name) = extract_signer_address_of(rhs, signer_params) {
+                signer_addr_aliases.insert(var_name.clone(), signer_name);
+            }
+            if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(rhs) {
+                let acct = to_snake_case(&ty);
+                global_var_aliases.insert(var_name.clone(), acct.clone());
+                if is_mut {
+                    res.global_mut_types
+                        .entry(ty.clone())
+                        .or_insert(*start_line);
+                    res.writes.push(StateRef {
+                        account: acct.clone(),
+                        field: "storage".into(),
+                        span: span.clone(),
+                    });
+                } else {
+                    res.global_read_types
+                        .entry(ty.clone())
+                        .or_insert(*start_line);
+                    res.reads.push(StateRef {
+                        account: acct.clone(),
+                        field: "storage".into(),
+                        span: span.clone(),
+                    });
+                }
+                if let Some(s) = resolve_signer_arg(&addr_arg, signer_params, &signer_addr_aliases)
+                {
+                    res.global_signer_binds.insert(ty, s);
+                }
+            }
+        } else if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(stmt) {
+            let acct = to_snake_case(&ty);
+            if is_mut {
+                res.global_mut_types
+                    .entry(ty.clone())
+                    .or_insert(*start_line);
+                res.writes.push(StateRef {
+                    account: acct,
+                    field: "storage".into(),
+                    span: span.clone(),
+                });
+            } else {
+                res.global_read_types
+                    .entry(ty.clone())
+                    .or_insert(*start_line);
+                res.reads.push(StateRef {
+                    account: acct,
+                    field: "storage".into(),
+                    span: span.clone(),
+                });
+            }
+            if let Some(s) = resolve_signer_arg(&addr_arg, signer_params, &signer_addr_aliases) {
+                res.global_signer_binds.insert(ty, s);
+            }
+        }
+
+        if let Some((ty, signer_opt)) = extract_move_to(stmt, signer_params) {
+            let acct = to_snake_case(&ty);
+            res.global_mut_types
+                .entry(ty.clone())
+                .or_insert(*start_line);
+            res.writes.push(StateRef {
+                account: acct,
+                field: "move_to".into(),
+                span: span.clone(),
+            });
+            if let Some(s) = signer_opt {
+                res.global_signer_binds.insert(ty, s);
+            }
+        }
+        if let Some((ty, addr_arg)) = extract_move_from(stmt) {
+            let acct = to_snake_case(&ty);
+            res.global_mut_types
+                .entry(ty.clone())
+                .or_insert(*start_line);
+            res.writes.push(StateRef {
+                account: acct,
+                field: "move_from".into(),
+                span: span.clone(),
+            });
+            if let Some(s) = resolve_signer_arg(&addr_arg, signer_params, &signer_addr_aliases) {
+                res.global_signer_binds.insert(ty, s);
+            }
+        }
+
+        if let Some(cond) = extract_assert_condition(stmt) {
+            record_guard(
+                &cond,
+                false,
+                &span,
+                signer_params,
+                ctx_params,
+                account_names,
+                &sender_aliases,
+                &signer_addr_aliases,
+                &global_var_aliases,
+                &mut res,
+            );
+        } else if let Some(cond) = extract_if_abort_condition(stmt) {
+            record_guard(
+                &cond,
+                true,
+                &span,
+                signer_params,
+                ctx_params,
+                account_names,
+                &sender_aliases,
+                &signer_addr_aliases,
+                &global_var_aliases,
+                &mut res,
+            );
+        }
+
+        if let Some((obj, field)) = extract_field_write(stmt) {
+            let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
+            if account_names.contains(&resolved_obj)
+                || global_var_aliases.values().any(|v| v == &resolved_obj)
+            {
+                res.writes.push(StateRef {
+                    account: resolved_obj,
+                    field,
+                    span: span.clone(),
+                });
+            }
+        }
+
+        detect_move_sinks(stmt, &span, account_names, &mut res.sinks);
+
+        if stmt.contains(" / ") && !stmt.contains("//") {
+            res.arith.push(ArithSite {
+                kind: ArithKind::Div,
+                expr: stmt.clone(),
+                lhs: None,
+                operands: Vec::new(),
+                span: span.clone(),
+            });
+        }
+
+        collect_local_calls(stmt, &mut res.called_helpers);
+    }
+
+    res
+}
+
+fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {
+    let rest = stmt.trim().strip_prefix("let ")?.trim();
+    let rest = rest.strip_prefix("mut ").unwrap_or(rest).trim();
+    let (lhs, rhs) = rest.split_once('=')?;
+    if rhs.starts_with('=') {
+        return None;
+    }
+    let var = lhs.split(':').next()?.trim();
+    if is_valid_ident(var) {
+        Some((var.to_string(), rhs.trim().trim_end_matches(';').trim()))
+    } else {
+        None
+    }
+}
+
+fn is_tx_sender_expr(expr: &str, ctx_params: &BTreeSet<String>) -> bool {
+    let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+    if compact.contains("tx_context::sender(") {
+        return true;
+    }
+    for ctx in ctx_params {
+        if compact.contains(&format!("{ctx}.sender()")) {
+            return true;
+        }
+    }
+    compact.contains("ctx.sender()")
+}
+
+fn extract_signer_address_of(expr: &str, signer_params: &BTreeSet<String>) -> Option<String> {
+    let idx = expr.find("signer::address_of(")?;
+    let after = &expr[idx + "signer::address_of(".len()..];
+    let arg = after
+        .split(')')
+        .next()?
+        .trim()
+        .trim_start_matches('&')
+        .trim();
+    if signer_params.contains(arg) || is_valid_ident(arg) {
+        Some(arg.to_string())
+    } else {
+        None
+    }
+}
+
+fn resolve_signer_arg(
+    arg: &str,
+    signer_params: &BTreeSet<String>,
+    signer_addr_aliases: &BTreeMap<String, String>,
+) -> Option<String> {
+    let cleaned = arg.trim().trim_start_matches('&').trim();
+    if let Some(s) = extract_signer_address_of(cleaned, signer_params) {
+        return Some(s);
+    }
+    if let Some(s) = signer_addr_aliases.get(cleaned) {
+        return Some(s.clone());
+    }
+    if signer_params.contains(cleaned) {
+        return Some(cleaned.to_string());
+    }
+    None
+}
+
+fn extract_borrow_global(expr: &str) -> Option<(String, bool, String)> {
+    let (kw, is_mut) = if expr.contains("borrow_global_mut<") {
+        ("borrow_global_mut<", true)
+    } else if expr.contains("borrow_global<") {
+        ("borrow_global<", false)
+    } else {
+        return None;
+    };
+    let start = expr.find(kw)? + kw.len();
+    let rest = &expr[start..];
+    let end_ty = rest.find('>')?;
+    let ty = base_move_type(&rest[..end_ty]);
+    let after_ty = &rest[end_ty + 1..];
+    let addr_arg = after_ty
+        .find('(')
+        .and_then(|o| after_ty[o + 1..].split(')').next())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if is_valid_ident(&ty) {
+        Some((ty, is_mut, addr_arg))
+    } else {
+        None
+    }
+}
+
+fn extract_move_to(
+    stmt: &str,
+    signer_params: &BTreeSet<String>,
+) -> Option<(String, Option<String>)> {
+    let idx = stmt.find("move_to")?;
+    let after = stmt[idx + "move_to".len()..].trim_start();
+    let ty_from_generic = if let Some(rest) = after.strip_prefix('<') {
+        rest.find('>').map(|e| base_move_type(&rest[..e]))
+    } else {
+        None
+    };
+    let paren_start = after.find('(')?;
+    let args_str = after[paren_start + 1..].split(')').next().unwrap_or("");
+    let args = split_top_level(args_str, ',');
+    let signer_opt = args
+        .first()
+        .map(|s| s.trim().trim_start_matches('&').trim())
+        .filter(|s| signer_params.contains(*s))
+        .map(ToString::to_string);
+    let ty = ty_from_generic.or_else(|| {
+        args.get(1).and_then(|val| {
+            let candidate = val.trim().split('{').next()?.trim();
+            let b = base_move_type(candidate);
+            if b.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                Some(b)
+            } else {
+                None
+            }
+        })
+    })?;
+    Some((ty, signer_opt))
+}
+
+fn extract_move_from(stmt: &str) -> Option<(String, String)> {
+    let idx = stmt.find("move_from<")?;
+    let rest = &stmt[idx + "move_from<".len()..];
+    let end_ty = rest.find('>')?;
+    let ty = base_move_type(&rest[..end_ty]);
+    let after_ty = &rest[end_ty + 1..];
+    let addr_arg = after_ty
+        .find('(')
+        .and_then(|o| after_ty[o + 1..].split(')').next())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if is_valid_ident(&ty) {
+        Some((ty, addr_arg))
+    } else {
+        None
+    }
+}
+
+fn extract_assert_condition(stmt: &str) -> Option<String> {
+    let idx = stmt.find("assert!(")?;
+    let after = &stmt[idx + "assert!(".len()..];
+    let mut depth = 1usize;
+    let mut end = None;
+    for (i, ch) in after.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    end = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let inner = &after[..end?];
+    let parts = split_top_level(inner, ',');
+    parts
+        .first()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn extract_if_abort_condition(stmt: &str) -> Option<String> {
+    let trimmed = stmt.trim();
+    if !trimmed.starts_with("if ") && !trimmed.starts_with("if(") {
+        return None;
+    }
+    if !trimmed.contains("abort") {
+        return None;
+    }
+    let open = trimmed.find('(')?;
+    let mut depth = 0usize;
+    let mut close = None;
+    for (i, ch) in trimmed[open..].char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close = Some(open + i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let cond = trimmed[open + 1..close?].trim();
+    if cond.is_empty() {
+        None
+    } else {
+        Some(cond.to_string())
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_guard(
+    cond: &str,
+    inverted: bool,
+    span: &Span,
+    signer_params: &BTreeSet<String>,
+    ctx_params: &BTreeSet<String>,
+    account_names: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+    signer_addr_aliases: &BTreeMap<String, String>,
+    global_var_aliases: &BTreeMap<String, String>,
+    res: &mut MoveAnalysis,
+) {
+    let (lhs_raw, rhs_raw, is_eq) = if let Some((l, r)) = cond.split_once("==") {
+        (l.trim(), r.trim(), !inverted)
+    } else if let Some((l, r)) = cond.split_once("!=") {
+        (l.trim(), r.trim(), inverted)
+    } else {
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: cond.to_string(),
+            span: span.clone(),
+        });
+        for name in account_names {
+            if contains_ident(cond, name) {
+                res.checked_accounts.insert(name.clone());
+            }
+        }
+        return;
+    };
+
+    let lhs_is_sender = is_tx_sender_expr(lhs_raw, ctx_params) || sender_aliases.contains(lhs_raw);
+    let rhs_is_sender = is_tx_sender_expr(rhs_raw, ctx_params) || sender_aliases.contains(rhs_raw);
+    let lhs_signer = resolve_signer_arg(lhs_raw, signer_params, signer_addr_aliases);
+    let rhs_signer = resolve_signer_arg(rhs_raw, signer_params, signer_addr_aliases);
+
+    let mut normalized_detail = cond.to_string();
+
+    if is_eq && (lhs_is_sender || rhs_is_sender) {
+        res.sender_authorized = true;
+        let other = if lhs_is_sender { rhs_raw } else { lhs_raw };
+        if let Some((obj, field)) = split_field_access(other) {
+            let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
+            res.sender_auth_fields
+                .entry(resolved_obj.clone())
+                .or_default()
+                .insert(field.clone());
+            normalized_detail = format!("{resolved_obj}.{field} == tx_sender.key()");
+        } else if account_names.contains(other) {
+            res.checked_accounts.insert(other.to_string());
+            normalized_detail = format!("{other} == tx_sender.key()");
+        }
+    } else if is_eq && (lhs_signer.is_some() || rhs_signer.is_some()) {
+        let (signer_name, other) = if let Some(s) = lhs_signer {
+            (s, rhs_raw)
+        } else {
+            (rhs_signer.unwrap(), lhs_raw)
+        };
+        if let Some((obj, field)) = split_field_access(other) {
+            let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
+            res.signer_auth_fields
+                .entry(resolved_obj.clone())
+                .or_default()
+                .push((field.clone(), signer_name.clone()));
+            normalized_detail = format!("{resolved_obj}.{field} == {signer_name}.key()");
+        } else if account_names.contains(other) {
+            res.checked_accounts.insert(other.to_string());
+            normalized_detail = format!("{other} == {signer_name}.key()");
+        }
+    } else {
+        for name in account_names {
+            if contains_ident(lhs_raw, name) || contains_ident(rhs_raw, name) {
+                res.checked_accounts.insert(name.clone());
+            }
+        }
+    }
+
+    res.guards.push(Guard {
+        kind: if is_eq {
+            GuardKind::KeyEq
+        } else {
+            GuardKind::KeyNeq
+        },
+        detail: normalized_detail,
+        span: span.clone(),
+    });
+}
+
+fn split_field_access(expr: &str) -> Option<(String, String)> {
+    let clean = expr
+        .trim()
+        .trim_start_matches('&')
+        .trim_start_matches('*')
+        .trim();
+    let (obj, field) = clean.split_once('.')?;
+    let obj = obj.trim();
+    let field = field.split(['(', ' ', ';']).next()?.trim();
+    if is_valid_ident(obj) && is_valid_ident(field) {
+        Some((obj.to_string(), field.to_string()))
+    } else {
+        None
+    }
+}
+
+fn extract_field_write(stmt: &str) -> Option<(String, String)> {
+    let trimmed = stmt.trim();
+    if trimmed.starts_with("let ") || trimmed.starts_with("assert!") || trimmed.starts_with("if ") {
+        return None;
+    }
+    let (lhs, rhs) = trimmed.split_once('=')?;
+    if rhs.starts_with('=') || lhs.ends_with('!') || lhs.ends_with('<') || lhs.ends_with('>') {
+        return None;
+    }
+    let lhs_clean = lhs.trim().trim_end_matches(['+', '-', '*', '/']).trim();
+    split_field_access(lhs_clean)
+}
+
+fn detect_move_sinks(
+    stmt: &str,
+    span: &Span,
+    account_names: &BTreeSet<String>,
+    sinks: &mut Vec<Sink>,
+) {
+    const VALUE_SINKS: &[(&str, SinkKind)] = &[
+        ("transfer::public_transfer(", SinkKind::TokenTransfer),
+        ("transfer::transfer(", SinkKind::TokenTransfer),
+        ("coin::transfer(", SinkKind::TokenTransfer),
+        ("coin::transfer<", SinkKind::TokenTransfer),
+        ("coin::mint(", SinkKind::TokenTransfer),
+        ("coin::mint<", SinkKind::TokenTransfer),
+        ("coin::burn(", SinkKind::TokenTransfer),
+        ("coin::burn<", SinkKind::TokenTransfer),
+        ("coin::take(", SinkKind::TokenTransfer),
+        ("coin::take<", SinkKind::TokenTransfer),
+        ("coin::put(", SinkKind::TokenTransfer),
+        ("coin::put<", SinkKind::TokenTransfer),
+        ("coin::split(", SinkKind::TokenTransfer),
+        ("coin::withdraw(", SinkKind::TokenTransfer),
+        ("coin::withdraw<", SinkKind::TokenTransfer),
+        ("coin::deposit(", SinkKind::TokenTransfer),
+        ("coin::deposit<", SinkKind::TokenTransfer),
+        ("balance::split(", SinkKind::TokenTransfer),
+        ("balance::withdraw_all(", SinkKind::TokenTransfer),
+        ("aptos_account::transfer(", SinkKind::TokenTransfer),
+        ("aptos_account::transfer_coins(", SinkKind::TokenTransfer),
+        ("aptos_account::transfer_coins<", SinkKind::TokenTransfer),
+        ("primary_fungible_store::transfer(", SinkKind::TokenTransfer),
+        ("primary_fungible_store::withdraw(", SinkKind::TokenTransfer),
+        ("primary_fungible_store::deposit(", SinkKind::TokenTransfer),
+        ("fungible_asset::transfer(", SinkKind::TokenTransfer),
+        ("fungible_asset::mint(", SinkKind::TokenTransfer),
+        ("fungible_asset::burn(", SinkKind::TokenTransfer),
+        ("fungible_asset::withdraw(", SinkKind::TokenTransfer),
+        ("transfer::share_object(", SinkKind::Invoke),
+        ("transfer::public_share_object(", SinkKind::Invoke),
+        ("transfer::freeze_object(", SinkKind::Invoke),
+        ("transfer::public_freeze_object(", SinkKind::Invoke),
+    ];
+
+    for (pat, kind) in VALUE_SINKS {
+        if stmt.contains(pat) {
+            let target = pat.trim_end_matches(['(', '<']).to_string();
+            let args: Vec<SinkArg> = account_names
+                .iter()
+                .filter(|a| contains_ident(stmt, a))
+                .map(|a| SinkArg {
+                    role: "arg".into(),
+                    account: a.clone(),
+                })
+                .collect();
+            sinks.push(Sink {
+                kind: kind.clone(),
+                target,
+                authority_signer: None,
+                uses_signer_seeds: false,
+                span: span.clone(),
+                args,
+            });
+            return;
+        }
+    }
+}
+
+fn collect_local_calls(stmt: &str, out: &mut BTreeSet<String>) {
+    let bytes = stmt.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if b != b'(' || i == 0 {
+            continue;
+        }
+        let mut start = i;
+        for rev in (0..i).rev() {
+            let c = bytes[rev];
+            if c.is_ascii_alphanumeric() || c == b'_' {
+                start = rev;
+            } else {
+                break;
+            }
+        }
+        if start == i {
+            continue;
+        }
+        // Skip module-qualified calls like coin::transfer( or method calls .sender(
+        if start > 0 && (bytes[start - 1] == b':' || bytes[start - 1] == b'.') {
+            continue;
+        }
+        let name = &stmt[start..i];
+        if !matches!(
+            name,
+            "assert" | "if" | "while" | "loop" | "return" | "abort" | "move_to" | "move_from"
+        ) && is_valid_ident(name)
+        {
+            out.insert(name.to_string());
+        }
+    }
+}
+
+fn contains_ident(haystack: &str, ident: &str) -> bool {
+    if ident.is_empty() {
+        return false;
+    }
+    let bytes = haystack.as_bytes();
+    let needle = ident.as_bytes();
+    let nlen = needle.len();
+    if nlen > bytes.len() {
+        return false;
+    }
+    for i in 0..=(bytes.len() - nlen) {
+        if &bytes[i..i + nlen] == needle {
+            let before_ok =
+                i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let after_ok = i + nlen == bytes.len()
+                || !(bytes[i + nlen].is_ascii_alphanumeric() || bytes[i + nlen] == b'_');
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map;
+
+    const SUI_VAULT: &str = r#"
+module demo::vault {
+    use sui::coin::{Self, Coin};
+    use sui::sui::SUI;
+    use sui::transfer;
+    use sui::tx_context::{Self, TxContext};
+
+    public struct AdminCap has key, store {
+        id: UID,
+    }
+
+    public struct Vault has key {
+        id: UID,
+        admin: address,
+        balance: u64,
+    }
+
+    public entry fun set_admin(
+        vault: &mut Vault,
+        new_admin: address,
+        ctx: &mut TxContext
+    ) {
+        assert!(
+            tx_context::sender(ctx) == vault.admin,
+            1001
+        );
+        vault.admin = new_admin;
+    }
+
+    public entry fun withdraw_with_cap(
+        _cap: &AdminCap,
+        vault: &mut Vault,
+        coin: Coin<SUI>,
+        recipient: address,
+    ) {
+        vault.balance = 0;
+        transfer::public_transfer(coin, recipient);
+    }
+
+    public entry fun drain_unchecked(
+        vault: &mut Vault,
+        coin: Coin<SUI>,
+        recipient: address,
+    ) {
+        vault.balance = 0;
+        transfer::public_transfer(coin, recipient);
+    }
+
+    #[test]
+    fun test_only_helper() {
+        abort 0
+    }
+}
+"#;
+
+    const APTOS_VAULT: &str = r#"
+module demo::aptos_vault {
+    use std::signer;
+    use aptos_framework::coin;
+
+    struct Vault has key {
+        admin: address,
+        total: u64,
+    }
+
+    public entry fun set_total(
+        account: &signer,
+        vault_addr: address,
+        amount: u64,
+    ) acquires Vault {
+        let vault = borrow_global_mut<Vault>(vault_addr);
+        let caller = signer::address_of(account);
+        assert!(vault.admin == caller, 1);
+        vault.total = amount;
+    }
+
+    public entry fun unsafe_withdraw(
+        vault_addr: address,
+        to: address,
+        amount: u64,
+    ) acquires Vault {
+        let vault = borrow_global_mut<Vault>(vault_addr);
+        vault.total = 0;
+        aptos_account::transfer(vault_addr, to, amount);
+    }
+
+    #[test_only]
+    public entry fun mint_for_test(account: &signer) {
+        let _ = signer::address_of(account);
+    }
+}
+"#;
+
+    #[test]
+    fn detects_sui_and_aptos_dialects() {
+        let sui_manifest = vec![(
+            "Move.toml".to_string(),
+            "[dependencies]\nSui = { git = \"https://github.com/MystenLabs/sui.git\" }\n"
+                .to_string(),
+        )];
+        assert_eq!(
+            detect_dialect(&sui_manifest, &[]),
+            Some("sui-move".to_string())
+        );
+
+        let aptos_manifest = vec![(
+            "Move.toml".to_string(),
+            "[dependencies.AptosFramework]\ngit = \"https://github.com/aptos-labs/aptos-core.git\"\n"
+                .to_string(),
+        )];
+        assert_eq!(
+            detect_dialect(&aptos_manifest, &[]),
+            Some("aptos-move".to_string())
+        );
+
+        let aptos_src = vec![("sources/v.move".to_string(), APTOS_VAULT.to_string())];
+        assert_eq!(
+            detect_dialect(&[], &aptos_src),
+            Some("aptos-move".to_string())
+        );
+    }
+
+    #[test]
+    fn parses_sui_vault_with_multiline_assert_cap_and_no_signer() {
+        let files = vec![("sources/vault.move".to_string(), SUI_VAULT.to_string())];
+        let program = parse_files(&files, Some("sui-move".to_string()));
+        assert_eq!(program.framework, Framework::Move);
+        assert_eq!(program.state_types.len(), 2);
+        let ep_names: Vec<&str> = program
+            .entry_points
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert_eq!(
+            ep_names,
+            vec!["set_admin", "withdraw_with_cap", "drain_unchecked"]
+        );
+
+        let m = map::build(&program);
+        assert_eq!(m.framework, "move");
+
+        let set_admin = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "set_admin")
+            .unwrap();
+        assert!(set_admin.no_signer.is_none());
+        let vault_acct = set_admin
+            .accounts
+            .iter()
+            .find(|a| a.name == "vault")
+            .unwrap();
+        assert!(!vault_acct.unbound);
+        assert!(
+            vault_acct.bound_to.iter().any(|b| b.account == "tx_sender"),
+            "expected vault bound to tx_sender, got {:?}",
+            vault_acct.bound_to
+        );
+
+        let with_cap = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "withdraw_with_cap")
+            .unwrap();
+        assert!(with_cap.no_signer.is_none());
+        let cap_acct = with_cap.accounts.iter().find(|a| a.name == "_cap").unwrap();
+        assert!(cap_acct.signer);
+
+        let drain = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "drain_unchecked")
+            .unwrap();
+        assert!(drain.no_signer.is_some());
+        assert!(drain.unbound_accounts.contains(&"recipient".to_string()));
+        assert!(
+            !m.disagreements.is_empty(),
+            "expected disagreement between set_admin and drain_unchecked on Vault"
+        );
+    }
+
+    #[test]
+    fn parses_aptos_vault_global_storage_and_skips_test_only() {
+        let files = vec![("sources/aptos.move".to_string(), APTOS_VAULT.to_string())];
+        let program = parse_files(&files, Some("aptos-move".to_string()));
+        let ep_names: Vec<&str> = program
+            .entry_points
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert_eq!(ep_names, vec!["set_total", "unsafe_withdraw"]);
+
+        let m = map::build(&program);
+        let set_total = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "set_total")
+            .unwrap();
+        assert!(set_total.no_signer.is_none());
+        let vault_acct = set_total
+            .accounts
+            .iter()
+            .find(|a| a.name == "vault")
+            .unwrap();
+        assert!(vault_acct.writable);
+        assert!(
+            vault_acct.bound_to.iter().any(|b| b.account == "account"),
+            "expected vault bound to signer account, got {:?}",
+            vault_acct.bound_to
+        );
+
+        let unsafe_w = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "unsafe_withdraw")
+            .unwrap();
+        assert!(unsafe_w.no_signer.is_some());
+        assert!(unsafe_w.unbound_accounts.contains(&"to".to_string()));
+    }
+
+    #[test]
+    fn skips_test_only_module_and_if_abort_guards_work() {
+        let src = r#"
+#[test_only]
+module demo::ignored {
+    public entry fun never_seen() {}
+}
+
+module demo::guarded;
+public struct Pool has key { id: UID, owner: address }
+public entry fun update(pool: &mut Pool, ctx: &TxContext) {
+    if (ctx.sender() != pool.owner) abort 42;
+    pool.owner = ctx.sender();
+}
+"#;
+        let files = vec![("sources\\guarded.move".to_string(), src.to_string())];
+        let program = parse_files(&files, None);
+        assert_eq!(program.files, vec!["sources/guarded.move"]);
+        assert_eq!(program.entry_points.len(), 1);
+        assert_eq!(program.entry_points[0].name, "update");
+        assert_eq!(program.entry_points[0].span.file, "sources/guarded.move");
+        let m = map::build(&program);
+        let upd = &m.instructions[0];
+        assert!(upd.no_signer.is_none());
+        let pool = upd.accounts.iter().find(|a| a.name == "pool").unwrap();
+        assert!(pool.bound_to.iter().any(|b| b.account == "tx_sender"));
+    }
+
+    #[test]
+    fn refuses_deeply_nested_move_input_without_panicking() {
+        let deep = format!(
+            "module a::b {{ public entry fun f() {{ {} {} }} }}",
+            "(".repeat(parse::MAX_NESTING + 10),
+            ")".repeat(parse::MAX_NESTING + 10)
+        );
+        let program = parse_files(&[("sources/deep.move".into(), deep)], None);
+        assert!(program.entry_points.is_empty());
+        assert_eq!(program.unknowns.len(), 1);
+    }
+    #[test]
+    fn resolves_package_helpers_skips_view_and_expected_failure_and_handles_comments() {
+        let src = r#"
+module demo::helpers {
+    /* outer /* nested */ comment with { } and // */
+    public struct Config has key {
+        id: UID,
+        admin: address,
+        rate: u64,
+    }
+
+    #[view]
+    public fun get_rate(cfg: &Config): u64 {
+        cfg.rate
+    }
+
+    #[expected_failure(abort_code = 1)]
+    public fun failing_test() {
+        abort 1
+    }
+
+    public(package) fun check_and_share(cfg: &mut Config, ctx: &TxContext) {
+        let sender = tx_context::sender(ctx);
+        assert!(sender == cfg.admin, 9);
+        let _x = cfg.rate / 2;
+        transfer::share_object(cfg);
+    }
+
+    public entry fun configure(
+        cfg: &mut Config,
+        clock: &Clock,
+        recipient: address,
+        ctx: &mut TxContext,
+    ) {
+        let _tag = "hello { } // world";
+        assert!(recipient == cfg.admin, 2);
+        let _ = clock;
+        check_and_share(cfg, ctx);
+    }
+}
+"#;
+        let program = parse_files(&[("sources/helpers.move".into(), src.into())], None);
+        assert_eq!(program.entry_points.len(), 1);
+        let ep = &program.entry_points[0];
+        assert_eq!(ep.name, "configure");
+        assert_eq!(ep.handler_spans.len(), 1);
+        assert_eq!(ep.arith.len(), 1);
+        assert_eq!(ep.sinks.len(), 1);
+
+        let m = map::build(&program);
+        let ins = &m.instructions[0];
+        assert!(ins.no_signer.is_none());
+        assert!(
+            !ins.unbound_accounts.contains(&"clock".to_string()),
+            "Clock sysvar must not be flagged unbound"
+        );
+        assert!(
+            !ins.unbound_accounts.contains(&"recipient".to_string()),
+            "checked recipient must not be flagged unbound"
+        );
+    }
+
+    #[test]
+    fn parses_move_to_move_from_and_multi_module_names() {
+        let src = r#"
+module demo::alpha {
+    use std::signer;
+    struct Receipt has key { owner: address }
+    public entry fun init_receipt(acc: &signer) {
+        move_to(acc, Receipt { owner: signer::address_of(acc) });
+    }
+}
+
+module demo::beta {
+    use std::signer;
+    struct Receipt has key { owner: address }
+    public entry fun destroy_receipt(acc: &signer) acquires Receipt {
+        let Receipt { owner: _ } = move_from<Receipt>(signer::address_of(acc));
+    }
+}
+"#;
+        let program = parse_files(&[("sources/multi.move".into(), src.into())], None);
+        let names: Vec<&str> = program
+            .entry_points
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["alpha::init_receipt", "beta::destroy_receipt"]);
+        for ep in &program.entry_points {
+            assert!(
+                ep.accounts
+                    .iter()
+                    .any(|a| a.name == "receipt" && a.writable)
+            );
+            assert!(ep.accounts.iter().any(|a| a.name == "acc" && a.is_signer()));
+        }
+    }
+}

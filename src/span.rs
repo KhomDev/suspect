@@ -10,7 +10,7 @@ pub struct Span {
 impl Span {
     pub fn new(file: impl Into<String>, start: u32, end: u32) -> Self {
         Span {
-            file: file.into(),
+            file: file.into().replace('\\', "/"),
             start,
             end,
         }

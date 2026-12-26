@@ -1,0 +1,1702 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use quote::ToTokens;
+use syn::spanned::Spanned;
+use syn::visit::{self, Visit};
+use syn::{
+    Attribute, Expr, ExprCall, ExprIf, ExprMacro, ExprMatch, ExprMethodCall, ExprPath, File, FnArg,
+    GenericArgument, Item, ItemConst, ItemFn, ItemMod, ItemStruct, Pat, PathArguments, Stmt, Type,
+};
+
+use crate::frontend::parse;
+use crate::ir::{
+    AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
+    GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
+    Unknown,
+};
+use crate::span::Span;
+
+#[derive(Debug, Clone)]
+struct CwStorageItem {
+    const_name: String,
+    value_ty: String,
+}
+
+#[derive(Debug, Clone)]
+struct CwFnDef {
+    name: String,
+    file: String,
+    span: Span,
+    item: ItemFn,
+}
+
+#[derive(Debug, Clone, Default)]
+struct CwAnalysis {
+    guards: Vec<Guard>,
+    writes: Vec<StateRef>,
+    reads: Vec<StateRef>,
+    sinks: Vec<Sink>,
+    arith: Vec<ArithSite>,
+    caller_authorized: bool,
+    caller_auth_fields: BTreeMap<String, BTreeSet<String>>,
+    checked_params: BTreeSet<String>,
+    written_items: BTreeMap<String, u32>,
+    read_items: BTreeMap<String, u32>,
+    called_helpers: BTreeSet<String>,
+}
+
+pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
+    let normalized: Vec<(String, String)> = files
+        .iter()
+        .map(|(p, s)| (p.replace('\\', "/"), s.clone()))
+        .collect();
+    let owned = normalized.clone();
+    parse::on_big_stack(move || parse_on_this_stack(&owned, variant)).unwrap_or_else(|| {
+        parse::aborted_program(
+            Framework::Cosmwasm,
+            &normalized,
+            "parse aborted: the parse thread could not be started; no entry point was examined",
+        )
+    })
+}
+
+fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> Program {
+    let mut program = Program::empty(Framework::Cosmwasm);
+    program.framework_variant = variant;
+
+    let mut parsed_files: Vec<(String, File)> = Vec::new();
+    for (path, src) in files {
+        program.files.push(path.clone());
+        program.loc += src.lines().count();
+        program.sources.push((path.clone(), src.clone()));
+        if parse::nesting_too_deep(src) {
+            program.unknowns.push(Unknown::new(format!(
+                "{path}: nesting depth exceeds cap; skipped"
+            )));
+            continue;
+        }
+        match syn::parse_file(src) {
+            Ok(ast) => parsed_files.push((path.clone(), ast)),
+            Err(e) => {
+                program
+                    .unknowns
+                    .push(Unknown::new(format!("{path}: syn parse error: {e}")));
+            }
+        }
+    }
+
+    let mut storage_items: BTreeMap<String, CwStorageItem> = BTreeMap::new();
+    let mut fn_index: BTreeMap<String, CwFnDef> = BTreeMap::new();
+    let mut entry_fns: Vec<CwFnDef> = Vec::new();
+    let mut seen_state_types = BTreeSet::new();
+
+    for (path, ast) in &parsed_files {
+        collect_items(
+            path,
+            &ast.items,
+            &mut storage_items,
+            &mut fn_index,
+            &mut entry_fns,
+            &mut program.state_types,
+            &mut seen_state_types,
+        );
+    }
+
+    let multi_entry_files = entry_fns
+        .iter()
+        .map(|f| f.file.as_str())
+        .collect::<BTreeSet<_>>()
+        .len()
+        > 1;
+
+    for ef in &entry_fns {
+        if ef.name == "query" || is_query_signature(&ef.item) {
+            continue;
+        }
+        let prefix = if multi_entry_files {
+            format!("{}::", contract_prefix_from_path(&ef.file))
+        } else {
+            String::new()
+        };
+
+        if let Some(arms) = find_dispatch_match(&ef.item) {
+            for arm in arms {
+                let ep =
+                    build_dispatch_arm_entry_point(&prefix, ef, &arm, &storage_items, &fn_index);
+                program.entry_points.push(ep);
+            }
+        } else {
+            let ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
+            program.entry_points.push(ep);
+        }
+    }
+
+    program.entry_points.sort_by(|a, b| {
+        (&a.span.file, a.span.start, &a.name).cmp(&(&b.span.file, b.span.start, &b.name))
+    });
+    program.state_types.sort_by(|a, b| {
+        (&a.span.file, a.span.start, &a.name).cmp(&(&b.span.file, b.span.start, &b.name))
+    });
+    program
+}
+
+fn contract_prefix_from_path(path: &str) -> String {
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.len() >= 2 {
+        let parent = parts[parts.len() - 2];
+        if parent != "src" {
+            return parent.to_string();
+        }
+        if parts.len() >= 3 {
+            return parts[parts.len() - 3].to_string();
+        }
+    }
+    let fname = parts.last().copied().unwrap_or("contract");
+    fname.strip_suffix(".rs").unwrap_or(fname).to_string()
+}
+
+fn span_of(file: &str, s: proc_macro2::Span) -> Span {
+    let start = s.start().line.max(1) as u32;
+    let end = s.end().line.max(start as usize) as u32;
+    Span::new(file, start, end)
+}
+
+fn has_cfg_test(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        if a.path().is_ident("test") {
+            return true;
+        }
+        if a.path().is_ident("cfg") {
+            let s = a.to_token_stream().to_string();
+            let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+            return compact.contains("cfg(test)") || compact.contains("test");
+        }
+        false
+    })
+}
+
+fn has_entry_point_attr(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        let path_str = a.path().to_token_stream().to_string();
+        let compact: String = path_str.chars().filter(|c| !c.is_whitespace()).collect();
+        compact == "entry_point" || compact.ends_with("::entry_point")
+    })
+}
+
+fn is_query_signature(f: &ItemFn) -> bool {
+    let has_deps_mut = f.sig.inputs.iter().any(|arg| {
+        if let FnArg::Typed(pt) = arg {
+            pt.ty.to_token_stream().to_string().contains("DepsMut")
+        } else {
+            false
+        }
+    });
+    let has_deps_ro = f.sig.inputs.iter().any(|arg| {
+        if let FnArg::Typed(pt) = arg {
+            let s = pt.ty.to_token_stream().to_string();
+            s.contains("Deps") && !s.contains("DepsMut")
+        } else {
+            false
+        }
+    });
+    has_deps_ro && !has_deps_mut
+}
+
+fn collect_items(
+    file: &str,
+    items: &[Item],
+    storage_items: &mut BTreeMap<String, CwStorageItem>,
+    fn_index: &mut BTreeMap<String, CwFnDef>,
+    entry_fns: &mut Vec<CwFnDef>,
+    state_types: &mut Vec<StateType>,
+    seen_state_types: &mut BTreeSet<String>,
+) {
+    for item in items {
+        match item {
+            Item::Const(c) => {
+                if !has_cfg_test(&c.attrs)
+                    && let Some(st) = parse_storage_const(file, c)
+                {
+                    storage_items.insert(st.const_name.clone(), st);
+                }
+            }
+            Item::Struct(s) => {
+                if !has_cfg_test(&s.attrs) {
+                    collect_struct_state_type(file, s, state_types, seen_state_types);
+                }
+            }
+            Item::Fn(f) => {
+                if has_cfg_test(&f.attrs) {
+                    continue;
+                }
+                let def = CwFnDef {
+                    name: f.sig.ident.to_string(),
+                    file: file.to_string(),
+                    span: span_of(file, f.span()),
+                    item: f.clone(),
+                };
+                if has_entry_point_attr(&f.attrs) {
+                    entry_fns.push(def.clone());
+                }
+                fn_index.entry(def.name.clone()).or_insert(def);
+            }
+            Item::Mod(ItemMod {
+                attrs,
+                content: Some((_, inner)),
+                ..
+            }) if !has_cfg_test(attrs) => {
+                collect_items(
+                    file,
+                    inner,
+                    storage_items,
+                    fn_index,
+                    entry_fns,
+                    state_types,
+                    seen_state_types,
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+fn parse_storage_const(file: &str, c: &ItemConst) -> Option<CwStorageItem> {
+    let Type::Path(tp) = c.ty.as_ref() else {
+        return None;
+    };
+    let last = tp.path.segments.last()?;
+    let ident = last.ident.to_string();
+    let is_map = matches!(ident.as_str(), "Map" | "IndexedMap" | "Bucket");
+    let is_item = matches!(ident.as_str(), "Item" | "Singleton" | "Admin");
+    if !is_map && !is_item {
+        return None;
+    }
+    let value_ty = if ident == "Admin" {
+        "Admin".to_string()
+    } else if let PathArguments::AngleBracketed(ab) = &last.arguments {
+        let type_args: Vec<&Type> = ab
+            .args
+            .iter()
+            .filter_map(|a| {
+                if let GenericArgument::Type(t) = a {
+                    Some(t)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let target = if is_map {
+            type_args.get(1).or_else(|| type_args.first())
+        } else {
+            type_args.first()
+        };
+        target
+            .map(|t| short_type_name(&t.to_token_stream().to_string()))
+            .unwrap_or_else(|| c.ident.to_string())
+    } else {
+        c.ident.to_string()
+    };
+
+    let _ = file;
+    Some(CwStorageItem {
+        const_name: c.ident.to_string(),
+        value_ty,
+    })
+}
+
+fn collect_struct_state_type(
+    file: &str,
+    s: &ItemStruct,
+    state_types: &mut Vec<StateType>,
+    seen: &mut BTreeSet<String>,
+) {
+    let name = s.ident.to_string();
+    if name.ends_with("Msg") || name.ends_with("Response") || !seen.insert(name.clone()) {
+        return;
+    }
+    let mut fields = Vec::new();
+    for f in &s.fields {
+        if let Some(ident) = &f.ident {
+            fields.push(StateField {
+                name: ident.to_string(),
+                ty: f.ty.to_token_stream().to_string(),
+            });
+        }
+    }
+    if !fields.is_empty() {
+        state_types.push(StateType {
+            name,
+            span: span_of(file, s.span()),
+            fields,
+        });
+    }
+}
+
+#[derive(Debug, Clone)]
+struct DispatchArm {
+    variant_name: String,
+    bound_vars: Vec<String>,
+    callee: Option<String>,
+    body: Expr,
+    span: Span,
+}
+
+fn find_dispatch_match(f: &ItemFn) -> Option<Vec<DispatchArm>> {
+    let mut msg_param: Option<String> = None;
+    for arg in &f.sig.inputs {
+        if let FnArg::Typed(pt) = arg {
+            let ty_str = pt.ty.to_token_stream().to_string();
+            if (ty_str.contains("ExecuteMsg")
+                || ty_str.contains("SudoMsg")
+                || ty_str.contains("Msg"))
+                && let Pat::Ident(pi) = pt.pat.as_ref()
+            {
+                msg_param = Some(pi.ident.to_string());
+            }
+        }
+    }
+    let msg_name = msg_param?;
+
+    for stmt in &f.block.stmts {
+        let expr = match stmt {
+            Stmt::Expr(e, _) => e,
+            Stmt::Local(l) => match &l.init {
+                Some(init) => init.expr.as_ref(),
+                None => continue,
+            },
+            _ => continue,
+        };
+        if let Some(m) = unwrap_match(expr, &msg_name) {
+            let mut arms = Vec::new();
+            for arm in &m.arms {
+                let Some((variant_name, bound_vars)) = parse_arm_pat(&arm.pat) else {
+                    continue;
+                };
+                let callee = extract_arm_callee(arm.body.as_ref());
+                arms.push(DispatchArm {
+                    variant_name,
+                    bound_vars,
+                    callee,
+                    body: (*arm.body).clone(),
+                    span: span_of("", arm.span()),
+                });
+            }
+            if !arms.is_empty() {
+                return Some(arms);
+            }
+        }
+    }
+    None
+}
+
+fn unwrap_match<'a>(expr: &'a Expr, msg_name: &str) -> Option<&'a ExprMatch> {
+    match expr {
+        Expr::Match(m) => {
+            let scrut = m.expr.to_token_stream().to_string();
+            let compact: String = scrut.chars().filter(|c| !c.is_whitespace()).collect();
+            if compact == msg_name || compact.ends_with(&format!(".{msg_name}")) {
+                Some(m)
+            } else {
+                None
+            }
+        }
+        Expr::Return(r) => r.expr.as_deref().and_then(|e| unwrap_match(e, msg_name)),
+        Expr::Block(b) => b.block.stmts.last().and_then(|s| match s {
+            Stmt::Expr(e, _) => unwrap_match(e, msg_name),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+
+fn parse_arm_pat(pat: &Pat) -> Option<(String, Vec<String>)> {
+    match pat {
+        Pat::Struct(ps) => {
+            let v = ps.path.segments.last()?.ident.to_string();
+            let mut vars = Vec::new();
+            for f in &ps.fields {
+                if let Pat::Ident(pi) = f.pat.as_ref() {
+                    vars.push(pi.ident.to_string());
+                } else if let syn::Member::Named(id) = &f.member {
+                    vars.push(id.to_string());
+                }
+            }
+            Some((v, vars))
+        }
+        Pat::TupleStruct(pts) => {
+            let v = pts.path.segments.last()?.ident.to_string();
+            let mut vars = Vec::new();
+            for elem in &pts.elems {
+                if let Pat::Ident(pi) = elem {
+                    vars.push(pi.ident.to_string());
+                }
+            }
+            Some((v, vars))
+        }
+        Pat::Path(pp) => {
+            let v = pp.path.segments.last()?.ident.to_string();
+            Some((v, Vec::new()))
+        }
+        Pat::Ident(pi) => {
+            let v = pi.ident.to_string();
+            if v.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                Some((v, Vec::new()))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn extract_arm_callee(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Call(c) => path_last_ident(c.func.as_ref()),
+        Expr::Try(t) => extract_arm_callee(t.expr.as_ref()),
+        Expr::Block(b) if b.block.stmts.len() == 1 => match &b.block.stmts[0] {
+            Stmt::Expr(e, _) => extract_arm_callee(e),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn path_last_ident(expr: &Expr) -> Option<String> {
+    if let Expr::Path(ExprPath { path, .. }) = expr {
+        path.segments.last().map(|s| s.ident.to_string())
+    } else {
+        None
+    }
+}
+
+fn short_type_name(raw: &str) -> String {
+    let trimmed = raw
+        .trim()
+        .trim_start_matches('&')
+        .trim_start_matches("mut ")
+        .trim();
+    let no_gen = trimmed.split('<').next().unwrap_or(trimmed).trim();
+    no_gen
+        .rsplit("::")
+        .next()
+        .unwrap_or(no_gen)
+        .trim()
+        .to_string()
+}
+
+fn info_param_name(f: &ItemFn) -> Option<String> {
+    for arg in &f.sig.inputs {
+        if let FnArg::Typed(pt) = arg {
+            let ty = pt.ty.to_token_stream().to_string();
+            if ty.contains("MessageInfo")
+                && let Pat::Ident(pi) = pt.pat.as_ref()
+            {
+                return Some(pi.ident.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn is_address_like_param(name: &str, ty: &str) -> bool {
+    let short_ty = short_type_name(ty);
+    if short_ty == "Addr" || short_ty == "CanonicalAddr" {
+        return true;
+    }
+    if short_ty == "String" || short_ty == "str" || short_ty == "Option" {
+        let lower = name.to_ascii_lowercase();
+        return lower.contains("addr")
+            || lower.contains("recipient")
+            || lower.contains("admin")
+            || lower.contains("owner")
+            || lower.contains("treasury")
+            || lower.contains("beneficiary")
+            || lower.contains("receiver")
+            || lower.contains("operator")
+            || lower.contains("contract")
+            || lower.contains("spender")
+            || lower.contains("validator")
+            || lower == "to"
+            || lower == "from"
+            || lower == "target"
+            || lower == "user";
+    }
+    false
+}
+
+fn classify_cw_param_kind(ty: &str) -> ParamKind {
+    let short = short_type_name(ty);
+    if matches!(
+        short.as_str(),
+        "u8" | "u16" | "u32" | "u64" | "u128" | "Uint64" | "Uint128" | "Uint256" | "Decimal"
+    ) {
+        ParamKind::Numeric
+    } else if short == "Addr" || short == "CanonicalAddr" {
+        ParamKind::Identity
+    } else {
+        ParamKind::Other
+    }
+}
+
+fn to_snake_case(s: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn build_dispatch_arm_entry_point(
+    prefix: &str,
+    entry_fn: &CwFnDef,
+    arm: &DispatchArm,
+    storage_items: &BTreeMap<String, CwStorageItem>,
+    fn_index: &BTreeMap<String, CwFnDef>,
+) -> EntryPoint {
+    let ep_name = format!(
+        "{prefix}{}::{}",
+        entry_fn.name,
+        to_snake_case(&arm.variant_name)
+    );
+    let arm_span = Span::new(&entry_fn.file, arm.span.start, arm.span.end);
+
+    if let Some(callee_name) = &arm.callee {
+        if let Some(handler_fn) = fn_index.get(callee_name) {
+            let mut ep = analyze_fn_as_entry_point(
+                &ep_name,
+                handler_fn,
+                storage_items,
+                fn_index,
+                &arm.bound_vars,
+            );
+            ep.handler = format!("{}::{}", entry_fn.name, handler_fn.name);
+            return ep;
+        }
+        let mut ep = EntryPoint {
+            name: ep_name,
+            handler: format!("{}::{callee_name}", entry_fn.name),
+            body_resolved: false,
+            span: arm_span.clone(),
+            accounts_type: None,
+            params: Vec::new(),
+            accounts: Vec::new(),
+            writes: Vec::new(),
+            reads: Vec::new(),
+            sinks: Vec::new(),
+            arith: Vec::new(),
+            guards: Vec::new(),
+            uses_remaining_accounts: false,
+            handler_spans: Vec::new(),
+            unknowns: vec![Unknown {
+                reason: format!("unresolved CosmWasm handler '{callee_name}'"),
+                span: Some(arm_span),
+            }],
+        };
+        for v in &arm.bound_vars {
+            if is_address_like_param(v, "String") {
+                ep.accounts.push(AccountParam {
+                    name: v.clone(),
+                    kind: AccountKind::UncheckedAccount,
+                    writable: false,
+                    optional: false,
+                    constraints: Vec::new(),
+                    span: ep.span.clone(),
+                });
+            }
+        }
+        return ep;
+    }
+
+    let info_name = info_param_name(&entry_fn.item).unwrap_or_else(|| "info".to_string());
+    let param_set: BTreeSet<String> = arm.bound_vars.iter().cloned().collect();
+    let mut visitor = CwBodyVisitor::new(&entry_fn.file, &info_name, storage_items, &param_set);
+    visitor.visit_expr(&arm.body);
+    let mut analysis = visitor.finish();
+    let mut handler_spans = Vec::new();
+    resolve_helpers(&mut analysis, &mut handler_spans, storage_items, fn_index);
+
+    finalize_entry_point(
+        &ep_name,
+        &format!("{}::{}", entry_fn.name, arm.variant_name),
+        arm_span,
+        &[],
+        &arm.bound_vars,
+        analysis,
+        handler_spans,
+        storage_items,
+    )
+}
+
+fn build_direct_entry_point(
+    prefix: &str,
+    entry_fn: &CwFnDef,
+    storage_items: &BTreeMap<String, CwStorageItem>,
+    fn_index: &BTreeMap<String, CwFnDef>,
+) -> EntryPoint {
+    let ep_name = format!("{prefix}{}", entry_fn.name);
+    analyze_fn_as_entry_point(&ep_name, entry_fn, storage_items, fn_index, &[])
+}
+
+fn analyze_fn_as_entry_point(
+    ep_name: &str,
+    target_fn: &CwFnDef,
+    storage_items: &BTreeMap<String, CwStorageItem>,
+    fn_index: &BTreeMap<String, CwFnDef>,
+    extra_bound_vars: &[String],
+) -> EntryPoint {
+    let info_name = info_param_name(&target_fn.item).unwrap_or_else(|| "info".to_string());
+    let mut fn_params: Vec<(String, String, Span)> = Vec::new();
+    let mut param_set = BTreeSet::new();
+
+    for arg in &target_fn.item.sig.inputs {
+        if let FnArg::Typed(pt) = arg
+            && let Pat::Ident(pi) = pt.pat.as_ref()
+        {
+            let pname = pi.ident.to_string();
+            let ty_str = pt.ty.to_token_stream().to_string();
+            let short = short_type_name(&ty_str);
+            if matches!(
+                short.as_str(),
+                "DepsMut" | "Deps" | "Env" | "MessageInfo" | "Reply"
+            ) {
+                continue;
+            }
+            param_set.insert(pname.clone());
+            fn_params.push((pname, ty_str, span_of(&target_fn.file, pt.span())));
+        }
+    }
+    for v in extra_bound_vars {
+        param_set.insert(v.clone());
+    }
+
+    let mut visitor = CwBodyVisitor::new(&target_fn.file, &info_name, storage_items, &param_set);
+    visitor.visit_block(&target_fn.item.block);
+    let mut analysis = visitor.finish();
+    let mut handler_spans = Vec::new();
+    resolve_helpers(&mut analysis, &mut handler_spans, storage_items, fn_index);
+
+    finalize_entry_point(
+        ep_name,
+        &target_fn.name,
+        target_fn.span.clone(),
+        &fn_params,
+        extra_bound_vars,
+        analysis,
+        handler_spans,
+        storage_items,
+    )
+}
+
+fn resolve_helpers(
+    analysis: &mut CwAnalysis,
+    handler_spans: &mut Vec<Span>,
+    storage_items: &BTreeMap<String, CwStorageItem>,
+    fn_index: &BTreeMap<String, CwFnDef>,
+) {
+    let mut visited = BTreeSet::new();
+    let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    for _step in 0..64 {
+        let Some(hname) = queue.pop() else {
+            break;
+        };
+        if !visited.insert(hname.clone()) {
+            continue;
+        }
+        if let Some(hf) = fn_index.get(&hname) {
+            handler_spans.push(hf.span.clone());
+            let info_name = info_param_name(&hf.item).unwrap_or_else(|| "info".to_string());
+            let mut pset = BTreeSet::new();
+            for arg in &hf.item.sig.inputs {
+                if let FnArg::Typed(pt) = arg
+                    && let Pat::Ident(pi) = pt.pat.as_ref()
+                {
+                    pset.insert(pi.ident.to_string());
+                }
+            }
+            let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, storage_items, &pset);
+            visitor.visit_block(&hf.item.block);
+            let h_res = visitor.finish();
+            for next in &h_res.called_helpers {
+                if !visited.contains(next) {
+                    queue.push(next.clone());
+                }
+            }
+            merge_cw_analysis(analysis, h_res);
+        }
+    }
+}
+
+fn merge_cw_analysis(dst: &mut CwAnalysis, src: CwAnalysis) {
+    dst.guards.extend(src.guards);
+    dst.writes.extend(src.writes);
+    dst.reads.extend(src.reads);
+    dst.sinks.extend(src.sinks);
+    dst.arith.extend(src.arith);
+    dst.caller_authorized |= src.caller_authorized;
+    for (k, v) in src.caller_auth_fields {
+        dst.caller_auth_fields.entry(k).or_default().extend(v);
+    }
+    dst.checked_params.extend(src.checked_params);
+    for (k, v) in src.written_items {
+        dst.written_items.entry(k).or_insert(v);
+    }
+    for (k, v) in src.read_items {
+        dst.read_items.entry(k).or_insert(v);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finalize_entry_point(
+    ep_name: &str,
+    handler: &str,
+    span: Span,
+    fn_params: &[(String, String, Span)],
+    extra_bound_vars: &[String],
+    analysis: CwAnalysis,
+    handler_spans: Vec<Span>,
+    storage_items: &BTreeMap<String, CwStorageItem>,
+) -> EntryPoint {
+    let mut accounts = Vec::new();
+    let mut params = Vec::new();
+    let mut primary_state_type: Option<String> = None;
+
+    let mut touched_storage: BTreeMap<String, (u32, bool)> = BTreeMap::new();
+    for (k, line) in &analysis.read_items {
+        touched_storage.insert(k.clone(), (*line, false));
+    }
+    for (k, line) in &analysis.written_items {
+        touched_storage.insert(k.clone(), (*line, true));
+    }
+    for k in analysis.caller_auth_fields.keys() {
+        touched_storage
+            .entry(k.clone())
+            .or_insert((span.start, false));
+    }
+
+    if touched_storage.is_empty() && (!analysis.writes.is_empty() || analysis.caller_authorized) {
+        touched_storage.insert(
+            "state".to_string(),
+            (span.start, !analysis.writes.is_empty()),
+        );
+    }
+
+    for (item_key, (line, writable)) in touched_storage {
+        let state_ty = storage_items
+            .get(&item_key)
+            .map(|s| s.value_ty.clone())
+            .unwrap_or_else(|| {
+                if item_key == "state" {
+                    "ContractState".to_string()
+                } else {
+                    item_key.clone()
+                }
+            });
+        let acct_name = item_key.to_ascii_lowercase();
+        if primary_state_type.is_none() {
+            primary_state_type = Some(state_ty.clone());
+        }
+        let mut constraints = Vec::new();
+        if writable {
+            constraints.push(Constraint::Mut);
+        }
+        if let Some(fields) = analysis.caller_auth_fields.get(&item_key) {
+            for field in fields {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("{acct_name}.{field} == info_sender.key()"),
+                });
+            }
+        }
+        if let Some(fields) = analysis.caller_auth_fields.get(&acct_name) {
+            for field in fields {
+                let expr = format!("{acct_name}.{field} == info_sender.key()");
+                if !constraints
+                    .iter()
+                    .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+                {
+                    constraints.push(Constraint::Constraint { expr });
+                }
+            }
+        }
+        accounts.push(AccountParam {
+            name: acct_name,
+            kind: AccountKind::Typed { ty: state_ty },
+            writable,
+            optional: false,
+            constraints,
+            span: Span::new(&span.file, line, line),
+        });
+    }
+
+    if analysis.caller_authorized {
+        accounts.push(AccountParam {
+            name: "info_sender".into(),
+            kind: AccountKind::Signer,
+            writable: false,
+            optional: false,
+            constraints: vec![Constraint::Signer],
+            span: span.clone(),
+        });
+    }
+
+    let mut added_names: BTreeSet<String> = accounts.iter().map(|a| a.name.clone()).collect();
+    for (pname, ty_str, pspan) in fn_params {
+        if is_address_like_param(pname, ty_str) {
+            if added_names.insert(pname.clone()) {
+                let mut constraints = Vec::new();
+                if analysis.checked_params.contains(pname) {
+                    constraints.push(Constraint::Constraint {
+                        expr: format!("checked({pname})"),
+                    });
+                }
+                accounts.push(AccountParam {
+                    name: pname.clone(),
+                    kind: AccountKind::UncheckedAccount,
+                    writable: false,
+                    optional: false,
+                    constraints,
+                    span: pspan.clone(),
+                });
+            }
+        } else {
+            params.push(Param {
+                name: pname.clone(),
+                ty: ty_str.clone(),
+                kind: classify_cw_param_kind(ty_str),
+            });
+        }
+    }
+
+    for v in extra_bound_vars {
+        if !added_names.contains(v) && is_address_like_param(v, "String") {
+            added_names.insert(v.clone());
+            let mut constraints = Vec::new();
+            if analysis.checked_params.contains(v) {
+                constraints.push(Constraint::Constraint {
+                    expr: format!("checked({v})"),
+                });
+            }
+            accounts.push(AccountParam {
+                name: v.clone(),
+                kind: AccountKind::UncheckedAccount,
+                writable: false,
+                optional: false,
+                constraints,
+                span: span.clone(),
+            });
+        }
+    }
+
+    EntryPoint {
+        name: ep_name.to_string(),
+        handler: handler.to_string(),
+        body_resolved: true,
+        span,
+        accounts_type: primary_state_type,
+        params,
+        accounts,
+        writes: analysis.writes,
+        reads: analysis.reads,
+        sinks: analysis.sinks,
+        arith: analysis.arith,
+        guards: analysis.guards,
+        uses_remaining_accounts: false,
+        handler_spans,
+        unknowns: Vec::new(),
+    }
+}
+
+struct CwBodyVisitor<'a> {
+    file: &'a str,
+    info_name: String,
+    storage_items: &'a BTreeMap<String, CwStorageItem>,
+    param_names: &'a BTreeSet<String>,
+    sender_aliases: BTreeSet<String>,
+    loaded_vars: BTreeMap<String, String>,
+    sink_lines: BTreeSet<u32>,
+    out: CwAnalysis,
+}
+
+impl<'a> CwBodyVisitor<'a> {
+    fn new(
+        file: &'a str,
+        info_name: &str,
+        storage_items: &'a BTreeMap<String, CwStorageItem>,
+        param_names: &'a BTreeSet<String>,
+    ) -> Self {
+        Self {
+            file,
+            info_name: info_name.to_string(),
+            storage_items,
+            param_names,
+            sender_aliases: BTreeSet::new(),
+            loaded_vars: BTreeMap::new(),
+            sink_lines: BTreeSet::new(),
+            out: CwAnalysis::default(),
+        }
+    }
+
+    fn finish(self) -> CwAnalysis {
+        self.out
+    }
+
+    fn is_sender_expr(&self, text: &str) -> bool {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let stripped = compact.trim_start_matches('&');
+        if stripped == format!("{}.sender", self.info_name)
+            || stripped == "info.sender"
+            || stripped == format!("{}.sender.as_str()", self.info_name)
+            || stripped == "info.sender.as_str()"
+        {
+            return true;
+        }
+        self.sender_aliases.contains(stripped)
+    }
+
+    fn record_comparison_guard(&mut self, lhs: &str, rhs: &str, is_eq: bool, span: Span) {
+        let lhs_sender = self.is_sender_expr(lhs);
+        let rhs_sender = self.is_sender_expr(rhs);
+        let mut detail = if is_eq {
+            format!("{lhs} == {rhs}")
+        } else {
+            format!("{lhs} != {rhs}")
+        };
+
+        if is_eq && (lhs_sender || rhs_sender) {
+            self.out.caller_authorized = true;
+            let other = if lhs_sender { rhs } else { lhs };
+            let clean_other = other.trim().trim_start_matches('&').trim();
+            if let Some((var, field)) = split_rust_field(clean_other) {
+                let item_key = self
+                    .loaded_vars
+                    .get(&var)
+                    .cloned()
+                    .unwrap_or_else(|| var.clone());
+                self.out
+                    .caller_auth_fields
+                    .entry(item_key.clone())
+                    .or_default()
+                    .insert(field.clone());
+                detail = format!(
+                    "{}.{field} == info_sender.key()",
+                    item_key.to_ascii_lowercase()
+                );
+            } else if let Some(item_key) = self.loaded_vars.get(clean_other).cloned() {
+                self.out
+                    .caller_auth_fields
+                    .entry(item_key.clone())
+                    .or_default()
+                    .insert("admin".to_string());
+                detail = format!(
+                    "{}.admin == info_sender.key()",
+                    item_key.to_ascii_lowercase()
+                );
+            } else if self.param_names.contains(clean_other) {
+                self.out.checked_params.insert(clean_other.to_string());
+                detail = format!("{clean_other} == info_sender.key()");
+            } else {
+                self.out
+                    .caller_auth_fields
+                    .entry("state".to_string())
+                    .or_default()
+                    .insert("admin".to_string());
+                detail = "state.admin == info_sender.key()".to_string();
+            }
+        } else {
+            for p in self.param_names {
+                if contains_word(lhs, p) || contains_word(rhs, p) {
+                    self.out.checked_params.insert(p.clone());
+                }
+            }
+        }
+
+        self.out.guards.push(Guard {
+            kind: if is_eq {
+                GuardKind::KeyEq
+            } else {
+                GuardKind::KeyNeq
+            },
+            detail,
+            span,
+        });
+    }
+
+    fn handle_macro(&mut self, mac: &syn::Macro, sp: Span) {
+        let mac_name = mac
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .unwrap_or_default();
+        let tokens = mac.tokens.to_string();
+
+        match mac_name.as_str() {
+            "ensure" | "assert" => {
+                let first_arg = split_macro_args(&tokens)
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default();
+                if let Some((l, r)) = first_arg.split_once("==") {
+                    self.record_comparison_guard(l.trim(), r.trim(), true, sp);
+                } else if let Some((l, r)) = first_arg.split_once("!=") {
+                    self.record_comparison_guard(l.trim(), r.trim(), false, sp);
+                } else if !first_arg.is_empty() {
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: first_arg,
+                        span: sp,
+                    });
+                }
+            }
+            "ensure_eq" | "assert_eq" => {
+                let args = split_macro_args(&tokens);
+                if args.len() >= 2 {
+                    self.record_comparison_guard(args[0].trim(), args[1].trim(), true, sp);
+                }
+            }
+            "ensure_ne" | "assert_ne" => {
+                let args = split_macro_args(&tokens);
+                if args.len() >= 2 {
+                    self.record_comparison_guard(args[0].trim(), args[1].trim(), false, sp);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn record_sink(&mut self, kind: SinkKind, target: &str, span: Span, text: &str) {
+        if self.sink_lines.contains(&span.start)
+            && matches!(kind, SinkKind::Invoke)
+            && (target.contains("add_message") || target.contains("add_submessage"))
+        {
+            return;
+        }
+        self.sink_lines.insert(span.start);
+        let args: Vec<SinkArg> = self
+            .param_names
+            .iter()
+            .filter(|p| contains_word(text, p))
+            .map(|p| SinkArg {
+                role: "arg".into(),
+                account: p.clone(),
+            })
+            .collect();
+        self.out.sinks.push(Sink {
+            kind,
+            target: target.to_string(),
+            authority_signer: None,
+            uses_signer_seeds: false,
+            span,
+            args,
+        });
+    }
+}
+
+impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
+    fn visit_local(&mut self, node: &'ast syn::Local) {
+        if let Some(init) = &node.init {
+            let rhs_str = init.expr.to_token_stream().to_string();
+            if let Pat::Ident(pi) = &node.pat {
+                let var = pi.ident.to_string();
+                if self.is_sender_expr(&rhs_str) {
+                    self.sender_aliases.insert(var.clone());
+                }
+                if let Some(item_name) = extract_storage_load_item(&rhs_str, self.storage_items) {
+                    self.loaded_vars.insert(var, item_name);
+                }
+            }
+        }
+        visit::visit_local(self, node);
+    }
+
+    fn visit_stmt_macro(&mut self, node: &'ast syn::StmtMacro) {
+        self.handle_macro(&node.mac, span_of(self.file, node.span()));
+        visit::visit_stmt_macro(self, node);
+    }
+
+    fn visit_expr_macro(&mut self, node: &'ast ExprMacro) {
+        self.handle_macro(&node.mac, span_of(self.file, node.span()));
+        visit::visit_expr_macro(self, node);
+    }
+
+    fn visit_expr_if(&mut self, node: &'ast ExprIf) {
+        let then_str = node.then_branch.to_token_stream().to_string();
+        if then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!") {
+            let cond_str = node.cond.to_token_stream().to_string();
+            let sp = span_of(self.file, node.span());
+            if let Some((l, r)) = cond_str.split_once("!=") {
+                self.record_comparison_guard(l.trim(), r.trim(), true, sp);
+            } else if let Some((l, r)) = cond_str.split_once("==") {
+                self.record_comparison_guard(l.trim(), r.trim(), false, sp);
+            } else if !cond_str.is_empty() {
+                if self.is_sender_expr(&cond_str)
+                    || cond_str.contains("is_admin")
+                    || cond_str.contains("is_owner")
+                {
+                    self.out.caller_authorized = true;
+                }
+                self.out.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail: cond_str,
+                    span: sp,
+                });
+            }
+        }
+        visit::visit_expr_if(self, node);
+    }
+
+    fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+        let method = node.method.to_string();
+        let recv = node.receiver.to_token_stream().to_string();
+        let full = node.to_token_stream().to_string();
+        let sp = span_of(self.file, node.span());
+
+        let recv_ident = recv.trim().rsplit("::").next().unwrap_or("").trim();
+        let is_known_storage = self.storage_items.contains_key(recv_ident)
+            || (!recv_ident.is_empty()
+                && recv_ident.chars().any(|c| c.is_ascii_uppercase())
+                && recv_ident
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit()));
+
+        match method.as_str() {
+            "save" | "update" | "remove" if is_known_storage => {
+                self.out
+                    .written_items
+                    .entry(recv_ident.to_string())
+                    .or_insert(sp.start);
+                self.out.writes.push(StateRef {
+                    account: recv_ident.to_ascii_lowercase(),
+                    field: method.clone(),
+                    span: sp.clone(),
+                });
+            }
+            "load" | "may_load" | "has" if is_known_storage => {
+                self.out
+                    .read_items
+                    .entry(recv_ident.to_string())
+                    .or_insert(sp.start);
+                self.out.reads.push(StateRef {
+                    account: recv_ident.to_ascii_lowercase(),
+                    field: method.clone(),
+                    span: sp.clone(),
+                });
+            }
+            "set" | "remove" if recv.contains("storage") => {
+                self.out
+                    .written_items
+                    .entry("state".to_string())
+                    .or_insert(sp.start);
+                self.out.writes.push(StateRef {
+                    account: "state".into(),
+                    field: method.clone(),
+                    span: sp.clone(),
+                });
+            }
+            "assert_admin" => {
+                self.out.caller_authorized = true;
+                let key = if is_known_storage {
+                    recv_ident.to_string()
+                } else {
+                    "state".to_string()
+                };
+                self.out
+                    .caller_auth_fields
+                    .entry(key.clone())
+                    .or_default()
+                    .insert("admin".to_string());
+                self.out.guards.push(Guard {
+                    kind: GuardKind::KeyEq,
+                    detail: format!("{}.admin == info_sender.key()", key.to_ascii_lowercase()),
+                    span: sp.clone(),
+                });
+            }
+            "add_message" | "add_messages" | "add_submessage" | "add_submessages" => {
+                self.record_sink(SinkKind::Invoke, &format!("Response::{method}"), sp, &full);
+            }
+            _ => {}
+        }
+
+        visit::visit_expr_method_call(self, node);
+    }
+
+    fn visit_expr_call(&mut self, node: &'ast ExprCall) {
+        let func_str = node.func.to_token_stream().to_string();
+        let compact: String = func_str.chars().filter(|c| !c.is_whitespace()).collect();
+        let full = node.to_token_stream().to_string();
+        let sp = span_of(self.file, node.span());
+
+        if compact.ends_with("assert_owner") || compact.ends_with("assert_admin") {
+            self.out.caller_authorized = true;
+            self.out
+                .caller_auth_fields
+                .entry("state".to_string())
+                .or_default()
+                .insert("owner".to_string());
+            self.out.guards.push(Guard {
+                kind: GuardKind::KeyEq,
+                detail: "state.owner == info_sender.key()".into(),
+                span: sp.clone(),
+            });
+        } else if compact.contains("CosmosMsg::Bank") {
+            self.record_sink(SinkKind::TokenTransfer, "CosmosMsg::Bank", sp, &full);
+        } else if compact.contains("CosmosMsg::Wasm")
+            || compact.contains("CosmosMsg::Staking")
+            || compact.contains("CosmosMsg::Ibc")
+            || compact.contains("CosmosMsg::Custom")
+            || compact.contains("SubMsg::new")
+            || compact.contains("SubMsg::reply_")
+        {
+            self.record_sink(SinkKind::Invoke, &compact, sp, &full);
+        } else if let Some(last) = path_last_ident(node.func.as_ref())
+            && !matches!(
+                last.as_str(),
+                "Ok" | "Err" | "Some" | "None" | "vec" | "to_json_binary"
+            )
+            && !last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        {
+            self.out.called_helpers.insert(last);
+        }
+
+        visit::visit_expr_call(self, node);
+    }
+
+    fn visit_expr_struct(&mut self, node: &'ast syn::ExprStruct) {
+        let path_str = node.path.to_token_stream().to_string();
+        let compact: String = path_str.chars().filter(|c| !c.is_whitespace()).collect();
+        let full = node.to_token_stream().to_string();
+        let sp = span_of(self.file, node.span());
+
+        if compact.ends_with("BankMsg::Send")
+            || compact.ends_with("BankMsg::Burn")
+            || compact.ends_with("Cw20ExecuteMsg::Transfer")
+            || compact.ends_with("Cw20ExecuteMsg::TransferFrom")
+            || compact.ends_with("Cw20ExecuteMsg::Send")
+            || compact.ends_with("Cw20ExecuteMsg::Mint")
+            || compact.ends_with("Cw20ExecuteMsg::Burn")
+        {
+            self.record_sink(SinkKind::TokenTransfer, &compact, sp, &full);
+        } else if compact.ends_with("WasmMsg::Execute")
+            || compact.ends_with("WasmMsg::Instantiate")
+            || compact.ends_with("WasmMsg::Migrate")
+            || compact.ends_with("WasmMsg::UpdateAdmin")
+            || compact.ends_with("WasmMsg::ClearAdmin")
+        {
+            self.record_sink(SinkKind::Invoke, &compact, sp, &full);
+        }
+
+        visit::visit_expr_struct(self, node);
+    }
+
+    fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
+        if matches!(node.op, syn::BinOp::Div(_)) {
+            self.out.arith.push(ArithSite {
+                kind: ArithKind::Div,
+                expr: node.to_token_stream().to_string(),
+                lhs: None,
+                operands: Vec::new(),
+                span: span_of(self.file, node.span()),
+            });
+        }
+        visit::visit_expr_binary(self, node);
+    }
+}
+
+fn extract_storage_load_item(
+    rhs: &str,
+    storage_items: &BTreeMap<String, CwStorageItem>,
+) -> Option<String> {
+    let compact: String = rhs.chars().filter(|c| !c.is_whitespace()).collect();
+    for key in storage_items.keys() {
+        if compact.contains(&format!("{key}.load("))
+            || compact.contains(&format!("{key}.may_load("))
+        {
+            return Some(key.clone());
+        }
+    }
+    if let Some(idx) = compact.find(".load(") {
+        let before = &compact[..idx];
+        let cand = before
+            .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .next()
+            .unwrap_or("");
+        if !cand.is_empty()
+            && cand
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit())
+        {
+            return Some(cand.to_string());
+        }
+    }
+    None
+}
+
+fn split_rust_field(expr: &str) -> Option<(String, String)> {
+    let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+    let clean = compact.trim_start_matches('&');
+    let (obj, rest) = clean.split_once('.')?;
+    let field = rest.split(['(', '.']).next()?;
+    if !obj.is_empty()
+        && !field.is_empty()
+        && obj.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && field.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        Some((obj.to_string(), field.to_string()))
+    } else {
+        None
+    }
+}
+
+fn split_macro_args(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut paren = 0usize;
+    let mut bracket = 0usize;
+    let mut brace = 0usize;
+    for ch in s.chars() {
+        match ch {
+            '(' => {
+                paren += 1;
+                cur.push(ch);
+            }
+            ')' => {
+                paren = paren.saturating_sub(1);
+                cur.push(ch);
+            }
+            '[' => {
+                bracket += 1;
+                cur.push(ch);
+            }
+            ']' => {
+                bracket = bracket.saturating_sub(1);
+                cur.push(ch);
+            }
+            '{' => {
+                brace += 1;
+                cur.push(ch);
+            }
+            '}' => {
+                brace = brace.saturating_sub(1);
+                cur.push(ch);
+            }
+            ',' if paren == 0 && bracket == 0 && brace == 0 => {
+                out.push(std::mem::take(&mut cur));
+            }
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn contains_word(haystack: &str, word: &str) -> bool {
+    if word.is_empty() {
+        return false;
+    }
+    let bytes = haystack.as_bytes();
+    let needle = word.as_bytes();
+    let nlen = needle.len();
+    if nlen > bytes.len() {
+        return false;
+    }
+    for i in 0..=(bytes.len() - nlen) {
+        if &bytes[i..i + nlen] == needle {
+            let before_ok =
+                i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let after_ok = i + nlen == bytes.len()
+                || !(bytes[i + nlen].is_ascii_alphanumeric() || bytes[i + nlen] == b'_');
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map;
+
+    const CW_STATE: &str = r#"
+use cosmwasm_schema::cw_serde;
+use cosmwasm_std::Addr;
+use cw_storage_plus::{Item, Map};
+
+#[cw_serde]
+pub struct Config {
+    pub admin: Addr,
+    pub paused: bool,
+}
+
+pub const CONFIG: Item<Config> = Item::new("config");
+pub const BALANCES: Map<&Addr, u128> = Map::new("balances");
+"#;
+
+    const CW_CONTRACT: &str = r#"
+use cosmwasm_std::{
+    entry_point, ensure, BankMsg, Coin, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
+};
+
+#[entry_point]
+pub fn execute(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    msg: ExecuteMsg,
+) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::UpdateAdmin { new_admin } => execute_update_admin(deps, info, new_admin),
+        ExecuteMsg::Withdraw { recipient, amount } => execute_withdraw(deps, env, info, recipient, amount),
+    }
+}
+
+#[entry_point]
+pub fn query(_deps: Deps, _env: Env, _msg: QueryMsg) -> StdResult<Binary> {
+    unimplemented!()
+}
+
+pub fn execute_update_admin(
+    deps: DepsMut,
+    info: MessageInfo,
+    new_admin: String,
+) -> Result<Response, ContractError> {
+    let mut config = CONFIG.load(deps.storage)?;
+    ensure!(info.sender == config.admin, ContractError::Unauthorized {});
+    config.admin = deps.api.addr_validate(&new_admin)?;
+    CONFIG.save(deps.storage, &config)?;
+    Ok(Response::new())
+}
+
+pub fn execute_withdraw(
+    deps: DepsMut,
+    _env: Env,
+    _info: MessageInfo,
+    recipient: String,
+    amount: Vec<Coin>,
+) -> Result<Response, ContractError> {
+    let mut config = CONFIG.load(deps.storage)?;
+    config.paused = true;
+    CONFIG.save(deps.storage, &config)?;
+    let msg = BankMsg::Send {
+        to_address: recipient,
+        amount,
+    };
+    Ok(Response::new().add_message(msg))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ignored_test_fn() {
+        let _ = 1 + 1;
+    }
+}
+"#;
+
+    #[test]
+    fn resolves_execute_match_arms_across_files_and_flags_no_signer_and_disagreement() {
+        let files = vec![
+            ("src\\state.rs".to_string(), CW_STATE.to_string()),
+            ("src/contract.rs".to_string(), CW_CONTRACT.to_string()),
+        ];
+        let program = parse_files(&files, None);
+        assert_eq!(program.framework, Framework::Cosmwasm);
+        assert_eq!(program.files, vec!["src/state.rs", "src/contract.rs"]);
+        assert_eq!(program.entry_points.len(), 2);
+
+        let m = map::build(&program);
+        assert_eq!(m.framework, "cosmwasm");
+
+        let upd = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "execute::update_admin")
+            .unwrap();
+        assert!(upd.body_resolved);
+        assert!(upd.no_signer.is_none());
+        let cfg = upd.accounts.iter().find(|a| a.name == "config").unwrap();
+        assert!(cfg.writable);
+        assert!(
+            cfg.bound_to.iter().any(|b| b.account == "info_sender"),
+            "expected config bound to info_sender, got {:?}",
+            cfg.bound_to
+        );
+
+        let wd = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "execute::withdraw")
+            .unwrap();
+        assert!(wd.body_resolved);
+        assert!(wd.no_signer.is_some());
+        assert!(wd.unbound_accounts.contains(&"recipient".to_string()));
+        assert!(
+            !m.disagreements.is_empty(),
+            "expected disagreement between update_admin and withdraw on Config"
+        );
+    }
+
+    #[test]
+    fn recognizes_if_err_ensure_eq_and_cw_ownable_guards() {
+        let src = r#"
+use cosmwasm_std::{entry_point, ensure_eq, DepsMut, Env, MessageInfo, Response, WasmMsg};
+
+#[entry_point]
+pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, Error> {
+    match msg {
+        ExecuteMsg::IfGuard {} => handle_if(deps, info),
+        ExecuteMsg::EnsureEqGuard {} => handle_ensure_eq(deps, info),
+        ExecuteMsg::OwnableGuard {} => handle_ownable(deps, env, info),
+    }
+}
+
+fn handle_if(deps: DepsMut, info: MessageInfo) -> Result<Response, Error> {
+    let config = CONFIG.load(deps.storage)?;
+    if info.sender != config.admin {
+        return Err(Error::Unauthorized);
+    }
+    CONFIG.save(deps.storage, &config)?;
+    Ok(Response::new())
+}
+
+fn handle_ensure_eq(deps: DepsMut, info: MessageInfo) -> Result<Response, Error> {
+    let config = CONFIG.load(deps.storage)?;
+    ensure_eq!(info.sender, config.admin, Error::Unauthorized);
+    CONFIG.save(deps.storage, &config)?;
+    Ok(Response::new())
+}
+
+fn handle_ownable(deps: DepsMut, _env: Env, info: MessageInfo) -> Result<Response, Error> {
+    cw_ownable::assert_owner(deps.storage, &info.sender)?;
+    let msg = WasmMsg::Execute {
+        contract_addr: "x".into(),
+        msg: Default::default(),
+        funds: vec![],
+    };
+    Ok(Response::new().add_message(msg))
+}
+"#;
+        let program = parse_files(&[("src/contract.rs".into(), src.into())], None);
+        let m = map::build(&program);
+        assert_eq!(m.instructions.len(), 3);
+        for ins in &m.instructions {
+            assert!(ins.no_signer.is_none(), "expected signer in {}", ins.name);
+        }
+    }
+
+    #[test]
+    fn handles_unresolved_callee_and_deep_nesting_safely() {
+        let src = r#"
+#[cosmwasm_std::entry_point]
+pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, Error> {
+    match msg {
+        ExecuteMsg::Missing { recipient } => missing_handler(deps, info, recipient),
+    }
+}
+"#;
+        let program = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        assert_eq!(program.entry_points.len(), 1);
+        assert!(!program.entry_points[0].body_resolved);
+        assert_eq!(program.entry_points[0].unknowns.len(), 1);
+
+        let deep = format!(
+            "fn f() {{ {} {} }}",
+            "(".repeat(parse::MAX_NESTING + 10),
+            ")".repeat(parse::MAX_NESTING + 10)
+        );
+        let deep_p = parse_files(&[("src/deep.rs".into(), deep)], None);
+        assert!(deep_p.entry_points.is_empty());
+        assert_eq!(deep_p.unknowns.len(), 1);
+    }
+    #[test]
+    fn resolves_helpers_aliases_inline_arms_direct_entries_and_sarif_paths() {
+        let helper_src = r#"
+use cosmwasm_std::{DepsMut, MessageInfo};
+pub fn assert_is_admin(deps: &DepsMut, info: &MessageInfo) -> Result<(), Error> {
+    let sender = info.sender;
+    let config = CONFIG.load(deps.storage)?;
+    ensure!(sender == config.admin, Error::Unauthorized);
+    Ok(())
+}
+"#;
+        let main_src = r#"
+use cosmwasm_std::{entry_point, CosmosMsg, DepsMut, Env, MessageInfo, Response, SubMsg};
+use cw_controllers::Admin;
+
+pub const ADMIN: Admin = Admin::new("admin");
+
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, Error> {
+    match msg {
+        ExecuteMsg::Inline { recipient } => {
+            ADMIN.assert_admin(deps.as_ref(), &info.sender)?;
+            deps.storage.set(b"k", b"v");
+            let sub = SubMsg::new(CosmosMsg::Bank(BankMsg::Send { to_address: recipient, amount: vec![] }));
+            Ok(Response::new().add_submessage(sub))
+        }
+        ExecuteMsg::ViaHelper {} => handle_via_helper(deps, info),
+    }
+}
+
+fn handle_via_helper(deps: DepsMut, info: MessageInfo) -> Result<Response, Error> {
+    assert_is_admin(&deps, &info)?;
+    BALANCES.update(deps.storage, &info.sender, |b| Ok(b.unwrap_or(0) + 1))?;
+    Ok(Response::new())
+}
+
+#[entry_point]
+pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, Error> {
+    deps.storage.set(b"v", b"2");
+    Ok(Response::new())
+}
+"#;
+        let program = parse_files(
+            &[
+                ("src\\helpers.rs".into(), helper_src.into()),
+                ("src\\contract.rs".into(), main_src.into()),
+            ],
+            Some("cosmwasm".into()),
+        );
+        let names: Vec<&str> = program
+            .entry_points
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            vec!["execute::inline", "execute::via_helper", "migrate"]
+        );
+
+        let via_helper = program
+            .entry_points
+            .iter()
+            .find(|e| e.name == "execute::via_helper")
+            .unwrap();
+        assert_eq!(via_helper.handler_spans.len(), 1);
+
+        let m = map::build(&program);
+        let inline = m
+            .instructions
+            .iter()
+            .find(|i| i.name == "execute::inline")
+            .unwrap();
+        assert!(inline.no_signer.is_none());
+        assert!(!inline.sinks.is_empty());
+
+        let sarif_str = crate::render::sarif::map_sarif(&m).unwrap();
+        assert!(
+            !sarif_str.contains("\\"),
+            "SARIF must normalize backslashes: {sarif_str}"
+        );
+    }
+}

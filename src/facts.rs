@@ -143,6 +143,8 @@ pub fn is_supported(f: Framework) -> bool {
             | Framework::Pinocchio
             | Framework::Solidity
             | Framework::Vyper
+            | Framework::Move
+            | Framework::Cosmwasm
     )
 }
 

@@ -98,7 +98,7 @@ fn tools_schema() -> Value {
     json!([
         {
             "name": "suspect_map",
-            "description": "Build the deterministic account-constraint map for a Solana (Anchor, Native, Pinocchio), Foundry (Solidity), or Titanoboa/Moccasin (Vyper) project. Never a verdict.",
+            "description": "Build the deterministic account-constraint map for a Solana (Anchor, Native, Pinocchio), Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui/Aptos), or CosmWasm project. Never a verdict.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -108,7 +108,7 @@ fn tools_schema() -> Value {
                     },
                     "framework": {
                         "type": "string",
-                        "enum": ["auto", "anchor", "native", "pinocchio", "foundry", "solidity", "vyper", "moccasin", "titanoboa"],
+                        "enum": ["auto", "anchor", "native", "pinocchio", "foundry", "solidity", "vyper", "moccasin", "titanoboa", "move", "sui", "aptos", "cosmwasm"],
                         "default": "auto",
                         "description": "Frontend/framework selector."
                     },
@@ -124,7 +124,7 @@ fn tools_schema() -> Value {
         },
         {
             "name": "suspect_scan",
-            "description": "Run suspect scan on a Solana, Foundry (Solidity), or Titanoboa/Moccasin (Vyper) target and return ranked hypotheses or coverage.",
+            "description": "Run suspect scan on a Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui/Aptos), or CosmWasm target and return ranked hypotheses or coverage.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -134,7 +134,7 @@ fn tools_schema() -> Value {
                     },
                     "framework": {
                         "type": "string",
-                        "enum": ["auto", "anchor", "native", "pinocchio", "foundry", "solidity", "vyper", "moccasin", "titanoboa"],
+                        "enum": ["auto", "anchor", "native", "pinocchio", "foundry", "solidity", "vyper", "moccasin", "titanoboa", "move", "sui", "aptos", "cosmwasm"],
                         "default": "auto"
                     },
                     "budget": {
@@ -206,7 +206,7 @@ fn parse_framework(args: &Value) -> anyhow::Result<FrameworkChoice> {
         .unwrap_or("auto");
     FrameworkChoice::parse(raw).ok_or_else(|| {
         anyhow::anyhow!(
-            "unknown framework {raw:?}; expected auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin"
+            "unknown framework {raw:?}; expected auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
         )
     })
 }
