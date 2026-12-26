@@ -31,6 +31,8 @@ pub struct Program {
     pub accounts_structs: Vec<AccountsStruct>,
     pub state_types: Vec<StateType>,
     pub unknowns: Vec<Unknown>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain_invoked: Vec<String>,
 }
 
 impl Program {
@@ -47,6 +49,7 @@ impl Program {
             accounts_structs: Vec::new(),
             state_types: Vec::new(),
             unknowns: Vec::new(),
+            chain_invoked: Vec::new(),
         }
     }
 
@@ -73,8 +76,6 @@ pub struct EntryPoint {
     pub arith: Vec<ArithSite>,
     pub guards: Vec<Guard>,
     pub uses_remaining_accounts: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub called_by_chain: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub handler_spans: Vec<Span>,
     pub unknowns: Vec<Unknown>,
@@ -407,7 +408,6 @@ mod tests {
             arith: Vec::new(),
             guards: Vec::new(),
             uses_remaining_accounts: false,
-            called_by_chain: false,
             handler_spans: Vec::new(),
             unknowns: reasons.iter().map(|r| Unknown::new(*r)).collect(),
         }

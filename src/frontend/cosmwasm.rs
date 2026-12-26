@@ -126,17 +126,17 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
         let chain_invoked = is_chain_invoked_entry_point(&ef.name);
         if let Some(arms) = find_dispatch_match(&ef.item) {
             for arm in arms {
-                let mut ep =
+                let ep =
                     build_dispatch_arm_entry_point(&prefix, ef, &arm, &storage_items, &fn_index);
                 if chain_invoked {
-                    ep.called_by_chain = true;
+                    program.chain_invoked.push(ep.name.clone());
                 }
                 program.entry_points.push(ep);
             }
         } else {
-            let mut ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
+            let ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
             if chain_invoked {
-                ep.called_by_chain = true;
+                program.chain_invoked.push(ep.name.clone());
             }
             program.entry_points.push(ep);
         }
@@ -694,7 +694,6 @@ fn build_dispatch_arm_entry_point(
             arith: Vec::new(),
             guards: Vec::new(),
             uses_remaining_accounts: false,
-            called_by_chain: false,
             handler_spans: Vec::new(),
             unknowns: vec![Unknown {
                 reason: format!("unresolved CosmWasm handler '{callee_name}'"),
@@ -1018,7 +1017,6 @@ fn finalize_entry_point(
         arith: analysis.arith,
         guards: analysis.guards,
         uses_remaining_accounts: false,
-        called_by_chain: false,
         handler_spans,
         unknowns: analysis.unknowns,
     }

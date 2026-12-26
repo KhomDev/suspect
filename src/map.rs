@@ -265,8 +265,8 @@ pub fn build(program: &Program) -> Map {
             accounts: maps,
             unbound_accounts,
             sinks,
-            no_signer: no_signer(ep),
-            called_by_chain: ep.called_by_chain,
+            no_signer: no_signer(ep, program.chain_invoked.iter().any(|n| n == &ep.name)),
+            called_by_chain: program.chain_invoked.iter().any(|n| n == &ep.name),
         });
     }
 
@@ -327,8 +327,8 @@ pub fn build(program: &Program) -> Map {
     }
 }
 
-fn no_signer(ep: &EntryPoint) -> Option<NoSigner> {
-    if ep.called_by_chain {
+fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
+    if called_by_chain {
         return None;
     }
     let checked = ep.accounts.iter().any(|a| a.is_signer())

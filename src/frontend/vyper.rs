@@ -300,7 +300,6 @@ fn build_entry_point(
         arith: analysis.arith,
         guards: analysis.guards,
         uses_remaining_accounts: false,
-        called_by_chain: false,
         handler_spans,
         unknowns: analysis.unknowns,
     }
