@@ -1,0 +1,6 @@
+[project]
+src = "src"
+out = "out"
+script = "script"
+lib = "lib"
+default_network_name = "pyevm"
