@@ -5,6 +5,15 @@ version is the crate version.
 
 ## [Unreleased]
 
+- **`suspect map` states what a passing call satisfies.** `if a != b { return Err }` was printed as an inequality and
+  `if a == b { return Err }` as an equality; an `if` that rejects nothing was printed as a check. Conditions with `||`
+  and `!` no longer claim an equality.
+- Native programs: a `match` arm with its code inline is an instruction with accounts, every label of an or-pattern is
+  listed, and a helper that receives `account.key` counts as a check of that account.
+- Anchor programs: `mut @ Err`, `signer @ Err`, `zero`, the function form of `access_control` and a second call of one
+  helper are read. Accounts and macros the frontend cannot read are `Unknown`s.
+- `suspect confirm` refuses to run when `--emit` is inside `--program`, and escapes the binary path in the harness.
+- A long chain of generics or fields no longer ends the process or hangs; the file is named as not read.
 - The licence is now MITNC-1.1 (MIT + No Capture) instead of MITNC-1.0. The README still said MIT.
 
 ## [0.2.0] - 2026-12-22
