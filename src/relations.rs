@@ -2057,4 +2057,29 @@ pub struct Vault { pub owner: Pubkey, pub authority: Pubkey }
             )]
         );
     }
+
+    #[test]
+    fn the_small_stack_limit_counts_brackets_and_prefix_operators() {
+        const DEEPEST: usize = 24;
+        for (piece, closer) in [("(", ")"), ("[ ", "]"), ("{", "}"), ("! ", ""), ("&", "")] {
+            let nested = |times: usize| format!("{}a{}", piece.repeat(times), closer.repeat(times));
+            assert!(super::parses_on_a_small_stack(&nested(DEEPEST)), "{piece}");
+            assert!(
+                !super::parses_on_a_small_stack(&nested(DEEPEST + 1)),
+                "{piece}"
+            );
+        }
+        assert!(super::parses_on_a_small_stack(&"(!a)".repeat(DEEPEST + 1)));
+        assert!(!super::parses_on_a_small_stack(
+            "((((((((((((!!!!!!!!!!!!!a"
+        ));
+    }
+
+    #[test]
+    fn a_condition_that_cannot_be_parsed_binds_only_without_an_or() {
+        let names = ["vault", "authority"].map(String::from).into();
+        let bound = |detail: &str| super::parse_guards_owned(detail, &names, false).len();
+        assert_eq!(bound("vault.authority == authority.key() && a b"), 1);
+        assert_eq!(bound("vault.authority == authority.key() || a b"), 0);
+    }
 }

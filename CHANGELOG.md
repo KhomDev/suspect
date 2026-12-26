@@ -13,6 +13,7 @@ version is the crate version.
 - Docs: a printed check may still be skipped by some successful calls, and the map does not mark it (`limitations.md`).
 - Native programs: a `match` arm with its code inline is an instruction with accounts, every label of an or-pattern is
   listed, and a helper that receives `account.key` counts as a check of that account.
+- Native programs: `require!(a.is_signer || other_check(b))` no longer prints `a` as a required signer.
 - Anchor programs: `mut @ Err`, `signer @ Err`, `zero`, the function form of `access_control` and a second call of one
   helper are read. Accounts and macros the frontend cannot read are `Unknown`s.
 - `suspect confirm` refuses to run when `--emit` is inside `--program`, and escapes the binary path in the harness.
