@@ -43,7 +43,7 @@ exclude_re = [
     '^src/sha256\.rs:34:21: replace % with [/+] in digest$',
     # `if !changed { break }` becomes `if changed { break }`, so the accessor
     # chain loop spins on its first no-change iteration.
-    '^src/relations\.rs:639:12: delete ! in base_account$',
+    '^src/relations\.rs:660:12: delete ! in base_account$',
 
     # R3 B6 third pass: an arm that can never be taken, so the mutated match is
     # the same function. `RecvInfo::SelfTy` is only produced when
@@ -51,7 +51,7 @@ exclude_re = [
     # receiver inside an `impl` on an Accounts struct (`impl_is_accounts`), and
     # only such a frame is ever expanded with `Ctx::AccountsMethod`; the arm is
     # therefore dead and its deletion changes nothing.
-    "^src/frontend/anchor\\.rs:874:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
+    "^src/frontend/anchor\\.rs:895:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
 
     # `then_text` is `to_token_stream().to_string()`, and that Display puts a
     # space before every token that does not follow a *joint* punct, so a macro
@@ -64,15 +64,15 @@ exclude_re = [
     # that cannot reject. Excluding them keeps that misclassification unpinned;
     # the re-gluing of a macro name to its `!` would make them killable and this
     # comment wrong. Sibling `1664:17` (`err!`) stays tested.
-    "^src/frontend/anchor\\.rs:2004:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
-    "^src/frontend/anchor\\.rs:2005:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    "^src/frontend/anchor\\.rs:2063:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
+    "^src/frontend/anchor\\.rs:2064:17: replace \\|\\| with && in <impl Visit<'ast> for Scan<'_>>::visit_expr_if$",
 
     # R5 E2 `attach_cpi_args`: the preceding-struct fallback filters
     # `c.line < s.span.start`. A struct on the call's own line is already taken
     # by the inline branch (same `named` filter, `c.line >= s.span.start`), so
     # the fallback is never asked about `c.line == s.span.start` and `<=`
     # computes the same function.
-    "^src/frontend/anchor\\.rs:2955:36: replace < with <= in attach_cpi_args$",
+    "^src/frontend/anchor\\.rs:3137:36: replace < with <= in attach_cpi_args$",
 
     # A trait path always has at least one segment, so `name` (its last
     # segment) is never empty and the guard is vacuous.
@@ -119,13 +119,13 @@ exclude_re = [
     # `through.len() > 1` -> `>= 1` in the glob-import resolution: the line just
     # above returns when `through.len() == 1`, so `through.len() >= 1` holds
     # exactly when `through.len() > 1` does at this point.
-    '^src/frontend/anchor\.rs:981:30: replace > with >= in Expander<.a>::resolve_free$',
+    '^src/frontend/anchor\.rs:1005:30: replace > with >= in Expander<.a>::resolve_free$',
 
     # `w.span == span` -> `!=` in the lamport-borrow duplicate check: the check
     # only decides whether a second `(account, "lamports")` write is pushed, and
     # `dedup_state` keeps one write per `(account, field)` regardless of span, so
     # the entry point's writes are the same either way.
-    "^src/frontend/anchor\\.rs:1812:82: replace == with != in <impl Visit<'ast> for Scan<'_>>::visit_expr_method_call$",
+    "^src/frontend/anchor\\.rs:1871:82: replace == with != in <impl Visit<'ast> for Scan<'_>>::visit_expr_method_call$",
 
     # `i.module != scope` -> `==` in the import walk: the walk then follows the
     # imports of every other module, resolving their targets relative to the
@@ -133,5 +133,5 @@ exclude_re = [
     # The mutant does not terminate usefully: it grows memory until the process
     # is killed (locally it exhausts memory; in CI it hits the 60 s TIMEOUT,
     # which fails the job like a survivor).
-    '^src/frontend/anchor\.rs:1181:25: replace != with == in Expander<.a>::visible_fns$',
+    '^src/frontend/anchor\.rs:1205:25: replace != with == in Expander<.a>::visible_fns$',
 ]
