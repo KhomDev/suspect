@@ -1,0 +1,30 @@
+{
+  "checked": "2026-12-26",
+  "foundry": {
+    "available": true,
+    "forge": "~/.foundry/bin/forge",
+    "install": "already present on the box (installed 2026-12-22), no install needed",
+    "on_default_path": false,
+    "path_note": "not on the default PATH; use ~/.foundry/bin or export PATH=$HOME/.foundry/bin:$PATH",
+    "smoke": "forge build on examples/evm-foundry-vault succeeded (compiled output present in out/)",
+    "version": "forge Version: 1.10.2-nightly\nCommit SHA: 0410b5577184e348884f72d9918cd08707407244\nBuild Timestamp: 2026-11-28T06:24:29.844349039Z (1795847069)\nBuild Profile: build"
+  },
+  "host": "Linux-6.12.115+-x86_64-with-glibc2.41",
+  "note": "Both live confirm toolchains are available. map evaluation does not need them.",
+  "schema": "suspect.eval.r9-toolchain/v1",
+  "vyper": {
+    "available": true,
+    "install": "uv venv + uv pip install titanoboa moccasin, about 3 seconds",
+    "moccasin": "Moccasin CLI v0.4.4",
+    "packages": {
+      "moccasin": "0.4.4",
+      "python": "3.13.5",
+      "titanoboa": "0.2.8",
+      "titanoboa-zksync": "0.2.10",
+      "vyper": "0.4.3"
+    },
+    "smoke": "vyper src/vault.vy on examples/evm-vyper-vault compiled with exit 0",
+    "venv": "/workspace/suspect-r9/tools/vyper-venv",
+    "vyper_compiler": "0.4.3+commit.bff19ea2"
+  }
+}
