@@ -587,6 +587,8 @@ fn framework_name(f: Framework) -> String {
         Framework::Pinocchio => "pinocchio",
         Framework::Solidity => "solidity",
         Framework::Vyper => "vyper",
+        Framework::Move => "move",
+        Framework::Cosmwasm => "cosmwasm",
     }
     .to_string()
 }

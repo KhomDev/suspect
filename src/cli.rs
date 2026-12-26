@@ -11,7 +11,7 @@ use crate::scan::{self, FrameworkChoice};
 #[command(
     name = "suspect",
     version,
-    about = "Account-constraint map for Solana, Foundry (Solidity), and Titanoboa/Moccasin (Vyper) programs. Never a verdict."
+    about = "Account-constraint map for Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui/Aptos), and CosmWasm programs. Never a verdict."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -49,7 +49,7 @@ pub struct MapArgs {
     #[arg(default_value = ".")]
     pub target: PathBuf,
     #[arg(
-        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin"
+        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
     )]
     #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
@@ -71,7 +71,7 @@ pub struct ScanArgs {
     #[arg(default_value = ".")]
     pub target: PathBuf,
     #[arg(
-        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin"
+        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
     )]
     #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
@@ -228,7 +228,7 @@ fn cmd_map(args: MapArgs) -> Result<()> {
 
 fn framework(s: &str) -> Result<FrameworkChoice> {
     FrameworkChoice::parse(s).ok_or_else(|| {
-        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin")
+        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm")
     })
 }
 

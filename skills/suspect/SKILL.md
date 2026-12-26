@@ -1,6 +1,6 @@
 ---
 name: suspect
-description: Run deterministic, offline account-constraint and access-control mapping on Solana (Anchor, Native, Pinocchio), Foundry (Solidity), and Titanoboa/Moccasin (Vyper) smart contracts via the suspect CLI or suspect-mcp server.
+description: Run deterministic, offline account-constraint and access-control mapping on Solana (Anchor, Native, Pinocchio), Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui/Aptos), and CosmWasm smart contracts via the suspect CLI or suspect-mcp server.
 ---
 
 # suspect — Smart-Contract Constraint Map
@@ -16,6 +16,8 @@ description: Run deterministic, offline account-constraint and access-control ma
 | Solana Pinocchio | `program_entrypoint!` / `AccountView` | `--frontend pinocchio` |
 | Foundry (Solidity) | `foundry.toml` + `src/**/*.sol` | `--frontend foundry` (or `solidity`) |
 | Titanoboa / Moccasin (Vyper) | `moccasin.toml` + `src/**/*.vy` or `*.vy` | `--frontend vyper` (or `moccasin`) |
+| Move (Sui & Aptos) | `Move.toml` + `sources/**/*.move` or `*.move` | `--frontend move` (or `sui`, `aptos`) |
+| CosmWasm (Rust) | `Cargo.toml` with `cosmwasm-std` | `--frontend cosmwasm` (or `cw`) |
 
 No external compiler (`solc`, `forge`, `vyper`, `mox`) is required for `suspect map` — all frontends run pure-Rust parsers offline.
 
@@ -28,6 +30,8 @@ suspect map <path>
 # Force a specific frontend
 suspect map <path> --frontend foundry
 suspect map <path> --frontend vyper
+suspect map <path> --frontend move
+suspect map <path> --frontend cosmwasm
 
 # Machine-readable JSON or SARIF 2.1.0 (for CI / GitHub Code Scanning)
 suspect map <path> --json

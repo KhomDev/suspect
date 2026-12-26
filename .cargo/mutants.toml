@@ -330,4 +330,17 @@ exclude_re = [
     # not advance and the loop revisits the same token forever, so the tests
     # that parse such bodies hang until the harness timeout (TIMEOUT).
     '^src/frontend/foundry\.rs:656:5: replace find_matching -> Option<usize> with Some\([01]\)$',
+
+    # R10 move_lang.rs: `!attr.contains(']')` already guarantees `lines[line_idx]`
+    # contains no `]`, so `skip(line_idx * 1)` re-reads `lines[line_idx]` and
+    # advances identically, while `skip(line_idx - 1)` loops forever when the
+    # preceding line contains `]` (TIMEOUT) and is equivalent otherwise.
+    '^src/frontend/move_lang\.rs:330:85: replace \+ with [-*] in parse_move_file$',
+
+    # R10 move_lang.rs: `rest[..end_ty]` is the generic type name (never contains
+    # `(`), so `&rest[end_ty * 1..]` and `&rest[end_ty - 1..]` only prepend `>`
+    # or a type character before searching for `(`, yielding the exact same
+    # `addr_arg`.
+    '^src/frontend/move_lang\.rs:1453:33: replace \+ with [-*] in extract_borrow_global$',
+    '^src/frontend/move_lang\.rs:1505:33: replace \+ with [-*] in extract_move_from$',
 ]

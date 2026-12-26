@@ -1,0 +1,84 @@
+suspect map - account-constraint map (suspect 0.2.0)
+framework: move; 5 instructions; 16 accounts; 4 unbound; 73 LOC
+
+instruction initialize
+  admin                    Signer                       read-only, signer  [sources/vault.move:18]
+      constraint: signer                                   [sources/vault.move:18] at attribute
+      bound to:   vault (field equality, declared on vault)
+  vault                    Account<Vault>               writable  [sources/vault.move:20]
+      constraint: mut                                      [sources/vault.move:20] at attribute
+      constraint: constraint = vault.owner == admin.key()  [sources/vault.move:20] at attribute
+      bound to:   admin (field equality)
+
+instruction deposit
+  user                     Signer                       read-only, signer  [sources/vault.move:29]
+      constraint: signer                                   [sources/vault.move:29] at attribute
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:30]
+      bound to:   nothing
+  vault                    Account<Vault>               writable  [sources/vault.move:33]
+      constraint: mut                                      [sources/vault.move:33] at attribute
+  accounts with no binding to anything: vault_addr
+
+instruction set_fee_recipient
+  admin                    Signer                       read-only, signer  [sources/vault.move:39]
+      constraint: signer                                   [sources/vault.move:39] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:45] at handler
+      bound to:   vault (guard `key-eq`)
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:40]
+      bound to:   nothing
+  recipient                UncheckedAccount             read-only  [sources/vault.move:41]
+      constraint: constraint = checked(recipient)          [sources/vault.move:41] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:43] at handler
+  vault                    Account<Vault>               writable  [sources/vault.move:44]
+      constraint: mut                                      [sources/vault.move:44] at attribute
+      constraint: constraint = vault.admin == admin.key()  [sources/vault.move:44] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:45] at handler
+      bound to:   admin (field equality); admin (guard `key-eq`)
+  accounts with no binding to anything: vault_addr
+
+instruction withdraw
+  admin                    Signer                       read-only, signer  [sources/vault.move:50]
+      constraint: signer                                   [sources/vault.move:50] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:57] at handler
+      bound to:   vault (guard `key-eq`)
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:51]
+      bound to:   nothing
+  recipient                UncheckedAccount             read-only  [sources/vault.move:53]
+      constraint: constraint = checked(recipient)          [sources/vault.move:53] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:55] at handler
+  vault                    Account<Vault>               writable  [sources/vault.move:56]
+      constraint: mut                                      [sources/vault.move:56] at attribute
+      constraint: constraint = vault.admin == admin.key()  [sources/vault.move:56] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:57] at handler
+      guard:      vault.total_deposited >= amount          [sources/vault.move:58] at handler
+      bound to:   admin (field equality); admin (guard `key-eq`)
+  accounts with no binding to anything: vault_addr
+
+instruction set_fee_bps
+  admin                    Signer                       read-only, signer  [sources/vault.move:64]
+      constraint: signer                                   [sources/vault.move:64] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:69] at handler
+      bound to:   vault (guard `key-eq`)
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:65]
+      bound to:   nothing
+  vault                    Account<Vault>               writable  [sources/vault.move:68]
+      constraint: mut                                      [sources/vault.move:68] at attribute
+      constraint: constraint = vault.admin == admin.key()  [sources/vault.move:68] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:69] at handler
+      bound to:   admin (field equality); admin (guard `key-eq`)
+  accounts with no binding to anything: vault_addr
+
+cross-instruction disagreements
+  Vault: admin == admin.key()
+    enforced in: set_fee_bps, set_fee_recipient, withdraw
+    missing in:  initialize, deposit
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+  Vault: owner == admin.key()
+    enforced in: initialize
+    missing in:  deposit, set_fee_recipient, withdraw, set_fee_bps
+    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+
+coverage: 35 of 35 cells read; the map runs no generator, so none is hypothesised over
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: deterministic and offline: no network, no LLM, no wall-clock field

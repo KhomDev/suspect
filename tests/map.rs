@@ -50,7 +50,7 @@ fn has_source(dir: &Path, depth: usize) -> bool {
         let p = e.path();
         if p.is_file()
             && p.extension()
-                .is_some_and(|x| x == "rs" || x == "sol" || x == "vy")
+                .is_some_and(|x| x == "rs" || x == "sol" || x == "vy" || x == "move")
         {
             return true;
         }

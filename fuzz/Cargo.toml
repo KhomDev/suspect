@@ -45,3 +45,17 @@ path = "fuzz_targets/vyper_parse.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "move_parse"
+path = "fuzz_targets/move_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cosmwasm_parse"
+path = "fuzz_targets/cosmwasm_parse.rs"
+test = false
+doc = false
+bench = false
