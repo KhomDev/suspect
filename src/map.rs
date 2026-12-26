@@ -290,8 +290,8 @@ pub fn build(program: &Program) -> Map {
     let n_unknown = program.all_unknowns().count();
     if n_unknown > 0 {
         blind_spots.push(format!(
-            "{n_unknown} IR Unknown(s): an account or check the frontend did not resolve is \
-             listed as unknown, never omitted"
+            "{n_unknown} IR Unknown(s): an account or a check the frontend did not resolve is \
+             missing above; `suspect scan <target> --dump-ir` lists each with its reason"
         ));
     }
     if !crate::facts::is_supported(program.framework) {

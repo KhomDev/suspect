@@ -7,6 +7,9 @@ use crate::span::Span;
 
 pub const SCHEMA: &str = "suspect.coverage/v1";
 
+const BODY_NOT_RESOLVED: &str = "body not resolved";
+const NO_ACCOUNTS_RESOLVED: &str = "no accounts resolved for this entry point";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Coverage {
     pub cells_total: usize,
@@ -42,9 +45,9 @@ pub fn build_map(program: &Program, facts: &Facts) -> Coverage {
         .rows
         .iter()
         .filter(|r| {
-            !r.not_examined_reason
-                .as_deref()
-                .is_some_and(|x| x.starts_with("body not resolved"))
+            !r.not_examined_reason.as_deref().is_some_and(|x| {
+                x.starts_with(BODY_NOT_RESOLVED) || x.starts_with(NO_ACCOUNTS_RESOLVED)
+            })
         })
         .map(|r| r.mechanisms.len())
         .sum::<usize>();
@@ -72,9 +75,9 @@ pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Cover
         // blind-spot footer; a miss behind one is still a miss (the coverage-
         // honesty metric counts it).
         let reason = if !ep.body_resolved {
-            Some(format!("body not resolved{}", unknowns_suffix(ep)))
+            Some(format!("{BODY_NOT_RESOLVED}{}", unknowns_suffix(ep)))
         } else if ep.accounts.is_empty() {
-            Some("no accounts resolved for this entry point".to_string())
+            Some(NO_ACCOUNTS_RESOLVED.to_string())
         } else if ep.writes.is_empty()
             && ep.sinks.is_empty()
             && ep.arith.is_empty()

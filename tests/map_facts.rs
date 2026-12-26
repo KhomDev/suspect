@@ -78,3 +78,22 @@ fn two_programs_with_one_type_name_do_not_disagree_with_each_other() {
     assert_eq!(map.instructions.len(), 2);
     assert!(map.disagreements.is_empty());
 }
+
+#[test]
+fn an_instruction_with_no_listed_accounts_is_not_counted_as_read() {
+    let m = map_of(&anchor(
+        "pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }",
+        "#[derive(Accounts)] pub struct Go {}",
+    ));
+    let spots = m["blind_spots"].to_string();
+    assert!(spots.contains("0 of 7 cells read"), "{spots}");
+}
+
+#[test]
+fn the_unknown_count_says_the_facts_are_missing() {
+    let m = map_of(&anchor_go("check!(ctx);", VAULT_AND_AUTHORITY));
+    let spots = m["blind_spots"].to_string();
+    assert!(spots.contains("1 IR Unknown(s)"), "{spots}");
+    assert!(!spots.contains("never omitted"), "{spots}");
+    assert!(spots.contains("--dump-ir"), "{spots}");
+}
