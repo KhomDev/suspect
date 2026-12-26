@@ -34,13 +34,12 @@ The rounds below are measured in `docs/research-r7.md` to `docs/research-r10.md`
 ### Changed
 
 - The licence is now MITNC-1.1 (MIT + No Capture) instead of MITNC-1.0. The README still said MIT.
-- Solana map accuracy, measured by AI readers on locked packets: R7 raised a 62-cell packet from 58.1% to 90.3%
-  strict. R8 fixed native PDA helpers, stdlib receiver disambiguation, composite `validate`, and the `confirm`
-  A10 polarity on Linux; across 162 disjoint Solana cells strict accuracy is 148/162 (91.36%).
-- Locked adjudicated packets for the new frontends: Foundry 26/40 strict (65.00%), Vyper 32/40 strict (80.00%),
-  Move 27/40 strict (67.50%), CosmWasm 8/13 strict (61.54%; the population is short because
-  `#[cfg_attr(not(feature = "library"), entry_point)]` is not recognised). Adding the new frontends left the
-  earlier packets unchanged: 162/162 Solana cells in R9, and 242/242 Solana, Foundry, and Vyper cells in R10.
+- Solana map checks on locked packets (R7/R8; single-script AI labels, not independent human readers, and 11
+  native cells later found to print inverted rejection conditions): see `docs/research-r7.md`, `docs/research-r8.md`,
+  and `docs/research-r11.md`.
+- Locked packets for the new frontends (R9/R10; single-author AI review where Reader A and Reader B shared
+  identical evidence text in all 133/133 cells — not independent readers): Foundry 26/40, Vyper 32/40, Move 27/40,
+  CosmWasm 8/13 (short population because `#[cfg_attr(not(feature = "library"), entry_point)]` was missed).
 - `suspect --help` lists all five ecosystems.
 
 ## [0.2.0] - 2026-12-22

@@ -12,7 +12,7 @@
 
 R10 expands `suspect` from 3 ecosystems (Solana, Foundry/Solidity, Vyper/Moccasin) to **5 ecosystems**, adding pure-Rust, zero-new-dependency frontends for **Move (Sui Move + Aptos Move)** (`src/frontend/move_lang.rs`) and **CosmWasm (Rust)** (`src/frontend/cosmwasm.rs`).
 
-To evaluate both new frontends honestly against production code without cherry-picking or synthetic inflation, we pinned **8 MIT/Apache-2.0 public repositories** at exact commit SHAs (2 Sui Move + 2 Aptos Move totaling **337,670** `.move` LOC; 4 CosmWasm workspaces totaling **110,385** `.rs` LOC), extracted the full `map` populations (**2,156** Move cells; **28** CosmWasm cells), locked deterministic seeded packets (seed `2026122610`) with SHA-256 checksums prior to adjudication, and performed independent **dual-reader adjudication** directly against pinned source files on disk.
+To evaluate both new frontends honestly against production code without cherry-picking or synthetic inflation, we pinned **8 MIT/Apache-2.0 public repositories** at exact commit SHAs (2 Sui Move + 2 Aptos Move totaling **337,670** `.move` LOC; 4 CosmWasm workspaces totaling **110,385** `.rs` LOC), extracted the full `map` populations (**2,156** Move cells; **28** CosmWasm cells), locked deterministic seeded packets (seed `2026122610`) with SHA-256 checksums prior to adjudication, and performed single-author AI review against pinned source files on disk (note: Reader A and Reader B share identical evidence text in all 53/53 cells — 40/40 Move and 13/13 CosmWasm — and were not independent readers).
 
 ### Headline R10 Results
 
@@ -20,9 +20,9 @@ To evaluate both new frontends honestly against production code without cherry-p
 |---|---:|---|
 | **Move 40-cell strict accuracy** (seed `2026122610`) | **27/40 (67.50%)** | `[52.02%, 79.92%]`; lenient **29/40 (72.50%)** `[57.17%, 83.89%]` |
 | **Move non-`no_signer` accuracy** (`binding + unbound + disagreement`) | **23/30 (76.67%)** | `[59.07%, 88.21%]`; lenient **24/30 (80.00%)** `[62.69%, 90.49%]` |
-| **Move inter-reader agreement** (Reader A vs Reader B) | **36/40 (90.00%)** | Aptos **16/22 (72.73%)**, Sui **11/18 (61.11%)**; `aptos-aave-v3` **9/9 (100.00%)** |
+| **Move rubric-pass agreement** (not independent; identical evidence 40/40) | **36/40 (90.00%)** | Aptos **16/22 (72.73%)**, Sui **11/18 (61.11%)**; `aptos-aave-v3` **9/9 (100.00%)** |
 | **CosmWasm 13-cell strict accuracy** (all available cells, seed `2026122610`) | **8/13 (61.54%)** | `[35.52%, 82.29%]`; lenient **9/13 (69.23%)** `[42.37%, 87.32%]` |
-| **CosmWasm non-`no_signer` accuracy** (`binding + unbound`) | **8/11 (72.73%)** | `[43.44%, 90.25%]`; inter-reader agreement **12/13 (92.31%)** |
+| **CosmWasm non-`no_signer` accuracy** (`binding + unbound`) | **8/11 (72.73%)** | `[43.44%, 90.25%]`; rubric-pass agreement **12/13 (92.31%)** (not independent; identical evidence 13/13) |
 | **CosmWasm population shortfall (honest scope note)** | **13/40 cells** | `cw-plus` yielded 0 cells & `cw-nfts` 1 cell because `has_entry_point_attr` skips `#[cfg_attr(not(feature = "library"), entry_point)]` |
 | **Multi-ecosystem zero-regression (Solana + Foundry + Vyper)** | **242/242 identical** | Solana **162/162** (1,576 pop rows), Foundry **40/40** (1,030 pop), Vyper **40/40** (1,978 pop); **0** diffs |
 | **Move runtime** (4 repos, 337,670 `.move` LOC, 3-run median) | **475.09 ms** | **1.41 ms/kLOC**, **20.50 MB** peak RSS |
@@ -63,12 +63,12 @@ Direct inspection of `src/frontend/cosmwasm.rs` immediately identified the exact
 
 ---
 
-## 3. Move 40-Cell Dual-Reader Adjudication
+## 3. Move 40-Cell AI Review (Non-Independent Reader Passes)
 
 - **Packet:** `eval/r10/map_packet_move.jsonl` (`sha256: 0dc8b2768f47203eb53e91f55efdfa6ab9f8d33dfb74ed9f5ec63f36e3fc9c96`, seed `2026122610`)
 - **Labels:** `eval/r10/labels_move_reader_a.jsonl`, `eval/r10/labels_move_reader_b.jsonl`, `eval/r10/labels_move_adjudicated.jsonl`
 - **Summary JSON:** `eval/r10/map_accuracy_r10_move.json`
-- **Inter-reader agreement:** **36/40 (90.00%)** exact matches (4 boundary disagreements on cells #3, #19, #28, #30 resolved against source).
+- **Rubric-pass agreement (not independent readers; identical evidence text in 40/40 cells):** 36/40 (90.00%).
 
 ### Accuracy by Stratum
 
@@ -109,12 +109,12 @@ Notice how concentrated the errors are: just **2 bugs** (`share_object_as_invoke
 
 ---
 
-## 4. CosmWasm 13-Cell Dual-Reader Adjudication
+## 4. CosmWasm 13-Cell AI Review (Non-Independent Reader Passes)
 
 - **Packet:** `eval/r10/map_packet_cosmwasm.jsonl` (`sha256: 233905efe5575310e411b717aa82146571996e2bbf10eabd9854b508afca270a`, seed `2026122610`)
 - **Labels:** `eval/r10/labels_cosmwasm_reader_a.jsonl`, `eval/r10/labels_cosmwasm_reader_b.jsonl`, `eval/r10/labels_cosmwasm_adjudicated.jsonl`
 - **Summary JSON:** `eval/r10/map_accuracy_r10_cosmwasm.json`
-- **Inter-reader agreement:** **12/13 (92.31%)** exact matches (1 boundary disagreement on cell #11 `ibc_destination_callback`).
+- **Rubric-pass agreement (not independent readers; identical evidence text in 13/13 cells):** 12/13 (92.31%).
 
 ### Accuracy by Stratum & Repo
 

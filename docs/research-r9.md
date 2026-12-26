@@ -12,7 +12,7 @@
 
 R9 extends `suspect` from a Solana-only account-constraint mapper into a **multi-VM, pure-Rust, offline, deterministic relation mapper** covering **Solana**, **Foundry (Solidity)**, and **Titanoboa/Moccasin (Vyper)**, alongside release-readiness packaging (`crates.io` `suspect 0.2.0`, MCP Registry `server.json`, and `skills/suspect/SKILL.md`).
 
-To measure the new EVM frontends without bias or inflated scores, we pinned **7 MIT-licensed public EVM repositories** (4 Foundry Solidity repos totaling **224,116** repo `.sol` LOC / **116,271** `src/` LOC; 3 Vyper/Moccasin/Titanoboa repos totaling **28,488** repo `.vy` LOC / **22,583** `contracts/` LOC), extracted the full `map` cell populations (**1,030** Foundry cells, **1,978** Vyper cells), locked deterministic seeded 40-cell packets for each ecosystem with SHA-256 checksums, and adjudicated all **80 EVM cells** directly against pinned source files using our dual-reader + Wilson 95% CI methodology.
+To measure the new EVM frontends without bias or inflated scores, we pinned **7 MIT-licensed public EVM repositories** (4 Foundry Solidity repos totaling **224,116** repo `.sol` LOC / **116,271** `src/` LOC; 3 Vyper/Moccasin/Titanoboa repos totaling **28,488** repo `.vy` LOC / **22,583** `contracts/` LOC), extracted the full `map` cell populations (**1,030** Foundry cells, **1,978** Vyper cells), locked deterministic seeded 40-cell packets for each ecosystem with SHA-256 checksums, and adjudicated all **80 EVM cells** directly against pinned source files using single-author AI review + Wilson 95% CI (note: Reader A and Reader B share identical evidence text on all 80/80 cells and were not independent readers).
 
 ### Headline R9 Results
 
@@ -123,7 +123,7 @@ Auto-detection recognizes `foundry.toml` / `.sol` trees as `solidity` and `mocca
 - **Packet:** `eval/r9/map_packet_vyper.jsonl` (SHA-256: `7491614e12c45fbab1dfccca3e02d7f43a64a70c7f2c9974446220dbe188a997`)
 - **Sampling plan:** Seed `2026122609`, stratified 10 cells per non-empty claim type (`binding`, `unbound`, `disagreement`, `no_signer`; 0 `unknown` cells) balanced across all 3 repos.
 - **Labels:** `eval/r9/labels_vyper_{reader_a,reader_b,adjudicated}.jsonl`, summary in `eval/r9/map_accuracy_r9_vyper.json`.
-- **Inter-reader exact agreement:** **35/40 (87.50%)** (all 5 differences were V#16–V#20 interface stubs: Reader A `ambiguous`, Reader B `incorrect`, adjudicated strictly as `incorrect`).
+- **Rubric-pass agreement (not independent readers; identical evidence text in 40/40 cells):** 35/40 (87.50%) (all 5 differences were V#16–V#20 interface stubs).
 
 ### 5.1 Vyper Accuracy by Claim Type
 
