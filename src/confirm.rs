@@ -107,6 +107,15 @@ pub struct ConfirmArgs {
 
 pub fn confirm(args: ConfirmArgs) -> Result<ConfirmResult> {
     let t0 = now_ms();
+    if !args.emit_only && is_inside(&args.emit, &args.program)? {
+        bail!(
+            "--emit {} is inside --program {}: cargo would run the harness under that tree's own \
+             `.cargo/config.toml` and `rust-toolchain`, which can start any command; choose a \
+             directory outside the program",
+            args.emit.display(),
+            args.program.display()
+        );
+    }
     let fw = crate::scan::FrameworkChoice::Auto;
     let (run, program, _w) =
         crate::scan::scan_with(&args.program, fw, args.budget, args.experimental)?;
@@ -136,6 +145,18 @@ pub fn confirm(args: ConfirmArgs) -> Result<ConfirmResult> {
         )),
     }
 }
+fn is_inside(emit: &Path, program: &Path) -> Result<bool> {
+    let program = program
+        .canonicalize()
+        .with_context(|| format!("cannot read program {}", program.display()))?;
+    let emit = std::path::absolute(emit)?;
+    let existing = emit
+        .ancestors()
+        .find_map(|p| p.canonicalize().ok())
+        .unwrap_or_default();
+    Ok(existing.starts_with(&program))
+}
+
 fn is_program_id(id: &str) -> bool {
     (32..=44).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }

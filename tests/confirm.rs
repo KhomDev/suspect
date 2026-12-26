@@ -355,6 +355,32 @@ fn program_with(root: &std::path::Path, declared_id: &str) -> std::path::PathBuf
 }
 
 #[test]
+fn confirm_refuses_to_run_the_harness_inside_the_program_tree() {
+    let root = tempfile::tempdir().unwrap();
+    let program = program_with(root.path(), "11111111111111111111111111111111");
+    let id = initialisation_id(&program);
+    for emit in [program.clone(), program.join("target/new/emit")] {
+        let out = run(&[
+            "confirm",
+            &id,
+            "--program",
+            program.to_str().unwrap(),
+            "--emit",
+            emit.to_str().unwrap(),
+            "--location",
+            "local",
+        ]);
+        assert!(!out.status.success());
+        assert!(
+            stderr(&out).contains("is inside --program"),
+            "{}",
+            stderr(&out)
+        );
+        assert!(!emit.join("runner").exists());
+    }
+}
+
+#[test]
 fn confirm_writes_no_harness_for_an_id_that_is_not_one() {
     let root = tempfile::tempdir().unwrap();
     let program = program_with(root.path(), "{std::process::exit(7)}");
