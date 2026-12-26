@@ -7,56 +7,12 @@ use crate::ir::{
 };
 use crate::span::Span;
 
-const AUTH_MODIFIERS: &[&str] = &[
-    "onlyOwner",
-    "onlyRole",
-    "onlyAdmin",
-    "onlyGovernance",
-    "onlyGov",
-    "onlyKeeper",
-    "onlyMinter",
-    "onlyOperator",
-    "onlyAuthorized",
-    "onlyAuth",
-    "onlyFactory",
-    "onlyManager",
-    "onlyController",
-    "onlyVault",
-    "onlyBridge",
-    "onlyPendingOwner",
-    "onlyGuardian",
-    "onlyStrategist",
-    "onlyRelayer",
-    "onlyMultisig",
-    "onlyTimelock",
-    "onlyPool",
-    "onlyRouter",
-    "auth",
-    "requiresAuth",
-    "restricted",
-];
-
 const REENTRANCY_MODIFIERS: &[&str] = &[
     "nonReentrant",
     "lock",
     "noReentrant",
     "reentrancyGuard",
     "nonReentrantView",
-];
-
-const AUTH_HELPERS: &[&str] = &[
-    "_checkOwner",
-    "_checkRole",
-    "_authorizeUpgrade",
-    "_onlyOwner",
-    "_requireAdmin",
-    "_requireAuth",
-    "_checkAdmin",
-    "_checkGovernance",
-    "_checkAuthorized",
-    "_checkOperator",
-    "_authCaller",
-    "_checkCaller",
 ];
 
 #[derive(Debug, Clone)]
@@ -85,7 +41,7 @@ struct ParsedFunction {
     visibility: String,
     mutability: String,
     params: Vec<ParsedParam>,
-    modifiers: Vec<(String, u32, bool)>,
+    modifiers: Vec<(String, u32)>,
     span: Span,
     body_tokens: Vec<Tok>,
     body_resolved: bool,
@@ -388,11 +344,13 @@ fn build_entry_point(
     };
 
     let mut handler_spans = Vec::new();
+    let mut unknowns = Vec::new();
     let mut has_reentrancy_guard = false;
 
-    for (mod_name, mod_line, passes_sender) in &func.modifiers {
+    for (mod_name, mod_line) in &func.modifiers {
         let mod_span = Span::new(&contract.file, *mod_line, *mod_line);
-        if is_reentrancy_modifier(mod_name) {
+        let is_reent = is_reentrancy_modifier(mod_name);
+        if is_reent {
             has_reentrancy_guard = true;
             analysis.guards.push(Guard {
                 kind: GuardKind::Other,
@@ -403,28 +361,11 @@ fn build_entry_point(
         if let Some(m) = modifiers.get(mod_name) {
             handler_spans.push(m.span.clone());
             let m_res = analyze_body(&m.span.file, &m.body_tokens, state_names, &param_names);
-            let mod_checked_caller = m_res.caller_authorized;
             merge_analysis(&mut analysis, m_res);
-            if *passes_sender || (is_auth_modifier(mod_name) && !mod_checked_caller) {
-                analysis.caller_authorized = true;
-                analysis.guards.push(Guard {
-                    kind: GuardKind::Signer,
-                    detail: format!("modifier {mod_name} checks msg_sender on self"),
-                    span: mod_span,
-                });
-            }
-        } else if is_auth_modifier(mod_name) || *passes_sender {
-            analysis.caller_authorized = true;
-            analysis.guards.push(Guard {
-                kind: GuardKind::Signer,
-                detail: format!("modifier {mod_name} checks msg_sender on self"),
-                span: mod_span,
-            });
-        } else {
-            analysis.guards.push(Guard {
-                kind: GuardKind::Require,
-                detail: format!("modifier {mod_name}"),
-                span: mod_span,
+        } else if !is_reent {
+            unknowns.push(Unknown {
+                reason: format!("unresolved modifier {mod_name}"),
+                span: Some(mod_span),
             });
         }
     }
@@ -452,14 +393,6 @@ fn build_entry_point(
     while let Some(hname) = queue.pop() {
         if !visited_helpers.insert(hname.clone()) {
             continue;
-        }
-        if is_auth_helper(&hname) {
-            analysis.caller_authorized = true;
-            analysis.guards.push(Guard {
-                kind: GuardKind::Signer,
-                detail: format!("{hname}() checks msg_sender on self"),
-                span: func.span.clone(),
-            });
         }
         if let Some(hf) = helpers.get(&hname) {
             handler_spans.push(hf.span.clone());
@@ -556,8 +489,9 @@ fn build_entry_point(
         arith: analysis.arith,
         guards: analysis.guards,
         uses_remaining_accounts: false,
+        called_by_chain: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns,
     }
 }
 
@@ -574,20 +508,10 @@ fn merge_analysis(dst: &mut BodyAnalysis, src: BodyAnalysis) {
     dst.called_super.extend(src.called_super);
 }
 
-fn is_auth_modifier(name: &str) -> bool {
-    AUTH_MODIFIERS.iter().any(|m| m.eq_ignore_ascii_case(name))
-        || name.starts_with("only")
-        || name.starts_with("require") && name.to_ascii_lowercase().contains("auth")
-}
-
 fn is_reentrancy_modifier(name: &str) -> bool {
     REENTRANCY_MODIFIERS
         .iter()
         .any(|m| m.eq_ignore_ascii_case(name))
-}
-
-fn is_auth_helper(name: &str) -> bool {
-    AUTH_HELPERS.contains(&name)
 }
 
 fn is_address_like_type(ty: &str) -> bool {
@@ -1076,15 +1000,13 @@ fn parse_function(file: &str, tokens: &[Tok], start: usize) -> (Option<ParsedFun
                     let mod_name = t.to_string();
                     let mod_line = tokens[i].line;
                     i += 1;
-                    let mut passes_sender = false;
                     if i < tokens.len()
                         && tokens[i].text == "("
                         && let Some(close) = find_matching(tokens, i, "(", ")")
                     {
-                        passes_sender = has_msg_sender(&tokens[i + 1..close]);
                         i = close + 1;
                     }
-                    modifiers.push((mod_name, mod_line, passes_sender));
+                    modifiers.push((mod_name, mod_line));
                 } else {
                     i += 1;
                 }
@@ -1200,25 +1122,16 @@ fn analyze_body(
         {
             let rhs_end = find_stmt_end(tokens, i + 2);
             let rhs = &tokens[i + 2..rhs_end];
-            let mut aliased_params = BTreeSet::new();
-            for tok in rhs {
-                if param_names.contains(&tok.text) {
-                    aliased_params.insert(tok.text.clone());
-                }
-                if let Some(ps) = local_param_aliases.get(&tok.text) {
-                    aliased_params.extend(ps.iter().cloned());
-                }
-            }
-            if !aliased_params.is_empty() {
+            if let Some(aliased) = plain_param_copy(rhs, param_names, &local_param_aliases) {
                 local_param_aliases
                     .entry(t.to_string())
                     .or_default()
-                    .extend(aliased_params);
+                    .extend(aliased);
             }
-            let rhs_has_sender = has_msg_sender_or_alias(rhs, &local_sender_aliases);
-            if rhs_has_sender {
+            if is_plain_sender_copy(rhs, &local_sender_aliases) {
                 local_sender_aliases.insert(t.to_string());
             }
+            let rhs_has_sender = has_msg_sender_or_alias(rhs, &local_sender_aliases);
             let is_storage_decl = i > 0 && tokens[i - 1].text == "storage";
             if is_storage_decl
                 && let Some(sv_tok) = rhs.iter().find(|tok| state_names.contains(&tok.text))
@@ -1236,6 +1149,7 @@ fn analyze_body(
             let span = Span::new(file, tokens[i].line, tokens[close].line);
             record_guard_expr(
                 cond_tokens,
+                false,
                 span,
                 state_names,
                 param_names,
@@ -1257,6 +1171,7 @@ fn analyze_body(
                 let span = Span::new(file, tokens[i].line, tokens[close].line);
                 record_guard_expr(
                     cond_tokens,
+                    true,
                     span,
                     state_names,
                     param_names,
@@ -1617,7 +1532,63 @@ fn has_msg_sender_or_alias(tokens: &[Tok], sender_aliases: &BTreeSet<String>) ->
     has_msg_sender(tokens) || tokens.iter().any(|t| sender_aliases.contains(&t.text))
 }
 
-fn split_logical_clauses(cond: &[Tok]) -> Vec<&[Tok]> {
+fn strip_outer_parens(mut toks: &[Tok]) -> &[Tok] {
+    while toks.len() >= 2 && toks[0].text == "(" && toks[toks.len() - 1].text == ")" {
+        let mut depth = 0usize;
+        let mut wraps_all = true;
+        for (i, t) in toks.iter().enumerate() {
+            if t.text == "(" {
+                depth += 1;
+            } else if t.text == ")" {
+                depth = depth.saturating_sub(1);
+                if depth == 0 && i + 1 < toks.len() {
+                    wraps_all = false;
+                    break;
+                }
+            }
+        }
+        if wraps_all {
+            toks = &toks[1..toks.len() - 1];
+        } else {
+            break;
+        }
+    }
+    toks
+}
+
+fn is_plain_sender_copy(rhs: &[Tok], sender_aliases: &BTreeSet<String>) -> bool {
+    let toks = strip_outer_parens(rhs);
+    if toks.len() == 3 && toks[0].text == "msg" && toks[1].text == "." && toks[2].text == "sender" {
+        return true;
+    }
+    if toks.len() == 3 && toks[0].text == "_msgSender" && toks[1].text == "(" && toks[2].text == ")"
+    {
+        return true;
+    }
+    toks.len() == 1 && sender_aliases.contains(&toks[0].text)
+}
+
+fn plain_param_copy(
+    rhs: &[Tok],
+    param_names: &BTreeSet<String>,
+    local_param_aliases: &BTreeMap<String, BTreeSet<String>>,
+) -> Option<BTreeSet<String>> {
+    let toks = strip_outer_parens(rhs);
+    if toks.len() != 1 {
+        return None;
+    }
+    let name = &toks[0].text;
+    let mut out = BTreeSet::new();
+    if param_names.contains(name) {
+        out.insert(name.clone());
+    }
+    if let Some(ps) = local_param_aliases.get(name) {
+        out.extend(ps.iter().cloned());
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+fn split_top_level_op<'a>(cond: &'a [Tok], op: &str) -> Vec<&'a [Tok]> {
     let mut clauses = Vec::new();
     let mut start = 0usize;
     let mut depth = 0usize;
@@ -1625,7 +1596,7 @@ fn split_logical_clauses(cond: &[Tok]) -> Vec<&[Tok]> {
         match t.text.as_str() {
             "(" | "[" | "{" => depth += 1,
             ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            "&&" | "||" if depth == 0 => {
+            s if s == op && depth == 0 => {
                 if i > start {
                     clauses.push(&cond[start..i]);
                 }
@@ -1640,8 +1611,10 @@ fn split_logical_clauses(cond: &[Tok]) -> Vec<&[Tok]> {
     clauses
 }
 
+#[allow(clippy::too_many_arguments)]
 fn record_guard_expr(
     cond: &[Tok],
+    is_revert_if: bool,
     span: Span,
     state_names: &BTreeSet<String>,
     param_names: &BTreeSet<String>,
@@ -1649,11 +1622,11 @@ fn record_guard_expr(
     local_sender_aliases: &BTreeSet<String>,
     res: &mut BodyAnalysis,
 ) {
+    let cond = strip_outer_parens(cond);
     if cond.is_empty() {
         return;
     }
     let raw = format_cond(cond, state_names);
-    let mentions_sender = has_msg_sender_or_alias(cond, local_sender_aliases);
 
     for tok in cond {
         if param_names.contains(&tok.text) {
@@ -1664,15 +1637,44 @@ fn record_guard_expr(
         }
     }
 
-    if mentions_sender {
-        res.caller_authorized = true;
-        for clause in split_logical_clauses(cond) {
+    let (enforced_clauses, has_escape_branch) = if is_revert_if {
+        let and_parts = split_top_level_op(cond, "&&");
+        if and_parts.len() > 1 {
+            (Vec::new(), true)
+        } else {
+            (split_top_level_op(cond, "||"), false)
+        }
+    } else {
+        let or_parts = split_top_level_op(cond, "||");
+        if or_parts.len() > 1 {
+            (Vec::new(), true)
+        } else {
+            (split_top_level_op(cond, "&&"), false)
+        }
+    };
+
+    let mut caller_enforced = false;
+    if has_escape_branch {
+        let escape_op = if is_revert_if { "&&" } else { "||" };
+        let branches = split_top_level_op(cond, escape_op);
+        if !branches.is_empty()
+            && branches
+                .iter()
+                .all(|b| has_msg_sender_or_alias(b, local_sender_aliases))
+        {
+            caller_enforced = true;
+        }
+    } else {
+        let eq_op = if is_revert_if { "!=" } else { "==" };
+        for clause in &enforced_clauses {
+            let clause = strip_outer_parens(clause);
             if !has_msg_sender_or_alias(clause, local_sender_aliases) {
                 continue;
             }
-            let direct_cmp = clause.iter().any(|t| t.text == "==" || t.text == "!=");
+            caller_enforced = true;
+            let direct_eq = clause.iter().any(|t| t.text == eq_op);
             let direct_index = clause.iter().any(|t| t.text == "[");
-            if direct_cmp || direct_index {
+            if direct_eq || direct_index {
                 for sv in state_names {
                     if clause.iter().any(|t| t.text == *sv) {
                         res.caller_auth_fields.insert(sv.clone());
@@ -1680,6 +1682,10 @@ fn record_guard_expr(
                 }
             }
         }
+    }
+
+    if caller_enforced {
+        res.caller_authorized = true;
         res.guards.push(Guard {
             kind: GuardKind::Signer,
             detail: raw,
@@ -1909,15 +1915,6 @@ contract Proxy is Ownable {
         assert_eq!(unclosed_block.len(), 1);
         let unclosed_str = tokenize("x \"open");
         assert_eq!(unclosed_str.len(), 2);
-
-        assert!(is_auth_modifier("onlyOwner"));
-        assert!(is_auth_modifier("onlyCustom"));
-        assert!(is_auth_modifier("requireAuth"));
-        assert!(!is_auth_modifier("requireBalance"));
-        assert!(!is_auth_modifier("checkAuth"));
-        assert!(!is_auth_modifier("nonReentrant"));
-        assert!(is_auth_helper("_checkOwner"));
-        assert!(!is_auth_helper("_doWork"));
 
         assert!(is_address_like_type("address"));
         assert!(is_address_like_type("address payable"));
@@ -2317,17 +2314,12 @@ contract Proxy is Ownable {
         let src = "function foo(uint256 a) public override(Base) returns (uint256 r, bool) onlyOwner(a) { a; }";
         let (f, _) = parse_function("t.sol", &tokenize(src), 0);
         let f = f.unwrap();
-        let mods: Vec<&str> = f.modifiers.iter().map(|(n, _, _)| n.as_str()).collect();
+        let mods: Vec<&str> = f.modifiers.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(mods, vec!["onlyOwner"]);
 
         let src = "function foo() external onlyOwner(a, b) other { }";
         let (f, _) = parse_function("t.sol", &tokenize(src), 0);
-        let mods: Vec<String> = f
-            .unwrap()
-            .modifiers
-            .into_iter()
-            .map(|(n, _, _)| n)
-            .collect();
+        let mods: Vec<String> = f.unwrap().modifiers.into_iter().map(|(n, _)| n).collect();
         assert_eq!(mods, vec!["onlyOwner", "other"]);
 
         let src = "function foo() external; function bar() external {}";
@@ -2678,8 +2670,8 @@ contract Child is Ownable {
             .find(|i| i.name == "Child::deposit")
             .unwrap();
         assert!(
-            dep.no_signer.is_none(),
-            "modifier passing _msgSender() must authorize caller"
+            dep.no_signer.is_some(),
+            "passing _msgSender() into a modifier that does not compare msg.sender must NOT invent auth"
         );
 
         // Fix 14 (local storage & value aliases), Fix 15 (.revertWith), Fix 16 (super.<fn>), Fix 17 (&& compound guard + duplicate contract names)
@@ -2732,11 +2724,11 @@ contract Permit {
         let dep_ep = p2.entry_points.iter().find(|e| e.name == "deploy").unwrap();
         let self_ep = dep_ep.accounts.iter().find(|a| a.name == "self").unwrap();
         assert!(
-            self_ep
+            !self_ep
                 .constraints
                 .iter()
                 .any(|c| matches!(c, Constraint::Constraint { expr } if expr.contains("deployer"))),
-            "deployer should be bound to msg_sender"
+            "if (a && b) revert() enforces neither side alone so deployer must NOT be bound"
         );
         assert!(
             !self_ep.constraints.iter().any(|c| matches!(c, Constraint::Constraint { expr } if expr.contains("exclusiveDeployDeadline"))),

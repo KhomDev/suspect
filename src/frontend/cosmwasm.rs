@@ -119,28 +119,20 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
             String::new()
         };
 
-        let vm_callback = is_vm_callback_entry_point(&ef.name);
+        let chain_invoked = is_chain_invoked_entry_point(&ef.name);
         if let Some(arms) = find_dispatch_match(&ef.item) {
             for arm in arms {
                 let mut ep =
                     build_dispatch_arm_entry_point(&prefix, ef, &arm, &storage_items, &fn_index);
-                if vm_callback {
-                    ep.guards.push(Guard {
-                        kind: GuardKind::Signer,
-                        detail: "vm_runtime.is_signer".into(),
-                        span: ep.span.clone(),
-                    });
+                if chain_invoked {
+                    ep.called_by_chain = true;
                 }
                 program.entry_points.push(ep);
             }
         } else {
             let mut ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
-            if vm_callback {
-                ep.guards.push(Guard {
-                    kind: GuardKind::Signer,
-                    detail: "vm_runtime.is_signer".into(),
-                    span: ep.span.clone(),
-                });
+            if chain_invoked {
+                ep.called_by_chain = true;
             }
             program.entry_points.push(ep);
         }
@@ -212,20 +204,8 @@ fn has_entry_point_attr(attrs: &[Attribute]) -> bool {
     })
 }
 
-fn is_vm_callback_entry_point(name: &str) -> bool {
-    matches!(
-        name,
-        "reply"
-            | "sudo"
-            | "ibc_packet_receive"
-            | "ibc_packet_ack"
-            | "ibc_packet_timeout"
-            | "ibc_source_callback"
-            | "ibc_destination_callback"
-            | "ibc_channel_open"
-            | "ibc_channel_connect"
-            | "ibc_channel_close"
-    )
+fn is_chain_invoked_entry_point(name: &str) -> bool {
+    matches!(name, "reply" | "sudo")
 }
 
 fn is_query_signature(f: &ItemFn) -> bool {
@@ -634,6 +614,7 @@ fn build_dispatch_arm_entry_point(
             arith: Vec::new(),
             guards: Vec::new(),
             uses_remaining_accounts: false,
+            called_by_chain: false,
             handler_spans: Vec::new(),
             unknowns: vec![Unknown {
                 reason: format!("unresolved CosmWasm handler '{callee_name}'"),
@@ -948,6 +929,7 @@ fn finalize_entry_point(
         arith: analysis.arith,
         guards: analysis.guards,
         uses_remaining_accounts: false,
+        called_by_chain: false,
         handler_spans,
         unknowns: Vec::new(),
     }
@@ -2371,17 +2353,25 @@ pub fn _instantiate(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: Instanti
         let cfg = inst.accounts.iter().find(|a| a.name == "config").unwrap();
         assert_eq!(cfg.span.file, "src/contract.rs");
 
-        for cb in ["reply", "sudo::drain", "ibc_destination_callback"] {
+        for cb in ["reply", "sudo::drain"] {
             let ins = map.instructions.iter().find(|i| i.name == cb).unwrap();
+            assert!(ins.called_by_chain, "{cb} should be marked called_by_chain");
             assert!(
                 ins.no_signer.is_none(),
                 "{cb} should not be flagged no_signer"
             );
         }
+        let ibc = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "ibc_destination_callback")
+            .unwrap();
+        assert!(!ibc.called_by_chain);
+        assert!(ibc.no_signer.is_some());
 
+        assert!(is_chain_invoked_entry_point("reply"));
+        assert!(is_chain_invoked_entry_point("sudo"));
         for name in [
-            "reply",
-            "sudo",
             "ibc_packet_receive",
             "ibc_packet_ack",
             "ibc_packet_timeout",
@@ -2390,10 +2380,10 @@ pub fn _instantiate(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: Instanti
             "ibc_channel_open",
             "ibc_channel_connect",
             "ibc_channel_close",
+            "execute",
+            "instantiate",
         ] {
-            assert!(is_vm_callback_entry_point(name));
+            assert!(!is_chain_invoked_entry_point(name));
         }
-        assert!(!is_vm_callback_entry_point("execute"));
-        assert!(!is_vm_callback_entry_point("instantiate"));
     }
 }

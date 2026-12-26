@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
+    Unknown,
 };
 use crate::span::Span;
 
@@ -43,6 +44,7 @@ struct VyAnalysis {
     caller_auth_fields: BTreeSet<String>,
     checked_params: BTreeSet<String>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -285,8 +287,9 @@ fn build_entry_point(
         arith: analysis.arith,
         guards: analysis.guards,
         uses_remaining_accounts: false,
+        called_by_chain: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
@@ -299,6 +302,7 @@ fn merge_analysis(dst: &mut VyAnalysis, src: VyAnalysis) {
     dst.caller_authorized |= src.caller_authorized;
     dst.caller_auth_fields.extend(src.caller_auth_fields);
     dst.checked_params.extend(src.checked_params);
+    dst.unknowns.extend(src.unknowns);
 }
 
 fn is_address_like_vy_type(ty: &str) -> bool {
@@ -857,6 +861,10 @@ fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: 
             args: Vec::new(),
         });
     } else if line.contains("staticcall ") {
+        res.unknowns.push(Unknown {
+            reason: format!("external staticcall not analyzed: {}", line.trim()),
+            span: Some(span.clone()),
+        });
     } else if line.contains(".transfer(") || line.contains(".transferFrom(") {
         res.sinks.push(Sink {
             kind: SinkKind::Erc20Transfer,

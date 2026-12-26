@@ -479,6 +479,7 @@ fn instructions_for(model: &Model, entry: usize) -> Vec<EntryPoint> {
                 arith: Vec::new(),
                 guards: Vec::new(),
                 uses_remaining_accounts: false,
+                called_by_chain: false,
                 handler_spans: vec![arm_span.clone()],
                 unknowns: vec![Unknown::at(
                     format!("instruction arm {detail}; its body was not examined"),
@@ -554,6 +555,7 @@ fn entry_point_for(
         arith: effects.arith,
         guards: effects.guards,
         uses_remaining_accounts: effects.uses_remaining_accounts,
+        called_by_chain: false,
         handler_spans: dedup_spans(spans),
         unknowns,
     }

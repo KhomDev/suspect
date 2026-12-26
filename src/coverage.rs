@@ -229,6 +229,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
             arith: Vec::new(),
             guards: Vec::new(),
             uses_remaining_accounts: false,
+            called_by_chain: false,
             handler_spans: Vec::new(),
             unknowns: reasons
                 .iter()

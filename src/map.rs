@@ -65,6 +65,8 @@ pub struct InstructionMap {
     pub sinks: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_signer: Option<NoSigner>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub called_by_chain: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -263,6 +265,7 @@ pub fn build(program: &Program) -> Map {
             unbound_accounts,
             sinks,
             no_signer: no_signer(ep),
+            called_by_chain: ep.called_by_chain,
         });
     }
 
@@ -324,6 +327,9 @@ pub fn build(program: &Program) -> Map {
 }
 
 fn no_signer(ep: &EntryPoint) -> Option<NoSigner> {
+    if ep.called_by_chain {
+        return None;
+    }
     let checked = ep.accounts.iter().any(|a| a.is_signer())
         || ep.guards.iter().any(|g| mention(&g.detail, "is_signer"));
     if checked || !ep.body_resolved {
@@ -609,16 +615,20 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
         for ar in &rels[i].accounts {
             let Some(ty) = &ar.state_type else { continue };
             for rel in &ar.relations {
+                let text = normalize_disagreement_for_roles(
+                    program.framework,
+                    ep,
+                    disagreement_relation_text(rel, &ar.relations),
+                );
                 enforced
-                    .entry((ty.clone(), disagreement_relation_text(rel, &ar.relations)))
+                    .entry((ty.clone(), text))
                     .or_default()
                     .insert(ep.name.clone());
             }
             for rel in &ar.established {
-                establishes
-                    .entry((i, ty.clone()))
-                    .or_default()
-                    .insert(relation_text(rel));
+                let text =
+                    normalize_disagreement_for_roles(program.framework, ep, relation_text(rel));
+                establishes.entry((i, ty.clone())).or_default().insert(text);
             }
         }
     }
@@ -656,6 +666,80 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
         });
     }
     out.sort_by(|a, b| (&a.state_type, &a.relation).cmp(&(&b.state_type, &b.relation)));
+    out
+}
+
+fn normalize_disagreement_for_roles(
+    framework: Framework,
+    ep: &EntryPoint,
+    mut text: String,
+) -> String {
+    if framework != Framework::Move {
+        return text;
+    }
+    let mut roles: Vec<(&str, String)> = Vec::new();
+    for a in &ep.accounts {
+        if a.kind == AccountKind::Signer && a.name != "tx_sender" {
+            let role = a
+                .constraints
+                .iter()
+                .find_map(|c| match c {
+                    Constraint::Other { name, value } if name == "capability" => {
+                        Some(camel_to_snake(value))
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| "signer".to_string());
+            if a.name != role {
+                roles.push((a.name.as_str(), role));
+            }
+        }
+    }
+    roles.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
+    for (param_name, role) in roles {
+        text = replace_ident_token(&text, param_name, &role);
+    }
+    text
+}
+
+fn camel_to_snake(s: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn replace_ident_token(text: &str, from: &str, to: &str) -> String {
+    let bytes = text.as_bytes();
+    let fbytes = from.as_bytes();
+    if fbytes.is_empty() || bytes.len() < fbytes.len() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if i + fbytes.len() <= bytes.len() && &bytes[i..i + fbytes.len()] == fbytes {
+            let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let next_ok = i + fbytes.len() == bytes.len()
+                || !(bytes[i + fbytes.len()].is_ascii_alphanumeric()
+                    || bytes[i + fbytes.len()] == b'_');
+            if prev_ok && next_ok {
+                out.push_str(to);
+                i += fbytes.len();
+                continue;
+            }
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
     out
 }
 
@@ -774,6 +858,9 @@ pub fn text(map: &Map) -> String {
                 "  accounts with no binding to anything: {}\n",
                 ins.unbound_accounts.join(", ")
             ));
+        }
+        if ins.called_by_chain {
+            s.push_str("  called by: the chain\n");
         }
         if let Some(n) = &ins.no_signer {
             s.push_str(&format!("  no signer: {} [{}]\n", n.note, n.span.display()));

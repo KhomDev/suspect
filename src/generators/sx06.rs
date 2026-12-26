@@ -286,6 +286,7 @@ mod tests {
             arith: Vec::new(),
             guards: Vec::new(),
             uses_remaining_accounts: false,
+            called_by_chain: false,
             handler_spans: Vec::new(),
             unknowns: Vec::new(),
         });

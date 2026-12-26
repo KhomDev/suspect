@@ -57,6 +57,7 @@ struct MoveAnalysis {
     global_read_types: BTreeMap<String, u32>,
     global_signer_binds: BTreeMap<String, String>,
     called_helpers: BTreeSet<String>,
+    assert_helper_calls: Vec<(String, String, Span)>,
 }
 
 pub fn detect_dialect(
@@ -139,6 +140,13 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         }
     }
 
+    let mut all_helpers: BTreeMap<String, MoveFunc> = BTreeMap::new();
+    for m in &modules {
+        for f in &m.functions {
+            all_helpers.insert(format!("{}::{}", m.name, f.name), f.clone());
+        }
+    }
+
     let mut seen_state_types = BTreeSet::new();
 
     for m in &modules {
@@ -173,7 +181,15 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             } else {
                 f.name.clone()
             };
-            let ep = build_entry_point(&ep_name, m, f, &helpers, multi_module, &all_struct_modules);
+            let ep = build_entry_point(
+                &ep_name,
+                m,
+                f,
+                &helpers,
+                &all_helpers,
+                multi_module,
+                &all_struct_modules,
+            );
             program.entry_points.push(ep);
         }
     }
@@ -940,6 +956,7 @@ fn build_entry_point(
     module: &MoveModule,
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
+    all_helpers: &BTreeMap<String, MoveFunc>,
     multi_module: bool,
     all_struct_modules: &BTreeMap<String, Vec<String>>,
 ) -> EntryPoint {
@@ -974,8 +991,22 @@ fn build_entry_point(
     );
 
     let mut handler_spans = Vec::new();
+    let mut unknowns = Vec::new();
     let mut visited = BTreeSet::new();
     let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    let assert_calls = std::mem::take(&mut analysis.assert_helper_calls);
+    for (full_name, short_name, span) in assert_calls {
+        if helpers.contains_key(&short_name) {
+            queue.push(short_name);
+        } else if all_helpers.contains_key(&full_name) {
+            queue.push(full_name);
+        } else {
+            unknowns.push(Unknown {
+                reason: format!("unresolved helper call `{full_name}`"),
+                span: Some(span),
+            });
+        }
+    }
     for _step in 0..64 {
         let Some(hname) = queue.pop() else {
             break;
@@ -983,7 +1014,7 @@ fn build_entry_point(
         if !visited.insert(hname.clone()) {
             continue;
         }
-        if let Some(hf) = helpers.get(&hname) {
+        if let Some(hf) = helpers.get(&hname).or_else(|| all_helpers.get(&hname)) {
             handler_spans.push(hf.span.clone());
             let mut h_signers = signer_params.clone();
             let mut h_ctx = ctx_params.clone();
@@ -1015,7 +1046,7 @@ fn build_entry_point(
         .filter_map(|p| {
             let b = base_move_type(&p.ty);
             if !func.type_params.contains(&b) && is_capability_type(&b) {
-                Some((to_snake_case(&b), b))
+                Some((p.name.clone(), b))
             } else {
                 None
             }
@@ -1034,9 +1065,9 @@ fn build_entry_point(
             continue;
         }
         if base == "signer" {
-            if !accounts.iter().any(|a: &AccountParam| a.name == "signer") {
+            if !accounts.iter().any(|a: &AccountParam| a.name == p.name) {
                 accounts.push(AccountParam {
-                    name: "signer".into(),
+                    name: p.name.clone(),
                     kind: AccountKind::Signer,
                     writable: false,
                     optional: false,
@@ -1055,10 +1086,9 @@ fn build_entry_point(
             continue;
         }
         if is_capability_type(&base) {
-            let cap_role = to_snake_case(&base);
-            if !accounts.iter().any(|a: &AccountParam| a.name == cap_role) {
+            if !accounts.iter().any(|a: &AccountParam| a.name == p.name) {
                 accounts.push(AccountParam {
-                    name: cap_role,
+                    name: p.name.clone(),
                     kind: AccountKind::Signer,
                     writable: p.is_mut_ref,
                     optional: false,
@@ -1153,8 +1183,8 @@ fn build_entry_point(
             }
         }
         if let Some(pairs) = analysis.signer_auth_fields.get(&p.name) {
-            for (field, _signer_name) in pairs {
-                let expr = format!("{}.{field} == signer.key()", p.name);
+            for (field, signer_name) in pairs {
+                let expr = format!("{}.{field} == {signer_name}.key()", p.name);
                 if !constraints
                     .iter()
                     .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
@@ -1218,8 +1248,8 @@ fn build_entry_point(
             }
         }
         if let Some(pairs) = analysis.signer_auth_fields.get(&acct_name) {
-            for (field, _signer_name) in pairs {
-                let expr = format!("{acct_name}.{field} == signer.key()");
+            for (field, signer_name) in pairs {
+                let expr = format!("{acct_name}.{field} == {signer_name}.key()");
                 if !constraints
                     .iter()
                     .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
@@ -1228,9 +1258,9 @@ fn build_entry_point(
                 }
             }
         }
-        if analysis.global_signer_binds.contains_key(&ty) {
+        if let Some(signer_name) = analysis.global_signer_binds.get(&ty) {
             constraints.push(Constraint::Constraint {
-                expr: format!("{acct_name}.owner == signer.key()"),
+                expr: format!("{acct_name}.owner == {signer_name}.key()"),
             });
         }
         accounts.push(AccountParam {
@@ -1268,8 +1298,9 @@ fn build_entry_point(
         arith: analysis.arith,
         guards: analysis.guards,
         uses_remaining_accounts: false,
+        called_by_chain: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns,
     }
 }
 
@@ -1353,10 +1384,6 @@ fn analyze_move_body(
     let stmts = collect_statements(body_lines);
     for (start_line, end_line, stmt) in &stmts {
         let span = Span::new(file, *start_line, *end_line);
-
-        if contains_tx_sender_call(stmt, ctx_params) {
-            res.sender_authorized = true;
-        }
 
         if let Some((var_name, rhs)) = parse_let_binding(stmt) {
             if is_tx_sender_expr(rhs, ctx_params) {
@@ -1484,15 +1511,7 @@ fn analyze_move_body(
             );
         }
 
-        detect_assert_helper_calls(
-            stmt,
-            &span,
-            ctx_params,
-            account_names,
-            &sender_aliases,
-            &shadowed_addr_params,
-            &mut res,
-        );
+        detect_assert_helper_calls(stmt, &span, &mut res);
 
         if let Some((obj, field)) = extract_field_write(stmt) {
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
@@ -1540,24 +1559,7 @@ fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {
     }
 }
 
-fn contains_tx_sender_call(stmt: &str, ctx_params: &BTreeSet<String>) -> bool {
-    if stmt.contains("tx_context::sender(") {
-        return true;
-    }
-    ctx_params
-        .iter()
-        .any(|c| stmt.contains(&format!("{c}.sender(")))
-}
-
-fn detect_assert_helper_calls(
-    stmt: &str,
-    span: &Span,
-    ctx_params: &BTreeSet<String>,
-    account_names: &BTreeSet<String>,
-    sender_aliases: &BTreeSet<String>,
-    shadowed_addr_params: &BTreeMap<String, String>,
-    res: &mut MoveAnalysis,
-) {
+fn detect_assert_helper_calls(stmt: &str, span: &Span, res: &mut MoveAnalysis) {
     let bytes = stmt.as_bytes();
     let mut pos = 0usize;
     while let Some(rel) = stmt[pos..].find("assert_") {
@@ -1582,50 +1584,23 @@ fn detect_assert_helper_calls(
         if open >= bytes.len() || bytes[open] != b'(' {
             continue;
         }
-        let mut depth = 0usize;
-        let mut close = None;
-        for (i, &b) in bytes.iter().enumerate().skip(open) {
-            if b == b'(' {
-                depth += 1;
-            } else if b == b')' {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    close = Some(i);
-                    break;
-                }
+        let short_name = stmt[start..end_ident].to_string();
+        let mut full_start = start;
+        if full_start >= 2 && &bytes[full_start - 2..full_start] == b"::" {
+            let mut m_start = full_start - 2;
+            while m_start > 0
+                && (bytes[m_start - 1].is_ascii_alphanumeric() || bytes[m_start - 1] == b'_')
+            {
+                m_start -= 1;
+            }
+            if m_start < full_start - 2 {
+                full_start = m_start;
             }
         }
-        let Some(close_idx) = close else {
-            continue;
-        };
-        let args_str = &stmt[open + 1..close_idx];
-        let mut matched_any = false;
-        for name in account_names {
-            if contains_ident(args_str, name) {
-                res.checked_accounts.insert(name.clone());
-                matched_any = true;
-            }
-        }
-        for (var, orig) in shadowed_addr_params {
-            if contains_ident(args_str, var) {
-                res.checked_accounts.insert(orig.clone());
-                matched_any = true;
-            }
-        }
-        if contains_tx_sender_call(args_str, ctx_params)
-            || sender_aliases.iter().any(|a| contains_ident(args_str, a))
-        {
-            res.sender_authorized = true;
-            matched_any = true;
-        }
-        if matched_any {
-            res.guards.push(Guard {
-                kind: GuardKind::Require,
-                detail: stmt[start..=close_idx].to_string(),
-                span: span.clone(),
-            });
-        }
-        pos = close_idx + 1;
+        let full_name = stmt[full_start..end_ident].to_string();
+        res.assert_helper_calls
+            .push((full_name, short_name, span.clone()));
+        pos = open + 1;
     }
 }
 
@@ -1874,7 +1849,7 @@ fn record_guard(
             normalized_detail = format!("{other} == tx_sender.key()");
         }
     } else if is_eq && (lhs_signer.is_some() || rhs_signer.is_some()) {
-        let (_signer_name, other) = if let Some(s) = lhs_signer {
+        let (signer_name, other) = if let Some(s) = lhs_signer {
             (s, rhs_raw)
         } else {
             (rhs_signer.unwrap(), lhs_raw)
@@ -1887,11 +1862,11 @@ fn record_guard(
             res.signer_auth_fields
                 .entry(resolved_obj.clone())
                 .or_default()
-                .push((field.clone(), "signer".to_string()));
-            normalized_detail = format!("{resolved_obj}.{field} == signer.key()");
+                .push((field.clone(), signer_name.clone()));
+            normalized_detail = format!("{resolved_obj}.{field} == {signer_name}.key()");
         } else if account_names.contains(other) {
             res.checked_accounts.insert(other.to_string());
-            normalized_detail = format!("{other} == signer.key()");
+            normalized_detail = format!("{other} == {signer_name}.key()");
         }
     } else {
         for name in account_names {
@@ -2234,11 +2209,7 @@ module demo::aptos_vault {
             .find(|i| i.name == "withdraw_with_cap")
             .unwrap();
         assert!(with_cap.no_signer.is_none());
-        let cap_acct = with_cap
-            .accounts
-            .iter()
-            .find(|a| a.name == "admin_cap")
-            .unwrap();
+        let cap_acct = with_cap.accounts.iter().find(|a| a.name == "_cap").unwrap();
         assert!(cap_acct.signer);
 
         let drain = m
@@ -2279,8 +2250,8 @@ module demo::aptos_vault {
             .unwrap();
         assert!(vault_acct.writable);
         assert!(
-            vault_acct.bound_to.iter().any(|b| b.account == "signer"),
-            "expected vault bound to signer account, got {:?}",
+            vault_acct.bound_to.iter().any(|b| b.account == "account"),
+            "expected vault bound to account signer, got {:?}",
             vault_acct.bound_to
         );
 
@@ -2426,11 +2397,7 @@ module demo::beta {
                     .iter()
                     .any(|a| a.name == "receipt" && a.writable)
             );
-            assert!(
-                ep.accounts
-                    .iter()
-                    .any(|a| a.name == "signer" && a.is_signer())
-            );
+            assert!(ep.accounts.iter().any(|a| a.name == "acc" && a.is_signer()));
         }
     }
 
@@ -3021,15 +2988,15 @@ module demo::vesting {
         let x = log10.accounts.iter().find(|a| a.name == "x").unwrap();
         assert!(!x.writable, "by-value struct must not be writable");
 
-        // Fix 6: tx_context::sender(ctx) declares signer even outside assert!
+        // 38.10: tx_context::sender(ctx) used only as transfer recipient must NOT suppress no_signer
         let swap = map
             .instructions
             .iter()
             .find(|i| i.name == "sale::swap_to_sender")
             .unwrap();
         assert!(
-            swap.no_signer.is_none(),
-            "tx_context::sender(ctx) must suppress no_signer"
+            swap.no_signer.is_some(),
+            "tx_context::sender(ctx) outside an aborting check must flag no_signer"
         );
 
         // Fix 5: _cap vs _admin_cap normalized to admin_cap -> no false disagreement
@@ -3056,16 +3023,20 @@ module demo::vesting {
             .unwrap();
         assert!(sched.accounts.is_empty());
 
-        // Fix 9b: cross-module assert_* helper binds delegator
+        // 38.11: unresolved cross-module assert_* helper must NOT bind delegator and must emit Unknown
         let cancel = map
             .instructions
             .iter()
             .find(|i| i.name == "sale::cancel_with_helper")
             .unwrap();
         assert!(
-            !cancel.unbound_accounts.contains(&"delegator".to_string()),
-            "assert_* helper should bind delegator: {:?}",
+            cancel.unbound_accounts.contains(&"delegator".to_string()),
+            "unresolved assert_* helper must NOT bind delegator: {:?}",
             cancel.unbound_accounts
+        );
+        assert!(
+            prog.all_unknowns().any(|u| u.reason.contains("assert_")),
+            "unresolved assert_* helper must emit Unknown"
         );
 
         // Fix 5 (signer role) & Fix 9a (borrow_global shadowing) on Aptos Move

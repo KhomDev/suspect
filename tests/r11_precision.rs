@@ -184,18 +184,29 @@ fn execute_protected_withdraw(deps: DepsMut, info: MessageInfo) -> StdResult<Res
     let prog = cosmwasm::parse_files(&[("src/contract.rs".into(), src.into())], None);
     let m = map::build(&prog);
 
-    for cb in ["reply", "sudo::drain", "ibc_packet_receive"] {
+    for cb in ["reply", "sudo::drain"] {
         let ins = m
             .instructions
             .iter()
             .find(|i| i.name == cb)
             .unwrap_or_else(|| panic!("missing {cb}"));
+        assert!(ins.called_by_chain, "{cb} must be marked called_by_chain");
         assert!(
             ins.no_signer.is_none(),
-            "VM callback {cb} must NOT flag no_signer: {:?}",
+            "chain-invoked {cb} must NOT flag no_signer: {:?}",
             ins.no_signer
         );
     }
+    let ibc = m
+        .instructions
+        .iter()
+        .find(|i| i.name == "ibc_packet_receive")
+        .expect("missing ibc_packet_receive");
+    assert!(!ibc.called_by_chain);
+    assert!(
+        ibc.no_signer.is_some(),
+        "ibc_packet_receive must still show no_signer when unchecked"
+    );
 
     let unprot = m
         .instructions
@@ -383,16 +394,15 @@ module demo::swap {
     let prog = move_lang::parse_files(&[("sources/swap.move".into(), src.into())], None);
     let m = map::build(&prog);
 
-    for ok_fn in ["via_tx_context", "via_method_sender"] {
+    for bad_fn in ["via_tx_context", "via_method_sender"] {
         let ins = m
             .instructions
             .iter()
-            .find(|i| i.name == ok_fn)
-            .unwrap_or_else(|| panic!("missing {ok_fn}"));
+            .find(|i| i.name == bad_fn)
+            .unwrap_or_else(|| panic!("missing {bad_fn}"));
         assert!(
-            ins.no_signer.is_none(),
-            "{ok_fn} calling sender(ctx) must NOT flag no_signer: {:?}",
-            ins.no_signer
+            ins.no_signer.is_some(),
+            "{bad_fn} using sender(ctx) only as transfer recipient MUST flag no_signer"
         );
     }
 
@@ -580,11 +590,16 @@ module demo::trader {
         .find(|i| i.name == "cancel_with_assert_helper")
         .expect("cancel_with_assert_helper");
     assert!(
-        !with_helper
+        with_helper
             .unbound_accounts
             .contains(&"delegator".to_string()),
-        "cross-module assert_* helper must bind delegator: {:?}",
+        "unresolved cross-module assert_* helper must NOT bind delegator: {:?}",
         with_helper.unbound_accounts
+    );
+    assert!(
+        sp.all_unknowns()
+            .any(|u| u.reason.contains("assert_trader_is_authorized_for_account")),
+        "unresolved cross-module assert_* helper must emit Unknown"
     );
 
     let log_only = sm
@@ -791,8 +806,8 @@ contract Child is Ownable {
         .find(|i| i.name == "Child::operatorDeposit")
         .expect("Child::operatorDeposit");
     assert!(
-        dep.no_signer.is_none(),
-        "modifier receiving _msgSender() must authorize caller"
+        dep.no_signer.is_some(),
+        "passing _msgSender() into a modifier without resolving caller check must NOT invent auth"
     );
 
     let drain = m
@@ -1004,11 +1019,11 @@ contract Deployer {
         self_deploy.constraints
     );
     assert!(
-        self_deploy
+        !self_deploy
             .constraints
             .iter()
             .any(|c| matches!(c, Constraint::Constraint { expr } if expr.contains("deployer"))),
-        "direct comparison clause MUST bind deployer: {:?}",
+        "if (a && b) revert() enforces neither side alone so deployer must NOT be bound: {:?}",
         self_deploy.constraints
     );
 
