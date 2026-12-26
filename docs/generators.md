@@ -300,7 +300,7 @@ fixture with `--experimental` and is pinned by `tests/docs.rs`.
 
 <!-- BEGIN GENERATED EXAMPLE -->
 ```text
-suspect 0.2.0 - hypotheses, not findings
+suspect 0.3.0 - hypotheses, not findings
 
 RANKED HYPOTHESES (2) budget K=25
  1. SX06-cc4e1b1461707f18 [accounting-desync] [experimental: gate gate-sol-r3 insufficient] score=3.025
