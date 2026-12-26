@@ -57,6 +57,7 @@ struct MoveAnalysis {
     global_read_types: BTreeMap<String, u32>,
     global_signer_binds: BTreeMap<String, String>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn detect_dialect(
@@ -161,6 +162,12 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             let ep = build_entry_point(&ep_name, m, f, &helpers);
             program.entry_points.push(ep);
         }
+    }
+
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no Move entry points found in scanned source files",
+        ));
     }
 
     program.entry_points.sort_by(|a, b| {
@@ -1145,11 +1152,12 @@ fn build_entry_point(
         guards: analysis.guards,
         uses_remaining_accounts: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
 fn merge_move_analysis(dst: &mut MoveAnalysis, src: MoveAnalysis) {
+    dst.unknowns.extend(src.unknowns);
     dst.guards.extend(src.guards);
     dst.writes.extend(src.writes);
     dst.reads.extend(src.reads);
@@ -1371,9 +1379,82 @@ fn analyze_move_body(
         }
 
         collect_local_calls(stmt, &mut res.called_helpers);
+        collect_cross_module_unknowns(stmt, &span, &mut res.unknowns);
     }
 
     res
+}
+
+fn collect_cross_module_unknowns(stmt: &str, span: &Span, unknowns: &mut Vec<Unknown>) {
+    const STD_MODULES: &[&str] = &[
+        "vector",
+        "option",
+        "string",
+        "bcs",
+        "type_name",
+        "signer",
+        "tx_context",
+        "object",
+        "transfer",
+        "coin",
+        "balance",
+        "event",
+        "table",
+        "bag",
+        "linked_table",
+        "dynamic_field",
+        "dynamic_object_field",
+        "clock",
+        "math",
+        "std",
+        "sui",
+        "aptos_framework",
+        "aptos_std",
+        "account",
+        "timestamp",
+        "error",
+        "fixed_point32",
+        "fixed_point64",
+        "smart_table",
+        "simple_map",
+    ];
+    let bytes = stmt.as_bytes();
+    let mut i = 0usize;
+    while i + 2 < bytes.len() {
+        if bytes[i] == b':' && bytes[i + 1] == b':' {
+            let mut mstart = i;
+            while mstart > 0
+                && (bytes[mstart - 1].is_ascii_alphanumeric() || bytes[mstart - 1] == b'_')
+            {
+                mstart -= 1;
+            }
+            let mod_name = &stmt[mstart..i];
+            let mut fend = i + 2;
+            while fend < bytes.len() && (bytes[fend].is_ascii_alphanumeric() || bytes[fend] == b'_')
+            {
+                fend += 1;
+            }
+            let fn_name = &stmt[i + 2..fend];
+            let mut after = fend;
+            while after < bytes.len() && bytes[after].is_ascii_whitespace() {
+                after += 1;
+            }
+            if !mod_name.is_empty()
+                && !fn_name.is_empty()
+                && !STD_MODULES.contains(&mod_name)
+                && matches!(bytes.get(after), Some(b'(') | Some(b'<'))
+            {
+                let callee = format!("{mod_name}::{fn_name}");
+                let reason = format!("cross-module call `{callee}` not resolved");
+                if !unknowns.iter().any(|u| u.reason == reason) {
+                    unknowns.push(Unknown::at(reason, span.clone()));
+                }
+            }
+            i = fend;
+            continue;
+        }
+        i += 1;
+    }
 }
 
 fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {

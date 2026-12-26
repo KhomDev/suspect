@@ -9,11 +9,9 @@ It works offline and does not run the program.
 ## Install
 
 ```bash
-cargo install suspect --locked   # Rust 1.95 or newer
+cargo install --git https://github.com/KhomDev/suspect --locked   # Rust 1.95 or newer (crates.io release pending)
 suspect map path/to/program
 ```
-
-From git instead: `cargo install --git https://github.com/KhomDev/suspect --locked`.
 
 ## MCP server
 
@@ -88,7 +86,7 @@ blind spot: 4 IR Unknown(s): an account or a check the frontend did not resolve 
 - **It is not a bug list.** A difference can be intended, and two instructions that are both wrong agree with each other.
 - **A short map is not a clean result.** Code the parser could not follow is counted at the end of the output. Zero-copy programs with no `#[account(...)]` checks give a short map.
 - **It cannot see deployed state:** admin settings, oracle accounts, upgrade authority.
-- **No one has measured how often a map line is right.** What has been measured is whether it can read real programs: on 8 Anchor programs (194,203 lines) it resolved every instruction body, and 195 of 2,170 cells (9.0%) were reported as not examined, each with a reason.
+- **Map accuracy is being re-measured after audit fixes.** Earlier AI-adjudicated Solana packets reported 148/162 (91.4%) strict accuracy, but a subsequent audit found 11 native cells that printed the rejection condition inverted as if it were the enforced check (bringing that set to 84.6% overall and 48.3% on native), alongside fabricated `msg_sender` checks on unresolved Solidity `only*` modifiers. Those defects are now fixed; independent re-labeling on unseen repositories with human review is tracked separately before claiming a headline accuracy rate.
 
 More in [docs/limitations.md](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md) and [docs/map.md](https://github.com/KhomDev/suspect/blob/main/docs/map.md).
 

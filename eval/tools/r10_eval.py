@@ -300,11 +300,42 @@ def compare_population(baseline_rows, current_rows):
 
 def compare_packet(packet_path, current_map, baseline_map=None):
     rows = load_jsonl(packet_path)
-    if baseline_map is None:
-        identical = sum(1 for r in rows if current_map.get(r["cell_id"]) == r["claim_text"])
-    else:
-        identical = sum(1 for r in rows if current_map.get(r["cell_id"]) == baseline_map.get(r["cell_id"]))
-    return {"total": len(rows), "byte_identical": identical, "all_identical": identical == len(rows)}
+    identical = 0
+    missing_both = 0
+    missing_current = 0
+    missing_baseline = 0
+    for r in rows:
+        cid = r["cell_id"]
+        cur = current_map.get(cid)
+        if baseline_map is None:
+            if cur is None:
+                missing_current += 1
+            elif cur == r["claim_text"]:
+                identical += 1
+        else:
+            base = baseline_map.get(cid)
+            if cur is None and base is None:
+                missing_both += 1
+            elif cur is None:
+                missing_current += 1
+            elif base is None:
+                missing_baseline += 1
+            elif cur == base:
+                identical += 1
+    all_identical = (
+        missing_both == 0
+        and missing_current == 0
+        and missing_baseline == 0
+        and identical == len(rows)
+    )
+    return {
+        "total": len(rows),
+        "byte_identical": identical,
+        "missing_both": missing_both,
+        "missing_current": missing_current,
+        "missing_baseline": missing_baseline,
+        "all_identical": all_identical,
+    }
 
 
 def run_zero_regression(args):
@@ -331,10 +362,12 @@ def run_zero_regression(args):
     }
     sol_combined_total = sum(v["total"] for v in sol_packets.values())
     sol_combined_ident = sum(v["byte_identical"] for v in sol_packets.values())
+    sol_combined_missing_both = sum(v["missing_both"] for v in sol_packets.values())
     sol_packets["combined_162"] = {
         "total": sol_combined_total,
         "byte_identical": sol_combined_ident,
-        "all_identical": sol_combined_ident == sol_combined_total,
+        "missing_both": sol_combined_missing_both,
+        "all_identical": sol_combined_missing_both == 0 and sol_combined_ident == sol_combined_total,
     }
 
     evm_root = Path(args.evm_corpora)

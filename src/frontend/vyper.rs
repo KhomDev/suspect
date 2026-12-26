@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
+    Unknown,
 };
 use crate::span::Span;
 
@@ -43,6 +44,7 @@ struct VyAnalysis {
     caller_auth_fields: BTreeSet<String>,
     checked_params: BTreeSet<String>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -54,6 +56,19 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         program.files.push(path.clone());
         program.loc += src.lines().count();
         program.sources.push((path.clone(), src.clone()));
+        for (idx, line) in src.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("import ")
+                || (trimmed.starts_with("from ") && trimmed.contains(" import "))
+                || trimmed.starts_with("uses:")
+            {
+                let ln = (idx + 1) as u32;
+                program.unknowns.push(Unknown::at(
+                    format!("imported Vyper module not resolved: {trimmed}"),
+                    Span::new(path, ln, ln),
+                ));
+            }
+        }
         contracts.push(parse_vyper_file(path, src));
     }
 
@@ -96,6 +111,12 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             let ep = build_entry_point(&ep_name, c, f, &state_names, &helpers);
             program.entry_points.push(ep);
         }
+    }
+
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no Vyper entry points found in scanned source files",
+        ));
     }
 
     program.entry_points.sort_by(|a, b| {
@@ -192,6 +213,11 @@ fn build_entry_point(
                 }
             }
             merge_analysis(&mut analysis, h_res);
+        } else {
+            analysis.unknowns.push(Unknown::at(
+                format!("unresolved internal call `self.{hname}`"),
+                func.span.clone(),
+            ));
         }
     }
 
@@ -279,11 +305,12 @@ fn build_entry_point(
         guards: analysis.guards,
         uses_remaining_accounts: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
 fn merge_analysis(dst: &mut VyAnalysis, src: VyAnalysis) {
+    dst.unknowns.extend(src.unknowns);
     dst.guards.extend(src.guards);
     dst.writes.extend(src.writes);
     dst.reads.extend(src.reads);
@@ -737,6 +764,28 @@ fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: 
             span: span.clone(),
             args: first_call_arg(line, "raw_call(", param_names),
         });
+        res.unknowns.push(Unknown::at(
+            "low-level `raw_call` target/effects not resolved",
+            span.clone(),
+        ));
+    }
+
+    if line.contains("extcall ") || line.contains("staticcall ") {
+        res.unknowns.push(Unknown::at(
+            "external interface call effects not resolved",
+            span.clone(),
+        ));
+    }
+
+    if line.contains("unsafe_add(")
+        || line.contains("unsafe_sub(")
+        || line.contains("unsafe_mul(")
+        || line.contains("unsafe_div(")
+    {
+        res.unknowns.push(Unknown::at(
+            "unchecked `unsafe_*` arithmetic not fully analyzed",
+            span.clone(),
+        ));
     }
 
     if contains_ident(line, "send") && line.contains("send(") {

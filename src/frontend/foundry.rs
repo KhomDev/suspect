@@ -7,51 +7,12 @@ use crate::ir::{
 };
 use crate::span::Span;
 
-const AUTH_MODIFIERS: &[&str] = &[
-    "onlyOwner",
-    "onlyRole",
-    "onlyAdmin",
-    "onlyGovernance",
-    "onlyGov",
-    "onlyKeeper",
-    "onlyMinter",
-    "onlyOperator",
-    "onlyAuthorized",
-    "onlyAuth",
-    "onlyFactory",
-    "onlyManager",
-    "onlyController",
-    "onlyVault",
-    "onlyBridge",
-    "onlyPendingOwner",
-    "onlyGuardian",
-    "onlyStrategist",
-    "onlyRelayer",
-    "onlyMultisig",
-    "onlyTimelock",
-    "onlyPool",
-    "onlyRouter",
-    "auth",
-    "requiresAuth",
-    "restricted",
-];
-
 const REENTRANCY_MODIFIERS: &[&str] = &[
     "nonReentrant",
     "lock",
     "noReentrant",
     "reentrancyGuard",
     "nonReentrantView",
-];
-
-const AUTH_HELPERS: &[&str] = &[
-    "_checkOwner",
-    "_checkRole",
-    "_authorizeUpgrade",
-    "_onlyOwner",
-    "_requireAdmin",
-    "_requireAuth",
-    "_checkAdmin",
 ];
 
 #[derive(Debug, Clone)]
@@ -109,6 +70,7 @@ struct BodyAnalysis {
     caller_auth_fields: BTreeSet<String>,
     checked_params: BTreeSet<String>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -162,6 +124,14 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         if c.kind == "interface" || c.kind == "library" {
             continue;
         }
+        for base in &c.bases {
+            if !contract_by_name.contains_key(base) {
+                program.unknowns.push(Unknown::at(
+                    format!("unresolved base contract `{base}` on `{}`", c.name),
+                    c.span.clone(),
+                ));
+            }
+        }
         let state_vars = collect_inherited_state(c, &contracts, &contract_by_name);
         let state_names: BTreeSet<String> = state_vars.iter().map(|(n, _, _)| n.clone()).collect();
         let modifiers = collect_inherited_modifiers(c, &contracts, &contract_by_name);
@@ -179,6 +149,12 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             let ep = build_entry_point(&ep_name, c, f, &state_names, &modifiers, &helpers);
             program.entry_points.push(ep);
         }
+    }
+
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no Solidity entry points found in scanned source files",
+        ));
     }
 
     program.entry_points.sort_by(|a, b| {
@@ -320,31 +296,23 @@ fn build_entry_point(
 
     for (mod_name, mod_line) in &func.modifiers {
         let mod_span = Span::new(&contract.file, *mod_line, *mod_line);
-        if is_reentrancy_modifier(mod_name) {
-            has_reentrancy_guard = true;
-            analysis.guards.push(Guard {
-                kind: GuardKind::Other,
-                detail: format!("modifier {mod_name} (self)"),
-                span: mod_span.clone(),
-            });
-        }
         if let Some(m) = modifiers.get(mod_name) {
+            if is_reentrancy_modifier(mod_name) {
+                has_reentrancy_guard = true;
+                analysis.guards.push(Guard {
+                    kind: GuardKind::Other,
+                    detail: format!("modifier {mod_name} (self)"),
+                    span: mod_span.clone(),
+                });
+            }
             handler_spans.push(m.span.clone());
             let m_res = analyze_body(&m.span.file, &m.body_tokens, state_names, &param_names);
             merge_analysis(&mut analysis, m_res);
-        } else if is_auth_modifier(mod_name) {
-            analysis.caller_authorized = true;
-            analysis.guards.push(Guard {
-                kind: GuardKind::Signer,
-                detail: format!("modifier {mod_name} checks msg_sender on self"),
-                span: mod_span,
-            });
         } else {
-            analysis.guards.push(Guard {
-                kind: GuardKind::Require,
-                detail: format!("modifier {mod_name}"),
-                span: mod_span,
-            });
+            analysis.unknowns.push(Unknown::at(
+                format!("unresolved modifier `{mod_name}`"),
+                mod_span,
+            ));
         }
     }
 
@@ -353,14 +321,6 @@ fn build_entry_point(
     while let Some(hname) = queue.pop() {
         if !visited_helpers.insert(hname.clone()) {
             continue;
-        }
-        if is_auth_helper(&hname) {
-            analysis.caller_authorized = true;
-            analysis.guards.push(Guard {
-                kind: GuardKind::Signer,
-                detail: format!("{hname}() checks msg_sender on self"),
-                span: func.span.clone(),
-            });
         }
         if let Some(hf) = helpers.get(&hname) {
             handler_spans.push(hf.span.clone());
@@ -458,7 +418,7 @@ fn build_entry_point(
         guards: analysis.guards,
         uses_remaining_accounts: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
@@ -471,22 +431,13 @@ fn merge_analysis(dst: &mut BodyAnalysis, src: BodyAnalysis) {
     dst.caller_authorized |= src.caller_authorized;
     dst.caller_auth_fields.extend(src.caller_auth_fields);
     dst.checked_params.extend(src.checked_params);
-}
-
-fn is_auth_modifier(name: &str) -> bool {
-    AUTH_MODIFIERS.iter().any(|m| m.eq_ignore_ascii_case(name))
-        || name.starts_with("only")
-        || name.starts_with("require") && name.to_ascii_lowercase().contains("auth")
+    dst.unknowns.extend(src.unknowns);
 }
 
 fn is_reentrancy_modifier(name: &str) -> bool {
     REENTRANCY_MODIFIERS
         .iter()
         .any(|m| m.eq_ignore_ascii_case(name))
-}
-
-fn is_auth_helper(name: &str) -> bool {
-    AUTH_HELPERS.contains(&name)
 }
 
 fn is_address_like_type(ty: &str) -> bool {
@@ -738,6 +689,9 @@ fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unkn
 
         let end_line = tokens[close_brace].line;
         let body = &tokens[i + 1..close_brace];
+        if kind != "interface" && kind != "library" {
+            collect_using_unknowns(file, body, &mut unknowns);
+        }
         let (state_vars, modifiers, functions) = parse_contract_body(file, body);
         out.push(ParsedContract {
             name,
@@ -756,6 +710,27 @@ fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unkn
 }
 
 type StateVar = (String, String, u32);
+
+fn collect_using_unknowns(file: &str, tokens: &[Tok], unknowns: &mut Vec<Unknown>) {
+    let mut depth = 0usize;
+    let mut i = 0usize;
+    while i < tokens.len() {
+        let t = tokens[i].text.as_str();
+        if t == "{" {
+            depth += 1;
+        } else if t == "}" {
+            depth = depth.saturating_sub(1);
+        } else if depth == 0 && t == "using" && i + 1 < tokens.len() {
+            let lib_name = &tokens[i + 1].text;
+            let line = tokens[i].line;
+            unknowns.push(Unknown::at(
+                format!("library attachment `using {lib_name}` not resolved"),
+                Span::new(file, line, line),
+            ));
+        }
+        i += 1;
+    }
+}
 
 fn parse_contract_body(
     file: &str,
@@ -1121,6 +1096,15 @@ fn analyze_body(
             continue;
         }
 
+        if t == "assembly"
+            && i + 1 < tokens.len()
+            && (tokens[i + 1].text == "{" || tokens[i + 1].text == "(")
+        {
+            let span = Span::new(file, tokens[i].line, tokens[i].line);
+            res.unknowns
+                .push(Unknown::at("inline assembly block not analyzed", span));
+        }
+
         if t == "selfdestruct" && i + 1 < tokens.len() && tokens[i + 1].text == "(" {
             let span = Span::new(file, tokens[i].line, tokens[i].line);
             res.sinks.push(Sink {
@@ -1157,9 +1141,13 @@ fn analyze_body(
                         target: format!("{receiver}.call"),
                         authority_signer: None,
                         uses_signer_seeds: false,
-                        span,
+                        span: span.clone(),
                         args: sink_target_arg(&receiver, param_names),
                     });
+                    res.unknowns.push(Unknown::at(
+                        format!("low-level `{receiver}.call` target/effects not resolved"),
+                        span,
+                    ));
                 }
                 "delegatecall" => {
                     res.sinks.push(Sink {
@@ -1169,9 +1157,13 @@ fn analyze_body(
                         target: format!("{receiver}.delegatecall"),
                         authority_signer: None,
                         uses_signer_seeds: false,
-                        span,
+                        span: span.clone(),
                         args: sink_target_arg(&receiver, param_names),
                     });
+                    res.unknowns.push(Unknown::at(
+                        format!("low-level `{receiver}.delegatecall` target/effects not resolved"),
+                        span,
+                    ));
                 }
                 "staticcall" => {
                     res.sinks.push(Sink {
@@ -1179,9 +1171,13 @@ fn analyze_body(
                         target: format!("{receiver}.staticcall"),
                         authority_signer: None,
                         uses_signer_seeds: false,
-                        span,
+                        span: span.clone(),
                         args: sink_target_arg(&receiver, param_names),
                     });
+                    res.unknowns.push(Unknown::at(
+                        format!("low-level `{receiver}.staticcall` target/effects not resolved"),
+                        span,
+                    ));
                 }
                 "safeTransfer" | "safeTransferFrom" | "transferFrom" => {
                     res.sinks.push(Sink {
@@ -1220,7 +1216,21 @@ fn analyze_body(
                         args: sink_target_arg(&receiver, param_names),
                     });
                 }
-                _ => {}
+                _ => {
+                    if i + 2 < tokens.len()
+                        && tokens[i + 2].text == "("
+                        && receiver
+                            .chars()
+                            .next()
+                            .is_some_and(|c| c.is_ascii_uppercase())
+                    {
+                        let reason =
+                            format!("library/external call `{receiver}.{method}` not resolved");
+                        if !res.unknowns.iter().any(|u| u.reason == reason) {
+                            res.unknowns.push(Unknown::at(reason, span));
+                        }
+                    }
+                }
             }
         }
 
@@ -1659,14 +1669,8 @@ contract Proxy is Ownable {
         let unclosed_str = tokenize("x \"open");
         assert_eq!(unclosed_str.len(), 2);
 
-        assert!(is_auth_modifier("onlyOwner"));
-        assert!(is_auth_modifier("onlyCustom"));
-        assert!(is_auth_modifier("requireAuth"));
-        assert!(!is_auth_modifier("requireBalance"));
-        assert!(!is_auth_modifier("checkAuth"));
-        assert!(!is_auth_modifier("nonReentrant"));
-        assert!(is_auth_helper("_checkOwner"));
-        assert!(!is_auth_helper("_doWork"));
+        assert!(is_reentrancy_modifier("nonReentrant"));
+        assert!(!is_reentrancy_modifier("onlyOwner"));
 
         assert!(is_address_like_type("address"));
         assert!(is_address_like_type("address payable"));

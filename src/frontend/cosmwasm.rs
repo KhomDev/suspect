@@ -43,6 +43,7 @@ struct CwAnalysis {
     written_items: BTreeMap<String, u32>,
     read_items: BTreeMap<String, u32>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -131,6 +132,12 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
         }
     }
 
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no CosmWasm entry points found in scanned source files",
+        ));
+    }
+
     program.entry_points.sort_by(|a, b| {
         (&a.span.file, a.span.start, &a.name).cmp(&(&b.span.file, b.span.start, &b.name))
     });
@@ -179,7 +186,19 @@ fn has_entry_point_attr(attrs: &[Attribute]) -> bool {
     attrs.iter().any(|a| {
         let path_str = a.path().to_token_stream().to_string();
         let compact: String = path_str.chars().filter(|c| !c.is_whitespace()).collect();
-        compact == "entry_point" || compact.ends_with("::entry_point")
+        if compact == "entry_point" || compact.ends_with("::entry_point") {
+            return true;
+        }
+        if compact == "cfg_attr" {
+            let full: String = a
+                .to_token_stream()
+                .to_string()
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            return full.contains(",entry_point)") || full.contains("::entry_point)");
+        }
+        false
     })
 }
 
@@ -725,11 +744,17 @@ fn resolve_helpers(
                 }
             }
             merge_cw_analysis(analysis, h_res);
+        } else {
+            let reason = format!("unresolved helper call `{hname}`");
+            if !analysis.unknowns.iter().any(|u| u.reason == reason) {
+                analysis.unknowns.push(Unknown::new(reason));
+            }
         }
     }
 }
 
 fn merge_cw_analysis(dst: &mut CwAnalysis, src: CwAnalysis) {
+    dst.unknowns.extend(src.unknowns);
     dst.guards.extend(src.guards);
     dst.writes.extend(src.writes);
     dst.reads.extend(src.reads);
@@ -904,7 +929,7 @@ fn finalize_entry_point(
         guards: analysis.guards,
         uses_remaining_accounts: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
@@ -1249,13 +1274,23 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
             || compact.contains("SubMsg::new")
             || compact.contains("SubMsg::reply_")
         {
-            self.record_sink(SinkKind::Invoke, &compact, sp, &full);
+            self.record_sink(SinkKind::Invoke, &compact, sp.clone(), &full);
+            if compact.contains("CosmosMsg::Wasm") || compact.contains("SubMsg::") {
+                let reason = format!("dynamic CosmWasm message `{compact}` effects not resolved");
+                if !self.out.unknowns.iter().any(|u| u.reason == reason) {
+                    self.out.unknowns.push(Unknown::at(reason, sp));
+                }
+            }
         } else if let Some(last) = path_last_ident(node.func.as_ref())
             && !matches!(
                 last.as_str(),
                 "Ok" | "Err" | "Some" | "None" | "vec" | "to_json_binary"
             )
             && !last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+            && !compact
+                .rsplit("::")
+                .nth(1)
+                .is_some_and(|seg| seg.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         {
             self.out.called_helpers.insert(last);
         }
