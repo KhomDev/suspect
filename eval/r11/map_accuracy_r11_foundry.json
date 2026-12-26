@@ -1,0 +1,160 @@
+{
+  "schema": "suspect.eval.r11-map-accuracy/v1",
+  "ecosystem": "foundry",
+  "packet_file": "map_packet_foundry.jsonl",
+  "packet_cells": 40,
+  "overall": {
+    "stratum": "overall",
+    "n": 40,
+    "counts": {
+      "correct": 29,
+      "ambiguous": 3,
+      "incorrect": 8
+    },
+    "strict_rate": 0.725,
+    "wilson_95_low": 0.5717,
+    "wilson_95_high": 0.8389,
+    "lenient_rate": 0.8,
+    "lenient_wilson_95_low": 0.6524,
+    "lenient_wilson_95_high": 0.895
+  },
+  "inter_reader": {
+    "n": 40,
+    "exact_matches": 35,
+    "agreement_rate": 0.875,
+    "cohen_kappa": 0.6764
+  },
+  "by_stratum": {
+    "binding": {
+      "stratum": "binding",
+      "n": 10,
+      "counts": {
+        "correct": 10,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1.0,
+      "wilson_95_low": 0.7225,
+      "wilson_95_high": 1.0,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "lenient_wilson_95_high": 1.0
+    },
+    "unbound": {
+      "stratum": "unbound",
+      "n": 10,
+      "counts": {
+        "correct": 7,
+        "ambiguous": 0,
+        "incorrect": 3
+      },
+      "strict_rate": 0.7,
+      "wilson_95_low": 0.3968,
+      "wilson_95_high": 0.8922,
+      "lenient_rate": 0.7,
+      "lenient_wilson_95_low": 0.3968,
+      "lenient_wilson_95_high": 0.8922
+    },
+    "disagreement": {
+      "stratum": "disagreement",
+      "n": 10,
+      "counts": {
+        "correct": 10,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1.0,
+      "wilson_95_low": 0.7225,
+      "wilson_95_high": 1.0,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "lenient_wilson_95_high": 1.0
+    },
+    "no_signer": {
+      "stratum": "no_signer",
+      "n": 10,
+      "counts": {
+        "correct": 2,
+        "ambiguous": 3,
+        "incorrect": 5
+      },
+      "strict_rate": 0.2,
+      "wilson_95_low": 0.0567,
+      "wilson_95_high": 0.5098,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_low": 0.2366,
+      "lenient_wilson_95_high": 0.7634
+    }
+  },
+  "by_program": {
+    "foundry/openzeppelin-contracts": {
+      "stratum": "foundry/openzeppelin-contracts",
+      "n": 11,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 3
+      },
+      "strict_rate": 0.7273,
+      "wilson_95_low": 0.4344,
+      "wilson_95_high": 0.9025,
+      "lenient_rate": 0.7273,
+      "lenient_wilson_95_low": 0.4344,
+      "lenient_wilson_95_high": 0.9025
+    },
+    "foundry/permit2": {
+      "stratum": "foundry/permit2",
+      "n": 9,
+      "counts": {
+        "correct": 5,
+        "ambiguous": 3,
+        "incorrect": 1
+      },
+      "strict_rate": 0.5556,
+      "wilson_95_low": 0.2667,
+      "wilson_95_high": 0.8112,
+      "lenient_rate": 0.8889,
+      "lenient_wilson_95_low": 0.565,
+      "lenient_wilson_95_high": 0.9801
+    },
+    "foundry/solady": {
+      "stratum": "foundry/solady",
+      "n": 12,
+      "counts": {
+        "correct": 10,
+        "ambiguous": 0,
+        "incorrect": 2
+      },
+      "strict_rate": 0.8333,
+      "wilson_95_low": 0.552,
+      "wilson_95_high": 0.953,
+      "lenient_rate": 0.8333,
+      "lenient_wilson_95_low": 0.552,
+      "lenient_wilson_95_high": 0.953
+    },
+    "foundry/v4-periphery": {
+      "stratum": "foundry/v4-periphery",
+      "n": 8,
+      "counts": {
+        "correct": 6,
+        "ambiguous": 0,
+        "incorrect": 2
+      },
+      "strict_rate": 0.75,
+      "wilson_95_low": 0.4093,
+      "wilson_95_high": 0.9285,
+      "lenient_rate": 0.75,
+      "lenient_wilson_95_low": 0.4093,
+      "lenient_wilson_95_high": 0.9285
+    }
+  },
+  "non_correct_root_causes": {
+    "eip712_signature_auth": 4,
+    "custom_msgsender_getter_miss": 2,
+    "modifier_formal_param_substitution_miss": 1,
+    "checked_sub_allowance_guard_miss": 1,
+    "helper_allowance_spend_miss": 1,
+    "self_scoped_burn_msgsender": 1,
+    "super_transfer_self_scoped": 1
+  }
+}

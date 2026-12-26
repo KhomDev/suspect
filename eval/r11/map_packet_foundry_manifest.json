@@ -1,0 +1,109 @@
+{
+  "schema": "suspect.eval.r11-map-packet/v1",
+  "ecosystem": "foundry",
+  "binary": "/workspace/suspect-r11/r11-suspect",
+  "seed": 2026122611,
+  "per_stratum_target": 10,
+  "population_file": "map_population_foundry_r11.jsonl",
+  "population_sha256": "10bf2a1b57c29b7c05d7c428af097ef8c3c51355048c0cfad23bdf90577396ce",
+  "population_cells": 1242,
+  "population_by_claim_type": {
+    "unbound": 402,
+    "no_signer": 61,
+    "binding": 763,
+    "disagreement": 16
+  },
+  "packet_file": "map_packet_foundry.jsonl",
+  "packet_sha256": "0ce28a89390037fb1f5ce6210730f083c4bf012bd55409f0843b4a3d6633b1d0",
+  "packet_cells": 40,
+  "packet_by_claim_type": {
+    "binding": 10,
+    "unbound": 10,
+    "disagreement": 10,
+    "no_signer": 10
+  },
+  "packet_by_program": {
+    "foundry/openzeppelin-contracts": 11,
+    "foundry/permit2": 9,
+    "foundry/solady": 12,
+    "foundry/v4-periphery": 8
+  },
+  "shortfalls": {},
+  "repos": [
+    {
+      "name": "solady",
+      "program": "foundry/solady",
+      "url": "https://github.com/Vectorized/solady",
+      "commit": "213c210e269b143b8e5728ac823aa71dbad2719d",
+      "licence": "MIT",
+      "framework": "solidity",
+      "unsupported": false,
+      "instructions": 185,
+      "accounts": 457,
+      "cells": 369,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "unbound": 192,
+        "no_signer": 20,
+        "binding": 145,
+        "disagreement": 12
+      }
+    },
+    {
+      "name": "permit2",
+      "program": "foundry/permit2",
+      "url": "https://github.com/Uniswap/permit2",
+      "commit": "a9f1e5cd88aa4899b027861837498353857a1f50",
+      "licence": "MIT",
+      "framework": "solidity",
+      "unsupported": false,
+      "instructions": 12,
+      "accounts": 40,
+      "cells": 36,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "unbound": 9,
+        "binding": 23,
+        "no_signer": 4
+      }
+    },
+    {
+      "name": "openzeppelin-contracts",
+      "program": "foundry/openzeppelin-contracts",
+      "url": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "commit": "2b7bc6f0a0e919d94291716647d6df32204ed40e",
+      "licence": "MIT",
+      "framework": "solidity",
+      "unsupported": false,
+      "instructions": 475,
+      "accounts": 893,
+      "cells": 729,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 534,
+        "unbound": 162,
+        "no_signer": 31,
+        "disagreement": 2
+      }
+    },
+    {
+      "name": "v4-periphery",
+      "program": "foundry/v4-periphery",
+      "url": "https://github.com/Uniswap/v4-periphery",
+      "commit": "1e1d8e9a8cc18ff82c88754e02f7740e83f11b73",
+      "licence": "MIT",
+      "framework": "solidity",
+      "unsupported": false,
+      "instructions": 50,
+      "accounts": 125,
+      "cells": 108,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 61,
+        "unbound": 39,
+        "no_signer": 6,
+        "disagreement": 2
+      }
+    }
+  ]
+}

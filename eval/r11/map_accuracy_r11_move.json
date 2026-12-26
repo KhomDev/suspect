@@ -1,0 +1,156 @@
+{
+  "schema": "suspect.eval.r11-map-accuracy/v1",
+  "ecosystem": "move",
+  "packet_file": "map_packet_move.jsonl",
+  "packet_cells": 40,
+  "overall": {
+    "stratum": "overall",
+    "n": 40,
+    "counts": {
+      "correct": 35,
+      "ambiguous": 3,
+      "incorrect": 2
+    },
+    "strict_rate": 0.875,
+    "wilson_95_low": 0.7389,
+    "wilson_95_high": 0.9454,
+    "lenient_rate": 0.95,
+    "lenient_wilson_95_low": 0.835,
+    "lenient_wilson_95_high": 0.9862
+  },
+  "inter_reader": {
+    "n": 40,
+    "exact_matches": 36,
+    "agreement_rate": 0.9,
+    "cohen_kappa": 0.3962
+  },
+  "by_stratum": {
+    "binding": {
+      "stratum": "binding",
+      "n": 10,
+      "counts": {
+        "correct": 9,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.9,
+      "wilson_95_low": 0.5958,
+      "wilson_95_high": 0.9821,
+      "lenient_rate": 0.9,
+      "lenient_wilson_95_low": 0.5958,
+      "lenient_wilson_95_high": 0.9821
+    },
+    "unbound": {
+      "stratum": "unbound",
+      "n": 10,
+      "counts": {
+        "correct": 10,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1.0,
+      "wilson_95_low": 0.7225,
+      "wilson_95_high": 1.0,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "lenient_wilson_95_high": 1.0
+    },
+    "disagreement": {
+      "stratum": "disagreement",
+      "n": 10,
+      "counts": {
+        "correct": 9,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.9,
+      "wilson_95_low": 0.5958,
+      "wilson_95_high": 0.9821,
+      "lenient_rate": 0.9,
+      "lenient_wilson_95_low": 0.5958,
+      "lenient_wilson_95_high": 0.9821
+    },
+    "no_signer": {
+      "stratum": "no_signer",
+      "n": 10,
+      "counts": {
+        "correct": 7,
+        "ambiguous": 3,
+        "incorrect": 0
+      },
+      "strict_rate": 0.7,
+      "wilson_95_low": 0.3968,
+      "wilson_95_high": 0.8922,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "lenient_wilson_95_high": 1.0
+    }
+  },
+  "by_program": {
+    "aptos-aave-v3": {
+      "stratum": "aptos-aave-v3",
+      "n": 9,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.8889,
+      "wilson_95_low": 0.565,
+      "wilson_95_high": 0.9801,
+      "lenient_rate": 0.8889,
+      "lenient_wilson_95_low": 0.565,
+      "lenient_wilson_95_high": 0.9801
+    },
+    "aux-exchange": {
+      "stratum": "aux-exchange",
+      "n": 16,
+      "counts": {
+        "correct": 13,
+        "ambiguous": 3,
+        "incorrect": 0
+      },
+      "strict_rate": 0.8125,
+      "wilson_95_low": 0.5699,
+      "wilson_95_high": 0.9341,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_low": 0.8064,
+      "lenient_wilson_95_high": 1.0
+    },
+    "contracts-sui": {
+      "stratum": "contracts-sui",
+      "n": 8,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1.0,
+      "wilson_95_low": 0.6756,
+      "wilson_95_high": 1.0,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_low": 0.6756,
+      "lenient_wilson_95_high": 1.0
+    },
+    "deepbookv3": {
+      "stratum": "deepbookv3",
+      "n": 7,
+      "counts": {
+        "correct": 6,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.8571,
+      "wilson_95_low": 0.4869,
+      "wilson_95_high": 0.9743,
+      "lenient_rate": 0.8571,
+      "lenient_wilson_95_low": 0.4869,
+      "lenient_wilson_95_high": 0.9743
+    }
+  },
+  "non_correct_root_causes": {
+    "simulation_helper_burn_sink": 3,
+    "only_admin_helper_miss": 1,
+    "cross_package_same_module_name_collision": 1
+  }
+}
