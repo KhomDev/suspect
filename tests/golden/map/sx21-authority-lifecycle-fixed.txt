@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.2.0)
+suspect map - account-constraint map (suspect 0.3.0)
 framework: anchor; 4 instructions; 14 accounts; 3 unbound; 105 LOC
 
 instruction create_pool

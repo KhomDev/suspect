@@ -5,7 +5,7 @@ use walkdir::WalkDir;
 
 use crate::coverage;
 use crate::facts::Facts;
-use crate::frontend::{anchor, native};
+use crate::frontend::{anchor, cosmwasm, foundry, move_lang, native, vyper};
 use crate::generators;
 use crate::ir::{Framework, Program};
 use crate::rank;
@@ -23,6 +23,9 @@ pub enum FrameworkChoice {
     Native,
     Pinocchio,
     Solidity,
+    Vyper,
+    Move,
+    Cosmwasm,
 }
 
 impl FrameworkChoice {
@@ -32,7 +35,10 @@ impl FrameworkChoice {
             "anchor" => Self::Anchor,
             "native" => Self::Native,
             "pinocchio" => Self::Pinocchio,
-            "solidity" | "sol" => Self::Solidity,
+            "solidity" | "sol" | "foundry" => Self::Solidity,
+            "vyper" | "vy" | "moccasin" | "titanoboa" | "boa" => Self::Vyper,
+            "move" | "sui" | "aptos" => Self::Move,
+            "cosmwasm" | "cw" => Self::Cosmwasm,
             _ => return None,
         })
     }
@@ -75,7 +81,7 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
         }
         let path = entry.path();
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "rs" && ext != "sol" {
+        if ext != "rs" && ext != "sol" && ext != "vy" && ext != "move" {
             continue;
         }
         if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
@@ -103,7 +109,16 @@ fn is_skipped_dir(p: &Path) -> bool {
     let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
     matches!(
         name,
-        "target" | ".git" | ".corpus" | "node_modules" | "vendor" | ".github"
+        "target"
+            | ".git"
+            | ".corpus"
+            | "node_modules"
+            | "vendor"
+            | ".github"
+            | ".venv"
+            | "__pycache__"
+            | "out"
+            | "cache"
     )
 }
 
@@ -206,13 +221,186 @@ fn looks_like_a_version(s: &str) -> bool {
         && s.chars().any(|c| c.is_ascii_digit())
 }
 
+fn is_evm_non_source_path(rel_path: &str) -> bool {
+    let normalized = rel_path.replace('\\', "/");
+    for seg in ["lib", "test", "tests", "script", "scripts"] {
+        if normalized.starts_with(&format!("{seg}/")) || normalized.contains(&format!("/{seg}/")) {
+            return true;
+        }
+    }
+    false
+}
+
+fn filter_evm_sources(
+    files: &[SourceFile],
+    ext: &str,
+    single_file_target: bool,
+) -> Vec<SourceFile> {
+    let matching: Vec<SourceFile> = files
+        .iter()
+        .filter(|(p, _)| p.ends_with(ext))
+        .cloned()
+        .collect();
+    if single_file_target {
+        return matching;
+    }
+    let filtered: Vec<SourceFile> = matching
+        .iter()
+        .filter(|(p, _)| !is_evm_non_source_path(p))
+        .cloned()
+        .collect();
+    if filtered.is_empty() {
+        matching
+    } else {
+        filtered
+    }
+}
+
+fn named_manifests(target: &Path, file_name: &str) -> Vec<(String, String)> {
+    let Ok(root) = target.canonicalize() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in WalkDir::new(&root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !is_skipped_dir(e.path()))
+        .flatten()
+    {
+        if !entry.file_type().is_file() || entry.file_name() != file_name {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(entry.path()) {
+            out.push((rel(&root, entry.path()), text));
+        }
+        if out.len() >= 64 {
+            break;
+        }
+    }
+    out.sort_by(|a: &(String, String), b: &(String, String)| a.0.cmp(&b.0));
+    out
+}
+
+fn is_move_non_source_path(rel_path: &str) -> bool {
+    let normalized = rel_path.replace('\\', "/");
+    for seg in ["tests", "test", "build", "examples"] {
+        if normalized.starts_with(&format!("{seg}/")) || normalized.contains(&format!("/{seg}/")) {
+            return true;
+        }
+    }
+    false
+}
+
+fn filter_move_sources(files: &[SourceFile], single_file_target: bool) -> Vec<SourceFile> {
+    let matching: Vec<SourceFile> = files
+        .iter()
+        .filter(|(p, _)| p.ends_with(".move"))
+        .cloned()
+        .collect();
+    if single_file_target {
+        return matching;
+    }
+    let filtered: Vec<SourceFile> = matching
+        .iter()
+        .filter(|(p, _)| !is_move_non_source_path(p))
+        .cloned()
+        .collect();
+    if filtered.is_empty() {
+        matching
+    } else {
+        filtered
+    }
+}
+
+fn is_cosmwasm_non_source_path(rel_path: &str) -> bool {
+    let normalized = rel_path.replace('\\', "/");
+    for seg in ["tests", "test", "benches", "examples"] {
+        if normalized.starts_with(&format!("{seg}/")) || normalized.contains(&format!("/{seg}/")) {
+            return true;
+        }
+    }
+    false
+}
+
+fn filter_cosmwasm_sources(files: &[SourceFile], single_file_target: bool) -> Vec<SourceFile> {
+    let matching: Vec<SourceFile> = files
+        .iter()
+        .filter(|(p, _)| p.ends_with(".rs"))
+        .cloned()
+        .collect();
+    if single_file_target {
+        return matching;
+    }
+    let filtered: Vec<SourceFile> = matching
+        .iter()
+        .filter(|(p, _)| !is_cosmwasm_non_source_path(p))
+        .cloned()
+        .collect();
+    if filtered.is_empty() {
+        matching
+    } else {
+        filtered
+    }
+}
+
+fn manifest_has_crate(manifests: &[(String, String)], crate_name: &str) -> bool {
+    manifests.iter().any(|(_, text)| {
+        text.lines().any(|line| {
+            let trimmed = line.trim();
+            !trimmed.starts_with('#') && trimmed.contains(crate_name)
+        })
+    })
+}
+
+fn is_cosmwasm_repo(manifests: &[(String, String)], files: &[SourceFile]) -> bool {
+    let has_solana_manifest = manifest_has_crate(manifests, "anchor-lang")
+        || manifest_has_crate(manifests, "solana-program")
+        || manifest_has_crate(manifests, "pinocchio")
+        || manifest_has_crate(manifests, "steel-api")
+        || manifest_has_crate(manifests, "steel ");
+    if has_solana_manifest {
+        return false;
+    }
+    let has_solana_source = files.iter().any(|(p, s)| {
+        p.ends_with(".rs")
+            && (s.contains("solana_program")
+                || s.contains("anchor_lang")
+                || s.contains("pinocchio::")
+                || s.contains("solana_account_view"))
+    });
+    if has_solana_source {
+        return false;
+    }
+    if manifest_has_crate(manifests, "cosmwasm-std") {
+        return true;
+    }
+    files
+        .iter()
+        .any(|(p, s)| p.ends_with(".rs") && s.contains("cosmwasm_std"))
+}
+
+fn has_project_file(target: &Path, name: &str) -> bool {
+    target.is_dir() && target.join(name).is_file()
+}
+
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
+    let single_file_target = target.is_file();
     let (files, warnings) = collect(target)?;
     let manifests = cargo_manifests(target);
+    let move_manifests = named_manifests(target, "Move.toml");
+    let has_move_toml = has_project_file(target, "Move.toml") || !move_manifests.is_empty();
+    let has_move = files.iter().any(|(p, _)| p.ends_with(".move"));
+    let has_foundry_toml = has_project_file(target, "foundry.toml");
+    let has_moccasin_toml = has_project_file(target, "moccasin.toml");
     let has_anchor = files
         .iter()
         .any(|(_, s)| s.contains("#[program]") || s.contains("anchor_lang"));
     let has_sol = files.iter().any(|(p, _)| p.ends_with(".sol"));
+    let has_vy = files.iter().any(|(p, _)| p.ends_with(".vy"));
+    let has_cosmwasm = is_cosmwasm_repo(&manifests, &files);
     // R3 B4: Pinocchio programs use `program_entrypoint!`/`AccountView` and no
     // Anchor macro, so they would otherwise be labelled native.
     let has_pinocchio = files.iter().any(|(_, s)| {
@@ -228,8 +416,16 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         FrameworkChoice::Auto => {
             if has_anchor {
                 Framework::Anchor
+            } else if has_move_toml || has_move {
+                Framework::Move
+            } else if has_foundry_toml || (has_sol && !has_vy) {
+                Framework::Solidity
+            } else if has_moccasin_toml || has_vy {
+                Framework::Vyper
             } else if has_sol {
                 Framework::Solidity
+            } else if has_cosmwasm {
+                Framework::Cosmwasm
             } else if has_pinocchio {
                 Framework::Pinocchio
             } else {
@@ -240,6 +436,9 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         FrameworkChoice::Native => Framework::Native,
         FrameworkChoice::Pinocchio => Framework::Pinocchio,
         FrameworkChoice::Solidity => Framework::Solidity,
+        FrameworkChoice::Vyper => Framework::Vyper,
+        FrameworkChoice::Move => Framework::Move,
+        FrameworkChoice::Cosmwasm => Framework::Cosmwasm,
     };
 
     let mut program = match framework {
@@ -297,15 +496,32 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
                 .collect();
             native::parse_files(&rs, framework, None)
         }
-        other => {
-            let mut p = Program::empty(other);
-            p.files = files.iter().map(|(f, _)| f.clone()).collect();
-            p.sources = files.clone();
-            p.loc = files.iter().map(|(_, s)| s.lines().count()).sum();
-            p.unknowns.push(crate::ir::Unknown::new(format!(
-                "framework {other:?} is not supported in this build; no entry point was examined"
-            )));
-            p
+        Framework::Solidity => {
+            let sol = filter_evm_sources(&files, ".sol", single_file_target);
+            let variant = if has_foundry_toml {
+                Some("foundry".to_string())
+            } else {
+                Some("solidity".to_string())
+            };
+            foundry::parse_files(&sol, variant)
+        }
+        Framework::Vyper => {
+            let vy = filter_evm_sources(&files, ".vy", single_file_target);
+            let variant = if has_moccasin_toml {
+                Some("moccasin".to_string())
+            } else {
+                Some("vyper".to_string())
+            };
+            vyper::parse_files(&vy, variant)
+        }
+        Framework::Move => {
+            let mv = filter_move_sources(&files, single_file_target);
+            let variant = move_lang::detect_dialect(&move_manifests, &mv);
+            move_lang::parse_files(&mv, variant)
+        }
+        Framework::Cosmwasm => {
+            let cw = filter_cosmwasm_sources(&files, single_file_target);
+            cosmwasm::parse_files(&cw, Some("cosmwasm".to_string()))
         }
     };
     program.unknowns.extend(
@@ -485,13 +701,43 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
     }
 
     #[test]
-    fn unsupported_framework_is_honest() {
-        let dir = tempdir().unwrap();
-        fs::write(dir.path().join("Vault.sol"), "contract V {}").unwrap();
-        let (run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
+    fn solidity_and_vyper_projects_are_detected_and_parsed() {
+        let sol_dir = tempdir().unwrap();
+        fs::write(sol_dir.path().join("foundry.toml"), "[profile.default]\n").unwrap();
+        fs::create_dir_all(sol_dir.path().join("src")).unwrap();
+        fs::write(
+            sol_dir.path().join("src/Vault.sol"),
+            "contract V { address owner; function ping() external { owner = msg.sender; } }",
+        )
+        .unwrap();
+        let (run, program, _w) = scan(sol_dir.path(), FrameworkChoice::Auto, 25).unwrap();
         assert_eq!(program.framework, Framework::Solidity);
-        assert!(run.hypotheses.is_empty());
-        assert!(run.blind_spots.iter().any(|s| s.contains("not supported")));
+        assert_eq!(program.framework_variant.as_deref(), Some("foundry"));
+        assert_eq!(program.entry_points.len(), 1);
+        assert!(!run.blind_spots.iter().any(|s| s.contains("not supported")));
+
+        let vy_dir = tempdir().unwrap();
+        fs::write(
+            vy_dir.path().join("moccasin.toml"),
+            "[project]\nsrc = 'src'\n",
+        )
+        .unwrap();
+        fs::create_dir_all(vy_dir.path().join("src")).unwrap();
+        fs::write(
+            vy_dir.path().join("src/Vault.vy"),
+            "owner: public(address)\n@external\ndef ping():\n    self.owner = msg.sender\n",
+        )
+        .unwrap();
+        let (vy_run, vy_program, _w) = scan(vy_dir.path(), FrameworkChoice::Auto, 25).unwrap();
+        assert_eq!(vy_program.framework, Framework::Vyper);
+        assert_eq!(vy_program.framework_variant.as_deref(), Some("moccasin"));
+        assert_eq!(vy_program.entry_points.len(), 1);
+        assert!(
+            !vy_run
+                .blind_spots
+                .iter()
+                .any(|s| s.contains("not supported"))
+        );
     }
 }
 
@@ -583,15 +829,18 @@ mod extra_tests {
     }
 
     #[test]
-    fn only_rust_and_solidity_sources_are_collected() {
+    fn only_rust_solidity_and_vyper_sources_are_collected() {
         let dir = tempdir().unwrap();
         fs::write(dir.path().join("a.txt"), "not source").unwrap();
         fs::write(dir.path().join("b.rs"), "pub fn f() {}").unwrap();
         fs::write(dir.path().join("C.sol"), "contract C {}").unwrap();
-        let (_run, program, _w) = scan(dir.path(), FrameworkChoice::Auto, 25).unwrap();
-        assert!(program.files.contains(&"b.rs".to_string()));
-        assert!(program.files.contains(&"C.sol".to_string()));
-        assert!(!program.files.iter().any(|f| f.ends_with(".txt")));
+        fs::write(dir.path().join("D.vy"), "owner: public(address)\n").unwrap();
+        let (files, _w) = collect(dir.path()).unwrap();
+        let names: Vec<&str> = files.iter().map(|(f, _)| f.as_str()).collect();
+        assert!(names.contains(&"b.rs"));
+        assert!(names.contains(&"C.sol"));
+        assert!(names.contains(&"D.vy"));
+        assert!(!names.contains(&"a.txt"));
     }
 
     #[test]
@@ -968,5 +1217,182 @@ pub struct Vault { pub total: u64 }
             "{:?}",
             run.blind_spots
         );
+    }
+    #[test]
+    fn parses_move_and_cosmwasm_framework_choices() {
+        assert_eq!(FrameworkChoice::parse("move"), Some(FrameworkChoice::Move));
+        assert_eq!(FrameworkChoice::parse("sui"), Some(FrameworkChoice::Move));
+        assert_eq!(FrameworkChoice::parse("aptos"), Some(FrameworkChoice::Move));
+        assert_eq!(
+            FrameworkChoice::parse("cosmwasm"),
+            Some(FrameworkChoice::Cosmwasm)
+        );
+        assert_eq!(
+            FrameworkChoice::parse("cw"),
+            Some(FrameworkChoice::Cosmwasm)
+        );
+    }
+
+    #[test]
+    fn autodetects_move_and_skips_tests_and_build_dirs() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("Move.toml"),
+            "[package]\nname = \"vault\"\n[dependencies]\nSui = { git = \"https://github.com/MystenLabs/sui.git\" }\n",
+        )
+        .unwrap();
+        fs::create_dir_all(dir.path().join("sources")).unwrap();
+        fs::create_dir_all(dir.path().join("tests")).unwrap();
+        fs::create_dir_all(dir.path().join("build")).unwrap();
+        fs::write(
+            dir.path().join("sources/vault.move"),
+            "module demo::vault {
+    public struct V has key { id: UID }
+    public entry fun go(v: &mut V) {}
+}",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("tests/vault_tests.move"),
+            "module demo::vault_tests { public entry fun ignored_test() {} }",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("build/compiled.move"),
+            "module demo::compiled { public entry fun ignored_build() {} }",
+        )
+        .unwrap();
+
+        let (program, _w) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
+        assert_eq!(program.framework, Framework::Move);
+        assert_eq!(program.framework_variant.as_deref(), Some("sui-move"));
+        assert_eq!(program.entry_points.len(), 1);
+        assert_eq!(program.entry_points[0].name, "go");
+    }
+
+    #[test]
+    fn autodetects_cosmwasm_and_never_misdetects_solana() {
+        let cw_dir = tempdir().unwrap();
+        fs::write(
+            cw_dir.path().join("Cargo.toml"),
+            "[package]\nname = \"cw-vault\"\n[dependencies]\ncosmwasm-std = \"2.0\"\n",
+        )
+        .unwrap();
+        fs::create_dir_all(cw_dir.path().join("src")).unwrap();
+        fs::write(
+            cw_dir.path().join("src/contract.rs"),
+            "use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response}; #[entry_point] pub fn execute(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ExecuteMsg) -> Result<Response, Error> { Ok(Response::new()) }",
+        )
+        .unwrap();
+        let (cw_prog, _w) = load_program(cw_dir.path(), FrameworkChoice::Auto).unwrap();
+        assert_eq!(cw_prog.framework, Framework::Cosmwasm);
+        assert_eq!(cw_prog.entry_points.len(), 1);
+
+        let sol_dir = tempdir().unwrap();
+        fs::write(
+            sol_dir.path().join("Cargo.toml"),
+            "[package]\nname = \"sol-prog\"\n[dependencies]\nsolana-program = \"2.0\"\n# not cosmwasm-std\n",
+        )
+        .unwrap();
+        fs::create_dir_all(sol_dir.path().join("src")).unwrap();
+        fs::write(
+            sol_dir.path().join("src/lib.rs"),
+            "use solana_program::entrypoint::ProgramResult; pub fn go() -> ProgramResult { Ok(()) }",
+        )
+        .unwrap();
+        let (sol_prog, _w) = load_program(sol_dir.path(), FrameworkChoice::Auto).unwrap();
+        assert_eq!(sol_prog.framework, Framework::Native);
+    }
+
+    #[test]
+    fn named_manifests_respects_size_cap_and_count_cap() {
+        let dir = tempdir().unwrap();
+        let exact = "#".repeat(MAX_FILE_BYTES as usize);
+        let over = "#".repeat(MAX_FILE_BYTES as usize + 1);
+        fs::create_dir_all(dir.path().join("exact")).unwrap();
+        fs::create_dir_all(dir.path().join("over")).unwrap();
+        fs::write(dir.path().join("exact/Move.toml"), &exact).unwrap();
+        fs::write(dir.path().join("over/Move.toml"), &over).unwrap();
+        let found = named_manifests(dir.path(), "Move.toml");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "exact/Move.toml");
+
+        let many = tempdir().unwrap();
+        for i in 0..70 {
+            let sub = many.path().join(format!("p{i:02}"));
+            fs::create_dir_all(&sub).unwrap();
+            fs::write(sub.join("Move.toml"), "[package]\nname = \"p\"\n").unwrap();
+        }
+        let capped = named_manifests(many.path(), "Move.toml");
+        assert_eq!(capped.len(), 64);
+    }
+
+    #[test]
+    fn manifest_has_crate_ignores_comments_and_matches_active_lines() {
+        let commented = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\n# cosmwasm-std = \"2.0\"\n".to_string(),
+        )];
+        assert!(!manifest_has_crate(&commented, "cosmwasm-std"));
+        let active = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\ncosmwasm-std = \"2.0\"\n".to_string(),
+        )];
+        assert!(manifest_has_crate(&active, "cosmwasm-std"));
+    }
+
+    #[test]
+    fn is_cosmwasm_repo_rejects_every_solana_manifest_and_source_marker() {
+        let cw_manifest = vec![(
+            "Cargo.toml".to_string(),
+            "[dependencies]\ncosmwasm-std = \"2.0\"\n".to_string(),
+        )];
+        assert!(is_cosmwasm_repo(&cw_manifest, &[]));
+
+        for crate_name in [
+            "anchor-lang",
+            "solana-program",
+            "pinocchio",
+            "steel-api",
+            "steel ",
+        ] {
+            let manifests = vec![(
+                "Cargo.toml".to_string(),
+                format!("[dependencies]\ncosmwasm-std = \"2.0\"\n{crate_name}= \"1.0\"\n"),
+            )];
+            assert!(
+                !is_cosmwasm_repo(&manifests, &[]),
+                "expected false for manifest crate {crate_name}"
+            );
+        }
+
+        for marker in [
+            "solana_program",
+            "anchor_lang",
+            "pinocchio::",
+            "solana_account_view",
+        ] {
+            let files = vec![(
+                "src/lib.rs".to_string(),
+                format!("use cosmwasm_std::Response; // {marker}"),
+            )];
+            assert!(
+                !is_cosmwasm_repo(&[], &files),
+                "expected false for source marker {marker}"
+            );
+        }
+    }
+
+    #[test]
+    fn load_program_detects_nested_move_manifest_without_move_sources() {
+        let dir = tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pkg")).unwrap();
+        fs::write(
+            dir.path().join("pkg/Move.toml"),
+            "[package]\nname = \"nested\"\n",
+        )
+        .unwrap();
+        let (prog, _w) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
+        assert_eq!(prog.framework, Framework::Move);
     }
 }

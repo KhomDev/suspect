@@ -1,0 +1,104 @@
+{
+  "schema": "suspect.eval.r10-map-packet/v1",
+  "ecosystem": "cosmwasm",
+  "binary": "/workspace/suspect-r10/r10-suspect",
+  "frontend_flag": "auto",
+  "seed": 2026122610,
+  "per_stratum_target": 10,
+  "population_file": "map_population_cosmwasm_r10.jsonl",
+  "population_sha256": "b00aea476a9fdbba339fa901dfaf4ac24572256106cb5522c37bb1203eacfed0",
+  "population_cells": 28,
+  "population_by_claim_type": {
+    "binding": 25,
+    "no_signer": 2,
+    "unbound": 1
+  },
+  "packet_file": "map_packet_cosmwasm.jsonl",
+  "packet_sha256": "233905efe5575310e411b717aa82146571996e2bbf10eabd9854b508afca270a",
+  "packet_cells": 13,
+  "packet_by_claim_type": {
+    "binding": 10,
+    "unbound": 1,
+    "no_signer": 2
+  },
+  "packet_by_program": {
+    "cw-nfts": 1,
+    "launchpad": 6,
+    "skip-go-cosmwasm-contracts": 6
+  },
+  "shortfalls": {
+    "unbound": 9,
+    "disagreement": 10,
+    "no_signer": 8
+  },
+  "repos": [
+    {
+      "name": "cw-plus",
+      "url": "https://github.com/CosmWasm/cw-plus",
+      "commit": "2be5732a555e98d4f7ba759d9f1cd5b8bf126972",
+      "licence": "Apache-2.0",
+      "dialect": "cosmwasm",
+      "scan_target": ".",
+      "framework": "cosmwasm",
+      "unsupported": false,
+      "instructions": 0,
+      "accounts": 0,
+      "cells": 0,
+      "ir_unknown_total": 0,
+      "by_claim_type": {}
+    },
+    {
+      "name": "cw-nfts",
+      "url": "https://github.com/public-awesome/cw-nfts",
+      "commit": "b11876a65890cf9ee2201f768e81b0a00ae395e9",
+      "licence": "Apache-2.0",
+      "dialect": "cosmwasm",
+      "scan_target": ".",
+      "framework": "cosmwasm",
+      "unsupported": false,
+      "instructions": 7,
+      "accounts": 2,
+      "cells": 1,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 1
+      }
+    },
+    {
+      "name": "skip-go-cosmwasm-contracts",
+      "url": "https://github.com/skip-mev/skip-go-cosmwasm-contracts",
+      "commit": "fa3bd852056c59c849248bd7dda59d38a2515b64",
+      "licence": "Apache-2.0",
+      "dialect": "cosmwasm",
+      "scan_target": ".",
+      "framework": "cosmwasm",
+      "unsupported": false,
+      "instructions": 12,
+      "accounts": 13,
+      "cells": 15,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "binding": 13,
+        "no_signer": 2
+      }
+    },
+    {
+      "name": "launchpad",
+      "url": "https://github.com/public-awesome/launchpad",
+      "commit": "d1388140e33d36402fe30bc90f748f3eca2d3511",
+      "licence": "Apache-2.0",
+      "dialect": "cosmwasm",
+      "scan_target": ".",
+      "framework": "cosmwasm",
+      "unsupported": false,
+      "instructions": 14,
+      "accounts": 13,
+      "cells": 12,
+      "ir_unknown_total": 0,
+      "by_claim_type": {
+        "unbound": 1,
+        "binding": 11
+      }
+    }
+  ]
+}

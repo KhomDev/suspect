@@ -1,20 +1,31 @@
 [package]
 name = "suspect"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 license-file = "LICENSE"
 repository = "https://github.com/KhomDev/suspect"
 homepage = "https://khomdev.org/tools"
-description = "Account-constraint map for Solana programs: what checks each account, and where a program's own instructions disagree. Never a verdict. Offline and deterministic."
+description = "Account-constraint map for Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui & Aptos), and CosmWasm smart contracts. Never a verdict. Offline and deterministic."
 readme = "README.md"
-keywords = ["solana", "anchor", "security", "audit", "static-analysis"]
+keywords = ["solana", "solidity", "vyper", "move", "static-analysis"]
 categories = ["command-line-utilities", "development-tools::testing"]
 # The benchmark harness is repository material, not part of the published
 # library: `eval/` holds corpus tooling and per-round measurement scripts, and
 # the corpus itself is cloned at run time into a gitignored directory. Keeping it
 # out of the package also keeps `cargo package --list` free of non-crate files.
-exclude = ["eval/", "worktrees/", "mutants.out/", ".commandcode/", "gh-runs.txt"]
+exclude = [
+    "eval/",
+    "fuzz/",
+    "worktrees/",
+    "mutants.out/",
+    ".commandcode/",
+    "gh-runs.txt",
+    "docs/assets/",
+    ".github/",
+    ".cargo/",
+    "deny.toml",
+]
 
 # One published crate, two binaries. Unpublished helpers (fuzz, eval tooling)
 # live under [workspace] members and are never packaged.

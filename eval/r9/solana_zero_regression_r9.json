@@ -1,0 +1,45 @@
+{
+  "schema": "suspect.eval.r9-solana-zero-regression/v1",
+  "binary": "/workspace/suspect-r9/r9-suspect",
+  "binary_version": "suspect 0.2.0",
+  "commit": "cedab32",
+  "baseline_commit": "65ca0e3",
+  "full_population": {
+    "r8_cells": 1569,
+    "r9_cells": 1569,
+    "only_in_r8": 0,
+    "only_in_r9": 0,
+    "changed_claim_text": 0
+  },
+  "packets": {
+    "r7_original_62": {
+      "total": 62,
+      "byte_identical_to_r8": 62,
+      "strict_correct": 58,
+      "strict_rate": 0.9355
+    },
+    "r7_fresh_40": {
+      "total": 40,
+      "byte_identical_to_r8": 40,
+      "strict_correct": 38,
+      "strict_rate": 0.95
+    },
+    "r8_unseen_60": {
+      "total": 60,
+      "byte_identical_to_r8": 60,
+      "strict_correct": 52,
+      "strict_rate": 0.8667,
+      "lenient_correct": 55,
+      "lenient_rate": 0.9167
+    },
+    "combined_162": {
+      "total": 162,
+      "byte_identical_to_r8": 162,
+      "strict_correct": 148,
+      "strict_rate": 0.9136,
+      "lenient_correct": 157,
+      "lenient_rate": 0.9691
+    }
+  },
+  "zero_regression_verified": true
+}

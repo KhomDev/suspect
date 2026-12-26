@@ -1,0 +1,1365 @@
+{
+  "cosmwasm-vault": {
+    "framework": "cosmwasm",
+    "loc": 193,
+    "summary": {
+      "instructions": 6,
+      "accounts": 11,
+      "unbound_accounts": 2,
+      "disagreements": 1,
+      "coverage": "42 of 42 cells read; the map runs no generator, so none is hypothesised over"
+    },
+    "instructions": [
+      {
+        "name": "instantiate",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::deposit",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "balances",
+            "kind": "Account<Uint128>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::set_fee_recipient",
+        "unbound_accounts": [
+          "recipient"
+        ],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::withdraw",
+        "unbound_accounts": [
+          "recipient"
+        ],
+        "no_signer": true,
+        "sinks": [
+          null,
+          null,
+          null
+        ],
+        "accounts": [
+          {
+            "name": "balances",
+            "kind": "Account<Uint128>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::set_fee_bps",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "info_sender(field equality)",
+              "info_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "info_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "config(guard `key-eq`)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "migrate",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      }
+    ],
+    "disagreements": [
+      {
+        "state_type": "Config",
+        "relation": "admin == info_sender.key()",
+        "enforced_in": [
+          "execute::set_fee_bps"
+        ],
+        "missing_in": [
+          "instantiate",
+          "execute::set_fee_recipient"
+        ]
+      }
+    ]
+  },
+  "cosmwasm-vault-fixed": {
+    "framework": "cosmwasm",
+    "loc": 195,
+    "summary": {
+      "instructions": 6,
+      "accounts": 13,
+      "unbound_accounts": 2,
+      "disagreements": 1,
+      "coverage": "42 of 42 cells read; the map runs no generator, so none is hypothesised over"
+    },
+    "instructions": [
+      {
+        "name": "instantiate",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::deposit",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "balances",
+            "kind": "Account<Uint128>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::set_fee_recipient",
+        "unbound_accounts": [
+          "recipient"
+        ],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "info_sender(field equality)",
+              "info_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "info_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "config(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::withdraw",
+        "unbound_accounts": [
+          "recipient"
+        ],
+        "no_signer": false,
+        "sinks": [
+          null,
+          null,
+          null
+        ],
+        "accounts": [
+          {
+            "name": "balances",
+            "kind": "Account<Uint128>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "info_sender(field equality)",
+              "info_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "info_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "config(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "execute::set_fee_bps",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "info_sender(field equality)",
+              "info_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "info_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "config(guard `key-eq`)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "migrate",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "config",
+            "kind": "Account<Config>",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      }
+    ],
+    "disagreements": [
+      {
+        "state_type": "Config",
+        "relation": "admin == info_sender.key()",
+        "enforced_in": [
+          "execute::set_fee_bps",
+          "execute::set_fee_recipient",
+          "execute::withdraw"
+        ],
+        "missing_in": [
+          "instantiate"
+        ]
+      }
+    ]
+  },
+  "move-aptos-vault": {
+    "framework": "move",
+    "loc": 71,
+    "summary": {
+      "instructions": 5,
+      "accounts": 16,
+      "unbound_accounts": 4,
+      "disagreements": 2,
+      "coverage": "35 of 35 cells read; the map runs no generator, so none is hypothesised over"
+    },
+    "instructions": [
+      {
+        "name": "initialize",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "admin",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": [
+              "vault(field equality, declared on vault)"
+            ]
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 0,
+            "bound_to": [
+              "admin(field equality)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "deposit",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [
+          null
+        ],
+        "accounts": [
+          {
+            "name": "user",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "set_fee_recipient",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "_caller",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "withdraw",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [
+          null
+        ],
+        "accounts": [
+          {
+            "name": "caller",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "set_fee_bps",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "admin",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "admin(field equality)",
+              "admin(guard `key-eq`)"
+            ]
+          }
+        ]
+      }
+    ],
+    "disagreements": [
+      {
+        "state_type": "Vault",
+        "relation": "admin == admin.key()",
+        "enforced_in": [
+          "set_fee_bps"
+        ],
+        "missing_in": [
+          "initialize",
+          "deposit",
+          "set_fee_recipient",
+          "withdraw"
+        ]
+      },
+      {
+        "state_type": "Vault",
+        "relation": "owner == admin.key()",
+        "enforced_in": [
+          "initialize"
+        ],
+        "missing_in": [
+          "deposit",
+          "set_fee_recipient",
+          "withdraw",
+          "set_fee_bps"
+        ]
+      }
+    ]
+  },
+  "move-aptos-vault-fixed": {
+    "framework": "move",
+    "loc": 73,
+    "summary": {
+      "instructions": 5,
+      "accounts": 16,
+      "unbound_accounts": 4,
+      "disagreements": 2,
+      "coverage": "35 of 35 cells read; the map runs no generator, so none is hypothesised over"
+    },
+    "instructions": [
+      {
+        "name": "initialize",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "admin",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": [
+              "vault(field equality, declared on vault)"
+            ]
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 0,
+            "bound_to": [
+              "admin(field equality)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "deposit",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [
+          null
+        ],
+        "accounts": [
+          {
+            "name": "user",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "set_fee_recipient",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "admin",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "admin(field equality)",
+              "admin(guard `key-eq`)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "withdraw",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [
+          null
+        ],
+        "accounts": [
+          {
+            "name": "admin",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 2,
+            "bound_to": [
+              "admin(field equality)",
+              "admin(guard `key-eq`)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "set_fee_bps",
+        "unbound_accounts": [
+          "vault_addr"
+        ],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "admin",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault_addr",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": true,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "admin(field equality)",
+              "admin(guard `key-eq`)"
+            ]
+          }
+        ]
+      }
+    ],
+    "disagreements": [
+      {
+        "state_type": "Vault",
+        "relation": "admin == admin.key()",
+        "enforced_in": [
+          "set_fee_bps",
+          "set_fee_recipient",
+          "withdraw"
+        ],
+        "missing_in": [
+          "initialize",
+          "deposit"
+        ]
+      },
+      {
+        "state_type": "Vault",
+        "relation": "owner == admin.key()",
+        "enforced_in": [
+          "initialize"
+        ],
+        "missing_in": [
+          "deposit",
+          "set_fee_recipient",
+          "withdraw",
+          "set_fee_bps"
+        ]
+      }
+    ]
+  },
+  "move-sui-vault": {
+    "framework": "move",
+    "loc": 78,
+    "summary": {
+      "instructions": 4,
+      "accounts": 9,
+      "unbound_accounts": 0,
+      "disagreements": 2,
+      "coverage": "28 of 28 cells read; the map runs no generator, so none is hypothesised over"
+    },
+    "instructions": [
+      {
+        "name": "deposit",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "payment",
+            "kind": "Coin",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "set_fee_recipient",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "withdraw",
+        "unbound_accounts": [],
+        "no_signer": true,
+        "sinks": [
+          null,
+          null
+        ],
+        "accounts": [
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "set_fee_bps",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "_cap",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 3,
+            "guards": 2,
+            "bound_to": [
+              "_cap(field equality)",
+              "_cap(guard `key-eq`)",
+              "tx_sender(field equality)",
+              "tx_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "tx_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          }
+        ]
+      }
+    ],
+    "disagreements": [
+      {
+        "state_type": "Vault",
+        "relation": "admin == tx_sender.key()",
+        "enforced_in": [
+          "set_fee_bps"
+        ],
+        "missing_in": [
+          "deposit",
+          "set_fee_recipient",
+          "withdraw"
+        ]
+      },
+      {
+        "state_type": "Vault",
+        "relation": "capability == _cap.key()",
+        "enforced_in": [
+          "set_fee_bps"
+        ],
+        "missing_in": [
+          "deposit",
+          "set_fee_recipient",
+          "withdraw"
+        ]
+      }
+    ]
+  },
+  "move-sui-vault-fixed": {
+    "framework": "move",
+    "loc": 82,
+    "summary": {
+      "instructions": 4,
+      "accounts": 13,
+      "unbound_accounts": 0,
+      "disagreements": 2,
+      "coverage": "28 of 28 cells read; the map runs no generator, so none is hypothesised over"
+    },
+    "instructions": [
+      {
+        "name": "deposit",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 0,
+            "bound_to": []
+          },
+          {
+            "name": "payment",
+            "kind": "Coin",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 0,
+            "guards": 0,
+            "bound_to": []
+          }
+        ]
+      },
+      {
+        "name": "set_fee_recipient",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "_cap",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 3,
+            "guards": 2,
+            "bound_to": [
+              "_cap(field equality)",
+              "_cap(guard `key-eq`)",
+              "tx_sender(field equality)",
+              "tx_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "tx_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "withdraw",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [
+          null,
+          null
+        ],
+        "accounts": [
+          {
+            "name": "_cap",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 3,
+            "guards": 3,
+            "bound_to": [
+              "_cap(field equality)",
+              "_cap(guard `key-eq`)",
+              "tx_sender(field equality)",
+              "tx_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "recipient",
+            "kind": "UncheckedAccount",
+            "writable": false,
+            "signer": false,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": []
+          },
+          {
+            "name": "tx_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "set_fee_bps",
+        "unbound_accounts": [],
+        "no_signer": false,
+        "sinks": [],
+        "accounts": [
+          {
+            "name": "_cap",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 2,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "vault",
+            "kind": "Account<Vault>",
+            "writable": true,
+            "signer": false,
+            "unbound": false,
+            "constraints": 3,
+            "guards": 2,
+            "bound_to": [
+              "_cap(field equality)",
+              "_cap(guard `key-eq`)",
+              "tx_sender(field equality)",
+              "tx_sender(guard `key-eq`)"
+            ]
+          },
+          {
+            "name": "tx_sender",
+            "kind": "Signer",
+            "writable": false,
+            "signer": true,
+            "unbound": false,
+            "constraints": 1,
+            "guards": 1,
+            "bound_to": [
+              "vault(guard `key-eq`)"
+            ]
+          }
+        ]
+      }
+    ],
+    "disagreements": [
+      {
+        "state_type": "Vault",
+        "relation": "admin == tx_sender.key()",
+        "enforced_in": [
+          "set_fee_bps",
+          "set_fee_recipient",
+          "withdraw"
+        ],
+        "missing_in": [
+          "deposit"
+        ]
+      },
+      {
+        "state_type": "Vault",
+        "relation": "capability == _cap.key()",
+        "enforced_in": [
+          "set_fee_bps",
+          "set_fee_recipient",
+          "withdraw"
+        ],
+        "missing_in": [
+          "deposit"
+        ]
+      }
+    ]
+  }
+}

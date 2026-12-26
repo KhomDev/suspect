@@ -1,0 +1,354 @@
+{
+  "schema": "suspect.eval.r10-map-accuracy/v1",
+  "ecosystem": "move",
+  "commit": "c4ec8ca",
+  "binary": "/workspace/suspect-r10/r10-suspect",
+  "binary_version": "suspect 0.2.0",
+  "accuracy_definition": "strict = adjudicated correct / n; lenient = (correct + ambiguous) / n",
+  "inter_reader_agreement": {
+    "exact_matches": 36,
+    "total": 40,
+    "rate": 0.9
+  },
+  "overall": {
+    "stratum": "overall",
+    "n": 40,
+    "counts": {
+      "correct": 27,
+      "ambiguous": 2,
+      "incorrect": 11
+    },
+    "strict_rate": 0.675,
+    "wilson_95_low": 0.5202,
+    "wilson_95_high": 0.7992,
+    "lenient_rate": 0.725,
+    "lenient_wilson_95_low": 0.5717,
+    "lenient_wilson_95_high": 0.8389
+  },
+  "non_no_signer": {
+    "stratum": "non_no_signer",
+    "n": 30,
+    "counts": {
+      "correct": 23,
+      "ambiguous": 1,
+      "incorrect": 6
+    },
+    "strict_rate": 0.7667,
+    "wilson_95_low": 0.5907,
+    "wilson_95_high": 0.8821,
+    "lenient_rate": 0.8,
+    "lenient_wilson_95_low": 0.6269,
+    "lenient_wilson_95_high": 0.9049
+  },
+  "by_claim_type": {
+    "binding": {
+      "stratum": "binding",
+      "n": 10,
+      "counts": {
+        "correct": 8,
+        "ambiguous": 0,
+        "incorrect": 2
+      },
+      "strict_rate": 0.8,
+      "wilson_95_low": 0.4902,
+      "wilson_95_high": 0.9433,
+      "lenient_rate": 0.8,
+      "lenient_wilson_95_low": 0.4902,
+      "lenient_wilson_95_high": 0.9433
+    },
+    "unbound": {
+      "stratum": "unbound",
+      "n": 10,
+      "counts": {
+        "correct": 9,
+        "ambiguous": 0,
+        "incorrect": 1
+      },
+      "strict_rate": 0.9,
+      "wilson_95_low": 0.5958,
+      "wilson_95_high": 0.9821,
+      "lenient_rate": 0.9,
+      "lenient_wilson_95_low": 0.5958,
+      "lenient_wilson_95_high": 0.9821
+    },
+    "disagreement": {
+      "stratum": "disagreement",
+      "n": 10,
+      "counts": {
+        "correct": 6,
+        "ambiguous": 1,
+        "incorrect": 3
+      },
+      "strict_rate": 0.6,
+      "wilson_95_low": 0.3127,
+      "wilson_95_high": 0.8318,
+      "lenient_rate": 0.7,
+      "lenient_wilson_95_low": 0.3968,
+      "lenient_wilson_95_high": 0.8922
+    },
+    "no_signer": {
+      "stratum": "no_signer",
+      "n": 10,
+      "counts": {
+        "correct": 4,
+        "ambiguous": 1,
+        "incorrect": 5
+      },
+      "strict_rate": 0.4,
+      "wilson_95_low": 0.1682,
+      "wilson_95_high": 0.6873,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_low": 0.2366,
+      "lenient_wilson_95_high": 0.7634
+    }
+  },
+  "by_program": {
+    "aptos-aave-v3": {
+      "stratum": "aptos-aave-v3",
+      "n": 9,
+      "counts": {
+        "correct": 9,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1,
+      "wilson_95_low": 0.7009,
+      "wilson_95_high": 1,
+      "lenient_rate": 1,
+      "lenient_wilson_95_low": 0.7009,
+      "lenient_wilson_95_high": 1
+    },
+    "aux-exchange": {
+      "stratum": "aux-exchange",
+      "n": 13,
+      "counts": {
+        "correct": 7,
+        "ambiguous": 1,
+        "incorrect": 5
+      },
+      "strict_rate": 0.5385,
+      "wilson_95_low": 0.2914,
+      "wilson_95_high": 0.7679,
+      "lenient_rate": 0.6154,
+      "lenient_wilson_95_low": 0.3552,
+      "lenient_wilson_95_high": 0.8229
+    },
+    "contracts-sui": {
+      "stratum": "contracts-sui",
+      "n": 9,
+      "counts": {
+        "correct": 5,
+        "ambiguous": 0,
+        "incorrect": 4
+      },
+      "strict_rate": 0.5556,
+      "wilson_95_low": 0.2667,
+      "wilson_95_high": 0.8112,
+      "lenient_rate": 0.5556,
+      "lenient_wilson_95_low": 0.2667,
+      "lenient_wilson_95_high": 0.8112
+    },
+    "deepbookv3": {
+      "stratum": "deepbookv3",
+      "n": 9,
+      "counts": {
+        "correct": 6,
+        "ambiguous": 1,
+        "incorrect": 2
+      },
+      "strict_rate": 0.6667,
+      "wilson_95_low": 0.3542,
+      "wilson_95_high": 0.8794,
+      "lenient_rate": 0.7778,
+      "lenient_wilson_95_low": 0.4526,
+      "lenient_wilson_95_high": 0.9368
+    }
+  },
+  "by_dialect": {
+    "aptos": {
+      "stratum": "aptos",
+      "n": 22,
+      "counts": {
+        "correct": 16,
+        "ambiguous": 1,
+        "incorrect": 5
+      },
+      "strict_rate": 0.7273,
+      "wilson_95_low": 0.5185,
+      "wilson_95_high": 0.8685,
+      "lenient_rate": 0.7727,
+      "lenient_wilson_95_low": 0.5656,
+      "lenient_wilson_95_high": 0.8988
+    },
+    "sui": {
+      "stratum": "sui",
+      "n": 18,
+      "counts": {
+        "correct": 11,
+        "ambiguous": 1,
+        "incorrect": 6
+      },
+      "strict_rate": 0.6111,
+      "wilson_95_low": 0.3862,
+      "wilson_95_high": 0.7969,
+      "lenient_rate": 0.6667,
+      "lenient_wilson_95_low": 0.4375,
+      "lenient_wilson_95_high": 0.8372
+    }
+  },
+  "root_cause_counts": {
+    "cross_module_assert_helper_miss": 1,
+    "by_value_struct_marked_writable": 1,
+    "variable_shadowing_unbound_fp": 1,
+    "param_name_keyed_relation_split": 3,
+    "unqualified_state_type_collision": 1,
+    "simulation_helper_burn_sink": 1,
+    "sui_tx_context_sender_not_signer": 1,
+    "share_object_as_invoke_sink": 4
+  },
+  "non_correct_cells": [
+    {
+      "packet_index": 3,
+      "cell_id": "9dc74564157fc779",
+      "program": "aux-exchange",
+      "claim_type": "binding",
+      "instruction": "clob_market::fast_cancel_order",
+      "account": "delegator",
+      "verdict": "incorrect",
+      "root_cause": "cross_module_assert_helper_miss",
+      "evidence": "clob_market.move:828 calls vault::assert_trader_is_authorized_for_account(sender, delegator), binding sender to delegator; map reports only has_aux_account(delegator) and bound to: nothing"
+    },
+    {
+      "packet_index": 7,
+      "cell_id": "6e52722e45645cb2",
+      "program": "contracts-sui",
+      "claim_type": "binding",
+      "instruction": "ud30x9_base::log10",
+      "account": "x",
+      "verdict": "incorrect",
+      "root_cause": "by_value_struct_marked_writable",
+      "evidence": "ud30x9_base.move:465 takes x: UD30x9 by value (copy+drop fixed-point scalar struct, not &mut); map erroneously marks x writable with constraint: mut"
+    },
+    {
+      "packet_index": 14,
+      "cell_id": "960dd0742978edd4",
+      "program": "aux-exchange",
+      "claim_type": "unbound",
+      "instruction": "deployer::publish_to_resource_account",
+      "account": "resource_account",
+      "verdict": "incorrect",
+      "root_cause": "variable_shadowing_unbound_fp",
+      "evidence": "deployer.move:62-67 shadows resource_account: address via let resource_account = borrow_global<ResourceAccountAuthority>(resource_account) and asserts resource_account.owner_address == signer::address_of(creator); marking resource_account unbound is false"
+    },
+    {
+      "packet_index": 23,
+      "cell_id": "3d1675a8b458883d",
+      "program": "aux-exchange",
+      "claim_type": "disagreement",
+      "instruction": null,
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "param_name_keyed_relation_split",
+      "evidence": "deployer.move:144-213: upload_code(creator: &signer), get_code(code_owner: &signer), and delete_code(code_owner: &signer) all borrow CodeRepo at signer::address_of(signer); splitting on param name (code_owner vs creator) creates a spurious disagreement"
+    },
+    {
+      "packet_index": 24,
+      "cell_id": "a15b4b38b7cde2a2",
+      "program": "aux-exchange",
+      "claim_type": "disagreement",
+      "instruction": null,
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "param_name_keyed_relation_split",
+      "evidence": "deployer.move:144-213: mirror spurious disagreement of cell #23 caused by keying relation on signer parameter name (creator vs code_owner)"
+    },
+    {
+      "packet_index": 27,
+      "cell_id": "da7a2a064e12f14c",
+      "program": "contracts-sui",
+      "claim_type": "disagreement",
+      "instruction": null,
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "unqualified_state_type_collision",
+      "evidence": "timelock.move:452 uses generic type parameter Params while vesting_wallet_linear.move:150 defines unrelated concrete struct Params; colliding unqualified type name Params across modules is false"
+    },
+    {
+      "packet_index": 28,
+      "cell_id": "1e1f7fa83a2f495a",
+      "program": "deepbookv3",
+      "claim_type": "disagreement",
+      "instruction": null,
+      "account": null,
+      "verdict": "ambiguous",
+      "root_cause": "param_name_keyed_relation_split",
+      "evidence": "pool.move:1100-1163: unregister_pool_admin, update_allowed_versions, adjust_tick_size_admin, adjust_min_lot_size_admin take _cap: &DeepbookAdminCap yet appear in missing_in due to param name (_cap vs _admin_cap), though ~90 other listed trading fns genuinely lack an admin cap"
+    },
+    {
+      "packet_index": 31,
+      "cell_id": "95d4305aa7170ff8",
+      "program": "aux-exchange",
+      "claim_type": "no_signer",
+      "instruction": "quoter_2pool::remove_liquidity",
+      "account": null,
+      "verdict": "ambiguous",
+      "root_cause": "simulation_helper_burn_sink",
+      "evidence": "quoter_2pool.move:374,419 calls quote_coin::burn on an internal quoter simulation struct rather than on-chain aptos_framework::coin, though it literally has no &signer"
+    },
+    {
+      "packet_index": 32,
+      "cell_id": "b87c5ed408178e9f",
+      "program": "aux-exchange",
+      "claim_type": "no_signer",
+      "instruction": "constant_product::swap_exact_y_for_x_",
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "sui_tx_context_sender_not_signer",
+      "evidence": "constant_product.move:165-175 is a public entry fun taking ctx: &mut TxContext and explicitly calls tx_context::sender(ctx) at line 174 as transfer recipient; claiming no signer is declared is false"
+    },
+    {
+      "packet_index": 35,
+      "cell_id": "0cee0f74fe257e95",
+      "program": "contracts-sui",
+      "claim_type": "no_signer",
+      "instruction": "prefunded_sale::share_and_activate",
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "share_object_as_invoke_sink",
+      "evidence": "prefunded_sale.move:1286 calls transfer::share_object(sale), which is Sui object sharing rather than an external program invoke moving tokens"
+    },
+    {
+      "packet_index": 36,
+      "cell_id": "4f12fe2967823020",
+      "program": "contracts-sui",
+      "claim_type": "no_signer",
+      "instruction": "timelock::new_shared",
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "share_object_as_invoke_sink",
+      "evidence": "timelock.move:371 calls transfer::share_object(timelock) on a newly constructed object; Sui share_object is not a cross-program token-moving invoke"
+    },
+    {
+      "packet_index": 37,
+      "cell_id": "086333112d179f27",
+      "program": "deepbookv3",
+      "claim_type": "no_signer",
+      "instruction": "queue::create_and_share",
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "share_object_as_invoke_sink",
+      "evidence": "queue.move:289 calls transfer::share_object(queue) on a newly constructed MarketQueue; Sui share_object is not an external invoke sink"
+    },
+    {
+      "packet_index": 39,
+      "cell_id": "adfa5f4c20854695",
+      "program": "deepbookv3",
+      "claim_type": "no_signer",
+      "instruction": "account::share",
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "share_object_as_invoke_sink",
+      "evidence": "account/sources/account.move:130-132 calls transfer::share_object(self) on an owned AccountWrapper; Sui share_object is not an external invoke sink"
+    }
+  ]
+}

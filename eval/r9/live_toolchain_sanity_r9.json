@@ -1,0 +1,55 @@
+{
+  "schema": "suspect.eval.r9-live-toolchain-sanity/v1",
+  "date": "2026-12-26",
+  "toolchains": {
+    "forge": "~/.foundry/bin/forge (Solc 0.8.24)",
+    "moccasin": "0.4.4 (/workspace/suspect-r9/tools/vyper-venv/bin/mox)",
+    "titanoboa": "0.2.8",
+    "vyper": "0.4.3"
+  },
+  "examples": {
+    "evm-foundry-vault": {
+      "map_framework": "solidity",
+      "loc": 72,
+      "instructions": 7,
+      "accounts": 15,
+      "unbound_accounts": 1,
+      "disagreements": 2,
+      "scan_hypotheses": 0,
+      "forge_compile_ok": true
+    },
+    "evm-foundry-vault-fixed": {
+      "map_framework": "solidity",
+      "loc": 80,
+      "instructions": 7,
+      "accounts": 17,
+      "unbound_accounts": 0,
+      "disagreements": 2,
+      "scan_hypotheses": 0,
+      "forge_compile_ok": true
+    },
+    "evm-vyper-vault": {
+      "map_framework": "vyper",
+      "loc": 52,
+      "instructions": 5,
+      "accounts": 10,
+      "unbound_accounts": 0,
+      "disagreements": 2,
+      "scan_hypotheses": 0,
+      "mox_compile_ok": true,
+      "boa_attacker_set_fee_recipient": "SUCCEEDED (vulnerable)"
+    },
+    "evm-vyper-vault-fixed": {
+      "map_framework": "vyper",
+      "loc": 55,
+      "instructions": 5,
+      "accounts": 12,
+      "unbound_accounts": 0,
+      "disagreements": 2,
+      "scan_hypotheses": 0,
+      "mox_compile_ok": true,
+      "boa_attacker_set_fee_recipient": "REVERTED (BoaError, fixed)"
+    }
+  },
+  "note": "R9 wires Foundry and Vyper into `suspect map` (and SARIF/MCP). EVM `scan` hypothesis generators and `confirm` Route L harnesses are not yet wired (0 hypotheses emitted on EVM examples); live `forge` compile and Titanoboa (`boa`) polarity checks were executed directly against the example vaults to verify the installed EVM toolchains."
+}

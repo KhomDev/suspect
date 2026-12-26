@@ -10,3 +10,6 @@
 eval/** -text
 tests/fixtures/** -text
 .corpus/** -text
+
+# Fuzz seeds include CRLF and tab edge cases; store them byte-for-byte.
+fuzz/corpus/** -text

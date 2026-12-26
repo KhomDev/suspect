@@ -381,15 +381,10 @@ fn a_very_large_budget_keeps_every_hypothesis_within_budget() {
 }
 
 #[test]
-fn the_mcp_scaffold_says_it_registers_no_tools_and_exits_zero() {
+fn the_mcp_server_exits_zero_cleanly_on_empty_stdin() {
     let out = Command::new(env!("CARGO_BIN_EXE_suspect-mcp"))
         .output()
         .expect("spawn suspect-mcp");
     assert!(out.status.success(), "{}", stderr(&out));
-    let err = stderr(&out);
-    assert!(
-        err.contains("suspect-mcp: scaffold, no tools registered yet"),
-        "{err}"
-    );
     assert!(out.stdout.is_empty(), "{}", stdout(&out));
 }

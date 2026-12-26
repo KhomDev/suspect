@@ -8,6 +8,9 @@ pub enum Framework {
     Native,
     Pinocchio,
     Solidity,
+    Vyper,
+    Move,
+    Cosmwasm,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
