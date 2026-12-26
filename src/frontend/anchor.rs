@@ -603,17 +603,13 @@ impl<'a> Expander<'a> {
         let mut resolved = true;
         let mut unresolved_handler = false;
         let mut unresolved_delegate = false;
-        let mut visited: BTreeSet<(usize, Ctx, Vec<(String, String)>)> = BTreeSet::new();
+        let mut visited: BTreeSet<(usize, Ctx, BTreeMap<String, String>)> = BTreeSet::new();
         let mut queue: VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)> =
             VecDeque::new();
         queue.push_back((f, Ctx::Top, 0, BTreeMap::new()));
 
         while let Some((def, ctx, depth, param_accounts)) = queue.pop_front() {
-            let bindings = param_accounts
-                .iter()
-                .map(|(param, account)| (param.clone(), account.clone()))
-                .collect();
-            if !visited.insert((fn_key(def), ctx.clone(), bindings)) {
+            if !visited.insert((fn_key(def), ctx.clone(), param_accounts.clone())) {
                 continue;
             }
             if visited.len() > MAX_EXPANSIONS {
