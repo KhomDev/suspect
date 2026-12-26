@@ -1438,4 +1438,37 @@ def (",
         assert!(res_dot.writes.is_empty());
         assert!(res_dot.reads.is_empty());
     }
+
+    #[test]
+    fn vyper_assignment_lhs_and_ident_boundaries_kill_residual_mutants() {
+        assert_eq!(assignment_lhs("f(a = 1)"), None);
+        assert_eq!(assignment_lhs("x[a = 1]"), None);
+        assert_eq!(assignment_lhs("g({a = 1})"), None);
+        assert_eq!(assignment_lhs("f(a = 1) + b = 2"), Some("f(a = 1) + b"));
+        assert_eq!(assignment_lhs("="), Some(""));
+        assert_eq!(assignment_lhs("= 1"), Some(""));
+        assert_eq!(assignment_lhs("x ="), Some("x"));
+        assert_eq!(assignment_lhs("x =="), None);
+        assert_eq!(assignment_lhs("x !="), None);
+        assert_eq!(assignment_lhs("x <="), None);
+        assert_eq!(assignment_lhs("x >="), None);
+        assert_eq!(assignment_lhs("x -= 1"), Some("x"));
+        assert_eq!(assignment_lhs("x == 1"), None);
+        assert_eq!(assignment_lhs("x<=1"), None);
+
+        let mut res = VyAnalysis::default();
+        detect_vy_helper_calls("self.foo()", &mut res);
+        detect_vy_helper_calls("self.bar", &mut res);
+        detect_vy_helper_calls("self.(", &mut res);
+        detect_vy_helper_calls("self.baz (x)", &mut res);
+        let helpers: Vec<&str> = res.called_helpers.iter().map(String::as_str).collect();
+        assert_eq!(helpers, vec!["foo"]);
+
+        assert!(!contains_ident("abc", ""));
+        assert!(!contains_ident("", ""));
+        assert!(contains_ident("owner", "owner"));
+        assert!(contains_ident("x owner y", "owner"));
+        assert!(!contains_ident("own", "owner"));
+        assert!(!contains_ident("owner2", "owner"));
+    }
 }

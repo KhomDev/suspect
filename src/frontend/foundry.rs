@@ -1868,4 +1868,452 @@ contract Proxy is Ownable {
         assert!(!iw);
         assert!(ims);
     }
+
+    fn texts(src: &str) -> Vec<String> {
+        tokenize(src).into_iter().map(|t| t.text).collect()
+    }
+
+    fn contracts(src: &str) -> (Vec<ParsedContract>, Vec<Unknown>) {
+        parse_contracts("t.sol", &tokenize(src))
+    }
+
+    fn body_of(src: &str) -> (Vec<StateVar>, Vec<ParsedModifier>, Vec<ParsedFunction>) {
+        parse_contract_body("t.sol", &tokenize(src))
+    }
+
+    fn names(v: &[StateVar]) -> Vec<String> {
+        v.iter().map(|(n, _, _)| n.clone()).collect()
+    }
+
+    fn set(items: &[&str]) -> BTreeSet<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn tokenizer_block_comments_and_escapes_keep_following_tokens_and_lines() {
+        assert_eq!(
+            texts("/* c */ contract A {}"),
+            vec!["contract", "A", "{", "}"]
+        );
+        assert_eq!(texts("a /* unterminated *"), vec!["a"]);
+        assert_eq!(texts("a /*"), vec!["a"]);
+        assert_eq!(texts("/* x */b/* y\n */\nc"), vec!["b", "c"]);
+        let toks = tokenize("/* x */\nb");
+        assert_eq!(toks[0].line, 2);
+
+        assert_eq!(texts(concat!(r#""abc\"""#, ";")), vec![r#""abc\"""#, ";"]);
+        assert_eq!(texts(r#"'x\"#), vec![r#"'x\"#]);
+        let toks = tokenize("\"a\\\nb\"\nc");
+        assert_eq!(toks.len(), 2);
+        assert_eq!(toks[1].text, "c");
+        assert_eq!(toks[1].line, 3);
+        let toks = tokenize("\"a\\\"b\" c");
+        assert_eq!(toks.len(), 2);
+        assert_eq!(toks[1].text, "c");
+    }
+
+    #[test]
+    fn abstract_contracts_interfaces_and_libraries_keep_their_kind() {
+        let (cs, _) = contracts("abstract contract Base { uint256 x; }");
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].kind, "abstract");
+        assert_eq!(cs[0].name, "Base");
+
+        let (cs, _) = contracts("abstract");
+        assert!(cs.is_empty());
+        let (cs, _) = contracts("contract A {} abstract");
+        assert_eq!(cs.len(), 1);
+
+        let (cs, _) = contracts("foo contract Bar { uint256 x; }");
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].kind, "contract");
+        assert_eq!(cs[0].name, "Bar");
+
+        let (cs, _) = contracts("abstract Foo { uint256 x; } contract Bar { uint256 y; }");
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].name, "Bar");
+
+        let (cs, _) = contracts("contract");
+        assert!(cs.is_empty());
+        let (cs, _) = contracts("contract 123 { }");
+        assert!(cs.is_empty());
+
+        let p = parse_files(
+            &[(
+                "src/C.sol".into(),
+                "interface I { function f() external; } contract C { uint256 x; function g() external {} }".into(),
+            )],
+            None,
+        );
+        let names: Vec<&str> = p.entry_points.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["g"]);
+
+        let p = parse_files(
+            &[(
+                "src/C.sol".into(),
+                "abstract contract A { uint256 x; function f() external {} } contract B { uint256 y; function g() external {} }".into(),
+            )],
+            None,
+        );
+        let mut names: Vec<&str> = p.entry_points.iter().map(|e| e.name.as_str()).collect();
+        names.sort();
+        assert_eq!(names, vec!["A::f", "B::g"]);
+    }
+
+    #[test]
+    fn contract_headers_inheritance_and_unterminated_headers() {
+        let (cs, _) = contracts("contract A");
+        assert!(cs.is_empty());
+        let (cs, u) = contracts("contract A is B");
+        assert!(cs.is_empty());
+        assert_eq!(u.len(), 1);
+        assert!(u[0].reason.contains("unterminated contract header"));
+
+        let (cs, _) = contracts("contract C is B(Owner, 1) Base {}");
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].bases, vec!["B", "Base"]);
+        let (cs, _) = contracts("contract C is B(1), D {}");
+        assert_eq!(cs[0].bases, vec!["B", "D"]);
+        let (cs, _) = contracts("contract C is B");
+        assert!(cs.is_empty());
+
+        let (cs, u) = contracts("contract A is B;");
+        assert!(cs.is_empty());
+        assert_eq!(u.len(), 1);
+        assert_eq!(u[0].reason, "unterminated contract header for A");
+
+        let (cs, _) =
+            contracts("contract A { uint256 x; } contract B { uint256 y; } contract C {}");
+        let got: Vec<&str> = cs.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(got, vec!["A", "B", "C"]);
+        assert_eq!(names(&cs[0].state_vars), vec!["x"]);
+        assert_eq!(names(&cs[1].state_vars), vec!["y"]);
+        let (cs, _) = contracts("contract A {} contract B { function f() external {} }");
+        assert_eq!(cs.len(), 2);
+        assert_eq!(cs[1].functions.len(), 1);
+    }
+
+    #[test]
+    fn contract_body_skips_structs_enums_events_and_keeps_state_vars() {
+        let (sv, m, f) = body_of(
+            "struct S { uint256 hidden; function fake() external {} } enum E { A, B } uint256 real; modifier onlyOwner() { _; } function g() external {}",
+        );
+        assert_eq!(names(&sv), vec!["real"]);
+        assert_eq!(m.len(), 1);
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].name, "g");
+
+        let (sv, _, _) = body_of("struct S; uint256 real;");
+        assert_eq!(names(&sv), vec!["real"]);
+        let (sv, _, _) = body_of("struct S");
+        assert!(sv.is_empty());
+        let (sv, _, _) = body_of("enum E { A } uint256 real;");
+        assert_eq!(names(&sv), vec!["real"]);
+
+        let (sv, _, f) = body_of(
+            "event E(uint256 amount); error Bad(uint256 code); using Lib for uint256; type T is uint256; uint256 real; function g() external {}",
+        );
+        assert_eq!(names(&sv), vec!["real"]);
+        assert_eq!(f.len(), 1);
+        let (sv, _, _) = body_of("event E(uint256 amount)");
+        assert!(sv.is_empty());
+
+        let (_, m, _) = body_of("modifier onlyOwner() { _; } uint256 x;");
+        assert_eq!(m.len(), 1);
+        let (_, _, f) = body_of("function");
+        assert!(f.is_empty());
+        let (_, _, f) = body_of("function a() external {} function b() external {}");
+        assert_eq!(f.len(), 2);
+    }
+
+    #[test]
+    fn state_vars_modifiers_and_function_headers_are_parsed_exactly() {
+        assert!(parse_state_var(&tokenize("x")).is_none());
+        assert!(parse_state_var(&tokenize("uint256")).is_none());
+        assert!(parse_state_var(&tokenize("uint256 public")).is_none());
+        let sv = parse_state_var(&tokenize("uint256 public count = 1")).unwrap();
+        assert_eq!(sv.0, "count");
+        assert_eq!(sv.1, "uint256");
+
+        let (m, _) = parse_modifier("t.sol", &tokenize("modifier"), 0);
+        assert!(m.is_none());
+        let (m, next) = parse_modifier(
+            "t.sol",
+            &tokenize("modifier onlyOwner(address a) virtual { _; } x"),
+            0,
+        );
+        assert_eq!(m.unwrap().name, "onlyOwner");
+        assert_eq!(next, 11);
+
+        let (f, _) = parse_function("t.sol", &tokenize("function"), 0);
+        assert!(f.is_none());
+        let (f, _) = parse_function("t.sol", &tokenize("function foo"), 0);
+        assert!(f.is_none());
+        let (f, _) = parse_function("t.sol", &tokenize("function foo() external"), 0);
+        assert!(f.is_none());
+
+        let src = "function foo(uint256 a) external virtual override returns (uint256) { a; } next";
+        let (f, next) = parse_function("t.sol", &tokenize(src), 0);
+        let f = f.unwrap();
+        assert_eq!(f.name, "foo");
+        assert_eq!(f.visibility, "external");
+        assert!(f.modifiers.is_empty(), "{:?}", f.modifiers);
+        assert_eq!(f.params.len(), 1);
+        let toks = tokenize(src);
+        assert_eq!(toks[next].text, "next");
+        assert_eq!(f.body_tokens.first().map(|t| t.text.as_str()), Some("a"));
+
+        let src = "function foo(uint256 a) public override(Base) returns (uint256 r, bool) onlyOwner(a) { a; }";
+        let (f, _) = parse_function("t.sol", &tokenize(src), 0);
+        let f = f.unwrap();
+        let mods: Vec<&str> = f.modifiers.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(mods, vec!["onlyOwner"]);
+
+        let src = "function foo() external onlyOwner(a, b) other { }";
+        let (f, _) = parse_function("t.sol", &tokenize(src), 0);
+        let mods: Vec<String> = f.unwrap().modifiers.into_iter().map(|(n, _)| n).collect();
+        assert_eq!(mods, vec!["onlyOwner", "other"]);
+
+        let src = "function foo() external; function bar() external {}";
+        let (_, _, f) = body_of(src);
+        let fnames: Vec<&str> = f.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(fnames, vec!["foo", "bar"]);
+        assert!(!f[0].body_resolved);
+        assert!(f[1].body_resolved);
+
+        let (f, _) = parse_function(
+            "t.sol",
+            &tokenize("function foo() external { uint256 a = 1; }"),
+            0,
+        );
+        let body: Vec<String> = f.unwrap().body_tokens.into_iter().map(|t| t.text).collect();
+        assert_eq!(body, vec!["uint256", "a", "=", "1", ";"]);
+    }
+
+    #[test]
+    fn param_lists_respect_nested_commas_and_unnamed_params() {
+        let ps = parse_param_list(&tokenize("Foo(a, b) x, uint256 y"));
+        let pn: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(pn, vec!["x", "y"]);
+        let ps = parse_param_list(&tokenize("uint256[2] a, bytes memory b"));
+        let pn: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(pn, vec!["a", "b"]);
+        let ps = parse_param_list(&tokenize("bytes memory, uint256 y"));
+        let pn: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(pn, vec!["y"]);
+        let ps = parse_param_list(&tokenize("address payable to, uint256"));
+        let pn: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(pn, vec!["to"]);
+    }
+
+    #[test]
+    fn body_analysis_guards_deletes_sinks_and_lines() {
+        let states = set(&["owner", "balances"]);
+        let params = set(&["to", "target"]);
+        let run = |src: &str| analyze_body("t.sol", &tokenize(src), &states, &params);
+
+        let r = run("require");
+        assert!(r.guards.is_empty());
+        let r = run("if");
+        assert!(r.guards.is_empty());
+        let r = run("require(to != address(0), \"z\"); require(a == b);");
+        assert_eq!(r.guards.len(), 2);
+        let r = run("if (msg.sender != owner) revert();");
+        assert_eq!(r.guards.len(), 1);
+        let r = run("if (msg.sender != owner) { x = 1; }");
+        assert!(r.guards.is_empty());
+        let r = run("if (a) { revert(); }");
+        assert_eq!(r.guards.len(), 1);
+        let r = run("if (a) revert();");
+        assert_eq!(r.guards.len(), 1);
+        let r = run("if (a)");
+        assert!(r.guards.is_empty());
+
+        let r = run("delete balances;");
+        assert_eq!(r.writes.len(), 1);
+        let r = run("delete");
+        assert!(r.writes.is_empty());
+        let r = run("delete unknown;");
+        assert!(r.writes.is_empty());
+
+        let r = run("selfdestruct");
+        assert!(r.sinks.is_empty());
+        let r = run("selfdestruct(payable(to));");
+        assert_eq!(r.sinks.len(), 1);
+
+        let r = run(".");
+        assert!(r.sinks.is_empty());
+        let r = run("to.\ncall(x);");
+        assert_eq!(r.sinks.len(), 1);
+        assert_eq!(r.sinks[0].span.start, 2);
+        assert_eq!(r.sinks[0].kind, SinkKind::Invoke);
+        let r = run("to.call{value: 1}(x);");
+        assert_eq!(r.sinks[0].kind, SinkKind::CallValue);
+        let r = run("to.call{gas: 1}(x);");
+        assert_eq!(r.sinks[0].kind, SinkKind::Invoke);
+
+        let r = run("token.transfer");
+        assert!(r.sinks.is_empty());
+        let r = run("token.transfer(to, 1);");
+        assert_eq!(r.sinks.len(), 1);
+        assert_eq!(r.sinks[0].kind, SinkKind::Erc20Transfer);
+        let r = run("payable(to).transfer(1);");
+        assert_eq!(r.sinks[0].kind, SinkKind::CallValue);
+        let r = run("token.transfer");
+        assert!(r.sinks.is_empty());
+        let r = run("token.mint");
+        assert!(r.sinks.is_empty());
+        let r = run("token.mint(to, 1);");
+        assert_eq!(r.sinks.len(), 1);
+        let r = run("_mint");
+        assert!(r.sinks.is_empty());
+        let r = run("_mint(to, 1);");
+        assert_eq!(r.sinks.len(), 1);
+
+        let r = run("to.call(x);");
+        assert_eq!(r.sinks[0].args.len(), 1);
+        assert_eq!(r.sinks[0].args[0].account, "to");
+        let r = run("token.call(x);");
+        assert!(r.sinks[0].args.is_empty());
+
+        let r = run("balances[msg.sender]\n.amount = 1;");
+        assert_eq!(r.writes.len(), 1);
+        let (w, ms) = inspect_state_access(&tokenize("balances."), 0);
+        assert!(!w);
+        assert!(!ms);
+        let (w, ms) = inspect_state_access(&tokenize("balances[msg.sender].x += 1"), 0);
+        assert!(w);
+        assert!(ms);
+    }
+
+    #[test]
+    fn condition_formatting_and_identifier_words() {
+        let states = set(&["owner"]);
+        assert_eq!(format_cond(&tokenize("msg"), &states), "msg");
+        assert_eq!(
+            format_cond(&tokenize("msg.sender == owner"), &states),
+            "msg_sender == self.owner"
+        );
+        assert_eq!(
+            format_cond(&tokenize("_msgSender() == owner"), &states),
+            "msg_sender == self.owner"
+        );
+        assert_eq!(format_cond(&tokenize("_msgSender"), &states), "msg_sender");
+        assert_eq!(
+            format_cond(&tokenize("_msgSender("), &states),
+            "msg_sender ("
+        );
+        assert_eq!(
+            format_cond(&tokenize("_msgSender()"), &states),
+            "msg_sender"
+        );
+        assert_eq!(
+            format_cond(&tokenize("a._msgSender"), &states),
+            "a . msg_sender"
+        );
+
+        assert!(is_ident_word("abc"));
+        assert!(is_ident_word("_a1"));
+        assert!(!is_ident_word(""));
+        assert!(!is_ident_word("1a"));
+        assert!(!is_ident_word("{"));
+    }
+
+    #[test]
+    fn inherited_internal_helpers_propagate_transitively_but_public_ones_do_not() {
+        let src = r#"
+contract Base {
+    address public owner;
+    function _deep() internal view {
+        if (msg.sender != owner) revert();
+    }
+    function _mid() internal view {
+        _deep();
+    }
+    function pubCheck() public view {
+        if (msg.sender != owner) revert();
+    }
+}
+contract Child is Base {
+    uint256 public x;
+    function a() external {
+        _mid();
+        x = 1;
+    }
+    function b() external {
+        pubCheck();
+        x = 2;
+    }
+}
+"#;
+        let p = parse_files(&[("src/C.sol".into(), src.into())], None);
+        let map = crate::map::build(&p);
+        let a = map
+            .instructions
+            .iter()
+            .find(|i| i.name.ends_with("a") || i.name == "a")
+            .unwrap();
+        assert!(
+            a.accounts
+                .iter()
+                .any(|acc| acc.name == "msg_sender" && acc.signer),
+            "{:?}",
+            a.accounts
+        );
+        let b = map
+            .instructions
+            .iter()
+            .find(|i| i.name.ends_with("b") || i.name == "b")
+            .unwrap();
+        assert!(
+            !b.accounts.iter().any(|acc| acc.name == "msg_sender"),
+            "{:?}",
+            b.accounts
+        );
+    }
+
+    #[test]
+    fn residual_foundry_parser_mutants_are_killed_by_edge_inputs() {
+        assert_eq!(
+            texts("/* a * b */ contract C { uint256 x; }"),
+            vec!["contract", "C", "{", "uint256", "x", ";", "}"]
+        );
+        assert_eq!(
+            texts("/* a / b */ contract C { uint256 x; }"),
+            vec!["contract", "C", "{", "uint256", "x", ";", "}"]
+        );
+
+        let (cs, _) = contracts("contract C is B(1, Owner) Base { uint256 x; }");
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].bases, vec!["B", "Base"]);
+
+        let (cs, _) =
+            contracts("contract A { struct S { uint256 h; } function g() external {} uint256 z; }");
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].functions.len(), 1);
+        assert_eq!(cs[0].functions[0].name, "g");
+        assert_eq!(names(&cs[0].state_vars), vec!["z"]);
+
+        let (cs, _) =
+            contracts("contract A { struct S { uint256 h; } modifier m() { _; } uint256 z; }");
+        assert_eq!(cs[0].modifiers.len(), 1);
+        let (cs, _) = contracts("contract A { enum E { X } function g() external {} }");
+        assert_eq!(cs[0].functions.len(), 1);
+        let (cs, _) = contracts("contract A { struct S; function g() external {} }");
+        assert_eq!(cs[0].functions.len(), 1);
+
+        for src in [
+            "contract A { function g() external override }",
+            "contract A { function g() external returns }",
+            "contract A { function g() external onlyRole }",
+            "contract A { function g() external onlyRole( }",
+            "contract A { function g() external override( }",
+            "contract A { modifier m }",
+            "contract A { struct S }",
+        ] {
+            let (cs, u) = contracts(src);
+            assert_eq!(cs.len(), 1, "{src}");
+            assert!(u.is_empty(), "{src}");
+        }
+    }
 }

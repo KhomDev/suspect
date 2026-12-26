@@ -792,14 +792,18 @@ fn evm_confirm_falsify_and_mcp_scan_confirm_kill_non_parser_paths() {
 
     let empty_path = tempdir().unwrap();
     let nonexec_path = tempdir().unwrap();
+    #[cfg(windows)]
+    let (forge_stub, mox_stub) = ("forge.exe", "mox.exe");
+    #[cfg(not(windows))]
+    let (forge_stub, mox_stub) = ("forge", "mox");
     fs::write(
-        nonexec_path.path().join("forge"),
+        nonexec_path.path().join(forge_stub),
         "#!/bin/sh
 ",
     )
     .unwrap();
     fs::write(
-        nonexec_path.path().join("mox"),
+        nonexec_path.path().join(mox_stub),
         "#!/bin/sh
 ",
     )
