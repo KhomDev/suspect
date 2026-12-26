@@ -24,7 +24,7 @@ No external compiler (`solc`, `forge`, `vyper`, `mox`) is required for `suspect 
 ## CLI Quick Reference
 
 ```bash
-# Human-readable map (auto-detects Solana, Foundry, or Moccasin/Vyper)
+# Human-readable map (auto-detects Solana, Foundry, Moccasin/Vyper, Move, or CosmWasm)
 suspect map <path>
 
 # Force a specific frontend

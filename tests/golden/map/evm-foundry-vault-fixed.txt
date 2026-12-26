@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.2.0)
+suspect map - account-constraint map (suspect 0.3.0)
 framework: solidity; 7 instructions; 17 accounts; 0 unbound; 80 LOC
 
 instruction receive

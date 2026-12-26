@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.khomdev/suspect",
-  "description": "Deterministic, offline account-constraint map for Solana (Anchor, Native, Pinocchio), Foundry (Solidity), and Titanoboa/Moccasin (Vyper) smart contracts. Never a verdict.",
-  "version": "0.2.0",
+  "description": "Constraint map: Solana, Foundry (Solidity), Vyper, Move (Sui & Aptos), CosmWasm. Never a verdict.",
+  "version": "0.3.0",
   "repository": {
     "url": "https://github.com/KhomDev/suspect",
     "source": "github"
@@ -11,7 +11,7 @@
     {
       "registryType": "cargo",
       "identifier": "suspect",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "suspect-mcp",
       "transport": {
         "type": "stdio"

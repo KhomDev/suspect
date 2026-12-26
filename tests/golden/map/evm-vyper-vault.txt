@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.2.0)
+suspect map - account-constraint map (suspect 0.3.0)
 framework: vyper; 5 instructions; 10 accounts; 0 unbound; 52 LOC
 
 instruction deposit

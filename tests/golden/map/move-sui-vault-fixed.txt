@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.2.0)
+suspect map - account-constraint map (suspect 0.3.0)
 framework: move; 4 instructions; 13 accounts; 0 unbound; 82 LOC
 
 instruction deposit

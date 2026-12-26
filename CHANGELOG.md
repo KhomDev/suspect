@@ -5,7 +5,43 @@ version is the crate version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+The map is still the product, now across five ecosystems: Solana (Anchor, Native,
+Pinocchio), Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos),
+and CosmWasm. It still gives no severity and no verdict. No held-out test has been
+run, so no recall number is claimed, and every generator stays off by default.
+The rounds below are measured in `docs/research-r7.md` to `docs/research-r10.md`.
+
+### Added
+
+- **Foundry (Solidity) frontend** (`src/frontend/foundry.rs`) and **Titanoboa/Moccasin (Vyper) frontend**
+  (`src/frontend/vyper.rs`), pure Rust, with `--framework foundry|solidity` and `--framework vyper|moccasin` (R9).
+- **Move frontend** for Sui and Aptos (`src/frontend/move_lang.rs`) and **CosmWasm frontend**
+  (`src/frontend/cosmwasm.rs`), with `--framework move|sui|aptos` and `--framework cosmwasm`. Auto-detection
+  covers all five ecosystems (R10).
+- **`suspect-mcp`**, an MCP server over stdio exposing `suspect_map`, `suspect_scan`, and `suspect_confirm`,
+  and `server.json` for the MCP Registry (`io.github.khomdev/suspect`) (R9).
+- **AI skill** `skills/suspect/SKILL.md`, covering the CLI, the MCP server, and how to read the output (R9).
+- **`suspect map --sarif`**: SARIF 2.1.0 output in which every result is level `note` (R7), validated in tests (R8).
+- Example vaults with fixed twins for Foundry, Vyper, Move on Sui, Move on Aptos, and CosmWasm
+  (`examples/evm-foundry-vault`, `examples/evm-vyper-vault`, `examples/move-sui-vault`,
+  `examples/move-aptos-vault`, `examples/cosmwasm-vault`), with golden `map` snapshots.
+- Fuzz targets `foundry_parse`, `vyper_parse`, `move_parse`, and `cosmwasm_parse`, next to `anchor_parse`,
+  `native_parse`, and `map_determinism`, run by `.github/workflows/fuzz.yml`.
+- A `package` CI job that runs `cargo publish --dry-run --locked`.
+
+### Changed
+
 - The licence is now MITNC-1.1 (MIT + No Capture) instead of MITNC-1.0. The README still said MIT.
+- Solana map accuracy, measured by AI readers on locked packets: R7 raised a 62-cell packet from 58.1% to 90.3%
+  strict. R8 fixed native PDA helpers, stdlib receiver disambiguation, composite `validate`, and the `confirm`
+  A10 polarity on Linux; across 162 disjoint Solana cells strict accuracy is 148/162 (91.36%).
+- Locked adjudicated packets for the new frontends: Foundry 26/40 strict (65.00%), Vyper 32/40 strict (80.00%),
+  Move 27/40 strict (67.50%), CosmWasm 8/13 strict (61.54%; the population is short because
+  `#[cfg_attr(not(feature = "library"), entry_point)]` is not recognised). Adding the new frontends left the
+  earlier packets unchanged: 162/162 Solana cells in R9, and 242/242 Solana, Foundry, and Vyper cells in R10.
+- `suspect --help` lists all five ecosystems.
 
 ## [0.2.0] - 2026-12-22
 
