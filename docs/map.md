@@ -18,6 +18,10 @@ resolved, and nothing beyond it.
    - `cpi-callee` — a check the called program enforces, from the committed
      callee table `data/cpi_contracts.json`; the span is the call site
      (`src/map.rs`, `tests/cpi_callee.rs`).
+
+   A check is listed even when some successful calls skip it, for example after
+   an earlier `return Ok(())` or inside an `if`. The map does not mark such a
+   check. See "How a check is read" in `limitations.md`.
 3. **The accounts with no binding to anything**: no own check, no relation, and
    no implicit framework check (a typed account's owner + discriminator, a
    signer, a token account or a sysvar are implicit checks and are not listed as
@@ -33,7 +37,8 @@ resolved, and nothing beyond it.
 5. **The cross-instruction disagreements**: for each state type and relation,
    which instructions enforce it and which writers of the same state type do
    not. The sentence is fixed — *"your code disagrees with itself here"* — and
-   both sides are named. It is not a finding, and it carries no grade.
+   both sides are named. It is not a finding, and it carries no grade. An
+   instruction counts as enforcing a relation even when some calls skip the check.
 6. **The coverage map**: "N of M cells read; H of M hypothesised over" ("read" means the instruction body was resolved and the map states what it checks; "hypothesised over" means a generator ran on that cell; the map runs no generator), with the reason per row.
 
 ## Output contract
