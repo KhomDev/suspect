@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use super::rejection::{Demand, Needed, Outcomes, Returns};
 use proc_macro2::Span as PmSpan;
 use quote::ToTokens;
 use syn::spanned::Spanned;
@@ -246,6 +247,7 @@ struct FnDef {
     params: Vec<(String, String)>,
     attrs: Vec<syn::Attribute>,
     span: Span,
+    returns: Returns,
     block: syn::Block,
 }
 
@@ -518,6 +520,7 @@ fn make_fn(
         params,
         attrs: f.attrs.clone(),
         span,
+        returns: Returns::of(&f.sig),
         block: (*f.block).clone(),
     }
 }
@@ -573,6 +576,14 @@ enum Ctx {
     AccountsMethod,
 }
 
+struct Pending<'a> {
+    def: &'a FnDef,
+    ctx: Ctx,
+    demand: Demand,
+    depth: usize,
+    param_accounts: BTreeMap<String, String>,
+}
+
 fn effective_accounts_type(def: &FnDef, top: Option<&str>) -> Option<String> {
     match def.ctx_type.as_deref() {
         Some("Self") => def.impl_ty.clone(),
@@ -603,13 +614,26 @@ impl<'a> Expander<'a> {
         let mut resolved = true;
         let mut unresolved_handler = false;
         let mut unresolved_delegate = false;
-        let mut visited: BTreeSet<(usize, Ctx, BTreeMap<String, String>)> = BTreeSet::new();
-        let mut queue: VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)> =
-            VecDeque::new();
-        queue.push_back((f, Ctx::Top, 0, BTreeMap::new()));
+        let mut visited: BTreeSet<(usize, Ctx, Demand, BTreeMap<String, String>)> = BTreeSet::new();
+        let mut queue: VecDeque<Pending<'a>> = VecDeque::new();
+        let mut examined: BTreeSet<(usize, Ctx, BTreeMap<String, String>)> = BTreeSet::new();
+        queue.push_back(Pending {
+            def: f,
+            ctx: Ctx::Top,
+            demand: Demand::NoError,
+            depth: 0,
+            param_accounts: BTreeMap::new(),
+        });
 
-        while let Some((def, ctx, depth, param_accounts)) = queue.pop_front() {
-            if !visited.insert((fn_key(def), ctx.clone(), param_accounts.clone())) {
+        while let Some(Pending {
+            def,
+            ctx,
+            demand,
+            depth,
+            param_accounts,
+        }) = queue.pop_front()
+        {
+            if !visited.insert((fn_key(def), ctx.clone(), demand, param_accounts.clone())) {
                 continue;
             }
             if visited.len() > MAX_EXPANSIONS {
@@ -629,13 +653,21 @@ impl<'a> Expander<'a> {
                 continue;
             }
             handler_spans.push(def.span.clone());
+            let seen_before = !examined.insert((fn_key(def), ctx.clone(), param_accounts.clone()));
+            let known = out.unknowns.len();
             if primary_handler.is_none() && !def.is_instruction {
                 primary_handler = Some(def.qualname());
             }
 
             let accounts = self.accounts_for(def, top_accounts);
             let acct_type = effective_accounts_type(def, top_accounts_type);
-            let scan = scan_fn(def, &accounts, acct_type.as_deref(), &param_accounts);
+            let scan = scan_fn(
+                def,
+                demand,
+                &accounts,
+                acct_type.as_deref(),
+                &param_accounts,
+            );
             let mut eff = scan;
             if !param_accounts.is_empty() {
                 rewrite_guard_params(&mut eff.base.guards, &param_accounts);
@@ -690,6 +722,18 @@ impl<'a> Expander<'a> {
                 }
             }
 
+            if seen_before {
+                eff.base = Effects {
+                    guards: eff
+                        .base
+                        .guards
+                        .into_iter()
+                        .filter(|g| !out.guards.contains(g))
+                        .collect(),
+                    unknowns: eff.base.unknowns,
+                    ..Effects::default()
+                };
+            }
             merge(&mut out, eff.base);
             if eff.effect_unknown {
                 complete = false;
@@ -706,6 +750,7 @@ impl<'a> Expander<'a> {
                         arg_accounts,
                         arg_fields,
                         passes_context,
+                        demand,
                     } => {
                         // `AccountsStruct::instruction(ctx, ..)` is an
                         // associated function on the accounts type, not an
@@ -721,7 +766,13 @@ impl<'a> Expander<'a> {
                                 Ctx::Top
                             };
                             let bindings = bind_params(m, &arg_accounts, &arg_fields);
-                            queue.push_back((m, ctx, depth + 1, bindings));
+                            queue.push_back(Pending {
+                                def: m,
+                                ctx,
+                                demand,
+                                depth: depth + 1,
+                                param_accounts: bindings,
+                            });
                             continue;
                         }
                         if is_external_path(&path) {
@@ -736,7 +787,13 @@ impl<'a> Expander<'a> {
                             Resolve::One(idx) => {
                                 let callee = &self.model.free[idx];
                                 let pmap = bind_params(callee, &arg_accounts, &arg_fields);
-                                queue.push_back((callee, Ctx::Free, depth + 1, pmap));
+                                queue.push_back(Pending {
+                                    def: callee,
+                                    ctx: Ctx::Free,
+                                    demand,
+                                    depth: depth + 1,
+                                    param_accounts: pmap,
+                                });
                             }
                             Resolve::Ambiguous => {
                                 out.unknowns.push(Unknown::at(
@@ -770,6 +827,7 @@ impl<'a> Expander<'a> {
                         name,
                         span,
                         criteria,
+                        demand,
                     } => {
                         self.expand_method(
                             &mut queue,
@@ -780,12 +838,16 @@ impl<'a> Expander<'a> {
                             &name,
                             &span,
                             &criteria,
+                            demand,
                             depth,
                             &accounts,
                             acct_type.as_deref(),
                         );
                     }
                 }
+            }
+            if seen_before {
+                super::rejection::drop_repeated(&mut out.unknowns, known);
             }
         }
 
@@ -828,7 +890,7 @@ impl<'a> Expander<'a> {
     #[allow(clippy::too_many_arguments)]
     fn expand_method(
         &self,
-        queue: &mut VecDeque<(&'a FnDef, Ctx, usize, BTreeMap<String, String>)>,
+        queue: &mut VecDeque<Pending<'a>>,
         out: &mut Effects,
         complete: &mut bool,
         current_ctx: &Ctx,
@@ -836,6 +898,7 @@ impl<'a> Expander<'a> {
         name: &str,
         span: &Span,
         criteria: &[String],
+        demand: Demand,
         depth: usize,
         accounts: &BTreeMap<String, AccountParam>,
         accounts_type: Option<&str>,
@@ -949,7 +1012,13 @@ impl<'a> Expander<'a> {
                 // Carry the caller's type criteria (the Accounts type) so a
                 // `handler` disambiguation can use it.
                 let _ = criteria;
-                queue.push_back((m, ctx, depth + 1, pmap));
+                queue.push_back(Pending {
+                    def: m,
+                    ctx,
+                    demand,
+                    depth: depth + 1,
+                    param_accounts: pmap,
+                });
             }
             Resolve::Ambiguous => {
                 out.unknowns.push(Unknown::at(
@@ -1394,12 +1463,14 @@ enum CallSite {
         arg_accounts: Vec<Option<String>>,
         arg_fields: Vec<Vec<(String, String)>>,
         passes_context: bool,
+        demand: Demand,
     },
     Method {
         recv: RecvInfo,
         name: String,
         span: Span,
         criteria: Vec<String>,
+        demand: Demand,
     },
 }
 
@@ -1420,11 +1491,13 @@ struct Scan<'a> {
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
     conditions: super::syntax::LocalConditions<'a>,
+    outcomes: Outcomes,
     out: ScanOut,
 }
 
 fn scan_fn<'a>(
     def: &'a FnDef,
+    demand: Demand,
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
@@ -1436,6 +1509,7 @@ fn scan_fn<'a>(
         accounts_type,
         param_accounts,
         conditions: super::syntax::collect_conditions(&def.block),
+        outcomes: Outcomes::of_function(&def.block, def.returns, demand),
         out: ScanOut {
             base: Effects::default(),
             self_writes: Vec::new(),
@@ -1454,9 +1528,18 @@ fn scan_fn<'a>(
         &mut scan.out.base.unknowns,
     );
     for f in &access_functions {
+        scan.outcomes.include(Outcomes::of_propagated(f));
         scan.visit_expr(f);
     }
     scan.visit_block(&def.block);
+    if def.returns == Returns::Bool
+        && let Some(syn::Stmt::Expr(answer, None)) = def.block.stmts.last()
+    {
+        match scan.outcomes.rejecting_answer() {
+            Some(rejecting) => scan.record_condition(answer, !rejecting, answer.span()),
+            None => scan.note_unproven(answer, answer.span()),
+        }
+    }
     scan.out
 }
 
@@ -1498,6 +1581,7 @@ fn collect_access_control(
                     name: m.method.to_string(),
                     span: Span::new(def.file.clone(), line(attr.span()), line(attr.span())),
                     criteria: def.ctx_type.iter().cloned().collect(),
+                    demand: Demand::NoError,
                 });
             } else {
                 functions.push(expr);
@@ -1960,6 +2044,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             name: name.clone(),
             span,
             criteria,
+            demand: self.outcomes.demand_on(node),
         });
         syn::visit::visit_expr_method_call(self, node);
     }
@@ -2043,6 +2128,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                     arg_accounts,
                     arg_fields,
                     passes_context: node.args.iter().any(is_context_argument),
+                    demand: self.outcomes.demand_on(node),
                 });
             }
         }
@@ -2056,6 +2142,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .last()
             .map(|s| s.ident.to_string())
             .unwrap_or_default();
+        let recorded = self.out.base.guards.len();
         match id.as_str() {
             "require" | "assert" | "invariant" => {
                 let condition = super::syntax::macro_condition(node.tokens.clone());
@@ -2100,12 +2187,18 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 ));
             }
         }
+        if self.out.base.guards.len() > recorded && !self.outcomes.macro_rejects(node) {
+            self.out.base.guards.truncate(recorded);
+            self.push_unproven(&format!("{id}!({})", node.tokens), node.span());
+        }
         syn::visit::visit_macro(self, node);
     }
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
-        if let Some(want) = super::syntax::condition_needed_to_pass(node) {
-            self.record_condition(&node.cond, want, node.span());
+        match self.outcomes.needed(node) {
+            Needed::Condition(want) => self.record_condition(&node.cond, want, node.span()),
+            Needed::Unproven => self.note_unproven(&node.cond, node.span()),
+            Needed::Nothing => {}
         }
         syn::visit::visit_expr_if(self, node);
     }
@@ -2176,6 +2269,23 @@ impl<'a> Scan<'a> {
             detail,
             span: Span::new(self.def.file.clone(), line(at), line(at)),
         });
+    }
+
+    fn push_unproven(&mut self, check: &str, at: PmSpan) {
+        self.out.base.unknowns.push(Unknown::at(
+            super::rejection::unproven_reason(&normalize_address(check.to_string())),
+            Span::new(self.def.file.clone(), line(at), line(at)),
+        ));
+    }
+
+    fn note_unproven(&mut self, cond: &Expr, at: PmSpan) {
+        let recorded = self.out.base.guards.len();
+        self.record_condition(cond, true, at);
+        self.record_condition(cond, false, at);
+        if self.out.base.guards.len() > recorded {
+            self.out.base.guards.truncate(recorded);
+            self.push_unproven(&cond.to_token_stream().to_string(), at);
+        }
     }
 
     fn names_a_condition(&self, cond: &Expr) -> bool {
@@ -4035,6 +4145,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64, pub fee: u64 }
             params: Vec::new(),
             attrs: Vec::new(),
             span: Span::new("src/lib.rs", 1, 1),
+            returns: Returns::Nothing,
             block: syn::parse_quote!({}),
         }
     }

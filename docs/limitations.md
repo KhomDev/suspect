@@ -33,6 +33,18 @@ Honest scope of this build (0.2.0, in development; updated during R7).
 - An `if` is a check only when a branch rejects. The map prints what a passing
   call satisfies: `if a != b { return Err(..) }` is `a == b`, and
   `if a == b { return Err(..) }` is `a != b`.
+- A branch rejects when it returns an error or panics. `return;`, `return Ok(())`
+  and a returned value that cannot be classified are not rejections. The last
+  gives an `Unknown` when its condition compares or checks an account.
+- A check inside a helper counts only when the caller passes the failure on: `?`,
+  a returned or tail call, `unwrap`, `expect`, or an `if`, `match` or `let else`
+  that rejects on the error. A dropped `Result` gives an `Unknown`, except for a
+  panic. A `bool` helper counts only when the caller rejects its answer in an
+  `if`. A bool helper called inside `require!` is not opened; the `require!` is
+  printed as it is written.
+- Checks and calls inside a closure count only when they panic; the rest are
+  `Unknown`s. So are other ways of passing an error on, such as `ok_or(..)?` on
+  a helper that returns `Option`.
 - A condition with `||` that does not force a comparison is printed whole and
   binds nothing as an equality.
 - A check inside an outer `if`, a `match` arm or a `#[cfg]` is printed without

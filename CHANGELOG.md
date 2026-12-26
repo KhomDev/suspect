@@ -8,6 +8,8 @@ version is the crate version.
 - **`suspect map` states what a passing call satisfies.** `if a != b { return Err }` was printed as an inequality and
   `if a == b { return Err }` as an equality; an `if` that rejects nothing was printed as a check. Conditions with `||`
   and `!` no longer claim an equality.
+- A silent early return (`return;`, `return false`, `return 0`) and a check in a helper whose error the caller drops
+  (`let _ = check(..)`, `.ok()`) are no longer printed as enforced. What cannot be proven to reject is an `Unknown`.
 - Native programs: a `match` arm with its code inline is an instruction with accounts, every label of an or-pattern is
   listed, and a helper that receives `account.key` counts as a check of that account.
 - Anchor programs: `mut @ Err`, `signer @ Err`, `zero`, the function form of `access_control` and a second call of one

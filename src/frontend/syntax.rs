@@ -41,7 +41,7 @@ pub(crate) fn quotient_in_text(text: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn peel(mut e: &syn::Expr) -> &syn::Expr {
+pub(crate) fn peel(mut e: &syn::Expr) -> &syn::Expr {
     loop {
         e = match e {
             syn::Expr::Paren(p) => &p.expr,
@@ -341,100 +341,12 @@ pub(crate) fn count_comparisons(e: &syn::Expr) -> usize {
     c.0
 }
 
-fn macro_name(m: &syn::Macro) -> String {
+pub(crate) fn macro_name(m: &syn::Macro) -> String {
     m.path
         .segments
         .last()
         .map(|s| s.ident.to_string())
         .unwrap_or_default()
-}
-
-fn is_diverging_macro(m: &syn::Macro) -> bool {
-    matches!(
-        macro_name(m).as_str(),
-        "panic" | "unreachable" | "unimplemented" | "todo" | "bail"
-    )
-}
-
-fn is_error_value_macro(m: &syn::Macro) -> bool {
-    matches!(macro_name(m).as_str(), "err" | "error")
-}
-
-fn is_call_to(e: &syn::Expr, name: &str) -> bool {
-    match peel(e) {
-        syn::Expr::Call(c) => {
-            matches!(&*c.func, syn::Expr::Path(p)
-                if p.path.segments.last().is_some_and(|s| s.ident == name))
-        }
-        syn::Expr::MethodCall(m) => is_call_to(&m.receiver, name),
-        _ => false,
-    }
-}
-
-fn is_error_value(e: &syn::Expr) -> bool {
-    match peel(e) {
-        syn::Expr::Macro(m) => is_error_value_macro(&m.mac),
-        other => is_call_to(other, "Err"),
-    }
-}
-
-fn expr_aborts(e: &syn::Expr, is_value: bool) -> bool {
-    match peel(e) {
-        syn::Expr::Return(r) => !r.expr.as_ref().is_some_and(|v| is_call_to(v, "Ok")),
-        syn::Expr::Block(b) => block_aborts(&b.block),
-        syn::Expr::Macro(m) => {
-            is_diverging_macro(&m.mac) || (is_value && is_error_value_macro(&m.mac))
-        }
-        syn::Expr::Try(t) => is_error_value(&t.expr) || expr_aborts(&t.expr, false),
-        syn::Expr::If(i) => {
-            block_aborts(&i.then_branch)
-                && i.else_branch
-                    .as_ref()
-                    .is_some_and(|(_, other)| expr_aborts(other, is_value))
-        }
-        other => is_value && is_error_value(other),
-    }
-}
-
-pub(crate) fn block_aborts(b: &syn::Block) -> bool {
-    b.stmts.iter().any(|stmt| match stmt {
-        syn::Stmt::Expr(e, semi) => expr_aborts(e, semi.is_none()),
-        syn::Stmt::Macro(m) => {
-            is_diverging_macro(&m.mac) || (m.semi_token.is_none() && is_error_value_macro(&m.mac))
-        }
-        _ => false,
-    })
-}
-
-pub(crate) fn condition_needed_to_pass(node: &syn::ExprIf) -> Option<bool> {
-    let then_aborts = block_aborts(&node.then_branch);
-    let else_aborts = node
-        .else_branch
-        .as_ref()
-        .is_some_and(|(_, e)| expr_aborts(e, true));
-    match (then_aborts, else_aborts) {
-        (true, false) => Some(false),
-        (false, true) => Some(true),
-        _ => None,
-    }
-}
-
-pub(crate) fn signers_required_by_if(node: &syn::ExprIf) -> Vec<&syn::Expr> {
-    if let Some(want) = condition_needed_to_pass(node) {
-        return signers_required_when(&node.cond, want);
-    }
-    let then_rejects = block_rejects(&node.then_branch);
-    let else_rejects = match &node.else_branch {
-        Some((_, e)) => branch_rejects(e),
-        None => false,
-    };
-    if then_rejects && !else_rejects {
-        signers_required_when(&node.cond, false)
-    } else if else_rejects && !then_rejects {
-        signers_required_when(&node.cond, true)
-    } else {
-        Vec::new()
-    }
 }
 
 fn macro_arguments(tokens: proc_macro2::TokenStream) -> Option<Vec<syn::Expr>> {
@@ -673,7 +585,9 @@ mod tests {
 
     fn if_required(src: &str) -> Vec<String> {
         let node: syn::ExprIf = syn::parse_str(src).unwrap();
-        signers_required_by_if(&node)
+        crate::frontend::rejection::condition_needed(&node)
+            .map(|want| signers_required_when(&node.cond, want))
+            .unwrap_or_default()
             .iter()
             .map(|x| quote::quote!(#x).to_string().replace(' ', ""))
             .collect()

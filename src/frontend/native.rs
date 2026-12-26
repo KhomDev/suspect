@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use super::rejection::{Demand, Needed, NodeId, Outcomes, Returns, drop_repeated, id as node_id};
 use proc_macro2::Span as PmSpan;
 use quote::ToTokens;
 use syn::spanned::Spanned;
@@ -170,7 +171,7 @@ struct FnDef {
     name: String,
     impl_ty: Option<String>,
     params: Vec<(String, String)>,
-    returns_bool: bool,
+    returns: Returns,
     block: syn::Block,
     span: Span,
 }
@@ -302,6 +303,13 @@ fn collect_items(path: &str, items: &[Item], module: &mut Vec<String>, model: &m
     }
 }
 
+fn takes_raw_input(sig: &syn::Signature) -> bool {
+    sig.inputs.iter().any(|a| {
+        matches!(a, syn::FnArg::Typed(t) if matches!(&*t.ty, syn::Type::Ptr(p)
+            if type_text(&p.elem) == "u8"))
+    })
+}
+
 fn make_fn(
     path: &str,
     sig: &syn::Signature,
@@ -322,7 +330,10 @@ fn make_fn(
                 syn::FnArg::Receiver(_) => ("self".to_string(), "Self".to_string()),
             })
             .collect(),
-        returns_bool: matches!(&sig.output, syn::ReturnType::Type(_, t) if type_text(t) == "bool"),
+        returns: match Returns::of(sig) {
+            Returns::Value if takes_raw_input(sig) => Returns::ExitCode,
+            other => other,
+        },
         span: span_lines(path, block.span()),
         block: block.clone(),
     }
@@ -556,9 +567,21 @@ fn arm_instruction(
     dispatcher: &FnDef,
 ) -> Option<EntryPoint> {
     let arm_span = arm_span.clone();
-    let start = match body {
-        ArmBody::Handler(i) => &model.fns[i],
-        ArmBody::Inline(f) => f,
+    let (start, demand) = match body {
+        ArmBody::Handler(i) => {
+            let outcomes = Outcomes::of_propagated(&arm.body);
+            let passes_the_error_on = calls
+                .iter()
+                .filter(|c| resolve_call_from(model, c, dispatcher).found() == Some(i))
+                .all(|c| outcomes.demand_on_node(c.node) == Demand::NoError);
+            let demand = if passes_the_error_on {
+                Demand::NoError
+            } else {
+                Demand::Nothing
+            };
+            (&model.fns[i], demand)
+        }
+        ArmBody::Inline(f) => (f, Demand::NoError),
         ArmBody::Unresolved => {
             if matches!(name.as_str(), "Err" | "None") && super::syntax::branch_rejects(&arm.body) {
                 return None;
@@ -611,12 +634,21 @@ fn arm_instruction(
             });
         }
     };
-    Some(entry_point_for(model, start, name, arm_span, pre_guards))
+    Some(entry_point_for(
+        model, start, demand, name, arm_span, pre_guards,
+    ))
 }
 
 fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
     let f = &model.fns[entry];
-    let mut ep = entry_point_for(model, f, f.name.clone(), f.span.clone(), &[]);
+    let mut ep = entry_point_for(
+        model,
+        f,
+        Demand::NoError,
+        f.name.clone(),
+        f.span.clone(),
+        &[],
+    );
     if is_raw_entry(f) {
         ep.body_resolved = false;
         ep.unknowns.push(Unknown::at(
@@ -632,11 +664,12 @@ fn single_instruction(model: &Model, entry: usize) -> EntryPoint {
 fn entry_point_for(
     model: &Model,
     start: &FnDef,
+    demand: Demand,
     name: String,
     span: Span,
     pre_guards: &[PreDispatchGuard],
 ) -> EntryPoint {
-    let (mut accounts, mut effects, spans) = effects_for(model, start);
+    let (mut accounts, mut effects, spans) = effects_for(model, start, demand);
     if !pre_guards.is_empty() {
         for pre in pre_guards {
             let mut guard = pre.guard.clone();
@@ -760,6 +793,7 @@ fn pre_dispatch_guards(model: &Model, chain: &[usize]) -> Vec<PreDispatchGuard> 
             keys: &BTreeMap::new(),
             pda_vars: &pda_vars,
             conditions: &super::syntax::collect_conditions(&pre_block),
+            outcomes: &Outcomes::of_function(&pre_block, f.returns, Demand::NoError),
             file: &f.file,
             out: Effects::default(),
         };
@@ -854,6 +888,7 @@ fn pat_labels(p: &Pat) -> Vec<Option<String>> {
 struct CallPath {
     segments: Vec<String>,
     args: Vec<Expr>,
+    node: NodeId,
 }
 
 fn calls_in(block: &syn::Block, file: &str) -> Vec<CallPath> {
@@ -886,7 +921,11 @@ impl<'ast> Visit<'ast> for CallCollector {
                 .collect();
             if !segments.is_empty() {
                 let args = node.args.iter().cloned().collect();
-                self.out.push(CallPath { segments, args });
+                self.out.push(CallPath {
+                    segments,
+                    args,
+                    node: node_id(node),
+                });
             }
         }
         syn::visit::visit_expr_call(self, node);
@@ -1097,18 +1136,25 @@ fn key_owner(arg: &Expr, scan_accounts: &dyn Fn(&Expr) -> Option<String>) -> Opt
     }
 }
 
-fn effects_for(model: &Model, start: &FnDef) -> (Vec<AccountParam>, Effects, Vec<Span>) {
+fn effects_for(
+    model: &Model,
+    start: &FnDef,
+    demand: Demand,
+) -> (Vec<AccountParam>, Effects, Vec<Span>) {
     let mut effects = Effects::default();
     let mut accounts: Vec<AccountParam> = Vec::new();
     let mut spans: Vec<Span> = Vec::new();
-    let mut seen: BTreeSet<(usize, ParamBindings)> = BTreeSet::new();
-    let mut queue: VecDeque<(&FnDef, usize, ParamBindings)> = VecDeque::new();
-    queue.push_back((start, 0, ParamBindings::default()));
+    let mut seen: BTreeSet<(usize, Demand, ParamBindings)> = BTreeSet::new();
+    let mut queue: VecDeque<(&FnDef, Demand, usize, ParamBindings)> = VecDeque::new();
+    queue.push_back((start, demand, 0, ParamBindings::default()));
+    let mut examined: BTreeSet<(usize, ParamBindings)> = BTreeSet::new();
     let mut cut_short = false;
-    while let Some((f, depth, bindings)) = queue.pop_front() {
-        if !seen.insert((std::ptr::from_ref(f) as usize, bindings.clone())) {
+    while let Some((f, demand, depth, bindings)) = queue.pop_front() {
+        if !seen.insert((std::ptr::from_ref(f) as usize, demand, bindings.clone())) {
             continue;
         }
+        let seen_before = !examined.insert((std::ptr::from_ref(f) as usize, bindings.clone()));
+        let known = effects.unknowns.len();
         spans.push(f.span.clone());
         // Accounts first: alias resolution needs the account names.
         let read = collect_accounts(f);
@@ -1131,22 +1177,43 @@ fn effects_for(model: &Model, start: &FnDef) -> (Vec<AccountParam>, Effects, Vec
         }
         let pda_vars = collect_pda_vars(&f.block);
         let conditions = super::syntax::collect_conditions(&f.block);
+        let outcomes = Outcomes::of_function(&f.block, f.returns, demand);
         let mut scan = FxScan {
             accounts: &map,
             aliases: &aliases,
             keys: &keys,
             pda_vars: &pda_vars,
             conditions: &conditions,
+            outcomes: &outcomes,
             file: &f.file,
             out: Effects::default(),
         };
         scan.visit_block(&f.block);
-        if f.returns_bool
+        if f.returns == Returns::Bool
             && let Some(syn::Stmt::Expr(answer, None)) = f.block.stmts.last()
         {
-            scan.record_condition(answer, true, answer.span());
+            match outcomes.rejecting_answer() {
+                Some(rejecting) => scan.record_condition(answer, !rejecting, answer.span()),
+                None => scan.note_unproven(answer, answer.span()),
+            }
         }
-        merge(&mut effects, scan.out);
+        let mut found = scan.out;
+        if seen_before {
+            found = Effects {
+                guards: found
+                    .guards
+                    .into_iter()
+                    .filter(|g| !effects.guards.contains(g))
+                    .collect(),
+                pda_checks: found.pda_checks,
+                unknowns: found.unknowns,
+                ..Effects::default()
+            };
+        }
+        merge(&mut effects, found);
+        if seen_before {
+            drop_repeated(&mut effects.unknowns, known);
+        }
         let calls = calls_in(&f.block, &f.file);
         if depth >= MAX_CALLEE_DEPTH || seen.len() >= MAX_CALLEES {
             cut_short |= calls
@@ -1160,13 +1227,16 @@ fn effects_for(model: &Model, start: &FnDef) -> (Vec<AccountParam>, Effects, Vec
                 Resolved::One(i) => i,
                 Resolved::Missing => continue,
                 Resolved::Ambiguous => {
-                    effects.unknowns.push(Unknown::at(
+                    let ambiguous = Unknown::at(
                         format!(
                             "ambiguous call `{}`; no unique definition, its body was not examined",
                             c.segments.join("::")
                         ),
                         f.span.clone(),
-                    ));
+                    );
+                    if !effects.unknowns.contains(&ambiguous) || !seen_before {
+                        effects.unknowns.push(ambiguous);
+                    }
                     continue;
                 }
             };
@@ -1181,7 +1251,7 @@ fn effects_for(model: &Model, start: &FnDef) -> (Vec<AccountParam>, Effects, Vec
                     child.keys.insert(pname.clone(), acct);
                 }
             }
-            queue.push_back((callee, depth + 1, child));
+            queue.push_back((callee, outcomes.demand_on_node(c.node), depth + 1, child));
         }
     }
     if cut_short {
@@ -1660,6 +1730,7 @@ struct FxScan<'a> {
     keys: &'a BTreeMap<String, String>,
     pda_vars: &'a BTreeMap<String, (Vec<String>, bool)>,
     conditions: &'a super::syntax::LocalConditions<'a>,
+    outcomes: &'a Outcomes,
     file: &'a str,
     out: Effects,
 }
@@ -1874,6 +1945,24 @@ impl<'a> FxScan<'a> {
                 self.push_guard(GuardKind::Require, &detail, at);
             }
         }
+    }
+
+    fn push_unproven(&mut self, check: &str, at: PmSpan) {
+        self.out.unknowns.push(Unknown::at(
+            super::rejection::unproven_reason(&short(check)),
+            self.span(at),
+        ));
+    }
+
+    fn note_unproven(&mut self, cond: &Expr, at: PmSpan) {
+        let (guards, pda_checks) = (self.out.guards.len(), self.out.pda_checks.len());
+        self.record_condition(cond, true, at);
+        self.record_condition(cond, false, at);
+        if self.out.guards.len() > guards {
+            self.push_unproven(&cond.to_token_stream().to_string(), at);
+        }
+        self.out.guards.truncate(guards);
+        self.out.pda_checks.truncate(pda_checks);
     }
 
     fn mark_writable(&mut self, acct: &str, at: PmSpan) {
@@ -2133,14 +2222,10 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
     }
 
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
-        if let Some(want) = super::syntax::condition_needed_to_pass(node) {
-            self.record_condition(&node.cond, want, node.span());
-        } else {
-            for recv in super::syntax::signers_required_by_if(node) {
-                if let Some(a) = self.account_of(strip_refs(recv)) {
-                    self.push_guard(GuardKind::Signer, &format!("{a}.is_signer"), node.span());
-                }
-            }
+        match self.outcomes.needed(node) {
+            Needed::Condition(want) => self.record_condition(&node.cond, want, node.span()),
+            Needed::Unproven => self.note_unproven(&node.cond, node.span()),
+            Needed::Nothing => {}
         }
         syn::visit::visit_expr_if(self, node);
     }
@@ -2156,6 +2241,11 @@ impl<'ast> Visit<'ast> for FxScan<'_> {
             name.as_str(),
             "require" | "assert" | "require_eq" | "require_keys_eq" | "require_gt" | "require_gte"
         ) {
+            if !self.outcomes.macro_rejects(node) {
+                self.push_unproven(&format!("{name}!({})", node.tokens), node.span());
+                syn::visit::visit_macro(self, node);
+                return;
+            }
             let recorded = self.out.guards.len();
             if matches!(name.as_str(), "require" | "assert") {
                 if let Some(cond) = super::syntax::macro_condition(node.tokens.clone()) {
@@ -2783,7 +2873,7 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
                 .iter()
                 .map(|(n, t)| (n.to_string(), t.to_string()))
                 .collect(),
-            returns_bool: false,
+            returns: Returns::Nothing,
             block: syn::parse_quote!({}),
             span: Span::new("src/lib.rs", 1, 1),
         }
@@ -2798,6 +2888,7 @@ pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], input: &[u8]) -> Pro
 
     fn call_to(segs: &[&str]) -> CallPath {
         CallPath {
+            node: 0,
             segments: segs.iter().map(|s| s.to_string()).collect(),
             args: Vec::new(),
         }
