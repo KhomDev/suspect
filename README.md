@@ -79,7 +79,7 @@ coverage: 14 of 14 cells read; the map runs no generator, so none is hypothesise
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 4 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted
+blind spot: 4 IR Unknown(s): an account or a check the frontend did not resolve is missing above; `suspect scan <target> --dump-ir` lists each with its reason
 ```
 <!-- END GENERATED MAP EXAMPLE -->
 

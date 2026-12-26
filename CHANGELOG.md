@@ -5,6 +5,20 @@ version is the crate version.
 
 ## [Unreleased]
 
+- **`suspect map` states what holds once a check has passed.** `if a != b { return Err }` was printed as an inequality and
+  `if a == b { return Err }` as an equality; an `if` that rejects nothing was printed as a check. Conditions with `||`
+  and `!` no longer claim an equality.
+- A silent early return (`return;`, `return false`, `return 0`) and a check in a helper whose error the caller drops
+  (`let _ = check(..)`, `.ok()`) are no longer printed as enforced. What cannot be proven to reject is an `Unknown`.
+- Docs: a printed check may still be skipped by some successful calls, and the map does not mark it (`limitations.md`).
+- Native programs: a `match` arm with its code inline is an instruction with accounts, every label of an or-pattern is
+  listed, and a helper that receives `account.key` counts as a check of that account.
+- Native programs: `require!(a.is_signer || other_check(b))` no longer prints `a` as a required signer.
+- Anchor programs: `mut @ Err`, `signer @ Err`, `zero`, the function form of `access_control` and a second call of one
+  helper are read. Accounts and macros the frontend cannot read are `Unknown`s.
+- `suspect confirm` refuses to run when `--emit` is inside `--program`, and escapes the binary path in the harness.
+- A long chain of generics or fields no longer ends the process or hangs; the file is named as not read.
+
 ## [0.3.0] - 2026-12-26
 
 The map is still the product, now across five ecosystems: Solana (Anchor, Native,

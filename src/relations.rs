@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::frontend::syntax::{comparisons_required_when, macro_condition};
 use crate::ir::{AccountParam, Bump, Constraint, EntryPoint, GuardKind, Program};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -295,7 +296,7 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
                     }
                     out.relations.insert(r);
                 }
-                if !found && a.writable && a.state_type().is_some() {
+                if !found && !has_comparison(expr) && a.writable && a.state_type().is_some() {
                     // A helper-based authorization: any account whose `.key()`
                     // appears in the constraint is treated as authorised. This
                     // covers `is_signer_authorized(&a, .., authority.key())`
@@ -676,31 +677,32 @@ fn parse_guards_owned(
     names: &BTreeSet<String>,
     default_neq: bool,
 ) -> Vec<(Option<String>, Relation)> {
-    let detail = strip_annotation(detail);
-    // Macro token text keeps spaces (`a . key ()`); normalize before splitting.
-    let detail: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
     let mut out = Vec::new();
-    if detail.contains("==")
-        || detail.contains("!=")
-        || detail.contains(".eq(")
-        || detail.contains(".ne(")
-    {
-        // `require!(if c { a == b && c == d } else { .. }, Err)` carries
-        // several equalities; extract every conjunct, not just the first.
-        let cond = before_top_level_comma(&detail);
-        // Braces and the `if`/`else` keywords separate equalities; treat them
-        // as conjunct separators so both branches are read.
-        let cond = cond
-            .replace("else", "&&")
-            .replace("if", "&&")
-            .replace(['{', '}'], "&&");
-        for piece in cond.split("&&").flat_map(|p| p.split("||")) {
-            if let Some(r) = parse_comparison(piece, names) {
-                out.push(r);
+    if has_comparison(detail) {
+        let Some(cond) = parse_condition(detail) else {
+            let conjuncts = strip_annotation(detail);
+            let conjuncts = before_top_level_comma(&conjuncts);
+            if !conjuncts.contains("||") {
+                out.extend(
+                    conjuncts
+                        .split("&&")
+                        .filter_map(|p| parse_comparison(p, names)),
+                );
             }
+            return out;
+        };
+        let required = comparisons_required_when(&cond, true, &BTreeMap::new());
+        for c in required {
+            let text = |e: &syn::Expr| quote::ToTokens::to_token_stream(e).to_string();
+            let op = if c.required_equal { "==" } else { "!=" };
+            let piece = format!("{}{op}{}", text(c.left), text(c.right));
+            out.extend(parse_comparison(&piece, names));
         }
         return out;
     }
+    let detail = strip_annotation(detail);
+    // Macro token text keeps spaces (`a . key ()`); normalize before splitting.
+    let detail: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
     // require_keys_eq!(a.x, b.key(), Err) / require_keys_neq!(a.x, b.key(), Err):
     // same relation shapes as `constraint =`, preserving polarity.
     let parts: Vec<&str> = detail.split(',').collect();
@@ -714,6 +716,41 @@ fn parse_guards_owned(
         out.push(rel);
     }
     out
+}
+
+fn has_comparison(text: &str) -> bool {
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    ["==", "!=", ".eq(", ".ne("]
+        .iter()
+        .any(|op| compact.contains(op))
+}
+
+fn parse_condition(detail: &str) -> Option<syn::Expr> {
+    let condition = detail.split('@').next().unwrap_or(detail);
+    if !parses_on_a_small_stack(condition) {
+        return None;
+    }
+    macro_condition(syn::parse_str(condition).ok()?)
+}
+
+fn parses_on_a_small_stack(text: &str) -> bool {
+    const MAX_NESTING: usize = 24;
+    let (mut open, mut prefix_operators) = (0usize, 0usize);
+    for c in text.chars().filter(|c| !c.is_whitespace()) {
+        match c {
+            '(' | '[' | '{' => open += 1,
+            ')' | ']' | '}' => open = open.saturating_sub(1),
+            _ => {}
+        }
+        prefix_operators = match c {
+            '!' | '*' | '&' | '-' => prefix_operators + 1,
+            _ => 0,
+        };
+        if open + prefix_operators > MAX_NESTING {
+            return false;
+        }
+    }
+    true
 }
 
 fn before_top_level_comma(s: &str) -> &str {
@@ -2019,5 +2056,30 @@ pub struct Vault { pub owner: Pubkey, pub authority: Pubkey }
                 }
             )]
         );
+    }
+
+    #[test]
+    fn the_small_stack_limit_counts_brackets_and_prefix_operators() {
+        const DEEPEST: usize = 24;
+        for (piece, closer) in [("(", ")"), ("[ ", "]"), ("{", "}"), ("! ", ""), ("&", "")] {
+            let nested = |times: usize| format!("{}a{}", piece.repeat(times), closer.repeat(times));
+            assert!(super::parses_on_a_small_stack(&nested(DEEPEST)), "{piece}");
+            assert!(
+                !super::parses_on_a_small_stack(&nested(DEEPEST + 1)),
+                "{piece}"
+            );
+        }
+        assert!(super::parses_on_a_small_stack(&"(!a)".repeat(DEEPEST + 1)));
+        assert!(!super::parses_on_a_small_stack(
+            "((((((((((((!!!!!!!!!!!!!a"
+        ));
+    }
+
+    #[test]
+    fn a_condition_that_cannot_be_parsed_binds_only_without_an_or() {
+        let names = ["vault", "authority"].map(String::from).into();
+        let bound = |detail: &str| super::parse_guards_owned(detail, &names, false).len();
+        assert_eq!(bound("vault.authority == authority.key() && a b"), 1);
+        assert_eq!(bound("vault.authority == authority.key() || a b"), 0);
     }
 }

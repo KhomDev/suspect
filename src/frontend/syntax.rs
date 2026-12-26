@@ -41,7 +41,7 @@ pub(crate) fn quotient_in_text(text: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn peel(mut e: &syn::Expr) -> &syn::Expr {
+pub(crate) fn peel(mut e: &syn::Expr) -> &syn::Expr {
     loop {
         e = match e {
             syn::Expr::Paren(p) => &p.expr,
@@ -187,26 +187,181 @@ pub(crate) fn branch_rejects(e: &syn::Expr) -> bool {
     }
 }
 
-pub(crate) fn signers_required_by_if(node: &syn::ExprIf) -> Vec<&syn::Expr> {
-    let then_rejects = block_rejects(&node.then_branch);
-    let else_rejects = match &node.else_branch {
-        Some((_, e)) => branch_rejects(e),
-        None => false,
-    };
-    if then_rejects && !else_rejects {
-        signers_required_when(&node.cond, false)
-    } else if else_rejects && !then_rejects {
-        signers_required_when(&node.cond, true)
-    } else {
-        Vec::new()
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Comparison<'e> {
+    pub left: &'e syn::Expr,
+    pub right: &'e syn::Expr,
+    pub required_equal: bool,
+    pub written_equal: bool,
+}
+
+pub(crate) type LocalConditions<'e> = std::collections::BTreeMap<String, &'e syn::Expr>;
+
+pub(crate) fn collect_conditions(block: &syn::Block) -> LocalConditions<'_> {
+    let mut out = LocalConditions::new();
+    let mut declared = std::collections::BTreeSet::new();
+    for stmt in &block.stmts {
+        let syn::Stmt::Local(local) = stmt else {
+            continue;
+        };
+        let (syn::Pat::Ident(name), Some(init)) = (&local.pat, &local.init) else {
+            continue;
+        };
+        let id = name.ident.to_string();
+        let first = declared.insert(id.clone());
+        if first && name.mutability.is_none() && count_comparisons(&init.expr) > 0 {
+            out.insert(id, &*init.expr);
+        } else {
+            out.remove(&id);
+        }
+    }
+    out
+}
+
+fn written_comparison(e: &syn::Expr) -> Option<(&syn::Expr, &syn::Expr, bool)> {
+    match e {
+        syn::Expr::Binary(b) => match b.op {
+            syn::BinOp::Eq(_) => Some((&b.left, &b.right, true)),
+            syn::BinOp::Ne(_) => Some((&b.left, &b.right, false)),
+            _ => None,
+        },
+        syn::Expr::MethodCall(m) if m.args.len() == 1 && m.method == "eq" => {
+            Some((&m.receiver, &m.args[0], true))
+        }
+        syn::Expr::MethodCall(m) if m.args.len() == 1 && m.method == "ne" => {
+            Some((&m.receiver, &m.args[0], false))
+        }
+        _ => None,
     }
 }
 
-pub(crate) fn macro_condition(tokens: proc_macro2::TokenStream) -> Option<syn::Expr> {
+fn block_value(b: &syn::Block) -> Option<&syn::Expr> {
+    match b.stmts.last()? {
+        syn::Stmt::Expr(e, None) => Some(e),
+        _ => None,
+    }
+}
+
+fn collect_comparisons<'e>(
+    e: &'e syn::Expr,
+    want: bool,
+    locals: &LocalConditions<'e>,
+    depth: usize,
+    out: &mut Vec<Comparison<'e>>,
+) {
+    const MAX_CONDITION_DEPTH: usize = 64;
+    if depth > MAX_CONDITION_DEPTH {
+        return;
+    }
+    let e = peel(e);
+    if let Some((left, right, written_equal)) = written_comparison(e) {
+        let found = Comparison {
+            left,
+            right,
+            required_equal: written_equal == want,
+            written_equal,
+        };
+        if !out.contains(&found) {
+            out.push(found);
+        }
+        return;
+    }
+    let mut both = |a: &'e syn::Expr, b: &'e syn::Expr| {
+        collect_comparisons(a, want, locals, depth + 1, out);
+        collect_comparisons(b, want, locals, depth + 1, out);
+    };
+    match e {
+        syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => {
+            collect_comparisons(&u.expr, !want, locals, depth + 1, out);
+        }
+        syn::Expr::Binary(b) => match (&b.op, want) {
+            (syn::BinOp::And(_), true) | (syn::BinOp::Or(_), false) => both(&b.left, &b.right),
+            (syn::BinOp::Or(_), true) | (syn::BinOp::And(_), false) => {
+                let (mut l, mut r) = (Vec::new(), Vec::new());
+                collect_comparisons(&b.left, want, locals, depth + 1, &mut l);
+                collect_comparisons(&b.right, want, locals, depth + 1, &mut r);
+                for c in l {
+                    if r.contains(&c) && !out.contains(&c) {
+                        out.push(c);
+                    }
+                }
+            }
+            _ => {}
+        },
+        // A direction-dependent `if zero_for_one { a == x } else { a == y }`
+        // keeps the comparisons of both branches, as the map documents.
+        syn::Expr::If(i) => {
+            if let (Some(then), Some((_, other))) = (block_value(&i.then_branch), &i.else_branch) {
+                both(then, other);
+            }
+        }
+        syn::Expr::Block(b) => {
+            if let Some(v) = block_value(&b.block) {
+                collect_comparisons(v, want, locals, depth + 1, out);
+            }
+        }
+        syn::Expr::Path(p) => {
+            if let Some(local) = p.path.get_ident().and_then(|i| locals.get(&i.to_string())) {
+                collect_comparisons(local, want, locals, depth + 1, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(crate) fn comparisons_required_when<'e>(
+    cond: &'e syn::Expr,
+    want: bool,
+    locals: &LocalConditions<'e>,
+) -> Vec<Comparison<'e>> {
+    let mut out = Vec::new();
+    collect_comparisons(cond, want, locals, 0, &mut out);
+    out
+}
+
+pub(crate) fn count_comparisons(e: &syn::Expr) -> usize {
+    struct Counter(usize);
+    impl<'ast> syn::visit::Visit<'ast> for Counter {
+        fn visit_expr(&mut self, e: &'ast syn::Expr) {
+            if written_comparison(e).is_some() {
+                self.0 += 1;
+            }
+            if let syn::Expr::If(i) = e {
+                self.visit_block(&i.then_branch);
+                if let Some((_, other)) = &i.else_branch {
+                    self.visit_expr(other);
+                }
+                return;
+            }
+            syn::visit::visit_expr(self, e);
+        }
+    }
+    let mut c = Counter(0);
+    syn::visit::Visit::visit_expr(&mut c, e);
+    c.0
+}
+
+pub(crate) fn macro_name(m: &syn::Macro) -> String {
+    m.path
+        .segments
+        .last()
+        .map(|s| s.ident.to_string())
+        .unwrap_or_default()
+}
+
+fn macro_arguments(tokens: proc_macro2::TokenStream) -> Option<Vec<syn::Expr>> {
     use syn::parse::Parser;
     let parser = syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
-    let args = parser.parse2(tokens).ok()?;
-    args.into_iter().next()
+    Some(parser.parse2(tokens).ok()?.into_iter().collect())
+}
+
+pub(crate) fn macro_condition(tokens: proc_macro2::TokenStream) -> Option<syn::Expr> {
+    macro_arguments(tokens)?.into_iter().next()
+}
+
+pub(crate) fn macro_pair(tokens: proc_macro2::TokenStream) -> Option<(syn::Expr, syn::Expr)> {
+    let mut args = macro_arguments(tokens)?.into_iter();
+    Some((args.next()?, args.next()?))
 }
 
 #[cfg(test)]
@@ -430,7 +585,9 @@ mod tests {
 
     fn if_required(src: &str) -> Vec<String> {
         let node: syn::ExprIf = syn::parse_str(src).unwrap();
-        signers_required_by_if(&node)
+        crate::frontend::rejection::condition_needed(&node)
+            .map(|want| signers_required_when(&node.cond, want))
+            .unwrap_or_default()
             .iter()
             .map(|x| quote::quote!(#x).to_string().replace(' ', ""))
             .collect()
@@ -478,5 +635,96 @@ mod tests {
         assert!(expr_rejects(&e("Err")));
         assert!(expr_rejects(&e("Err::<E>(x)")));
         assert!(!expr_rejects(&e("Ok")));
+    }
+
+    fn required_with(condition: &str, locals: &[(&str, &str)]) -> Vec<String> {
+        let condition = e(condition);
+        let values: Vec<(String, syn::Expr)> = locals
+            .iter()
+            .map(|(name, value)| (name.to_string(), e(value)))
+            .collect();
+        let locals = values.iter().map(|(n, v)| (n.clone(), v)).collect();
+        comparisons_required_when(&condition, true, &locals)
+            .iter()
+            .map(|c| {
+                let op = if c.required_equal { "==" } else { "!=" };
+                format!(
+                    "{}{op}{}",
+                    quote::ToTokens::to_token_stream(c.left),
+                    quote::ToTokens::to_token_stream(c.right)
+                )
+            })
+            .collect()
+    }
+
+    fn nested(times: usize, wrap: impl Fn(&str) -> String) -> String {
+        (0..times).fold("a == b".to_string(), |inner, _| wrap(&inner))
+    }
+
+    #[test]
+    fn a_condition_is_followed_to_the_depth_cap_and_no_further() {
+        const DEEPEST: usize = 64;
+        let wraps: [fn(&str) -> String; 6] = [
+            |inner| format!("({inner}) && c"),
+            |inner| format!("c && ({inner})"),
+            |inner| format!("({inner}) || a == b"),
+            |inner| format!("a == b || ({inner})"),
+            |inner| format!("!!({inner})"),
+            |inner| format!("{{ {inner} }}"),
+        ];
+        for (at, wrap) in wraps.iter().enumerate() {
+            let levels = if at == 4 { DEEPEST / 2 } else { DEEPEST };
+            assert_eq!(required_with(&nested(levels, wrap), &[]), ["a==b"], "{at}");
+            assert!(
+                required_with(&nested(levels + 1, wrap), &[]).is_empty(),
+                "{at}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_chain_of_locals_is_followed_to_the_depth_cap_and_no_further() {
+        let chain = |length: usize| -> Vec<String> {
+            let mut values: Vec<(String, String)> = (1..length)
+                .map(|i| (format!("c{i}"), format!("c{}", i + 1)))
+                .collect();
+            values.push((format!("c{length}"), "a == b".to_string()));
+            let values: Vec<(&str, &str)> = values
+                .iter()
+                .map(|(n, v)| (n.as_str(), v.as_str()))
+                .collect();
+            required_with("c1", &values)
+        };
+        assert_eq!(chain(64), ["a==b"]);
+        assert!(chain(65).is_empty());
+    }
+
+    #[test]
+    fn only_a_logical_not_reverses_a_condition() {
+        assert_eq!(required_with("!(a == b)", &[]), ["a!=b"]);
+        assert!(required_with("-(a == b)", &[]).is_empty());
+    }
+
+    #[test]
+    fn an_or_requires_only_what_both_sides_require() {
+        assert_eq!(required_with("(a == b && c == d) || a == b", &[]), ["a==b"]);
+        assert!(required_with("a == b || c == d", &[]).is_empty());
+    }
+
+    #[test]
+    fn only_a_local_that_holds_a_comparison_is_a_condition() {
+        let block: syn::Block = syn::parse_str("{ let x = a.max(b); let y = a.ne(b); }").unwrap();
+        assert_eq!(
+            collect_conditions(&block).into_keys().collect::<Vec<_>>(),
+            ["y"]
+        );
+    }
+
+    #[test]
+    fn a_macro_pair_is_its_first_two_arguments() {
+        let (left, right) = macro_pair("a, b, E".parse().unwrap()).unwrap();
+        assert_eq!(left, e("a"));
+        assert_eq!(right, e("b"));
+        assert!(macro_pair("a".parse().unwrap()).is_none());
     }
 }
