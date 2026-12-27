@@ -872,7 +872,12 @@ fn record_vy_guard(
         return;
     }
 
-    let normalized = cond.replace("msg.sender", "msg_sender");
+    if is_bare_vy_external_call(cond) {
+        return;
+    }
+
+    let sanitized = redact_vy_external_call_args(cond);
+    let normalized = sanitized.replace("msg.sender", "msg_sender");
     let or_clauses = split_vy_top_level_kw(&normalized, "or");
     if or_clauses.len() > 1 {
         res.guards.push(Guard {
@@ -913,6 +918,137 @@ fn record_vy_guard(
             span,
         });
     }
+}
+
+fn has_top_level_vy_comparison(expr: &str) -> bool {
+    let bytes = expr.as_bytes();
+    let mut depth = 0i32;
+    let mut in_quote: Option<u8> = None;
+    let mut prev_escape = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = in_quote {
+            if prev_escape {
+                prev_escape = false;
+            } else if b == b'\\' {
+                prev_escape = true;
+            } else if b == q {
+                in_quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' | b'\'' => in_quote = Some(b),
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = (depth - 1).max(0),
+            b'=' if depth == 0 && bytes.get(i + 1) == Some(&b'=') => return true,
+            b'!' if depth == 0 && bytes.get(i + 1) == Some(&b'=') => return true,
+            b'<' | b'>' if depth == 0 => return true,
+            _ if depth == 0 && bytes[i..].starts_with(b"in") => {
+                let prev_ok =
+                    i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                let next_ok = i + 2 >= bytes.len()
+                    || !(bytes[i + 2].is_ascii_alphanumeric() || bytes[i + 2] == b'_');
+                if prev_ok && next_ok {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+fn is_bare_vy_external_call(cond: &str) -> bool {
+    let trimmed = cond.trim();
+    let body = trimmed
+        .strip_prefix("not ")
+        .map(str::trim_start)
+        .unwrap_or(trimmed);
+    let is_ext = body.starts_with("extcall ") || body.starts_with("staticcall ");
+    is_ext && !has_top_level_vy_comparison(body)
+}
+
+fn redact_vy_external_call_args(expr: &str) -> String {
+    if !expr.contains("extcall ") && !expr.contains("staticcall ") {
+        return expr.to_string();
+    }
+    let bytes = expr.as_bytes();
+    let mut out = String::with_capacity(expr.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+        let kw = if prev_ok && expr[i..].starts_with("extcall ") {
+            Some("extcall ")
+        } else if prev_ok && expr[i..].starts_with("staticcall ") {
+            Some("staticcall ")
+        } else {
+            None
+        };
+        if let Some(kw) = kw {
+            out.push_str(kw);
+            i += kw.len();
+            while i < bytes.len() {
+                let b = bytes[i];
+                if b == b'(' {
+                    let mut depth = 1i32;
+                    let mut in_quote: Option<u8> = None;
+                    let mut prev_escape = false;
+                    i += 1;
+                    while i < bytes.len() && depth > 0 {
+                        let cb = bytes[i];
+                        if let Some(q) = in_quote {
+                            if prev_escape {
+                                prev_escape = false;
+                            } else if cb == b'\\' {
+                                prev_escape = true;
+                            } else if cb == q {
+                                in_quote = None;
+                            }
+                        } else if cb == b'"' || cb == b'\'' {
+                            in_quote = Some(cb);
+                        } else if cb == b'(' {
+                            depth += 1;
+                        } else if cb == b')' {
+                            depth -= 1;
+                        }
+                        i += 1;
+                    }
+                    out.push_str("(...)");
+                } else if (b.is_ascii_alphanumeric() || b == b'_') || b == b'.' {
+                    let start = i;
+                    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_')
+                    {
+                        i += 1;
+                    }
+                    if i > start {
+                        let tok = &expr[start..i];
+                        if matches!(tok, "in" | "not" | "and" | "or") {
+                            i = start;
+                            break;
+                        }
+                        out.push_str(tok);
+                    } else {
+                        out.push('.');
+                        i += 1;
+                    }
+                } else if b == b' ' || b == b'\t' {
+                    out.push(b as char);
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+        } else {
+            let ch = expr[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
 }
 
 fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: &mut VyAnalysis) {
