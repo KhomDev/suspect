@@ -3260,6 +3260,10 @@ module demo::deployer {
         assert!(tparams.contains("CoinA"));
         assert!(tparams.contains("CoinB"));
         assert!(parse_move_type_params("public fun swap(x: u64)", "swap").is_empty());
+        let nested_tparams =
+            parse_move_type_params("public fun swap<CoinA: Box<u64>, CoinB>(x: CoinA)", "swap");
+        assert!(nested_tparams.contains("CoinA"));
+        assert!(nested_tparams.contains("CoinB"));
 
         let m = MoveModule {
             file: "sources/pool.move".into(),
@@ -3294,6 +3298,10 @@ module demo::deployer {
         assert_eq!(
             qualify_move_type("&Dup", "Dup", &m, true, &all_s),
             "pool::Dup"
+        );
+        assert_eq!(
+            qualify_move_type("&mut 0x1::OtherVault", "OtherVault", &m, true, &all_s),
+            "vault::OtherVault"
         );
     }
 

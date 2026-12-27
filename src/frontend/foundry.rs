@@ -1780,18 +1780,6 @@ fn record_negated_guard_expr(
 
     if cond[0].text == "!" && cond.len() > 1 {
         let rest = &cond[1..];
-        if rest[0].text == "(" && find_matching(rest, 0, "(", ")") == Some(rest.len() - 1) {
-            record_guard_expr(
-                &rest[1..rest.len() - 1],
-                span,
-                state_names,
-                param_names,
-                local_param_aliases,
-                local_sender_aliases,
-                res,
-            );
-            return;
-        }
         if find_top_level_cmp(rest).is_none() {
             record_guard_expr(
                 rest,
@@ -3020,6 +3008,15 @@ contract SubERC20 is BaseERC20 {
             &aliases
         ));
         assert!(!is_plain_sender_copy(&tokenize("other"), &aliases));
+        assert!(!is_plain_sender_copy(&tokenize("a + b"), &aliases));
+        assert!(!is_plain_sender_copy(
+            &tokenize("msg.sender.balance"),
+            &aliases
+        ));
+        assert!(!is_plain_sender_copy(
+            &tokenize("_msgSender().balance"),
+            &aliases
+        ));
 
         assert!(is_sender_expr(&tokenize("msg.sender"), &aliases));
         assert!(is_sender_expr(&tokenize("_msgSender()"), &aliases));

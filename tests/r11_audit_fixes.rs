@@ -307,3 +307,170 @@ def read_only(token: address) -> uint256:
         prog.all_unknowns().collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn mutant_kill_foundry_two_level_super_chain() {
+    let src = r#"
+contract Base {
+    address public owner;
+    uint256 public x;
+    function step2() internal virtual {
+        require(msg.sender == owner);
+        x = 1;
+    }
+    function step1() public virtual {
+        super.step2();
+    }
+}
+contract Child is Base {
+    function step1() public override {
+        super.step1();
+    }
+}
+"#;
+    let prog = foundry::parse_files(&[("src/Chain.sol".into(), src.into())], None);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "Child::step1")
+        .expect("Child::step1 entry point");
+    assert!(
+        ep.writes.iter().any(|w| w.field == "x"),
+        "two-level super chain must inherit Base::step2 write to x: {:?}",
+        ep.writes
+    );
+}
+
+#[test]
+fn mutant_kill_foundry_non_reverting_braced_if_before_revert() {
+    let src = r#"
+contract A {
+    address public owner;
+    uint256 public x;
+    function act(address payable to) external {
+        if (msg.sender != owner) {
+            x = 1;
+        }
+        revert();
+    }
+}
+"#;
+    let prog = foundry::parse_files(&[("src/Branch.sol".into(), src.into())], None);
+    let m = map::build(&prog);
+    let rendered = map::text(&m);
+    assert!(
+        !rendered.contains("self.owner == msg_sender.key()"),
+        "non-reverting braced if followed by revert() must not invert into owner == msg_sender. Map:
+{rendered}"
+    );
+}
+
+#[test]
+fn mutant_kill_foundry_plain_sender_copy_rejects_member_access() {
+    let src = r#"
+contract A {
+    uint256 public x;
+    function viaMsgSenderBalance(address payable to) external {
+        uint256 b = msg.sender.balance;
+        require(b > 0);
+        x = 1;
+        to.transfer(1);
+    }
+    function viaMetaSenderBalance(address payable to) external {
+        uint256 b = _msgSender().balance;
+        require(b > 0);
+        x = 1;
+        to.transfer(1);
+    }
+}
+"#;
+    let prog = foundry::parse_files(&[("src/Copy.sol".into(), src.into())], None);
+    let m = map::build(&prog);
+    let rendered = map::text(&m);
+    assert!(
+        !rendered.contains("msg_sender Signer"),
+        "msg.sender.balance / _msgSender().balance must not count as plain sender copy. Map:
+{rendered}"
+    );
+}
+
+#[test]
+fn mutant_kill_vyper_bracket_balance_ignores_parens_in_string_literal() {
+    let src = r#"
+owner: public(address)
+x: public(uint256)
+
+@external
+def set_x():
+    assert msg.sender == self.owner, "unbalanced ("
+    self.x = 1
+"#;
+    let prog = vyper::parse_files(&[("contracts/StrParen.vy".into(), src.into())], None);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("set_x"))
+        .expect("set_x entry point");
+    assert!(
+        ep.writes.iter().any(|w| w.field == "x"),
+        "unbalanced paren inside string literal must not swallow self.x = 1: {:?}",
+        ep.writes
+    );
+}
+
+#[test]
+fn mutant_kill_move_bare_unresolved_assert_helper_and_signer_constraint_and_shadowed_addr() {
+    let bare_assert_src = r#"
+module demo::vault {
+    public struct Vault has key { id: UID, owner: address, recipient: address }
+    public entry fun act(v: &mut Vault, to: address, expected: address, payer: &signer) {
+        assert_external(v);
+        assert!(v.owner == signer::address_of(payer), 0);
+        let v_ref = borrow_global_mut<Vault>(to);
+        assert!(v_ref.recipient == expected, 1);
+        v_ref.recipient = expected;
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[("sources/vault.move".into(), bare_assert_src.into())],
+        None,
+    );
+    assert!(
+        prog.all_unknowns()
+            .any(|u| u.reason.contains("assert_external")),
+        "bare unresolved assert_external must emit an Unknown: {:?}",
+        prog.all_unknowns().collect::<Vec<_>>()
+    );
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("act"))
+        .expect("act entry point");
+    let vault_acc = ep
+        .accounts
+        .iter()
+        .find(|a| a.name == "v")
+        .expect("v account");
+    let has_signer_constraint = vault_acc.constraints.iter().any(|c| {
+        matches!(c, suspect::ir::Constraint::Constraint { expr } if expr == "v.owner == payer.key()")
+    });
+    assert!(
+        has_signer_constraint,
+        "v account must carry signer constraint v.owner == payer.key(): {:?}",
+        vault_acc.constraints
+    );
+    let to_acc = ep
+        .accounts
+        .iter()
+        .find(|a| a.name == "to")
+        .expect("to account");
+    let to_checked = to_acc.constraints.iter().any(|c| {
+        matches!(c, suspect::ir::Constraint::Constraint { expr } if expr.contains("checked(to)"))
+    });
+    assert!(
+        to_checked,
+        "shadowed borrow_global_mut param v_ref checked on one side must mark to as checked: {:?}",
+        to_acc.constraints
+    );
+}

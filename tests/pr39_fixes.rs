@@ -419,3 +419,288 @@ pub fn execute(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: u64) -> StdR
     );
     assert_eq!(m.instructions[0].name, "execute");
 }
+
+#[test]
+fn load_program_no_spurious_empty_entry_warning_on_valid_project() {
+    let dir =
+        std::env::temp_dir().join(format!("suspect_pr39_load_program_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).expect("mkdir");
+    std::fs::write(
+        dir.join("foundry.toml"),
+        "[profile.default]\nsrc = \"src\"\n",
+    )
+    .expect("write foundry.toml");
+    std::fs::write(
+        dir.join("src/Vault.sol"),
+        "contract Vault { uint256 public x; function set() external { x = 1; } }\n",
+    )
+    .expect("write Vault.sol");
+
+    let (prog, warnings) = suspect::scan::load_program(&dir, suspect::scan::FrameworkChoice::Auto)
+        .expect("load_program");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        !prog.entry_points.is_empty(),
+        "expected entry points in valid Foundry project"
+    );
+    assert!(
+        !warnings
+            .iter()
+            .any(|(_, w)| w.contains("no entry points found")),
+        "valid project with entry points must not emit empty-entry warning; got: {:?}",
+        warnings
+    );
+}
+
+#[test]
+fn solidity_using_for_library_and_trailing_tokens() {
+    let src = r#"
+library HelperLib {
+    using OtherLib for uint256;
+    function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+}
+
+contract Vault {
+    uint256 public total;
+    using SafeMath for uint256;
+    function bump() external {
+        total = total + 1;
+    }
+}
+
+contract TrailingUsingOnly { using }
+contract TrailingUsingLib { using OrphanLib }
+"#;
+    let prog = foundry::parse_files(&[("src/Using.sol".into(), src.into())], None);
+    assert!(
+        !prog
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("using OtherLib")),
+        "using-for inside a library must not emit contract unknown; got: {:?}",
+        prog.unknowns
+    );
+    assert!(
+        prog.unknowns
+            .iter()
+            .any(|u| u.reason == "library attachment `using SafeMath` not resolved"),
+        "using-for inside a contract must record exact library name; got: {:?}",
+        prog.unknowns
+    );
+    assert!(
+        !prog
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("using using")),
+        "using-for must not capture keyword 'using' as library name; got: {:?}",
+        prog.unknowns
+    );
+}
+
+#[test]
+fn solidity_assembly_memory_safe_identifier_and_trailing() {
+    let src = r#"
+contract AsmCases {
+    uint256 public x;
+
+    function memSafe() external {
+        assembly ("memory-safe") {
+            let y := 1
+        }
+        x = 1;
+    }
+
+    function varNamedAssembly() external {
+        uint256 assembly = 1;
+        x = assembly;
+    }
+
+    function trailingAssembly() external {
+        assembly
+    }
+}
+"#;
+    let prog = foundry::parse_files(&[("src/Asm.sol".into(), src.into())], None);
+    let mem_safe = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "memSafe")
+        .expect("memSafe");
+    assert!(
+        mem_safe
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("inline assembly")),
+        "assembly ('memory-safe') must emit inline assembly unknown; got: {:?}",
+        mem_safe.unknowns
+    );
+
+    let var_ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "varNamedAssembly")
+        .expect("varNamedAssembly");
+    assert!(
+        !var_ep
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("inline assembly")),
+        "identifier named assembly must not emit inline assembly unknown; got: {:?}",
+        var_ep.unknowns
+    );
+
+    let trailing_ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "trailingAssembly")
+        .expect("trailingAssembly");
+    assert!(
+        !trailing_ep
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("inline assembly")),
+        "trailing bare assembly token must not emit inline assembly unknown; got: {:?}",
+        trailing_ep.unknowns
+    );
+}
+
+#[test]
+fn solidity_later_token_mapping_sender_and_negated_paren_guard() {
+    let src = r#"
+contract GuardDetails {
+    address public owner;
+    mapping(address => bool) public roles;
+    uint256 public x;
+
+    function roleAfterComparison(uint256 a) external {
+        require(isAllowed(a, roles[msg.sender]));
+        x = a;
+    }
+
+    function negatedParenSender() external {
+        if (!(msg.sender == owner)) revert();
+        x = 2;
+    }
+}
+"#;
+    let prog = foundry::parse_files(&[("src/GuardDetails.sol".into(), src.into())], None);
+    let m = map::build(&prog);
+
+    let role_ep = m
+        .instructions
+        .iter()
+        .find(|i| i.name == "roleAfterComparison")
+        .expect("roleAfterComparison");
+    let role_self = role_ep
+        .accounts
+        .iter()
+        .find(|a| a.name == "self")
+        .expect("self");
+    assert!(
+        role_self
+            .constraints
+            .iter()
+            .any(|c| c.detail.contains("self.roles == msg_sender.key()")),
+        "roles[msg.sender] at token index >= 3 must bind self.roles; got: {:?}",
+        role_self.constraints
+    );
+
+    let neg_ep = m
+        .instructions
+        .iter()
+        .find(|i| i.name == "negatedParenSender")
+        .expect("negatedParenSender");
+    let neg_self = neg_ep
+        .accounts
+        .iter()
+        .find(|a| a.name == "self")
+        .expect("self");
+    assert!(
+        neg_self
+            .constraints
+            .iter()
+            .any(|c| c.detail.contains("self.owner == msg_sender.key()")),
+        "if (!(msg.sender == owner)) revert() must bind self.owner; got: {:?}",
+        neg_self.constraints
+    );
+}
+
+#[test]
+fn move_empty_files_and_single_colon_type_annotation() {
+    let empty = move_lang::parse_files(&[], None);
+    assert!(
+        empty.unknowns.is_empty(),
+        "empty Move file slice must not emit no-entry-points unknown; got: {:?}",
+        empty.unknowns
+    );
+
+    let no_eps = move_lang::parse_files(
+        &[(
+            "sources/empty.move".into(),
+            "module demo::empty {}\n".into(),
+        )],
+        None,
+    );
+    assert!(
+        no_eps
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("no Move entry points found")),
+        "non-empty Move file without entry points must emit unknown; got: {:?}",
+        no_eps.unknowns
+    );
+
+    let typed = r#"
+module demo::typed {
+    use std::vector;
+    public entry fun run() {
+        let items: vector<u8> = vector::empty<u8>();
+        let _len = vector::length(&items);
+    }
+}
+"#;
+    let prog = move_lang::parse_files(&[("sources/typed.move".into(), typed.into())], None);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "run")
+        .expect("run");
+    assert!(
+        !ep.unknowns
+            .iter()
+            .any(|u| u.reason.contains("cross-module call")),
+        "single-colon type annotation must not be misread as cross-module :: call; got: {:?}",
+        ep.unknowns
+    );
+}
+
+#[test]
+fn vyper_multiline_docstring_inside_def_body_is_ignored() {
+    let src = r#"
+owner: public(address)
+x: public(uint256)
+
+@external
+def drain():
+    """
+    assert msg.sender == self.owner
+    """
+    self.x = 1
+"#;
+    let prog = vyper::parse_files(&[("contracts/Vault.vy".into(), src.into())], None);
+    let m = map::build(&prog);
+    let drain = m
+        .instructions
+        .iter()
+        .find(|i| i.name == "drain")
+        .expect("drain");
+    assert!(
+        !drain.accounts.iter().any(|a| a.name == "msg_sender"),
+        "assert inside multi-line docstring in def body must not create msg_sender; got: {:?}",
+        drain.accounts
+    );
+}

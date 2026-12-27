@@ -1778,6 +1778,8 @@ def initialize(token: address, yield_recipient: address):
         let (single, single_ln) = join_multiline_stmt(&lines, 0);
         assert_eq!(single, "x = 1");
         assert_eq!(single_ln, 1);
+        assert_eq!(bracket_balance(r#"assert x > 0, "unbalanced (""#), 0);
+        assert_eq!(bracket_balance("assert x > 0, 'unbalanced ('"), 0);
     }
 
     #[test]
