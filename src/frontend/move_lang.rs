@@ -1991,33 +1991,16 @@ fn assert_inside_move_closure(stmt: &str) -> bool {
     let Some(idx) = stmt.find("assert!(") else {
         return false;
     };
-    let prefix = &stmt.as_bytes()[..idx];
-    let mut i = 0;
-    while i < prefix.len() {
-        if prefix[i] == b'|' {
-            let prev_pipe = i > 0 && prefix[i - 1] == b'|';
-            let next_pipe = i + 1 < prefix.len() && prefix[i + 1] == b'|';
-            if !prev_pipe && !next_pipe {
-                let mut j = i + 1;
-                while j < prefix.len() && prefix[j] != b'|' {
-                    if prefix[j] == b'{' || prefix[j] == b';' {
-                        break;
-                    }
-                    j += 1;
-                }
-                if j < prefix.len() && prefix[j] == b'|' {
-                    let close_next_pipe = j + 1 < prefix.len() && prefix[j + 1] == b'|';
-                    if !close_next_pipe {
-                        return true;
-                    }
-                }
-            }
-        }
-        i += 1;
-    }
-    false
+    stmt[..idx].split("||").any(|seg| {
+        let Some((_, after)) = seg.split_once('|') else {
+            return false;
+        };
+        let Some((params, _)) = after.split_once('|') else {
+            return false;
+        };
+        !params.contains('{') && !params.contains(';')
+    })
 }
-
 fn assert_is_post_state_in_branch(stmt: &str) -> bool {
     let trimmed = stmt.trim_start();
     if !trimmed.starts_with("if ") && !trimmed.starts_with("if(") {
@@ -3501,5 +3484,77 @@ module demo::deployer {
         u.clear();
         collect_cross_module_unknowns("demo::math::weird   ", &sp, &imports, &mut u);
         assert!(u.is_empty());
+    }
+
+    #[test]
+    fn next_round_move_mutant_coverage() {
+        assert!(assert_inside_move_closure(
+            "vector::for_each(xs, |x| { assert!(x > 0, 1); });"
+        ));
+        assert!(!assert_inside_move_closure("assert!(a || b, 1);"));
+        assert!(!assert_inside_move_closure(
+            "if (a | b > 0) { x; } assert!(c, 1);"
+        ));
+        assert!(!assert_inside_move_closure(
+            "let x = a | b; let y = c | d; assert!(x == y, 1);"
+        ));
+        assert!(!assert_inside_move_closure("assert!(x > 0, 1);"));
+
+        assert!(assert_is_post_state_in_branch(
+            "if (!ok) { add(x); assert!(ok, 1); }"
+        ));
+        assert!(assert_is_post_state_in_branch(
+            "if(ok) { step(); assert!(ok, 1); }"
+        ));
+        assert!(!assert_is_post_state_in_branch(
+            "if (ok) { assert!(ok, 1); }"
+        ));
+        assert!(!assert_is_post_state_in_branch(
+            "let x = 1; assert!(x == 1, 1);"
+        ));
+
+        assert_eq!(
+            implicit_move_std_module("tx_context"),
+            Some("sui::tx_context")
+        );
+        assert_eq!(implicit_move_std_module("transfer"), Some("sui::transfer"));
+        assert_eq!(implicit_move_std_module("other"), None);
+
+        let mod_a = r#"
+module demo::a {
+    use demo::b;
+    public entry fun run() {
+        b::step();
+    }
+}
+"#;
+        let mod_b = r#"
+module demo::b {
+    use demo::a;
+    public fun step() {
+        ext::missing_fn();
+        ext::missing_fn();
+        a::run();
+    }
+}
+"#;
+        let p = parse_files(
+            &[
+                ("sources/a.move".into(), mod_a.into()),
+                ("sources/b.move".into(), mod_b.into()),
+            ],
+            Some("sui".into()),
+        );
+        let run_ep = p
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("run"))
+            .unwrap();
+        let ext_cnt = run_ep
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("ext::missing_fn"))
+            .count();
+        assert_eq!(ext_cnt, 1, "{:?}", run_ep.unknowns);
     }
 }

@@ -2094,4 +2094,72 @@ def initialize(token: address, yield_recipient: address):
         detect_vy_sinks("x = unsafe_div(a, b)", sp, &params, &mut r_sinks);
         assert_eq!(r_sinks.unknowns.len(), 1);
     }
+
+    #[test]
+    fn next_round_vyper_mutant_coverage() {
+        let mut mods = BTreeSet::new();
+        mods.insert("math".to_string());
+        mods.insert("contracts.math".to_string());
+
+        assert!(vy_import_resolved_in_scan("uses: math", &mods));
+        assert!(!vy_import_resolved_in_scan("uses: ", &mods));
+        assert!(!vy_import_resolved_in_scan("uses: math, missing", &mods));
+        assert!(vy_import_resolved_in_scan("import math as m", &mods));
+        assert!(vy_import_resolved_in_scan("import .math", &mods));
+        assert!(vy_import_resolved_in_scan("import contracts.math", &mods));
+        assert!(!vy_import_resolved_in_scan("import missing", &mods));
+        assert!(vy_import_resolved_in_scan(
+            "from math import add_one",
+            &mods
+        ));
+        assert!(vy_import_resolved_in_scan(
+            "from contracts import math",
+            &mods
+        ));
+        assert!(vy_import_resolved_in_scan("from . import math", &mods));
+        assert!(!vy_import_resolved_in_scan(
+            "from external.pkg import Missing",
+            &mods
+        ));
+        assert!(!vy_import_resolved_in_scan(
+            "from external.pkg import ",
+            &mods
+        ));
+
+        assert!(!has_top_level_vy_comparison("extcall foo(a == b)"));
+        assert!(!has_top_level_vy_comparison("extcall foo(\"a == b\")"));
+        assert!(!has_top_level_vy_comparison("extcall foo('a != b')"));
+        assert!(!has_top_level_vy_comparison("extcall foo(\"a\\\" == b\")"));
+        assert!(has_top_level_vy_comparison("staticcall foo() == 1"));
+        assert!(has_top_level_vy_comparison("staticcall foo() != 1"));
+        assert!(has_top_level_vy_comparison("staticcall foo() > 0"));
+        assert!(has_top_level_vy_comparison("staticcall foo() < 0"));
+        assert!(has_top_level_vy_comparison("staticcall foo() in [1, 2]"));
+        assert!(!has_top_level_vy_comparison("extcall foo_in()"));
+        assert!(!has_top_level_vy_comparison("extcall in_foo()"));
+
+        assert!(is_bare_vy_external_call("extcall foo(a)"));
+        assert!(is_bare_vy_external_call("staticcall foo(a)"));
+        assert!(is_bare_vy_external_call("not extcall foo(a)"));
+        assert!(!is_bare_vy_external_call("staticcall foo(a) == True"));
+        assert!(!is_bare_vy_external_call("a == b"));
+
+        assert_eq!(redact_vy_external_call_args("a == b"), "a == b");
+        assert_eq!(
+            redact_vy_external_call_args("my_extcall (a)"),
+            "my_extcall (a)"
+        );
+        assert_eq!(
+            redact_vy_external_call_args("staticcall IFoo(a).bar(b, c) == True"),
+            "staticcall IFoo(...).bar(...) == True"
+        );
+        assert_eq!(
+            redact_vy_external_call_args("extcall f(\"a(b)\", (c)) in xs"),
+            "extcall f(...) in xs"
+        );
+        assert_eq!(
+            redact_vy_external_call_args("staticcall f(a)\t== 1"),
+            "staticcall f(...)\t== 1"
+        );
+    }
 }

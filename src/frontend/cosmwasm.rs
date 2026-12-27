@@ -898,15 +898,7 @@ fn resolve_helpers(
     fn_index: &BTreeMap<String, CwFnDef>,
 ) {
     let mut visited: BTreeSet<(String, Vec<Option<CwArgOrigin>>)> = BTreeSet::new();
-    let mut queue: Vec<(String, Vec<Option<CwArgOrigin>>)> = Vec::new();
-    if !analysis.helper_calls.is_empty() {
-        queue.extend(analysis.helper_calls.iter().cloned());
-    }
-    for h in &analysis.called_helpers {
-        if !queue.iter().any(|(name, _)| name == h) {
-            queue.push((h.clone(), Vec::new()));
-        }
-    }
+    let mut queue: Vec<(String, Vec<Option<CwArgOrigin>>)> = analysis.helper_calls.clone();
     for _step in 0..64 {
         let Some((hname, arg_origins)) = queue.pop() else {
             break;
@@ -943,14 +935,6 @@ fn resolve_helpers(
             for next_call in &h_res.helper_calls {
                 if !visited.contains(next_call) {
                     queue.push(next_call.clone());
-                }
-            }
-            for next in &h_res.called_helpers {
-                if !h_res.helper_calls.iter().any(|(n, _)| n == next) {
-                    let item = (next.clone(), Vec::new());
-                    if !visited.contains(&item) {
-                        queue.push(item);
-                    }
                 }
             }
             merge_cw_analysis(analysis, h_res);
@@ -2823,5 +2807,99 @@ pub fn execute(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ExecuteMsg) 
             .filter(|u| u.reason.contains("dynamic CosmWasm message"))
             .collect();
         assert_eq!(dyn_unknowns.len(), 1, "{dyn_unknowns:?}");
+    }
+
+    #[test]
+    fn next_round_cosmwasm_mutant_coverage() {
+        let src = r#"
+use cosmwasm_std::{from_json as fj, DepsMut, Env, MessageInfo, Response, StdResult, entry_point};
+use cw2::{set_contract_version as scv, unknown_cw2, unknown_cw2 as ucw2};
+use cw_utils::{nonpayable as np, unknown_cwu, unknown_cwu as ucwu};
+
+#[entry_point]
+pub fn instantiate(deps: DepsMut, _env: Env, info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    let _ = fj::<u64>(&[]);
+    scv(deps.storage, "a", "1")?;
+    np(&info)?;
+    unknown_cw2()?;
+    ucw2()?;
+    unknown_cwu()?;
+    ucwu()?;
+    cw_utils::unknown_cwu()?;
+    Ok(Response::new())
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), src.into())], None);
+        let reasons: Vec<&str> = prog.all_unknowns().map(|u| u.reason.as_str()).collect();
+        assert!(!reasons.iter().any(|r| r.contains("`fj`")), "{reasons:?}");
+        assert!(!reasons.iter().any(|r| r.contains("`scv`")), "{reasons:?}");
+        assert!(!reasons.iter().any(|r| r.contains("`np`")), "{reasons:?}");
+        assert!(
+            reasons.iter().any(|r| r.contains("`unknown_cw2`")),
+            "{reasons:?}"
+        );
+        assert!(reasons.iter().any(|r| r.contains("`ucw2`")), "{reasons:?}");
+        assert!(
+            reasons.iter().any(|r| r.contains("`unknown_cwu`")),
+            "{reasons:?}"
+        );
+        assert!(reasons.iter().any(|r| r.contains("`ucwu`")), "{reasons:?}");
+
+        let glob_src = r#"
+use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, StdResult, entry_point};
+use cw_utils::*;
+
+#[entry_point]
+pub fn instantiate(_deps: DepsMut, _env: Env, info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    nonpayable(&info)?;
+    not_a_cwu_fn()?;
+    Ok(Response::new())
+}
+"#;
+        let prog_glob = parse_files(&[("src/contract.rs".into(), glob_src.into())], None);
+        let greasons: Vec<&str> = prog_glob
+            .all_unknowns()
+            .map(|u| u.reason.as_str())
+            .collect();
+        assert!(
+            !greasons.iter().any(|r| r.contains("`nonpayable`")),
+            "{greasons:?}"
+        );
+        assert!(
+            greasons.iter().any(|r| r.contains("`not_a_cwu_fn`")),
+            "{greasons:?}"
+        );
+
+        let mut lv = BTreeMap::new();
+        lv.insert(
+            "cfg".to_string(),
+            CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: None,
+            },
+        );
+        let mut pnames = BTreeSet::new();
+        pnames.insert("recipient".to_string());
+        assert_eq!(
+            derive_origin_from_expr("cfg.clone()", &lv, &pnames),
+            Some(CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: None,
+            })
+        );
+        assert_eq!(
+            derive_origin_from_expr("recipient.as_str()", &lv, &pnames),
+            Some(CwArgOrigin::Param("recipient".into()))
+        );
+        assert_eq!(
+            derive_origin_from_expr("(recipient)", &lv, &pnames),
+            Some(CwArgOrigin::Param("recipient".into()))
+        );
+        assert_eq!(derive_origin_from_expr("recipient + 1", &lv, &pnames), None);
+
+        assert_eq!(
+            replace_word("xfoo + foo + foox + _foo + foo_1", "foo", "bar"),
+            "xfoo + bar + foox + _foo + foo_1"
+        );
     }
 }
