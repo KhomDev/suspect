@@ -1,4 +1,4 @@
-use suspect::frontend::{cosmwasm, move_lang, vyper};
+use suspect::frontend::{cosmwasm, foundry, move_lang, vyper};
 use suspect::map;
 
 #[test]
@@ -563,5 +563,230 @@ module aave_data::v1_deployment {
         "assert inside closure must not bind target or print as instruction guard; got {:?} {:?}\n{rendered}",
         target.guards,
         target.bound_to
+    );
+}
+
+#[test]
+fn item5_move_stdlib_and_project_module_resolution_vs_unresolved() {
+    let acl_src = r#"
+module demo::acl_manage {
+    use std::signer;
+
+    public fun assert_pool_admin(account: &signer, admin: address) {
+        assert!(signer::address_of(account) == admin, 1);
+    }
+}
+"#;
+    let vault_src = r#"
+module demo::vault {
+    use sui::{event, table::{Self, Table}};
+    use demo::acl_manage;
+
+    struct Vault has key {
+        id: UID,
+        admin: address,
+    }
+
+    public entry fun resolved_calls(account: &signer, v: &mut Vault) {
+        let _empty = vector::empty<u64>();
+        let _none = option::none<u64>();
+        let _id = object::id(v);
+        event::emit(1);
+        acl_manage::assert_pool_admin(account, v.admin);
+    }
+
+    public entry fun unresolved_call(account: &signer, v: &mut Vault) {
+        external_guard::check_caller(account, v);
+    }
+}
+"#;
+    let shadowed_src = r#"
+module demo::shadowed {
+    use custom::option;
+
+    public entry fun uses_custom_option() {
+        let _x = option::none<u64>();
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[
+            ("sources/acl_manage.move".into(), acl_src.into()),
+            ("sources/vault.move".into(), vault_src.into()),
+            ("sources/shadowed.move".into(), shadowed_src.into()),
+        ],
+        Some("sui".into()),
+    );
+
+    let resolved = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("resolved_calls"))
+        .expect("resolved_calls");
+    assert!(
+        resolved.unknowns.is_empty(),
+        "Move stdlib prelude, nested sui::{{event, ...}}, and scanned project module must not emit Unknowns; got {:?}",
+        resolved.unknowns
+    );
+    assert!(
+        resolved
+            .guards
+            .iter()
+            .any(|g| g.detail.contains("admin") || g.detail.contains("account")),
+        "following scanned project module acl_manage::assert_pool_admin must extract its guard; got {:?}",
+        resolved.guards
+    );
+
+    let unresolved = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("unresolved_call"))
+        .expect("unresolved_call");
+    assert!(
+        unresolved
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("external_guard::check_caller")),
+        "real unresolved cross-module call must still emit Unknown; got {:?}",
+        unresolved.unknowns
+    );
+
+    let shadowed = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("uses_custom_option"))
+        .expect("uses_custom_option");
+    assert!(
+        shadowed
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("option::none")),
+        "explicit non-stdlib use custom::option must still emit Unknown; got {:?}",
+        shadowed.unknowns
+    );
+}
+
+#[test]
+fn item5_cosmwasm_cw2_and_cw_utils_imports_vs_unresolved() {
+    let resolved_src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response, StdResult};
+use cw2::set_contract_version;
+use cw_utils::nonpayable;
+
+#[entry_point]
+pub fn instantiate(deps: DepsMut, _env: Env, info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    nonpayable(&info)?;
+    set_contract_version(deps.storage, "demo", "0.1.0")?;
+    Ok(Response::new())
+}
+"#;
+    let unresolved_src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response, StdResult};
+
+#[entry_point]
+pub fn instantiate(deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    set_contract_version(deps.storage, "demo", "0.1.0")?;
+    real_missing_helper(deps.storage)?;
+    Ok(Response::new())
+}
+"#;
+    let prog_ok = cosmwasm::parse_files(&[("src/contract.rs".into(), resolved_src.into())], None);
+    assert!(
+        prog_ok.all_unknowns().count() == 0,
+        "cw2::set_contract_version and cw_utils::nonpayable imported via use must not emit Unknown; got {:?}",
+        prog_ok.all_unknowns().collect::<Vec<_>>()
+    );
+
+    let prog_bad =
+        cosmwasm::parse_files(&[("src/contract.rs".into(), unresolved_src.into())], None);
+    let reasons: Vec<&str> = prog_bad.all_unknowns().map(|u| u.reason.as_str()).collect();
+    assert!(
+        reasons.iter().any(|r| r.contains("set_contract_version")),
+        "bare set_contract_version without use cw2::... must still emit Unknown; got {reasons:?}"
+    );
+    assert!(
+        reasons.iter().any(|r| r.contains("real_missing_helper")),
+        "real unresolved helper must still emit Unknown; got {reasons:?}"
+    );
+}
+
+#[test]
+fn item5_solidity_using_library_in_scan_vs_unresolved() {
+    let lib_src = r#"
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+library SafeCast {
+    function toUint128(uint256 x) internal pure returns (uint128) {
+        return uint128(x);
+    }
+}
+"#;
+    let contract_src = r#"
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract Vault {
+    using SafeCast for uint256;
+    using MissingLib for uint256;
+    uint128 public total;
+
+    function setTotal(uint256 v) external {
+        total = v.toUint128();
+    }
+}
+"#;
+    let prog = foundry::parse_files(
+        &[
+            ("src/SafeCast.sol".into(), lib_src.into()),
+            ("src/Vault.sol".into(), contract_src.into()),
+        ],
+        None,
+    );
+    let reasons: Vec<&str> = prog.all_unknowns().map(|u| u.reason.as_str()).collect();
+    assert!(
+        !reasons.iter().any(|r| r.contains("using SafeCast")),
+        "library SafeCast is in the scan and must not emit unresolved library attachment; got {reasons:?}"
+    );
+    assert!(
+        reasons.iter().any(|r| r.contains("using MissingLib")),
+        "library MissingLib is not in the scan and must still emit Unknown; got {reasons:?}"
+    );
+}
+
+#[test]
+fn item5_vyper_project_module_import_in_scan_vs_unresolved() {
+    let math_src = r#"
+@internal
+def add_one(x: uint256) -> uint256:
+    return x + 1
+"#;
+    let vault_src = r#"
+import math
+from external.pkg import Missing
+
+total: public(uint256)
+
+@external
+def bump(x: uint256):
+    self.total = x
+"#;
+    let prog = vyper::parse_files(
+        &[
+            ("contracts/math.vy".into(), math_src.into()),
+            ("contracts/vault.vy".into(), vault_src.into()),
+        ],
+        None,
+    );
+    let reasons: Vec<&str> = prog.all_unknowns().map(|u| u.reason.as_str()).collect();
+    assert!(
+        !reasons.iter().any(|r| r.contains("import math")),
+        "project module math.vy is in the scan and must not emit unresolved import Unknown; got {reasons:?}"
+    );
+    assert!(
+        reasons
+            .iter()
+            .any(|r| r.contains("from external.pkg import Missing")),
+        "external module not in the scan must still emit Unknown; got {reasons:?}"
     );
 }

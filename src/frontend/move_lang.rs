@@ -59,6 +59,7 @@ struct MoveAnalysis {
     global_signer_binds: BTreeMap<String, String>,
     called_helpers: BTreeSet<String>,
     assert_helper_calls: Vec<(String, String, Span)>,
+    cross_module_calls: Vec<(String, String, Span)>,
     unknowns: Vec<Unknown>,
 }
 
@@ -142,10 +143,14 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         }
     }
 
-    let mut all_helpers: BTreeMap<String, MoveFunc> = BTreeMap::new();
+    let scanned_modules: BTreeSet<String> = modules.iter().map(|m| m.name.clone()).collect();
+    let mut all_helpers: BTreeMap<String, (MoveFunc, BTreeMap<String, String>)> = BTreeMap::new();
     for m in &modules {
         for f in &m.functions {
-            all_helpers.insert(format!("{}::{}", m.name, f.name), f.clone());
+            all_helpers.insert(
+                format!("{}::{}", m.name, f.name),
+                (f.clone(), m.imports.clone()),
+            );
         }
     }
 
@@ -189,6 +194,7 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
                 f,
                 &helpers,
                 &all_helpers,
+                &scanned_modules,
                 multi_module,
                 &all_struct_modules,
             );
@@ -968,12 +974,14 @@ fn to_snake_case(s: &str) -> String {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_entry_point(
     ep_name: &str,
     module: &MoveModule,
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
-    all_helpers: &BTreeMap<String, MoveFunc>,
+    all_helpers: &BTreeMap<String, (MoveFunc, BTreeMap<String, String>)>,
+    scanned_modules: &BTreeSet<String>,
     multi_module: bool,
     all_struct_modules: &BTreeMap<String, Vec<String>>,
 ) -> EntryPoint {
@@ -1006,6 +1014,7 @@ fn build_entry_point(
         &ctx_params,
         &account_names,
         &module.imports,
+        scanned_modules,
     );
 
     let mut handler_spans = Vec::new();
@@ -1028,6 +1037,17 @@ fn build_entry_point(
             ));
         }
     }
+    let initial_cross = std::mem::take(&mut analysis.cross_module_calls);
+    for (callee, short_key, span) in initial_cross {
+        if all_helpers.contains_key(&short_key) {
+            queue.push(short_key);
+        } else {
+            let reason = format!("cross-module call `{callee}` not resolved");
+            if !analysis.unknowns.iter().any(|u| u.reason == reason) {
+                analysis.unknowns.push(Unknown::at(reason, span));
+            }
+        }
+    }
     for _step in 0..64 {
         let Some(hname) = queue.pop() else {
             break;
@@ -1035,7 +1055,11 @@ fn build_entry_point(
         if !visited.insert(hname.clone()) {
             continue;
         }
-        if let Some(hf) = helpers.get(&hname).or_else(|| all_helpers.get(&hname)) {
+        let resolved_hf: Option<(&MoveFunc, &BTreeMap<String, String>)> = helpers
+            .get(&hname)
+            .map(|hf| (hf, &module.imports))
+            .or_else(|| all_helpers.get(&hname).map(|(hf, imps)| (hf, imps)));
+        if let Some((hf, h_imports)) = resolved_hf {
             handler_spans.push(hf.span.clone());
             let mut h_signers = signer_params.clone();
             let mut h_ctx = ctx_params.clone();
@@ -1050,17 +1074,33 @@ fn build_entry_point(
                     h_accts.insert(p.name.clone());
                 }
             }
-            let h_res = analyze_move_body(
+            let mut h_res = analyze_move_body(
                 &hf.span.file,
                 &hf.body_lines,
                 &h_signers,
                 &h_ctx,
                 &h_accts,
-                &module.imports,
+                h_imports,
+                scanned_modules,
             );
             for next in &h_res.called_helpers {
                 if !visited.contains(next) {
                     queue.push(next.clone());
+                }
+            }
+            let nested_cross = std::mem::take(&mut h_res.cross_module_calls);
+            for (callee, short_key, span) in nested_cross {
+                if all_helpers.contains_key(&short_key) {
+                    if !visited.contains(&short_key) {
+                        queue.push(short_key);
+                    }
+                } else {
+                    let reason = format!("cross-module call `{callee}` not resolved");
+                    if !h_res.unknowns.iter().any(|u| u.reason == reason)
+                        && !analysis.unknowns.iter().any(|u| u.reason == reason)
+                    {
+                        h_res.unknowns.push(Unknown::at(reason, span));
+                    }
                 }
             }
             merge_move_analysis(&mut analysis, h_res);
@@ -1395,6 +1435,7 @@ fn collect_statements(body_lines: &[(u32, String)]) -> Vec<(u32, u32, String)> {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn analyze_move_body(
     file: &str,
     body_lines: &[(u32, String)],
@@ -1402,6 +1443,7 @@ fn analyze_move_body(
     ctx_params: &BTreeSet<String>,
     account_names: &BTreeSet<String>,
     imports: &BTreeMap<String, String>,
+    scanned_modules: &BTreeSet<String>,
 ) -> MoveAnalysis {
     let mut res = MoveAnalysis::default();
     let mut sender_aliases: BTreeSet<String> = BTreeSet::new();
@@ -1577,45 +1619,33 @@ fn analyze_move_body(
         }
 
         collect_local_calls(stmt, &mut res.called_helpers);
-        collect_cross_module_unknowns(stmt, &span, imports, &mut res.unknowns);
+        collect_cross_module_calls(
+            stmt,
+            &span,
+            imports,
+            scanned_modules,
+            &mut res.cross_module_calls,
+        );
     }
 
     res
 }
 
-fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
-    let Some(rest) = line.strip_prefix("use ") else {
+fn parse_move_use_tree(prefix: &str, body: &str, imports: &mut BTreeMap<String, String>) {
+    let body = body.trim();
+    if body.is_empty() {
         return;
-    };
-    let body = rest.trim().trim_end_matches(';').trim();
-    if let Some((prefix, group)) = body.split_once("::{") {
-        let prefix = prefix.trim();
-        let inner = group.trim_end_matches('}').trim();
-        if prefix.contains("::") {
-            let mod_short = prefix.rsplit("::").next().unwrap_or(prefix).trim();
-            for item in inner.split(',') {
-                let item = item.trim();
-                if item == "Self" {
-                    imports.insert(mod_short.to_string(), prefix.to_string());
-                } else if let Some(alias) = item.strip_prefix("Self as ") {
-                    let alias = alias.trim();
-                    if is_valid_ident(alias) {
-                        imports.insert(alias.to_string(), prefix.to_string());
-                    }
-                }
-            }
+    }
+    if let Some((head, group)) = body.split_once("::{") {
+        let head = head.trim();
+        let next_prefix = if prefix.is_empty() {
+            head.to_string()
         } else {
-            for item in inner.split(',') {
-                let item = item.trim();
-                let (orig, alias) = if let Some((l, r)) = item.split_once(" as ") {
-                    (l.trim(), r.trim())
-                } else {
-                    (item, item)
-                };
-                if is_valid_ident(orig) && is_valid_ident(alias) {
-                    imports.insert(alias.to_string(), format!("{prefix}::{orig}"));
-                }
-            }
+            format!("{prefix}::{head}")
+        };
+        let inner = group.trim().strip_suffix('}').unwrap_or(group).trim();
+        for item in split_top_level(inner, ',') {
+            parse_move_use_tree(&next_prefix, &item, imports);
         }
         return;
     }
@@ -1625,13 +1655,36 @@ fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
     } else {
         (body, None)
     };
-    let segs: Vec<&str> = path.split("::").map(str::trim).collect();
-    if segs.len() == 2 {
+    if path == "Self" {
+        if prefix.contains("::") {
+            let mod_short = prefix.rsplit("::").next().unwrap_or(prefix).trim();
+            let local = alias.unwrap_or(mod_short);
+            if is_valid_ident(local) {
+                imports.insert(local.to_string(), prefix.to_string());
+            }
+        }
+        return;
+    }
+    let full = if prefix.is_empty() {
+        path.to_string()
+    } else {
+        format!("{prefix}::{path}")
+    };
+    let segs: Vec<&str> = full.split("::").map(str::trim).collect();
+    if segs.len() == 2 && is_valid_ident(segs[1]) {
         let local = alias.unwrap_or(segs[1]);
         if is_valid_ident(local) {
             imports.insert(local.to_string(), format!("{}::{}", segs[0], segs[1]));
         }
     }
+}
+
+fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
+    let Some(rest) = line.strip_prefix("use ") else {
+        return;
+    };
+    let body = rest.trim().trim_end_matches(';').trim();
+    parse_move_use_tree("", body, imports);
 }
 
 fn is_known_std_module(full_mod: &str) -> bool {
@@ -1651,14 +1704,26 @@ fn is_known_std_module(full_mod: &str) -> bool {
     STD_PREFIXES.iter().any(|p| full_mod.starts_with(p))
 }
 
-fn collect_cross_module_unknowns(
+fn implicit_move_std_module(short_mod: &str) -> Option<&'static str> {
+    match short_mod {
+        "vector" => Some("std::vector"),
+        "option" => Some("std::option"),
+        "object" => Some("sui::object"),
+        "tx_context" => Some("sui::tx_context"),
+        "transfer" => Some("sui::transfer"),
+        _ => None,
+    }
+}
+
+fn collect_cross_module_calls(
     stmt: &str,
     span: &Span,
     imports: &BTreeMap<String, String>,
-    unknowns: &mut Vec<Unknown>,
+    scanned_modules: &BTreeSet<String>,
+    calls: &mut Vec<(String, String, Span)>,
 ) {
     let bytes = stmt.as_bytes();
-    let mut i = 0usize;
+    let mut i = 0;
     while i + 2 < bytes.len() {
         if bytes[i] == b':' && bytes[i + 1] == b':' {
             let mut fend = i + 2;
@@ -1668,10 +1733,25 @@ fn collect_cross_module_unknowns(
             }
             let fn_name = &stmt[i + 2..fend];
             let mut after = fend;
+            if after < bytes.len() && bytes[after] == b'<' {
+                let mut depth = 0usize;
+                while after < bytes.len() {
+                    if bytes[after] == b'<' {
+                        depth += 1;
+                    } else if bytes[after] == b'>' {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            after += 1;
+                            break;
+                        }
+                    }
+                    after += 1;
+                }
+            }
             while after < bytes.len() && bytes[after].is_ascii_whitespace() {
                 after += 1;
             }
-            if !fn_name.is_empty() && matches!(bytes.get(after), Some(b'(') | Some(b'<')) {
+            if !fn_name.is_empty() && after < bytes.len() && bytes[after] == b'(' {
                 let mut mstart = i;
                 while mstart > 0
                     && (bytes[mstart - 1].is_ascii_alphanumeric()
@@ -1684,17 +1764,21 @@ fn collect_cross_module_unknowns(
                 if !full_mod.is_empty() {
                     let resolved = if full_mod.contains("::") {
                         full_mod
+                    } else if let Some(imp) = imports.get(full_mod) {
+                        imp.as_str()
+                    } else if !scanned_modules.contains(full_mod)
+                        && let Some(std_mod) = implicit_move_std_module(full_mod)
+                    {
+                        std_mod
                     } else {
-                        imports
-                            .get(full_mod)
-                            .map(String::as_str)
-                            .unwrap_or(full_mod)
+                        full_mod
                     };
                     if !is_known_std_module(resolved) {
                         let callee = format!("{full_mod}::{fn_name}");
-                        let reason = format!("cross-module call `{callee}` not resolved");
-                        if !unknowns.iter().any(|u| u.reason == reason) {
-                            unknowns.push(Unknown::at(reason, span.clone()));
+                        let short_mod = resolved.rsplit("::").next().unwrap_or(resolved);
+                        let short_key = format!("{short_mod}::{fn_name}");
+                        if !calls.iter().any(|(c, _, _)| c == &callee) {
+                            calls.push((callee, short_key, span.clone()));
                         }
                     }
                 }
@@ -1703,6 +1787,24 @@ fn collect_cross_module_unknowns(
             continue;
         }
         i += 1;
+    }
+}
+
+#[cfg(test)]
+fn collect_cross_module_unknowns(
+    stmt: &str,
+    span: &Span,
+    imports: &BTreeMap<String, String>,
+    unknowns: &mut Vec<Unknown>,
+) {
+    let mut calls = Vec::new();
+    let empty_scanned = BTreeSet::new();
+    collect_cross_module_calls(stmt, span, imports, &empty_scanned, &mut calls);
+    for (callee, _, sp) in calls {
+        let reason = format!("cross-module call `{callee}` not resolved");
+        if !unknowns.iter().any(|u| u.reason == reason) {
+            unknowns.push(Unknown::at(reason, sp));
+        }
     }
 }
 

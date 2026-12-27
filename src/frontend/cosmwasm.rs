@@ -261,31 +261,86 @@ const KNOWN_COSMWASM_STD_FNS: &[&str] = &[
     "ed25519_verify",
 ];
 
+const KNOWN_CW2_FNS: &[&str] = &[
+    "set_contract_version",
+    "get_contract_version",
+    "assert_contract_version",
+    "ensure_from_older_version",
+];
+
+const KNOWN_CW_UTILS_FNS: &[&str] = &["nonpayable", "must_pay", "may_pay", "one_coin"];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KnownCwCrate {
+    None,
+    CosmwasmStd,
+    Cw2,
+    CwUtils,
+}
+
 fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
-    fn walk_tree(tree: &syn::UseTree, in_cw_std: bool, out: &mut BTreeSet<String>) {
+    fn walk_tree(tree: &syn::UseTree, krate: KnownCwCrate, out: &mut BTreeSet<String>) {
         match tree {
             syn::UseTree::Path(p) => {
-                let next_in = in_cw_std || p.ident == "cosmwasm_std";
-                walk_tree(&p.tree, next_in, out);
+                let next = if krate != KnownCwCrate::None {
+                    krate
+                } else if p.ident == "cosmwasm_std" {
+                    KnownCwCrate::CosmwasmStd
+                } else if p.ident == "cw2" {
+                    KnownCwCrate::Cw2
+                } else if p.ident == "cw_utils" {
+                    KnownCwCrate::CwUtils
+                } else {
+                    KnownCwCrate::None
+                };
+                walk_tree(&p.tree, next, out);
             }
             syn::UseTree::Name(n) => {
-                if in_cw_std {
-                    out.insert(n.ident.to_string());
+                let name = n.ident.to_string();
+                match krate {
+                    KnownCwCrate::CosmwasmStd => {
+                        out.insert(name);
+                    }
+                    KnownCwCrate::Cw2 if KNOWN_CW2_FNS.contains(&name.as_str()) => {
+                        out.insert(name);
+                    }
+                    KnownCwCrate::CwUtils if KNOWN_CW_UTILS_FNS.contains(&name.as_str()) => {
+                        out.insert(name);
+                    }
+                    _ => {}
                 }
             }
             syn::UseTree::Rename(r) => {
-                if in_cw_std {
-                    out.insert(r.rename.to_string());
+                let orig = r.ident.to_string();
+                let alias = r.rename.to_string();
+                match krate {
+                    KnownCwCrate::CosmwasmStd => {
+                        out.insert(alias);
+                    }
+                    KnownCwCrate::Cw2 if KNOWN_CW2_FNS.contains(&orig.as_str()) => {
+                        out.insert(alias);
+                    }
+                    KnownCwCrate::CwUtils if KNOWN_CW_UTILS_FNS.contains(&orig.as_str()) => {
+                        out.insert(alias);
+                    }
+                    _ => {}
                 }
             }
-            syn::UseTree::Glob(_) => {
-                if in_cw_std {
+            syn::UseTree::Glob(_) => match krate {
+                KnownCwCrate::CosmwasmStd => {
                     out.insert("*".to_string());
                 }
-            }
+                KnownCwCrate::Cw2 => {
+                    out.insert("cw2:*".to_string());
+                }
+                KnownCwCrate::CwUtils => {
+                    out.insert("cw_utils:*".to_string());
+                }
+                KnownCwCrate::None => {}
+            },
             syn::UseTree::Group(g) => {
                 for sub in &g.items {
-                    walk_tree(sub, in_cw_std, out);
+                    walk_tree(sub, krate, out);
                 }
             }
         }
@@ -293,7 +348,7 @@ fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for item in items {
         if let Item::Use(u) = item {
-            walk_tree(&u.tree, false, &mut out);
+            walk_tree(&u.tree, KnownCwCrate::None, &mut out);
         }
     }
     out
@@ -303,10 +358,22 @@ fn is_known_cw_std_call(compact: &str, last: &str, cw_std_imports: &BTreeSet<Str
     if compact.starts_with("cosmwasm_std::") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
         return true;
     }
+    if compact.starts_with("cw2::") && KNOWN_CW2_FNS.contains(&last) {
+        return true;
+    }
+    if compact.starts_with("cw_utils::") && KNOWN_CW_UTILS_FNS.contains(&last) {
+        return true;
+    }
     if cw_std_imports.contains(last) {
         return true;
     }
-    cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last)
+    if cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
+        return true;
+    }
+    if cw_std_imports.contains("cw2:*") && KNOWN_CW2_FNS.contains(&last) {
+        return true;
+    }
+    cw_std_imports.contains("cw_utils:*") && KNOWN_CW_UTILS_FNS.contains(&last)
 }
 
 fn is_query_signature(f: &ItemFn) -> bool {

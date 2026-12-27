@@ -51,12 +51,30 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
     let mut program = Program::empty(Framework::Vyper);
     program.framework_variant = variant;
 
+    let mut scanned_modules: BTreeSet<String> = BTreeSet::new();
+    for (path, _) in files {
+        let norm = path.replace('\\', "/");
+        let no_ext = norm
+            .strip_suffix(".vy")
+            .or_else(|| norm.strip_suffix(".vyi"))
+            .unwrap_or(&norm);
+        if let Some(stem) = no_ext.rsplit('/').next()
+            && !stem.is_empty()
+        {
+            scanned_modules.insert(stem.to_string());
+        }
+        let dotted = no_ext.replace('/', ".");
+        if !dotted.is_empty() {
+            scanned_modules.insert(dotted);
+        }
+    }
+
     let mut contracts = Vec::new();
     for (path, src) in files {
         program.files.push(path.clone());
         program.loc += src.lines().count();
         program.sources.push((path.clone(), src.clone()));
-        let (contract, file_unknowns) = parse_vyper_file(path, src);
+        let (contract, file_unknowns) = parse_vyper_file(path, src, &scanned_modules);
         program.unknowns.extend(file_unknowns);
         contracts.push(contract);
     }
@@ -377,7 +395,62 @@ fn indent_of(line: &str) -> usize {
         .sum()
 }
 
-fn parse_vyper_file(file: &str, src: &str) -> (VyContract, Vec<Unknown>) {
+fn vy_import_resolved_in_scan(stmt: &str, scanned_modules: &BTreeSet<String>) -> bool {
+    if let Some(rest) = stmt.strip_prefix("uses:") {
+        let targets: Vec<&str> = rest
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !targets.is_empty() && targets.iter().all(|t| scanned_modules.contains(*t));
+    }
+    if let Some(rest) = stmt.strip_prefix("import ") {
+        let targets: Vec<&str> = rest
+            .split(',')
+            .map(|part| part.split(" as ").next().unwrap_or(part).trim())
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !targets.is_empty()
+            && targets.iter().all(|t| {
+                let clean = t.trim_start_matches('.');
+                let last = clean.rsplit('.').next().unwrap_or(clean);
+                scanned_modules.contains(clean) || scanned_modules.contains(last)
+            });
+    }
+    if let Some(rest) = stmt.strip_prefix("from ")
+        && let Some((pkg_raw, items_raw)) = rest.split_once(" import ")
+    {
+        let pkg = pkg_raw.trim().trim_start_matches('.');
+        if !pkg.is_empty() && scanned_modules.contains(pkg) {
+            return true;
+        }
+        let items: Vec<&str> = items_raw
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .split(',')
+            .map(|part| part.split(" as ").next().unwrap_or(part).trim())
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !items.is_empty()
+            && items.iter().all(|item| {
+                let qualified = if pkg.is_empty() {
+                    (*item).to_string()
+                } else {
+                    format!("{pkg}.{item}")
+                };
+                scanned_modules.contains(&qualified)
+                    || (pkg.is_empty() && scanned_modules.contains(*item))
+            });
+    }
+    false
+}
+
+fn parse_vyper_file(
+    file: &str,
+    src: &str,
+    scanned_modules: &BTreeSet<String>,
+) -> (VyContract, Vec<Unknown>) {
     let mut unknowns = Vec::new();
     let raw_lines: Vec<&str> = src.lines().collect();
     let total_lines = raw_lines.len().max(1) as u32;
@@ -426,10 +499,12 @@ fn parse_vyper_file(file: &str, src: &str) -> (VyContract, Vec<Unknown>) {
             || (trimmed.starts_with("from ") && trimmed.contains(" import "))
             || trimmed.starts_with("uses:")
         {
-            unknowns.push(Unknown::at(
-                format!("imported Vyper module not resolved: {trimmed}"),
-                Span::new(file, line_no, line_no),
-            ));
+            if !vy_import_resolved_in_scan(trimmed, scanned_modules) {
+                unknowns.push(Unknown::at(
+                    format!("imported Vyper module not resolved: {trimmed}"),
+                    Span::new(file, line_no, line_no),
+                ));
+            }
             i += 1;
             continue;
         }
@@ -1711,7 +1786,7 @@ def (",
             "    z: uint256 = self.unknown_field + self.my_val\n",
             "    self.my_val = z\n",
         );
-        let (c, _) = parse_vyper_file("src/test.vy", src);
+        let (c, _) = parse_vyper_file("src/test.vy", src, &BTreeSet::new());
         let var_names: Vec<&str> = c.state_vars.iter().map(|(n, _, _)| n.as_str()).collect();
         assert_eq!(var_names, vec!["owner", "my_val"]);
         let act = c.functions.iter().find(|f| f.name == "act").unwrap();
@@ -1763,7 +1838,7 @@ def (",
         assert!(res_nonempty.writes.is_empty());
         let top_indent_src =
             "    top_indented: uint256\nreal_var: uint256\n@external\ndef empty_ep():\n";
-        let (c_ti, _) = parse_vyper_file("src/ti.vy", top_indent_src);
+        let (c_ti, _) = parse_vyper_file("src/ti.vy", top_indent_src, &BTreeSet::new());
         assert_eq!(c_ti.state_vars.len(), 1);
         assert_eq!(c_ti.state_vars[0].0, "real_var");
         let empty_ep = c_ti
