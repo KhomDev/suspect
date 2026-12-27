@@ -790,3 +790,259 @@ def bump(x: uint256):
         "external module not in the scan must still emit Unknown; got {reasons:?}"
     );
 }
+
+#[test]
+fn move_cross_module_helper_follows_same_module_callees_and_nested_asserts() {
+    let acl_src = r#"
+module demo::acl {
+    use std::signer;
+
+    struct Vault has key {
+        id: UID,
+        admin: address,
+    }
+
+    public fun check_admin(account: &signer, admin: address) {
+        verify_inner(account, admin);
+    }
+
+    fun verify_inner(account: &signer, admin: address) {
+        assert!(signer::address_of(account) == admin, 1);
+    }
+
+    public fun delegated_unscanned(account: &signer) {
+        call_unscanned(account);
+    }
+
+    fun call_unscanned(account: &signer) {
+        external_unscanned::verify(account);
+    }
+
+    public fun nested_unresolved_assert(account: &signer) {
+        assert_external_only(account);
+    }
+}
+"#;
+    let utils_a = r#"
+module pkg_a::utils {
+    public fun check(_x: u64) {}
+}
+"#;
+    let utils_b = r#"
+module pkg_b::utils {
+    public fun check(_x: u64) {}
+}
+"#;
+    let vault_src = r#"
+module demo::vault {
+    use demo::acl;
+
+    struct Vault has key {
+        id: UID,
+        admin: address,
+    }
+
+    public entry fun guarded_via_nested(account: &signer, v: &mut Vault) {
+        acl::check_admin(account, v.admin);
+        v.admin = @0x2;
+    }
+
+    public entry fun unknown_via_nested(account: &signer, v: &mut Vault) {
+        acl::delegated_unscanned(account);
+        v.admin = @0x2;
+    }
+
+    public entry fun unknown_via_nested_assert(account: &signer, v: &mut Vault) {
+        acl::nested_unresolved_assert(account);
+        v.admin = @0x2;
+    }
+
+    public entry fun ambiguous_mod_call(v: &mut Vault) {
+        utils::check(1);
+        v.admin = @0x2;
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[
+            ("sources/acl.move".into(), acl_src.into()),
+            ("sources/utils_a.move".into(), utils_a.into()),
+            ("sources/utils_b.move".into(), utils_b.into()),
+            ("sources/vault.move".into(), vault_src.into()),
+        ],
+        Some("aptos".into()),
+    );
+
+    let guarded = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("guarded_via_nested"))
+        .expect("guarded_via_nested");
+    assert!(
+        guarded
+            .guards
+            .iter()
+            .any(|g| g.detail.contains("account.key()")),
+        "cross-module helper must follow same-module callee verify_inner; got guards={:?}",
+        guarded.guards
+    );
+
+    let unk_nested = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("unknown_via_nested"))
+        .expect("unknown_via_nested");
+    assert!(
+        unk_nested
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("external_unscanned::verify")),
+        "same-module callee inside cross-module helper must propagate unresolved external call Unknown; got {:?}",
+        unk_nested.unknowns
+    );
+
+    let unk_assert = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("unknown_via_nested_assert"))
+        .expect("unknown_via_nested_assert");
+    assert!(
+        unk_assert
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("assert_external_only")),
+        "unresolved bare assert_* inside followed helper must emit Unknown; got {:?}",
+        unk_assert.unknowns
+    );
+
+    let ambig = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("ambiguous_mod_call"))
+        .expect("ambiguous_mod_call");
+    assert!(
+        ambig
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("utils::check")),
+        "ambiguous cross-module short name across two scanned modules must emit Unknown; got {:?}",
+        ambig.unknowns
+    );
+}
+
+#[test]
+fn move_cross_module_assert_logged_in_scan_and_aliased() {
+    let debug_src = r#"
+module demo::debug {
+    public fun assert_logged(_v: &mut u64) {}
+}
+"#;
+    let vault_src = r#"
+module demo::vault {
+    use demo::debug as dbg;
+
+    struct Vault has key {
+        id: UID,
+        bal: u64,
+    }
+
+    public entry fun drain_direct(v: &mut Vault) {
+        demo::debug::assert_logged(&mut v.bal);
+        v.bal = 0;
+    }
+
+    public entry fun drain_aliased(v: &mut Vault) {
+        dbg::assert_logged(&mut v.bal);
+        v.bal = 0;
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[
+            ("sources/debug.move".into(), debug_src.into()),
+            ("sources/vault.move".into(), vault_src.into()),
+        ],
+        Some("sui".into()),
+    );
+
+    for ep_name in ["drain_direct", "drain_aliased"] {
+        let ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with(ep_name))
+            .expect(ep_name);
+        assert!(
+            ep.guards.is_empty(),
+            "{ep_name}: empty assert_logged must not invent a guard; got {:?}",
+            ep.guards
+        );
+        assert!(
+            !ep.unknowns
+                .iter()
+                .any(|u| u.reason.contains("assert_logged")),
+            "{ep_name}: in-scan assert_logged must be followed without unresolved Unknown; got {:?}",
+            ep.unknowns
+        );
+    }
+}
+
+#[test]
+fn vyper_local_alias_to_state_field_preserves_sender_relation() {
+    let src = r#"
+revoker: public(address)
+recipient: public(address)
+disabled_at: public(uint256)
+
+@external
+def revoke(receiver: address):
+    revoker: address = self.revoker
+    assert msg.sender == revoker
+    self.disabled_at = block.timestamp
+    self.revoker = empty(address)
+
+@external
+def revoke_reassigned(other: address):
+    revoker: address = self.revoker
+    revoker = other
+    assert msg.sender == revoker
+    self.disabled_at = block.timestamp
+
+@external
+def revoke_conditional(flag: bool):
+    revoker: address = empty(address)
+    if flag:
+        revoker = self.revoker
+    assert msg.sender == revoker
+    self.disabled_at = block.timestamp
+"#;
+    let prog = vyper::parse_files(
+        &[("contracts/VestingEscrow4626.vy".into(), src.into())],
+        None,
+    );
+
+    let has_revoker_rel = |ep_name: &str| {
+        let ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == ep_name)
+            .expect(ep_name);
+        ep.accounts.iter().any(|a| {
+            a.constraints.iter().any(|c| {
+                matches!(c, suspect::ir::Constraint::Constraint { expr } if expr == "self.revoker == msg_sender.key()")
+            })
+        })
+    };
+
+    assert!(
+        has_revoker_rel("revoke"),
+        "local alias revoker = self.revoker must preserve self.revoker == msg_sender.key()"
+    );
+    assert!(
+        !has_revoker_rel("revoke_reassigned"),
+        "reassigned local variable must not retain self.revoker alias"
+    );
+    assert!(
+        !has_revoker_rel("revoke_conditional"),
+        "conditionally assigned local variable must not establish unconditional self.revoker alias"
+    );
+}

@@ -144,13 +144,24 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
     }
 
     let scanned_modules: BTreeSet<String> = modules.iter().map(|m| m.name.clone()).collect();
-    let mut all_helpers: BTreeMap<String, (MoveFunc, BTreeMap<String, String>)> = BTreeMap::new();
+    let mut all_helpers: BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)> =
+        BTreeMap::new();
+    let mut ambiguous_helpers: BTreeSet<String> = BTreeSet::new();
     for m in &modules {
         for f in &m.functions {
-            all_helpers.insert(
-                format!("{}::{}", m.name, f.name),
-                (f.clone(), m.imports.clone()),
-            );
+            let key = format!("{}::{}", m.name, f.name);
+            if ambiguous_helpers.contains(&key) {
+                continue;
+            }
+            match all_helpers.entry(key.clone()) {
+                std::collections::btree_map::Entry::Occupied(e) => {
+                    e.remove();
+                    ambiguous_helpers.insert(key);
+                }
+                std::collections::btree_map::Entry::Vacant(e) => {
+                    e.insert((m.name.clone(), f.clone(), m.imports.clone()));
+                }
+            }
         }
     }
 
@@ -975,12 +986,54 @@ fn to_snake_case(s: &str) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
+fn enqueue_assert_helper_calls(
+    assert_calls: Vec<(String, String, Span)>,
+    cur_mod: &str,
+    entry_mod: &str,
+    imports: &BTreeMap<String, String>,
+    helpers: &BTreeMap<String, MoveFunc>,
+    all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    visited: &BTreeSet<String>,
+    queue: &mut Vec<String>,
+    unknowns: &mut Vec<Unknown>,
+) {
+    for (full_name, short_name, span) in assert_calls {
+        let resolved_key = if full_name == short_name {
+            if cur_mod == entry_mod && helpers.contains_key(&short_name) {
+                Some(short_name)
+            } else {
+                let qual = format!("{cur_mod}::{short_name}");
+                all_helpers.contains_key(&qual).then_some(qual)
+            }
+        } else {
+            let mod_part = full_name.split("::").next().unwrap_or("");
+            let resolved_mod = imports
+                .get(mod_part)
+                .map(|imp| imp.rsplit("::").next().unwrap_or(imp.as_str()))
+                .unwrap_or(mod_part);
+            let qual = format!("{resolved_mod}::{short_name}");
+            all_helpers.contains_key(&qual).then_some(qual)
+        };
+        if let Some(k) = resolved_key {
+            if !visited.contains(&k) {
+                queue.push(k);
+            }
+        } else if !unknowns.iter().any(|u| u.reason.contains(&full_name)) {
+            unknowns.push(Unknown::at(
+                format!("unresolved helper call `{full_name}`"),
+                span,
+            ));
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn build_entry_point(
     ep_name: &str,
     module: &MoveModule,
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
-    all_helpers: &BTreeMap<String, (MoveFunc, BTreeMap<String, String>)>,
+    all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
     scanned_modules: &BTreeSet<String>,
     multi_module: bool,
     all_struct_modules: &BTreeMap<String, Vec<String>>,
@@ -1021,22 +1074,17 @@ fn build_entry_point(
     let mut visited = BTreeSet::new();
     let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
     let assert_calls = std::mem::take(&mut analysis.assert_helper_calls);
-    for (full_name, short_name, span) in assert_calls {
-        if helpers.contains_key(&short_name) {
-            queue.push(short_name);
-        } else if all_helpers.contains_key(&full_name) {
-            queue.push(full_name);
-        } else if !analysis
-            .unknowns
-            .iter()
-            .any(|u| u.reason.contains(&full_name))
-        {
-            analysis.unknowns.push(Unknown::at(
-                format!("unresolved helper call `{full_name}`"),
-                span,
-            ));
-        }
-    }
+    enqueue_assert_helper_calls(
+        assert_calls,
+        &module.name,
+        &module.name,
+        &module.imports,
+        helpers,
+        all_helpers,
+        &visited,
+        &mut queue,
+        &mut analysis.unknowns,
+    );
     let initial_cross = std::mem::take(&mut analysis.cross_module_calls);
     for (callee, short_key, span) in initial_cross {
         if all_helpers.contains_key(&short_key) {
@@ -1055,11 +1103,15 @@ fn build_entry_point(
         if !visited.insert(hname.clone()) {
             continue;
         }
-        let resolved_hf: Option<(&MoveFunc, &BTreeMap<String, String>)> = helpers
+        let resolved_hf: Option<(&str, &MoveFunc, &BTreeMap<String, String>)> = helpers
             .get(&hname)
-            .map(|hf| (hf, &module.imports))
-            .or_else(|| all_helpers.get(&hname).map(|(hf, imps)| (hf, imps)));
-        if let Some((hf, h_imports)) = resolved_hf {
+            .map(|hf| (module.name.as_str(), hf, &module.imports))
+            .or_else(|| {
+                all_helpers
+                    .get(&hname)
+                    .map(|(hmod, hf, imps)| (hmod.as_str(), hf, imps))
+            });
+        if let Some((h_mod, hf, h_imports)) = resolved_hf {
             handler_spans.push(hf.span.clone());
             let mut h_signers = signer_params.clone();
             let mut h_ctx = ctx_params.clone();
@@ -1084,10 +1136,27 @@ fn build_entry_point(
                 scanned_modules,
             );
             for next in &h_res.called_helpers {
-                if !visited.contains(next) {
-                    queue.push(next.clone());
+                let next_key = if h_mod == module.name {
+                    next.clone()
+                } else {
+                    format!("{h_mod}::{next}")
+                };
+                if !visited.contains(&next_key) {
+                    queue.push(next_key);
                 }
             }
+            let nested_asserts = std::mem::take(&mut h_res.assert_helper_calls);
+            enqueue_assert_helper_calls(
+                nested_asserts,
+                h_mod,
+                &module.name,
+                h_imports,
+                helpers,
+                all_helpers,
+                &visited,
+                &mut queue,
+                &mut h_res.unknowns,
+            );
             let nested_cross = std::mem::take(&mut h_res.cross_module_calls);
             for (callee, short_key, span) in nested_cross {
                 if all_helpers.contains_key(&short_key) {
@@ -1105,6 +1174,12 @@ fn build_entry_point(
             }
             merge_move_analysis(&mut analysis, h_res);
         }
+    }
+    if !queue.is_empty() {
+        analysis.unknowns.push(Unknown::at(
+            "helper call traversal limit reached; remaining calls not resolved",
+            func.span.clone(),
+        ));
     }
 
     let cap_params: Vec<(String, String)> = func

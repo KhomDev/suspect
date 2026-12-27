@@ -729,6 +729,42 @@ fn split_top_level(s: &str, sep: char) -> Vec<&str> {
     out
 }
 
+fn parse_vy_local_assign(trimmed: &str) -> Option<(&str, &str, bool)> {
+    let bytes = trimmed.as_bytes();
+    let mut depth = 0usize;
+    let mut eq_idx = None;
+    let mut is_compound = false;
+    for (i, &b) in bytes.iter().enumerate() {
+        match b {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            b'=' if depth == 0 => {
+                let next_eq = bytes.get(i + 1) == Some(&b'=');
+                let prev = i.checked_sub(1).and_then(|p| bytes.get(p).copied());
+                let prev_cmp = matches!(prev, Some(b'!' | b'<' | b'>' | b'='));
+                if !next_eq && !prev_cmp {
+                    is_compound = matches!(
+                        prev,
+                        Some(b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^')
+                    );
+                    eq_idx = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let idx = eq_idx?;
+    let lhs_end = if is_compound { idx - 1 } else { idx };
+    let lhs_raw = trimmed[..lhs_end].trim();
+    let var = lhs_raw.split(':').next()?.trim();
+    if var.is_empty() || !var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return None;
+    }
+    let rhs = trimmed[idx + 1..].trim();
+    Some((var, rhs, is_compound))
+}
+
 fn analyze_lines(
     file: &str,
     lines: &[(u32, String)],
@@ -737,6 +773,13 @@ fn analyze_lines(
     param_names: &BTreeSet<String>,
 ) -> VyAnalysis {
     let mut res = VyAnalysis::default();
+    let base_indent = lines
+        .iter()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(_, l)| indent_of(l))
+        .min()
+        .unwrap_or(0);
+    let mut local_aliases: BTreeMap<String, String> = BTreeMap::new();
 
     for (idx, (line_no, raw)) in lines.iter().enumerate() {
         let trimmed = raw.trim();
@@ -756,6 +799,7 @@ fn analyze_lines(
                 state_names,
                 immutables,
                 param_names,
+                &local_aliases,
                 &mut res,
             );
         } else if let Some(rest) = trimmed.strip_prefix("if ") {
@@ -771,8 +815,24 @@ fn analyze_lines(
                     state_names,
                     immutables,
                     param_names,
+                    &local_aliases,
                     &mut res,
                 );
+            }
+        } else if let Some((var, rhs, is_compound)) = parse_vy_local_assign(trimmed) {
+            let rhs_clean = rhs.split('#').next().unwrap_or(rhs).trim();
+            if !is_compound && indent_of(raw) == base_indent {
+                if let Some(field) = rhs_clean.strip_prefix("self.")
+                    && state_names.contains(field)
+                {
+                    local_aliases.insert(var.to_string(), field.to_string());
+                } else if immutables.contains(rhs_clean) {
+                    local_aliases.insert(var.to_string(), rhs_clean.to_string());
+                } else {
+                    local_aliases.remove(var);
+                }
+            } else {
+                local_aliases.remove(var);
             }
         }
 
@@ -893,6 +953,7 @@ fn vy_direct_sender_field(
     clause: &str,
     state_names: &BTreeSet<String>,
     immutables: &BTreeSet<String>,
+    local_aliases: &BTreeMap<String, String>,
 ) -> Option<String> {
     if let Some((lhs, rhs)) = clause.split_once("==") {
         let l = lhs.trim();
@@ -913,6 +974,9 @@ fn vy_direct_sender_field(
             if immutables.contains(target) {
                 return Some(target.to_string());
             }
+            if let Some(aliased) = local_aliases.get(target) {
+                return Some(aliased.clone());
+            }
         }
     }
     for sv in state_names {
@@ -926,12 +990,14 @@ fn vy_direct_sender_field(
     None
 }
 
+#[allow(clippy::too_many_arguments)]
 fn record_vy_guard(
     cond: &str,
     span: Span,
     state_names: &BTreeSet<String>,
     immutables: &BTreeSet<String>,
     param_names: &BTreeSet<String>,
+    local_aliases: &BTreeMap<String, String>,
     res: &mut VyAnalysis,
 ) {
     let cond = strip_vy_outer_parens(cond);
@@ -942,7 +1008,15 @@ fn record_vy_guard(
     let and_clauses = split_vy_top_level_kw(cond, "and");
     if and_clauses.len() > 1 {
         for cl in and_clauses {
-            record_vy_guard(cl, span.clone(), state_names, immutables, param_names, res);
+            record_vy_guard(
+                cl,
+                span.clone(),
+                state_names,
+                immutables,
+                param_names,
+                local_aliases,
+                res,
+            );
         }
         return;
     }
@@ -971,7 +1045,9 @@ fn record_vy_guard(
 
     if normalized.contains("msg_sender") {
         res.caller_authorized = true;
-        if let Some(field) = vy_direct_sender_field(&normalized, state_names, immutables) {
+        if let Some(field) =
+            vy_direct_sender_field(&normalized, state_names, immutables, local_aliases)
+        {
             res.caller_auth_fields.insert(field);
         }
         res.guards.push(Guard {
@@ -2041,19 +2117,27 @@ def initialize(token: address, yield_recipient: address):
         states.insert("balances".to_string());
         let imm = BTreeSet::new();
         assert_eq!(
-            vy_direct_sender_field("msg_sender == self.owner", &states, &imm).as_deref(),
+            vy_direct_sender_field("msg_sender == self.owner", &states, &imm, &BTreeMap::new())
+                .as_deref(),
             Some("owner")
         );
         assert_eq!(
-            vy_direct_sender_field("self.owner == msg_sender", &states, &imm).as_deref(),
+            vy_direct_sender_field("self.owner == msg_sender", &states, &imm, &BTreeMap::new())
+                .as_deref(),
             Some("owner")
         );
         assert_eq!(
-            vy_direct_sender_field("self.owner == other", &states, &imm),
+            vy_direct_sender_field("self.owner == other", &states, &imm, &BTreeMap::new()),
             None
         );
         assert_eq!(
-            vy_direct_sender_field("x and self.balances[msg_sender] > 0", &states, &imm).as_deref(),
+            vy_direct_sender_field(
+                "x and self.balances[msg_sender] > 0",
+                &states,
+                &imm,
+                &BTreeMap::new()
+            )
+            .as_deref(),
             Some("balances")
         );
 
@@ -2066,6 +2150,7 @@ def initialize(token: address, yield_recipient: address):
             &states,
             &imm,
             &params,
+            &BTreeMap::new(),
             &mut r_and,
         );
         assert!(r_and.caller_authorized);
@@ -2079,6 +2164,7 @@ def initialize(token: address, yield_recipient: address):
             &states,
             &imm,
             &params,
+            &BTreeMap::new(),
             &mut r_or,
         );
         assert!(!r_or.caller_authorized);
