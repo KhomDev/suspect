@@ -3725,4 +3725,76 @@ module demo::b {
             .count();
         assert_eq!(ext_cnt, 1, "{:?}", run_ep.unknowns);
     }
+
+    #[test]
+    fn next_round_review_move_mutant_kills() {
+        let src_a = r#"
+module demo::vault {
+    public entry fun run(x: u64) {
+        assert_local(x);
+        assert_missing(x);
+        assert_missing(x);
+        ext::unknown_fn(x);
+        call_helper(x);
+    }
+
+    fun assert_local(x: u64) {
+        assert!(x > 0, 1);
+    }
+
+    fun call_helper(x: u64) {
+        ext::unknown_fn(x);
+        ext::unknown_fn(x);
+        sub_local(x);
+    }
+
+    fun sub_local(x: u64) {
+        assert!(x < 100, 2);
+    }
+}
+"#;
+        let prog = parse_files(
+            &[("sources/vault.move".into(), src_a.into())],
+            Some("sui".into()),
+        );
+        let ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("run"))
+            .expect("run");
+        assert!(
+            ep.guards.iter().any(|g| g.detail.contains("x > 0")),
+            "{:?}",
+            ep.guards
+        );
+        assert!(
+            ep.guards.iter().any(|g| g.detail.contains("x < 100")),
+            "{:?}",
+            ep.guards
+        );
+        let missing_cnt = ep
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("assert_missing"))
+            .count();
+        assert_eq!(missing_cnt, 1, "{:?}", ep.unknowns);
+        let ext_cnt = ep
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("ext::unknown_fn"))
+            .count();
+        assert_eq!(ext_cnt, 1, "{:?}", ep.unknowns);
+
+        let all_helpers = BTreeMap::new();
+        let mut short_map = BTreeMap::new();
+        short_map.insert("m::f".to_string(), "pkg::m::f".to_string());
+        assert_eq!(
+            resolve_move_helper_key("m::f", "other::x", &all_helpers, &short_map),
+            Some("pkg::m::f".to_string())
+        );
+        assert_eq!(
+            resolve_move_helper_key("other_pkg::m::f", "other::x", &all_helpers, &short_map),
+            None
+        );
+    }
 }

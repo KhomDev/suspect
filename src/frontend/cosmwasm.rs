@@ -1212,7 +1212,6 @@ impl<'a> CwBodyVisitor<'a> {
     fn record_inverted_if_cond(&mut self, expr: &syn::Expr, sp: Span) {
         match expr {
             syn::Expr::Paren(p) => self.record_inverted_if_cond(&p.expr, sp),
-            syn::Expr::Group(g) => self.record_inverted_if_cond(&g.expr, sp),
             syn::Expr::Binary(bin) => match bin.op {
                 syn::BinOp::Or(_) => {
                     self.record_inverted_if_cond(&bin.left, sp.clone());
@@ -1301,7 +1300,6 @@ impl<'a> CwBodyVisitor<'a> {
     fn invert_cond_to_string(&mut self, expr: &syn::Expr) -> String {
         match expr {
             syn::Expr::Paren(p) => self.invert_cond_to_string(&p.expr),
-            syn::Expr::Group(g) => self.invert_cond_to_string(&g.expr),
             syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => {
                 let inner = clean_rust_expr(&u.expr);
                 self.rewrite_with_origins(&inner)
@@ -1745,7 +1743,6 @@ fn clean_rust_expr(expr: &syn::Expr) -> String {
 fn expr_is_err_call(expr: &syn::Expr) -> bool {
     match expr {
         syn::Expr::Paren(p) => expr_is_err_call(&p.expr),
-        syn::Expr::Group(g) => expr_is_err_call(&g.expr),
         syn::Expr::Call(c) => {
             if let syn::Expr::Path(p) = &*c.func {
                 p.path.segments.last().is_some_and(|s| s.ident == "Err")
@@ -1846,8 +1843,11 @@ fn replace_word(text: &str, from: &str, to: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let bytes = text.as_bytes();
     let fbytes = from.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
+    let mut skip_until = 0usize;
+    for (i, ch) in text.char_indices() {
+        if i < skip_until {
+            continue;
+        }
         if bytes[i..].starts_with(fbytes) {
             let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
             let end = i + fbytes.len();
@@ -1855,13 +1855,11 @@ fn replace_word(text: &str, from: &str, to: &str) -> String {
                 end >= bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
             if prev_ok && next_ok {
                 out.push_str(to);
-                i = end;
+                skip_until = end;
                 continue;
             }
         }
-        let ch = text[i..].chars().next().unwrap();
         out.push(ch);
-        i += ch.len_utf8();
     }
     out
 }
@@ -3067,6 +3065,124 @@ pub fn instantiate(_deps: DepsMut, _env: Env, info: MessageInfo, _msg: ()) -> St
         assert_eq!(
             replace_word("xfoo + foo + foox + _foo + foo_1", "foo", "bar"),
             "xfoo + bar + foox + _foo + foo_1"
+        );
+    }
+
+    #[test]
+    fn next_round_review_cosmwasm_mutant_kills() {
+        let src = r#"
+use cosmwasm_std::{from_json, DepsMut, Env, MessageInfo, Response, StdResult, entry_point};
+
+#[entry_point]
+pub fn instantiate(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    let _ = from_json::<u64>(&[]);
+    cw2::unknown_cw2()?;
+    Ok(Response::new())
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), src.into())], None);
+        let reasons: Vec<&str> = prog.all_unknowns().map(|u| u.reason.as_str()).collect();
+        assert!(
+            !reasons.iter().any(|r| r.contains("`from_json`")),
+            "{reasons:?}"
+        );
+        assert!(
+            reasons.iter().any(|r| r.contains("unknown_cw2")),
+            "{reasons:?}"
+        );
+
+        let items = BTreeMap::new();
+        let pset = BTreeSet::new();
+
+        let check_if = |code: &str| -> CwAnalysis {
+            let expr_if: syn::ExprIf = syn::parse_str(code).unwrap();
+            let mut vi = CwBodyVisitor::new("c.rs", "info", &items, &pset);
+            vi.visit_expr_if(&expr_if);
+            vi.finish()
+        };
+
+        let r_paren = check_if("if (a == b) { return (Err(e)); }");
+        assert!(
+            r_paren.guards.iter().any(|g| g.detail == "a != b"),
+            "{:?}",
+            r_paren.guards
+        );
+
+        let r_le_or = check_if("if a <= b || c >= d { Err(e) }");
+        assert!(
+            r_le_or.guards.iter().any(|g| g.detail == "a > b"),
+            "{:?}",
+            r_le_or.guards
+        );
+        assert!(
+            r_le_or.guards.iter().any(|g| g.detail == "c < d"),
+            "{:?}",
+            r_le_or.guards
+        );
+
+        let r_and1 = check_if(r#"if a == b && c != d { bail!("no"); }"#);
+        assert!(
+            r_and1.guards.iter().any(|g| g.detail == "a != b || c == d"),
+            "{:?}",
+            r_and1.guards
+        );
+
+        let r_and2 = check_if(r#"if (a < b) && c <= d { bail!("no") }"#);
+        assert!(
+            r_and2.guards.iter().any(|g| g.detail == "a >= b || c > d"),
+            "{:?}",
+            r_and2.guards
+        );
+
+        let r_and3 = check_if("if a > b && c >= d { return Err(e); }");
+        assert!(
+            r_and3.guards.iter().any(|g| g.detail == "a <= b || c < d"),
+            "{:?}",
+            r_and3.guards
+        );
+
+        let r_and4 = check_if("if !flag && !other { return Err(e); }");
+        assert!(
+            r_and4.guards.iter().any(|g| g.detail == "flag || other"),
+            "{:?}",
+            r_and4.guards
+        );
+
+        let r_non_abort_mac = check_if(r#"if flag { println!("ok"); }"#);
+        assert!(
+            r_non_abort_mac.guards.is_empty(),
+            "{:?}",
+            r_non_abort_mac.guards
+        );
+
+        for (cond, expect_auth) in [
+            ("!info.sender", true),
+            ("!is_admin(x)", true),
+            ("!is_owner(x)", true),
+            ("!other_flag", false),
+        ] {
+            let r = check_if(&format!("if {cond} {{ return Err(e); }}"));
+            assert_eq!(r.caller_authorized, expect_auth, "cond={cond}");
+        }
+
+        let mut lv = BTreeMap::new();
+        lv.insert(
+            "cfg".to_string(),
+            CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: None,
+            },
+        );
+        assert_eq!(
+            derive_origin_from_expr("cfg.min_after.unwrap_or(0)", &lv, &pset),
+            Some(CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: Some("min_after".into()),
+            })
+        );
+        assert_eq!(
+            derive_origin_from_expr("cfg.min_after.unwrap_or(foo(1))", &lv, &pset),
+            None
         );
     }
 }
