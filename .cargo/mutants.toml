@@ -279,6 +279,13 @@ exclude_re = [
     # -> `close` lands on `)`, which the body loop steps over without effect.
     '^src/frontend/foundry\.rs:1190:23: replace \+ with \* in analyze_body$',
 
+    # R11 foundry.rs: i + 2 < tokens.len() -> <= only differs when the body ends
+    # exactly at 'ident =' (i + 2 == len). The block then computes
+    # find_stmt_end(tokens, len) == len, so rhs is the empty slice and
+    # plain_param_copy, is_plain_sender_copy, has_msg_sender_or_alias and the
+    # storage-alias lookup all see no tokens and record nothing: equivalent.
+    '^src/frontend/foundry\.rs:1149:22: replace < with <= in analyze_body$',
+
     # R9 foundry.rs residual: the slices `start + 1..close` of a `{ ... }` branch or
     # call-options group -> `start..close` additionally include the opening `{`,
     # which is never `revert` or `value`.

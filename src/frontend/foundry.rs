@@ -3279,4 +3279,95 @@ contract SubERC20 is BaseERC20 {
             .collect();
         assert_eq!(ext_u.len(), 1, "{ext_u:?}");
     }
+
+    #[test]
+    fn r11_analyze_body_alias_super_and_storage_pointer_mutants() {
+        let states = set(&["owner", "balances"]);
+        let params = set(&["to", "target"]);
+        let run = |src: &str| analyze_body("t.sol", &tokenize(src), &states, &params);
+        let written =
+            |r: &BodyAnalysis| r.writes.iter().map(|w| w.field.clone()).collect::<Vec<_>>();
+
+        let r = run("obj.alias = to; require(alias == 1);");
+        assert!(
+            r.checked_params.is_empty(),
+            "member assignment obj.alias = to must not create a param alias: {:?}",
+            r.checked_params
+        );
+        let r = run("obj.s = msg.sender; require(s == owner);");
+        assert!(
+            !r.caller_authorized,
+            "member assignment obj.s = msg.sender must not create a sender alias: {:?}",
+            r.guards
+        );
+
+        let r = run("a; b; alias = to; require(alias == 1);");
+        assert!(
+            r.checked_params.contains("to"),
+            "alias = to after earlier statements must still alias the param: {:?}",
+            r.checked_params
+        );
+        let r = run("a; b; c; alias = to; require(alias == 1);");
+        assert!(r.checked_params.contains("to"), "{:?}", r.checked_params);
+
+        let r = run("alias = to; require(alias == 1);");
+        assert!(r.checked_params.contains("to"), "{:?}", r.checked_params);
+        let r = run("tmp = owner;");
+        assert_eq!(
+            r.reads.iter().map(|w| w.field.clone()).collect::<Vec<_>>(),
+            vec!["owner".to_string()]
+        );
+        let r = run("uint256 tmp = owner; tmp += 1;");
+        assert!(
+            written(&r).is_empty(),
+            "a plain value local is not a storage pointer: {:?}",
+            written(&r)
+        );
+
+        let r = run("obj.foo();");
+        assert!(
+            r.called_super.is_empty(),
+            "obj.foo() is not a super call: {:?}",
+            r.called_super
+        );
+        let r = run("super");
+        assert!(r.called_super.is_empty());
+        let r = run("super.step2");
+        assert!(r.called_super.is_empty());
+        let r = run("a; super.step2(");
+        assert!(
+            r.called_super.contains("step2"),
+            "super.step2( after a statement is a super call: {:?}",
+            r.called_super
+        );
+        let r = run("(super.step2());");
+        assert!(
+            r.called_super.contains("step2"),
+            "parenthesized super.step2() is a super call: {:?}",
+            r.called_super
+        );
+
+        let r = run("uint256 storage p = balances; obj.p += 1;");
+        assert!(
+            written(&r).is_empty(),
+            "member obj.p is not the local storage pointer p: {:?}",
+            written(&r)
+        );
+        let r = run("uint256 storage p = balances; p += 1;");
+        assert_eq!(written(&r), vec!["balances".to_string()]);
+        let r = run("uint256 storage p = balances; p = 1;");
+        assert!(
+            written(&r).is_empty(),
+            "rebinding the pointer p = 1 is not a write through p: {:?}",
+            written(&r)
+        );
+        let r = run("uint256 storage p = balances; x = p;");
+        assert!(written(&r).is_empty(), "{:?}", written(&r));
+        let r = run("uint256 storage p = balances; p");
+        assert!(written(&r).is_empty(), "{:?}", written(&r));
+        assert_eq!(
+            r.reads.iter().map(|w| w.field.clone()).collect::<Vec<_>>(),
+            vec!["balances".to_string()]
+        );
+    }
 }
