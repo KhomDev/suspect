@@ -1509,7 +1509,17 @@ fn analyze_move_body(
             }
         }
 
-        if let Some(cond) = extract_assert_condition(stmt) {
+        if stmt.contains("assert!(") && assert_inside_move_closure(stmt) {
+            res.unknowns.push(Unknown::at(
+                "assert inside Move closure not analyzed as instruction guard",
+                span.clone(),
+            ));
+        } else if stmt.contains("assert!(") && assert_is_post_state_in_branch(stmt) {
+            res.unknowns.push(Unknown::at(
+                "conditional post-state assert not analyzed as instruction guard",
+                span.clone(),
+            ));
+        } else if let Some(cond) = extract_assert_condition(stmt) {
             record_guard(
                 &cond,
                 false,
@@ -1873,6 +1883,51 @@ fn extract_move_from(stmt: &str) -> Option<(String, String)> {
     } else {
         None
     }
+}
+
+fn assert_inside_move_closure(stmt: &str) -> bool {
+    let Some(idx) = stmt.find("assert!(") else {
+        return false;
+    };
+    let prefix = &stmt.as_bytes()[..idx];
+    let mut i = 0;
+    while i < prefix.len() {
+        if prefix[i] == b'|' {
+            let prev_pipe = i > 0 && prefix[i - 1] == b'|';
+            let next_pipe = i + 1 < prefix.len() && prefix[i + 1] == b'|';
+            if !prev_pipe && !next_pipe {
+                let mut j = i + 1;
+                while j < prefix.len() && prefix[j] != b'|' {
+                    if prefix[j] == b'{' || prefix[j] == b';' {
+                        break;
+                    }
+                    j += 1;
+                }
+                if j < prefix.len() && prefix[j] == b'|' {
+                    let close_next_pipe = j + 1 < prefix.len() && prefix[j + 1] == b'|';
+                    if !close_next_pipe {
+                        return true;
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn assert_is_post_state_in_branch(stmt: &str) -> bool {
+    let trimmed = stmt.trim_start();
+    if !trimmed.starts_with("if ") && !trimmed.starts_with("if(") {
+        return false;
+    }
+    let Some(assert_idx) = trimmed.find("assert!(") else {
+        return false;
+    };
+    let Some(brace_idx) = trimmed[..assert_idx].find('{') else {
+        return false;
+    };
+    trimmed[brace_idx + 1..assert_idx].contains(';')
 }
 
 fn extract_assert_condition(stmt: &str) -> Option<String> {

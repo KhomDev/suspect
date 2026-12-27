@@ -1,4 +1,4 @@
-use suspect::frontend::{cosmwasm, vyper};
+use suspect::frontend::{cosmwasm, move_lang, vyper};
 use suspect::map;
 
 #[test]
@@ -480,5 +480,88 @@ fn execute_send(deps: DepsMut, info: MessageInfo, recipient: String) -> Result<R
         "unresolved helper must not invent constraints or guards on recipient; got {:?} {:?}\n{rendered}",
         recipient.constraints,
         recipient.guards
+    );
+}
+
+#[test]
+fn move_configure_acl_closure_post_state_assert_not_instruction_guard() {
+    let src = r#"
+module aave_data::v1_deployment {
+    use std::signer;
+    use std::vector;
+    use aave_acl::acl_manage;
+
+    public entry fun configure_acl(account: &signer, pool_admins: vector<address>) {
+        assert!(acl_manage::is_default_admin(signer::address_of(account)), 1);
+
+        vector::for_each(
+            pool_admins,
+            |pool_admin| {
+                if (!acl_manage::is_pool_admin(pool_admin)) {
+                    acl_manage::add_pool_admin(account, pool_admin);
+                    assert!(acl_manage::is_pool_admin(pool_admin), 0);
+                }
+            }
+        );
+    }
+
+    public entry fun closure_assert_cannot_authorize_caller(account: &signer, items: vector<address>, target: address) {
+        vector::for_each(
+            items,
+            |item| {
+                assert!(item == signer::address_of(account), 1);
+                assert!(target == item, 2);
+            }
+        );
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[("sources/v1_deployment.move".into(), src.into())],
+        Some("aptos".into()),
+    );
+
+    let cfg = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("configure_acl"))
+        .expect("configure_acl");
+    assert!(
+        cfg.guards
+            .iter()
+            .any(|g| g.detail.contains("is_default_admin")),
+        "top-level assert on caller must remain; got {:?}",
+        cfg.guards
+    );
+    assert!(
+        !cfg.guards
+            .iter()
+            .any(|g| g.detail.contains("is_pool_admin")),
+        "post-state assert inside vector::for_each closure must not be recorded as an instruction guard; got {:?}",
+        cfg.guards
+    );
+    assert!(
+        cfg.unknowns.iter().any(|u| u.reason.contains("closure")),
+        "assert inside Move closure must emit an Unknown; got {:?}",
+        cfg.unknowns
+    );
+
+    let m = map::build(&prog);
+    let rendered = map::text(&m);
+    let closure_ins = m
+        .instructions
+        .iter()
+        .find(|i| i.name.ends_with("closure_assert_cannot_authorize_caller"))
+        .expect("closure_assert_cannot_authorize_caller");
+    let target = closure_ins
+        .accounts
+        .iter()
+        .find(|a| a.name == "target")
+        .expect("target");
+    assert!(
+        target.guards.is_empty() && target.bound_to.is_empty(),
+        "assert inside closure must not bind target or print as instruction guard; got {:?} {:?}\n{rendered}",
+        target.guards,
+        target.bound_to
     );
 }
