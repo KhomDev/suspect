@@ -1,4 +1,4 @@
-use suspect::frontend::vyper;
+use suspect::frontend::{cosmwasm, vyper};
 use suspect::map;
 
 #[test]
@@ -245,5 +245,240 @@ def deploy_erc4626_vesting(
             .any(|g| g.detail.contains("convertToAssets")),
         "real staticcall comparison guard on vault must be preserved; got {:?}\n{rendered}",
         vault.guards
+    );
+}
+
+#[test]
+fn cosmwasm_nois_get_randomness_after_follows_config_through_helpers() {
+    let contract_src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response, Timestamp, StdResult, IbcMsg, CosmosMsg};
+use cw_storage_plus::{Item, Map};
+
+pub const CONFIG: Item<Config> = Item::new("config");
+pub const ALLOWLIST: Map<&Addr, u8> = Map::new("allowlist");
+
+pub struct Config {
+    pub prices: Vec<Coin>,
+    pub allowlist_enabled: Option<bool>,
+    pub min_after: Option<Timestamp>,
+    pub max_after: Option<Timestamp>,
+}
+
+#[entry_point]
+pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::GetRandomnessAfter { after, job_id } => {
+            execute_get_randomness_after(deps, env, info, after, job_id)
+        }
+    }
+}
+
+fn execute_get_randomness_after(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    after: Timestamp,
+    job_id: String,
+) -> Result<Response, ContractError> {
+    let config = CONFIG.load(deps.storage)?;
+    execute_get_randomness_impl(deps, env, info, "execute_get_randomness_after", config, after, job_id)
+}
+
+pub fn execute_get_randomness_impl(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    action: &str,
+    config: Config,
+    after: Timestamp,
+    job_id: String,
+) -> Result<Response, ContractError> {
+    validate_payment(&config.prices, &info.funds)?;
+
+    let allowlist_enabled = config.allowlist_enabled.unwrap_or(false);
+    if allowlist_enabled && !ALLOWLIST.has(deps.storage, &info.sender) {
+        return Err(ContractError::SenderNotAllowed);
+    }
+
+    let min_after = config.min_after.unwrap_or(0);
+    if after < min_after {
+        return Err(ContractError::AfterTooLow);
+    }
+
+    let max_after = config.max_after.unwrap_or(100);
+    if after > max_after {
+        return Err(ContractError::AfterTooHigh);
+    }
+
+    Ok(Response::new())
+}
+"#;
+    let jobs_src = r#"
+pub fn validate_payment(prices: &[Coin], funds: &[Coin]) -> Result<(), ContractError> {
+    if prices.is_empty() {
+        return Err(ContractError::NoPaymentOption);
+    }
+    Ok(())
+}
+"#;
+    let prog = cosmwasm::parse_files(
+        &[
+            (
+                "contracts/nois-proxy/src/contract.rs".into(),
+                contract_src.into(),
+            ),
+            ("contracts/nois-proxy/src/jobs.rs".into(), jobs_src.into()),
+        ],
+        None,
+    );
+    let m = map::build(&prog);
+    let rendered = map::text(&m);
+
+    let ins = m
+        .instructions
+        .iter()
+        .find(|i| i.name.ends_with("get_randomness_after"))
+        .expect("get_randomness_after");
+    let config = ins
+        .accounts
+        .iter()
+        .find(|a| a.name == "config")
+        .expect("config account");
+    assert!(
+        config
+            .guards
+            .iter()
+            .any(|g| g.detail.contains("config.min_after")),
+        "config must inherit min_after check from execute_get_randomness_impl; got {:?}\n{rendered}",
+        config.guards
+    );
+    assert!(
+        config
+            .guards
+            .iter()
+            .any(|g| g.detail.contains("config.prices")),
+        "config must inherit prices check from nested helper validate_payment; got {:?}\n{rendered}",
+        config.guards
+    );
+    assert!(
+        config.bound_to.iter().any(|b| b.account == "allowlist"),
+        "config must be bound to allowlist via allowlist_enabled check; got {:?}\n{rendered}",
+        config.bound_to
+    );
+}
+
+#[test]
+fn cosmwasm_helper_renamed_param_binds_loaded_storage_item() {
+    let src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+
+pub const CONFIG: Item<Config> = Item::new("config");
+pub struct Config { pub admin: Addr }
+
+#[entry_point]
+pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::Update {} => execute_update(deps, info),
+    }
+}
+
+fn execute_update(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
+    let c = CONFIG.load(deps.storage)?;
+    check_admin(&c, &info)?;
+    CONFIG.save(deps.storage, &c)?;
+    Ok(Response::new())
+}
+
+fn check_admin(cfg: &Config, info: &MessageInfo) -> Result<(), ContractError> {
+    if cfg.admin != info.sender {
+        return Err(ContractError::Unauthorized);
+    }
+    Ok(())
+}
+"#;
+    let prog = cosmwasm::parse_files(&[("src/contract.rs".into(), src.into())], None);
+    let m = map::build(&prog);
+    let rendered = map::text(&m);
+
+    let ins = m
+        .instructions
+        .iter()
+        .find(|i| i.name.ends_with("update"))
+        .expect("update");
+    let config = ins
+        .accounts
+        .iter()
+        .find(|a| a.name == "config")
+        .expect("config");
+    assert!(
+        config
+            .guards
+            .iter()
+            .any(|g| g.detail.contains("config.admin == info_sender.key()")),
+        "renamed helper param cfg must bind back to config; got {:?}\n{rendered}",
+        config.guards
+    );
+    assert!(
+        config.bound_to.iter().any(|b| b.account == "info_sender"),
+        "config must be bound to info_sender; got {:?}\n{rendered}",
+        config.bound_to
+    );
+}
+
+#[test]
+fn cosmwasm_unresolved_helper_emits_unknown_not_no_binding() {
+    let src = r#"
+use cosmwasm_std::{entry_point, DepsMut, Env, MessageInfo, Response};
+
+#[entry_point]
+pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::SendTo { recipient } => execute_send(deps, info, recipient),
+    }
+}
+
+fn execute_send(deps: DepsMut, info: MessageInfo, recipient: String) -> Result<Response, ContractError> {
+    external_verify(&recipient)?;
+    Ok(Response::new())
+}
+"#;
+    let prog = cosmwasm::parse_files(&[("src/contract.rs".into(), src.into())], None);
+    let m = map::build(&prog);
+    let rendered = map::text(&m);
+
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("send_to"))
+        .expect("send_to ir");
+    assert!(
+        ep.unknowns
+            .iter()
+            .any(|u| u.reason.contains("external_verify") && u.reason.contains("recipient")),
+        "unresolved helper must emit Unknown naming helper and recipient; got {:?}",
+        ep.unknowns
+    );
+
+    let ins = m
+        .instructions
+        .iter()
+        .find(|i| i.name.ends_with("send_to"))
+        .expect("send_to");
+    assert!(
+        !ins.unbound_accounts.iter().any(|a| a == "recipient"),
+        "recipient passed to unresolved helper must not be reported as no binding; got {:?}\n{rendered}",
+        ins.unbound_accounts
+    );
+    let recipient = ins
+        .accounts
+        .iter()
+        .find(|a| a.name == "recipient")
+        .expect("recipient");
+    assert!(
+        recipient.constraints.is_empty() && recipient.guards.is_empty(),
+        "unresolved helper must not invent constraints or guards on recipient; got {:?} {:?}\n{rendered}",
+        recipient.constraints,
+        recipient.guards
     );
 }

@@ -31,6 +31,32 @@ struct CwFnDef {
     cw_std_imports: BTreeSet<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum CwArgOrigin {
+    Storage { item: String, field: Option<String> },
+    Param(String),
+}
+
+impl CwArgOrigin {
+    fn canonical_expr(&self) -> String {
+        match self {
+            CwArgOrigin::Storage { item, field: None } => item.to_ascii_lowercase(),
+            CwArgOrigin::Storage {
+                item,
+                field: Some(f),
+            } => format!("{}.{f}", item.to_ascii_lowercase()),
+            CwArgOrigin::Param(p) => p.clone(),
+        }
+    }
+
+    fn account_name(&self) -> String {
+        match self {
+            CwArgOrigin::Storage { item, .. } => item.to_ascii_lowercase(),
+            CwArgOrigin::Param(p) => p.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct CwAnalysis {
     guards: Vec<Guard>,
@@ -44,6 +70,7 @@ struct CwAnalysis {
     written_items: BTreeMap<String, Span>,
     read_items: BTreeMap<String, Span>,
     called_helpers: BTreeSet<String>,
+    helper_calls: Vec<(String, Vec<Option<CwArgOrigin>>)>,
     unknowns: Vec<Unknown>,
 }
 
@@ -803,38 +830,76 @@ fn resolve_helpers(
     storage_items: &BTreeMap<String, CwStorageItem>,
     fn_index: &BTreeMap<String, CwFnDef>,
 ) {
-    let mut visited = BTreeSet::new();
-    let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    let mut visited: BTreeSet<(String, Vec<Option<CwArgOrigin>>)> = BTreeSet::new();
+    let mut queue: Vec<(String, Vec<Option<CwArgOrigin>>)> = Vec::new();
+    if !analysis.helper_calls.is_empty() {
+        queue.extend(analysis.helper_calls.iter().cloned());
+    }
+    for h in &analysis.called_helpers {
+        if !queue.iter().any(|(name, _)| name == h) {
+            queue.push((h.clone(), Vec::new()));
+        }
+    }
     for _step in 0..64 {
-        let Some(hname) = queue.pop() else {
+        let Some((hname, arg_origins)) = queue.pop() else {
             break;
         };
-        if !visited.insert(hname.clone()) {
+        if !visited.insert((hname.clone(), arg_origins.clone())) {
             continue;
         }
         if let Some(hf) = fn_index.get(&hname) {
-            handler_spans.push(hf.span.clone());
+            if !handler_spans.contains(&hf.span) {
+                handler_spans.push(hf.span.clone());
+            }
             let info_name = info_param_name(&hf.item).unwrap_or_else(|| "info".to_string());
             let mut pset = BTreeSet::new();
+            let mut seed_origins: BTreeMap<String, CwArgOrigin> = BTreeMap::new();
+            let mut arg_idx = 0usize;
             for arg in &hf.item.sig.inputs {
-                if let FnArg::Typed(pt) = arg
-                    && let Pat::Ident(pi) = pt.pat.as_ref()
-                {
-                    pset.insert(pi.ident.to_string());
+                if let FnArg::Typed(pt) = arg {
+                    if let Pat::Ident(pi) = pt.pat.as_ref() {
+                        let pname = pi.ident.to_string();
+                        if let Some(Some(origin)) = arg_origins.get(arg_idx) {
+                            seed_origins.insert(pname.clone(), origin.clone());
+                        } else {
+                            pset.insert(pname);
+                        }
+                    }
+                    arg_idx += 1;
                 }
             }
             let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, storage_items, &pset)
-                .with_cw_std_imports(&hf.cw_std_imports);
+                .with_cw_std_imports(&hf.cw_std_imports)
+                .with_loaded_vars(seed_origins);
             visitor.visit_block(&hf.item.block);
             let h_res = visitor.finish();
+            for next_call in &h_res.helper_calls {
+                if !visited.contains(next_call) {
+                    queue.push(next_call.clone());
+                }
+            }
             for next in &h_res.called_helpers {
-                if !visited.contains(next) {
-                    queue.push(next.clone());
+                if !h_res.helper_calls.iter().any(|(n, _)| n == next) {
+                    let item = (next.clone(), Vec::new());
+                    if !visited.contains(&item) {
+                        queue.push(item);
+                    }
                 }
             }
             merge_cw_analysis(analysis, h_res);
         } else {
-            let reason = format!("unresolved helper call `{hname}`");
+            let mut received: BTreeSet<String> = BTreeSet::new();
+            for origin in arg_origins.into_iter().flatten() {
+                received.insert(format!("`{}`", origin.account_name()));
+            }
+            let reason = if received.is_empty() {
+                format!("unresolved helper call `{hname}`")
+            } else {
+                format!(
+                    "unresolved helper call `{hname}` (receives {})",
+                    received.into_iter().collect::<Vec<_>>().join(", ")
+                )
+            };
             if !analysis.unknowns.iter().any(|u| u.reason == reason) {
                 analysis.unknowns.push(Unknown::new(reason));
             }
@@ -1029,7 +1094,7 @@ struct CwBodyVisitor<'a> {
     param_names: &'a BTreeSet<String>,
     cw_std_imports: BTreeSet<String>,
     sender_aliases: BTreeSet<String>,
-    loaded_vars: BTreeMap<String, String>,
+    loaded_vars: BTreeMap<String, CwArgOrigin>,
     sink_lines: BTreeSet<u32>,
     out: CwAnalysis,
 }
@@ -1057,6 +1122,40 @@ impl<'a> CwBodyVisitor<'a> {
     fn with_cw_std_imports(mut self, imports: &BTreeSet<String>) -> Self {
         self.cw_std_imports = imports.clone();
         self
+    }
+
+    fn with_loaded_vars(mut self, vars: BTreeMap<String, CwArgOrigin>) -> Self {
+        self.loaded_vars.extend(vars);
+        self
+    }
+
+    fn rewrite_with_origins(&mut self, expr: &str) -> String {
+        let mut out = expr.to_string();
+        let entries: Vec<(String, CwArgOrigin)> = self
+            .loaded_vars
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        for (var, origin) in entries {
+            if contains_word(&out, &var) {
+                let replacement = origin.canonical_expr();
+                if let CwArgOrigin::Param(p) = &origin {
+                    self.out.checked_params.insert(p.clone());
+                }
+                if replacement != var {
+                    out = replace_word(&out, &var, &replacement);
+                }
+            }
+        }
+        for key in self.storage_items.keys() {
+            if contains_word(&out, key) {
+                let lower = key.to_ascii_lowercase();
+                if lower != *key {
+                    out = replace_word(&out, key, &lower);
+                }
+            }
+        }
+        out
     }
 
     fn finish(self) -> CwAnalysis {
@@ -1090,11 +1189,11 @@ impl<'a> CwBodyVisitor<'a> {
             let other = if lhs_sender { rhs } else { lhs };
             let clean_other = other.trim().trim_start_matches('&').trim();
             if let Some((var, field)) = split_rust_field(clean_other) {
-                let item_key = self
-                    .loaded_vars
-                    .get(&var)
-                    .cloned()
-                    .unwrap_or_else(|| var.clone());
+                let item_key = match self.loaded_vars.get(&var) {
+                    Some(CwArgOrigin::Storage { item, .. }) => item.clone(),
+                    Some(CwArgOrigin::Param(p)) => p.clone(),
+                    None => var.clone(),
+                };
                 self.out
                     .caller_auth_fields
                     .entry(item_key.clone())
@@ -1104,16 +1203,22 @@ impl<'a> CwBodyVisitor<'a> {
                     "{}.{field} == info_sender.key()",
                     item_key.to_ascii_lowercase()
                 );
-            } else if let Some(item_key) = self.loaded_vars.get(clean_other).cloned() {
-                self.out
-                    .caller_auth_fields
-                    .entry(item_key.clone())
-                    .or_default()
-                    .insert("admin".to_string());
-                detail = format!(
-                    "{}.admin == info_sender.key()",
-                    item_key.to_ascii_lowercase()
-                );
+            } else if let Some(origin) = self.loaded_vars.get(clean_other).cloned() {
+                match origin {
+                    CwArgOrigin::Storage { item, field } => {
+                        let f = field.unwrap_or_else(|| "admin".to_string());
+                        self.out
+                            .caller_auth_fields
+                            .entry(item.clone())
+                            .or_default()
+                            .insert(f.clone());
+                        detail = format!("{}.{f} == info_sender.key()", item.to_ascii_lowercase());
+                    }
+                    CwArgOrigin::Param(p) => {
+                        self.out.checked_params.insert(p.clone());
+                        detail = format!("{p} == info_sender.key()");
+                    }
+                }
             } else if self.param_names.contains(clean_other) {
                 self.out.checked_params.insert(clean_other.to_string());
                 detail = format!("{clean_other} == info_sender.key()");
@@ -1131,6 +1236,7 @@ impl<'a> CwBodyVisitor<'a> {
                     self.out.checked_params.insert(p.clone());
                 }
             }
+            detail = self.rewrite_with_origins(&detail);
         }
 
         self.out.guards.push(Guard {
@@ -1164,9 +1270,10 @@ impl<'a> CwBodyVisitor<'a> {
                 } else if let Some((l, r)) = first_arg.split_once("!=") {
                     self.record_comparison_guard(l.trim(), r.trim(), false, sp);
                 } else if !first_arg.is_empty() {
+                    let detail = self.rewrite_with_origins(&first_arg);
                     self.out.guards.push(Guard {
                         kind: GuardKind::Require,
-                        detail: first_arg,
+                        detail,
                         span: sp,
                     });
                 }
@@ -1225,7 +1332,17 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                     self.sender_aliases.insert(var.clone());
                 }
                 if let Some(item_name) = extract_storage_load_item(&rhs_str, self.storage_items) {
-                    self.loaded_vars.insert(var, item_name);
+                    self.loaded_vars.insert(
+                        var,
+                        CwArgOrigin::Storage {
+                            item: item_name,
+                            field: None,
+                        },
+                    );
+                } else if let Some(origin) =
+                    derive_origin_from_expr(&rhs_str, &self.loaded_vars, self.param_names)
+                {
+                    self.loaded_vars.insert(var, origin);
                 }
             }
         }
@@ -1258,9 +1375,10 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 {
                     self.out.caller_authorized = true;
                 }
+                let detail = self.rewrite_with_origins(&cond_str);
                 self.out.guards.push(Guard {
                     kind: GuardKind::Require,
-                    detail: cond_str,
+                    detail,
                     span: sp,
                 });
             }
@@ -1389,6 +1507,19 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 .nth(1)
                 .is_some_and(|seg| seg.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         {
+            let arg_origins: Vec<Option<CwArgOrigin>> = node
+                .args
+                .iter()
+                .map(|arg| {
+                    let arg_str = arg.to_token_stream().to_string();
+                    if let Some(item) = extract_storage_load_item(&arg_str, self.storage_items) {
+                        Some(CwArgOrigin::Storage { item, field: None })
+                    } else {
+                        derive_origin_from_expr(&arg_str, &self.loaded_vars, self.param_names)
+                    }
+                })
+                .collect();
+            self.out.helper_calls.push((last.clone(), arg_origins));
             self.out.called_helpers.insert(last);
         }
 
@@ -1434,6 +1565,87 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
         }
         visit::visit_expr_binary(self, node);
     }
+}
+
+fn derive_origin_from_expr(
+    rhs: &str,
+    loaded_vars: &BTreeMap<String, CwArgOrigin>,
+    param_names: &BTreeSet<String>,
+) -> Option<CwArgOrigin> {
+    let compact: String = rhs.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut clean = compact.as_str();
+    loop {
+        if let Some(rest) = clean.strip_prefix("&mut") {
+            clean = rest;
+        } else if let Some(rest) = clean.strip_prefix('&') {
+            clean = rest;
+        } else if let Some(rest) = clean.strip_prefix('*') {
+            clean = rest;
+        } else if let Some(rest) = clean.strip_prefix('(') {
+            clean = rest;
+        } else {
+            break;
+        }
+    }
+    let ident_len = clean
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        .count();
+    if ident_len == 0 {
+        return None;
+    }
+    let base = &clean[..ident_len];
+    let rest = &clean[ident_len..];
+    if let Some(origin) = loaded_vars.get(base) {
+        if let Some(after_dot) = rest.strip_prefix('.') {
+            let flen = after_dot
+                .bytes()
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .count();
+            let field = &after_dot[..flen];
+            let is_method = after_dot[flen..].starts_with('(');
+            if !field.is_empty() && !is_method {
+                return Some(match origin {
+                    CwArgOrigin::Storage { item, field: None } => CwArgOrigin::Storage {
+                        item: item.clone(),
+                        field: Some(field.to_string()),
+                    },
+                    other => other.clone(),
+                });
+            }
+        }
+        return Some(origin.clone());
+    }
+    if param_names.contains(base)
+        && (rest.is_empty() || rest.starts_with('.') || rest.starts_with(')'))
+    {
+        return Some(CwArgOrigin::Param(base.to_string()));
+    }
+    None
+}
+
+fn replace_word(text: &str, from: &str, to: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let bytes = text.as_bytes();
+    let fbytes = from.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i..].starts_with(fbytes) {
+            let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let end = i + fbytes.len();
+            let next_ok =
+                end >= bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
+            if prev_ok && next_ok {
+                out.push_str(to);
+                i = end;
+                continue;
+            }
+        }
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
 }
 
 fn extract_storage_load_item(

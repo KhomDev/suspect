@@ -20,6 +20,7 @@ instruction execute::set_fee_recipient
 instruction execute::withdraw
   balances                 Account<Uint128>             writable  [src/contract.rs:117]
       constraint: mut                                      [src/contract.rs:117] at attribute
+      guard:      balances >= amount                       [src/contract.rs:115] at handler
   config                   Account<Config>              read-only  [src/contract.rs:110]
   recipient                UncheckedAccount             read-only  [src/contract.rs:108]
       bound to:   nothing
