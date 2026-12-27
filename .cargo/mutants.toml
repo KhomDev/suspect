@@ -204,7 +204,7 @@ exclude_re = [
     '^src/frontend/foundry\.rs:670:23: replace \+= with [-*]= in parse_contracts$',
     '^src/frontend/foundry\.rs:742:19: replace \+= with [-*]= in parse_contract_body$',
     '^src/frontend/foundry\.rs:744:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:793:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:753:23: replace \+= with [-*]= in parse_contract_body$',
     '^src/frontend/foundry\.rs:772:23: replace \+= with [-*]= in parse_contract_body$',
     '^src/frontend/foundry\.rs:774:19: replace \+= with [-*]= in parse_contract_body$',
     '^src/frontend/foundry\.rs:779:23: replace \+= with [-*]= in parse_contract_body$',
@@ -222,10 +222,10 @@ exclude_re = [
     '^src/frontend/foundry\.rs:1089:15: replace \+= with [-*]= in analyze_body$',
     '^src/frontend/foundry\.rs:1319:11: replace \+= with [-*]= in analyze_body$',
     '^src/frontend/foundry\.rs:1399:15: replace \+= with [-*]= in inspect_state_access$',
-    '^src/frontend/foundry\.rs:1648:15: replace \+= with [-*]= in format_cond$',
-    '^src/frontend/foundry\.rs:1653:15: replace \+= with [-*]= in format_cond$',
-    '^src/frontend/foundry\.rs:1655:19: replace \+= with [-*]= in format_cond$',
-    '^src/frontend/foundry\.rs:1665:11: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:1638:15: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:1643:15: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:1645:19: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:1655:11: replace \+= with [-*]= in format_cond$',
 
     # R9 foundry.rs residual: after skipping a base constructor argument list,
     # `i = close + 1` -> `close` lands on `)`, which the inheritance loop's
@@ -240,7 +240,7 @@ exclude_re = [
 
     # R9 foundry.rs residual: parse_function/parse_modifier always return an index
     # greater than their `start`, so `next_i.max(i + 1)` -> `next_i.max(i)` is the same.
-    '^src/frontend/foundry\.rs:739:34: replace \+ with \* in parse_contract_body$',
+    '^src/frontend/foundry\.rs:732:34: replace \+ with \* in parse_contract_body$',
     '^src/frontend/foundry\.rs:739:34: replace \+ with \* in parse_contract_body$',
 
     # R9 foundry.rs residual: a struct/enum header is one name token before `{` or
@@ -260,7 +260,7 @@ exclude_re = [
     # returns/modifier-argument list is followed by the header scan, which steps
     # over the non-identifier `)`.
     '^src/frontend/foundry\.rs:902:19: replace \+ with \* in parse_function$',
-    '^src/frontend/foundry\.rs:939:31: replace \+ with \* in parse_function$',
+    '^src/frontend/foundry\.rs:930:31: replace \+ with \* in parse_function$',
     '^src/frontend/foundry\.rs:939:31: replace \+ with \* in parse_function$',
     '^src/frontend/foundry\.rs:951:35: replace \+ with \* in parse_function$',
 
@@ -327,5 +327,19 @@ exclude_re = [
     # (TIMEOUT).
     '^src/frontend/anchor\.rs:1407:16: replace \+= with \*= in substitute_params$',
     '^src/frontend/anchor\.rs:1411:16: replace \+= with [-*]= in substitute_params$',
+
+    # PR 39 (39.9): infinite-loop TIMEOUT and proven equivalent mutants in newly
+    # added frontend helpers (foundry using-skip, move cross-module scan, vyper
+    # import/interface/split_vy_top_level_kw loop counters).
+    '^src/frontend/foundry\.rs:766:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:768:19: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/move_lang\.rs:1482:17: replace < with <= in collect_cross_module_unknowns$',
+    '^src/frontend/move_lang\.rs:1487:22: replace \+= with \*= in collect_cross_module_unknowns$',
+    '^src/frontend/move_lang\.rs:1492:23: replace \+= with \*= in collect_cross_module_unknowns$',
+    '^src/frontend/move_lang\.rs:1501:28: replace -= with /= in collect_cross_module_unknowns$',
+    '^src/frontend/move_lang\.rs:1525:11: replace \+= with \*= in collect_cross_module_unknowns$',
+    '^src/frontend/vyper\.rs:426:15: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:443:15: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:725:11: replace \+= with \*= in split_vy_top_level_kw$',
 ]
 
