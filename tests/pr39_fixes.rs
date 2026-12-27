@@ -704,3 +704,49 @@ def drain():
         drain.accounts
     );
 }
+
+#[test]
+fn solidity_lone_bang_if_revert_records_double_negation_guard() {
+    let src = r#"
+contract LoneBang {
+    uint256 public x;
+
+    function loneBang() external {
+        if (!) revert();
+        x = 1;
+    }
+
+    function negatedFlag() external {
+        if (!isOwner) revert();
+        x = 2;
+    }
+}
+"#;
+    let prog = foundry::parse_files(&[("src/LoneBang.sol".into(), src.into())], None);
+
+    let lone = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "loneBang")
+        .expect("loneBang");
+    let lone_details: Vec<&str> = lone.guards.iter().map(|g| g.detail.as_str()).collect();
+    assert_eq!(
+        lone_details,
+        vec!["!!"],
+        "if (!) revert() has no operand after '!', so the negated condition is recorded verbatim; got: {:?}",
+        lone.guards
+    );
+
+    let flag = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "negatedFlag")
+        .expect("negatedFlag");
+    let flag_details: Vec<&str> = flag.guards.iter().map(|g| g.detail.as_str()).collect();
+    assert_eq!(
+        flag_details,
+        vec!["isOwner"],
+        "if (!isOwner) revert() must record the un-negated operand; got: {:?}",
+        flag.guards
+    );
+}
