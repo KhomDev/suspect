@@ -37,6 +37,7 @@ struct MoveFunc {
 #[derive(Debug, Clone)]
 struct MoveModule {
     name: String,
+    full_name: String,
     file: String,
     imports: BTreeMap<String, String>,
     structs: Vec<MoveStruct>,
@@ -146,20 +147,28 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
     let scanned_modules: BTreeSet<String> = modules.iter().map(|m| m.name.clone()).collect();
     let mut all_helpers: BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)> =
         BTreeMap::new();
-    let mut ambiguous_helpers: BTreeSet<String> = BTreeSet::new();
+    let mut all_helpers_short: BTreeMap<String, String> = BTreeMap::new();
+    let mut ambiguous_short: BTreeSet<String> = BTreeSet::new();
     for m in &modules {
         for f in &m.functions {
-            let key = format!("{}::{}", m.name, f.name);
-            if ambiguous_helpers.contains(&key) {
+            let full_key = format!("{}::{}", m.full_name, f.name);
+            all_helpers.insert(
+                full_key.clone(),
+                (m.full_name.clone(), f.clone(), m.imports.clone()),
+            );
+            let short_key = format!("{}::{}", m.name, f.name);
+            if ambiguous_short.contains(&short_key) {
                 continue;
             }
-            match all_helpers.entry(key.clone()) {
+            match all_helpers_short.entry(short_key.clone()) {
                 std::collections::btree_map::Entry::Occupied(e) => {
-                    e.remove();
-                    ambiguous_helpers.insert(key);
+                    if e.get() != &full_key {
+                        e.remove();
+                        ambiguous_short.insert(short_key);
+                    }
                 }
                 std::collections::btree_map::Entry::Vacant(e) => {
-                    e.insert((m.name.clone(), f.clone(), m.imports.clone()));
+                    e.insert(full_key);
                 }
             }
         }
@@ -205,6 +214,7 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
                 f,
                 &helpers,
                 &all_helpers,
+                &all_helpers_short,
                 &scanned_modules,
                 multi_module,
                 &all_struct_modules,
@@ -397,7 +407,7 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
             continue;
         }
 
-        if let Some(mod_name) = parse_module_header(trimmed) {
+        if let Some((mod_full_name, mod_name)) = parse_module_header(trimmed) {
             let is_test_mod = pending_attrs.iter().any(|a| is_test_attribute(a));
             pending_attrs.clear();
 
@@ -422,6 +432,7 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
             module_brace_depth = if o > 0 { Some(before_depth) } else { None };
             current_module = Some(MoveModule {
                 name: mod_name,
+                full_name: mod_full_name,
                 file: path.to_string(),
                 imports: BTreeMap::new(),
                 structs: Vec::new(),
@@ -499,17 +510,18 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
     modules
 }
 
-fn parse_module_header(line: &str) -> Option<String> {
+fn parse_module_header(line: &str) -> Option<(String, String)> {
     let rest = line.strip_prefix("module ")?.trim();
     let name_part = rest.split(['{', ';']).next().unwrap_or("").trim();
     if name_part.is_empty() {
         return None;
     }
-    let short = name_part.rsplit("::").next().unwrap_or(name_part).trim();
+    let full: String = name_part.chars().filter(|c| !c.is_whitespace()).collect();
+    let short = full.rsplit("::").next().unwrap_or(&full);
     if short.is_empty() {
         None
     } else {
-        Some(short.to_string())
+        Some((full.clone(), short.to_string()))
     }
 }
 
@@ -985,34 +997,60 @@ fn to_snake_case(s: &str) -> String {
     out
 }
 
+fn resolve_move_helper_key(
+    resolved_key: &str,
+    cur_full_mod: &str,
+    all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    all_helpers_short: &BTreeMap<String, String>,
+) -> Option<String> {
+    if all_helpers.contains_key(resolved_key) {
+        return Some(resolved_key.to_string());
+    }
+    if resolved_key.matches("::").count() == 1 {
+        if let Some((pkg, _)) = cur_full_mod.rsplit_once("::") {
+            let same_pkg = format!("{pkg}::{resolved_key}");
+            if all_helpers.contains_key(&same_pkg) {
+                return Some(same_pkg);
+            }
+        }
+        return all_helpers_short.get(resolved_key).cloned();
+    }
+    None
+}
+
 #[allow(clippy::too_many_arguments)]
 fn enqueue_assert_helper_calls(
     assert_calls: Vec<(String, String, Span)>,
-    cur_mod: &str,
-    entry_mod: &str,
+    cur_full_mod: &str,
+    entry_full_mod: &str,
     imports: &BTreeMap<String, String>,
     helpers: &BTreeMap<String, MoveFunc>,
     all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    all_helpers_short: &BTreeMap<String, String>,
     visited: &BTreeSet<String>,
     queue: &mut Vec<String>,
     unknowns: &mut Vec<Unknown>,
 ) {
     for (full_name, short_name, span) in assert_calls {
         let resolved_key = if full_name == short_name {
-            if cur_mod == entry_mod && helpers.contains_key(&short_name) {
+            if cur_full_mod == entry_full_mod && helpers.contains_key(&short_name) {
                 Some(short_name)
             } else {
-                let qual = format!("{cur_mod}::{short_name}");
+                let qual = format!("{cur_full_mod}::{short_name}");
                 all_helpers.contains_key(&qual).then_some(qual)
             }
         } else {
-            let mod_part = full_name.split("::").next().unwrap_or("");
-            let resolved_mod = imports
-                .get(mod_part)
-                .map(|imp| imp.rsplit("::").next().unwrap_or(imp.as_str()))
-                .unwrap_or(mod_part);
+            let mod_part = full_name.rsplit_once("::").map(|(m, _)| m).unwrap_or("");
+            let resolved_mod = if mod_part.contains("::") {
+                mod_part
+            } else {
+                imports
+                    .get(mod_part)
+                    .map(String::as_str)
+                    .unwrap_or(mod_part)
+            };
             let qual = format!("{resolved_mod}::{short_name}");
-            all_helpers.contains_key(&qual).then_some(qual)
+            resolve_move_helper_key(&qual, cur_full_mod, all_helpers, all_helpers_short)
         };
         if let Some(k) = resolved_key {
             if !visited.contains(&k) {
@@ -1034,6 +1072,7 @@ fn build_entry_point(
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
     all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    all_helpers_short: &BTreeMap<String, String>,
     scanned_modules: &BTreeSet<String>,
     multi_module: bool,
     all_struct_modules: &BTreeMap<String, Vec<String>>,
@@ -1076,19 +1115,25 @@ fn build_entry_point(
     let assert_calls = std::mem::take(&mut analysis.assert_helper_calls);
     enqueue_assert_helper_calls(
         assert_calls,
-        &module.name,
-        &module.name,
+        &module.full_name,
+        &module.full_name,
         &module.imports,
         helpers,
         all_helpers,
+        all_helpers_short,
         &visited,
         &mut queue,
         &mut analysis.unknowns,
     );
     let initial_cross = std::mem::take(&mut analysis.cross_module_calls);
-    for (callee, short_key, span) in initial_cross {
-        if all_helpers.contains_key(&short_key) {
-            queue.push(short_key);
+    for (callee, resolved_key, span) in initial_cross {
+        if let Some(target_key) = resolve_move_helper_key(
+            &resolved_key,
+            &module.full_name,
+            all_helpers,
+            all_helpers_short,
+        ) {
+            queue.push(target_key);
         } else {
             let reason = format!("cross-module call `{callee}` not resolved");
             if !analysis.unknowns.iter().any(|u| u.reason == reason) {
@@ -1105,7 +1150,7 @@ fn build_entry_point(
         }
         let resolved_hf: Option<(&str, &MoveFunc, &BTreeMap<String, String>)> = helpers
             .get(&hname)
-            .map(|hf| (module.name.as_str(), hf, &module.imports))
+            .map(|hf| (module.full_name.as_str(), hf, &module.imports))
             .or_else(|| {
                 all_helpers
                     .get(&hname)
@@ -1136,7 +1181,7 @@ fn build_entry_point(
                 scanned_modules,
             );
             for next in &h_res.called_helpers {
-                let next_key = if h_mod == module.name {
+                let next_key = if h_mod == module.full_name {
                     next.clone()
                 } else {
                     format!("{h_mod}::{next}")
@@ -1149,19 +1194,22 @@ fn build_entry_point(
             enqueue_assert_helper_calls(
                 nested_asserts,
                 h_mod,
-                &module.name,
+                &module.full_name,
                 h_imports,
                 helpers,
                 all_helpers,
+                all_helpers_short,
                 &visited,
                 &mut queue,
                 &mut h_res.unknowns,
             );
             let nested_cross = std::mem::take(&mut h_res.cross_module_calls);
-            for (callee, short_key, span) in nested_cross {
-                if all_helpers.contains_key(&short_key) {
-                    if !visited.contains(&short_key) {
-                        queue.push(short_key);
+            for (callee, resolved_key, span) in nested_cross {
+                if let Some(target_key) =
+                    resolve_move_helper_key(&resolved_key, h_mod, all_helpers, all_helpers_short)
+                {
+                    if !visited.contains(&target_key) {
+                        queue.push(target_key);
                     }
                 } else {
                     let reason = format!("cross-module call `{callee}` not resolved");
@@ -1627,10 +1675,27 @@ fn analyze_move_body(
         }
 
         if stmt.contains("assert!(") && assert_inside_move_closure(stmt) {
-            res.unknowns.push(Unknown::at(
-                "assert inside Move closure not analyzed as instruction guard",
-                span.clone(),
-            ));
+            if is_direct_closure_precheck(stmt)
+                && let Some(cond) = extract_assert_condition(stmt)
+                && !cond_mentions_signer_or_sender(
+                    &cond,
+                    signer_params,
+                    ctx_params,
+                    &sender_aliases,
+                    &signer_addr_aliases,
+                )
+            {
+                res.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail: cond,
+                    span: span.clone(),
+                });
+            } else {
+                res.unknowns.push(Unknown::at(
+                    "assert inside Move closure not analyzed as instruction guard",
+                    span.clone(),
+                ));
+            }
         } else if stmt.contains("assert!(") && assert_is_post_state_in_branch(stmt) {
             res.unknowns.push(Unknown::at(
                 "conditional post-state assert not analyzed as instruction guard",
@@ -1850,10 +1915,9 @@ fn collect_cross_module_calls(
                     };
                     if !is_known_std_module(resolved) {
                         let callee = format!("{full_mod}::{fn_name}");
-                        let short_mod = resolved.rsplit("::").next().unwrap_or(resolved);
-                        let short_key = format!("{short_mod}::{fn_name}");
+                        let resolved_key = format!("{resolved}::{fn_name}");
                         if !calls.iter().any(|(c, _, _)| c == &callee) {
-                            calls.push((callee, short_key, span.clone()));
+                            calls.push((callee, resolved_key, span.clone()));
                         }
                     }
                 }
@@ -1922,10 +1986,11 @@ fn detect_assert_helper_calls(stmt: &str, span: &Span, res: &mut MoveAnalysis) {
             let mod_len = prefix
                 .bytes()
                 .rev()
-                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b':')
                 .count();
-            if mod_len > 0 {
-                format!("{}::{}", &prefix[prefix.len() - mod_len..], short_name)
+            let mod_str = prefix[prefix.len() - mod_len..].trim_start_matches(':');
+            if !mod_str.is_empty() {
+                format!("{mod_str}::{short_name}")
             } else {
                 short_name.clone()
             }
@@ -2076,6 +2141,33 @@ fn assert_inside_move_closure(stmt: &str) -> bool {
         !params.contains('{') && !params.contains(';')
     })
 }
+
+fn is_direct_closure_precheck(stmt: &str) -> bool {
+    let Some(idx) = stmt.find("assert!(") else {
+        return false;
+    };
+    let Some(last_pipe) = stmt[..idx].rfind('|') else {
+        return false;
+    };
+    let between = stmt[last_pipe + 1..idx].trim();
+    between.is_empty() || between == "{"
+}
+
+fn cond_mentions_signer_or_sender(
+    cond: &str,
+    signer_params: &BTreeSet<String>,
+    ctx_params: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+    signer_addr_aliases: &BTreeMap<String, String>,
+) -> bool {
+    if is_tx_sender_expr(cond, ctx_params) || cond.contains("signer::address_of") {
+        return true;
+    }
+    signer_params.iter().any(|s| contains_ident(cond, s))
+        || sender_aliases.iter().any(|s| contains_ident(cond, s))
+        || signer_addr_aliases.keys().any(|s| contains_ident(cond, s))
+}
+
 fn assert_is_post_state_in_branch(stmt: &str) -> bool {
     let trimmed = stmt.trim_start();
     if !trimmed.starts_with("if ") && !trimmed.starts_with("if(") {
@@ -3482,6 +3574,7 @@ module demo::deployer {
 
         let m = MoveModule {
             file: "sources/pool.move".into(),
+            full_name: "vault".into(),
             name: "pool".into(),
             structs: vec![MoveStruct {
                 name: "LocalPool".into(),

@@ -1046,3 +1046,295 @@ def revoke_conditional(flag: bool):
         "conditionally assigned local variable must not establish unconditional self.revoker alias"
     );
 }
+
+#[test]
+fn review_d1_cosmwasm_if_err_inverts_condition_and_ignores_non_abort_branch() {
+    let branch_src = r#"
+use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, StdError, Uint128, entry_point};
+use cw_storage_plus::Item;
+
+pub const ENABLE_UPDATABLE: Item<bool> = Item::new("enable_updatable");
+pub const CONFIG: Item<Config> = Item::new("config");
+pub const ADMIN_LIST: Item<AdminList> = Item::new("admin_list");
+
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, after: u64) -> Result<Response, StdError> {
+    let enable_updates = ENABLE_UPDATABLE.load(deps.storage)?;
+    if enable_updates {
+        return Err(StdError::generic_err("already enabled"));
+    }
+    let config = CONFIG.load(deps.storage)?;
+    if after < config.min_after {
+        return Err(StdError::generic_err("too early"));
+    }
+    if after > config.max_after {
+        return Err(StdError::generic_err("too late"));
+    }
+    if config.prices.is_empty() {
+        return Err(StdError::generic_err("no prices"));
+    }
+    let admin_list = ADMIN_LIST.load(deps.storage)?;
+    if !admin_list.is_admin(info.sender.as_ref()) {
+        let perm = config.allow_non_admin;
+        if !perm {
+            return Err(StdError::generic_err("unauthorized"));
+        }
+    }
+    ENABLE_UPDATABLE.save(deps.storage, &true)?;
+    Ok(Response::new())
+}
+"#;
+    let prog = cosmwasm::parse_files(&[("src/contract.rs".into(), branch_src.into())], None);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("execute"))
+        .expect("execute");
+    let details: Vec<&str> = ep.guards.iter().map(|g| g.detail.as_str()).collect();
+    assert!(
+        details.contains(&"!enable_updatable"),
+        "if enable_updates {{ return Err }} must invert to !enable_updatable; got {details:?}"
+    );
+    assert!(
+        !details.contains(&"enable_updatable"),
+        "must not print unflipped failing condition enable_updatable; got {details:?}"
+    );
+    assert!(
+        details
+            .iter()
+            .any(|d| d.replace(" ", "").contains("after>=config.min_after")),
+        "if after < config.min_after {{ return Err }} must invert to >=; got {details:?}"
+    );
+    assert!(
+        details
+            .iter()
+            .any(|d| d.replace(" ", "").contains("after<=config.max_after")),
+        "if after > config.max_after {{ return Err }} must invert to <=; got {details:?}"
+    );
+    assert!(
+        details
+            .iter()
+            .any(|d| d.starts_with('!') && d.replace(" ", "").contains("config.prices.is_empty")),
+        "if config.prices.is_empty() {{ return Err }} must invert to !...; got {details:?}"
+    );
+    assert!(
+        !details.iter().any(|d| d.contains("is_admin")),
+        "non-aborting outer if !admin_list.is_admin {{ if !perm {{ return Err }} }} must not be printed as a guard; got {details:?}"
+    );
+}
+
+#[test]
+fn review_d2_cosmwasm_origin_not_attached_to_computed_values_or_methods() {
+    let calc_src = r#"
+use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, StdError, Uint128, entry_point};
+use cw_storage_plus::Item;
+
+pub const STAGE_AMOUNT: Item<Uint128> = Item::new("stage_amount");
+pub const CONFIG: Item<Config> = Item::new("config");
+
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, balance_amount: Uint128) -> Result<Response, StdError> {
+    let total_amount = STAGE_AMOUNT.load(deps.storage)?;
+    let claimed_amount = Uint128::new(5);
+    let balance_to_burn = total_amount - claimed_amount;
+    if balance_amount < balance_to_burn {
+        return Err(StdError::generic_err("insufficient"));
+    }
+    let cfg = CONFIG.load(deps.storage)?;
+    let can = cfg.is_admin(&info.sender);
+    if !can {
+        return Err(StdError::generic_err("not admin"));
+    }
+    let bal = deps.querier.query_balance("addr", "uatom")?;
+    if bal.amount < balance_to_burn {
+        return Err(StdError::generic_err("low"));
+    }
+    STAGE_AMOUNT.save(deps.storage, &balance_amount)?;
+    Ok(Response::new())
+}
+"#;
+    let prog = cosmwasm::parse_files(&[("src/contract.rs".into(), calc_src.into())], None);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("execute"))
+        .expect("execute");
+    let details: Vec<&str> = ep.guards.iter().map(|g| g.detail.as_str()).collect();
+    assert!(
+        !details.iter().any(|d| d.contains("stage_amount")),
+        "computed value total_amount - claimed_amount must not be rewritten to stage_amount; got {details:?}"
+    );
+    assert!(
+        !details.iter().any(|d| d.contains("deps.amount")),
+        "method result deps.querier.query_balance(...) must not be rewritten to deps; got {details:?}"
+    );
+    assert!(
+        !details.iter().any(|d| *d == "config" || *d == "!config"),
+        "method result cfg.is_admin(...) must not be rewritten to config; got {details:?}"
+    );
+}
+
+#[test]
+fn review_d3_move_resolves_cross_module_by_full_module_identity() {
+    let a_user = r#"
+module pkg_b::user {
+    use pkg_b::config;
+    public entry fun run(account: &signer, target: address) {
+        config::assert_ok(account, target);
+    }
+}
+"#;
+    let b_cfg = r#"
+module pkg_b::config {
+    public fun assert_ok(_account: &signer, _target: address) {
+    }
+}
+"#;
+    let z_cfg = r#"
+module pkg_a::config {
+    use std::signer;
+    public fun assert_ok(account: &signer, target: address) {
+        assert!(signer::address_of(account) == target, 1);
+    }
+}
+"#;
+    let ext_user = r#"
+module pkg_b::ext_user {
+    use external_pkg::config;
+    public entry fun run_ext(account: &signer, target: address) {
+        config::assert_ok(account, target);
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[
+            ("sources/a_user.move".into(), a_user.into()),
+            ("sources/b_cfg.move".into(), b_cfg.into()),
+            ("sources/z_cfg.move".into(), z_cfg.into()),
+            ("sources/ext_user.move".into(), ext_user.into()),
+        ],
+        Some("aptos".into()),
+    );
+
+    let run = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("user::run"))
+        .expect("user::run");
+    assert!(
+        run.guards.is_empty(),
+        "pkg_b::user::run calls pkg_b::config::assert_ok (empty), must NOT pull guard from pkg_a::config; got {:?}",
+        run.guards
+    );
+    assert!(
+        !run.unknowns.iter().any(|u| u.reason.contains("assert_ok")),
+        "pkg_b::config::assert_ok is uniquely resolved by full module identity; got {:?}",
+        run.unknowns
+    );
+
+    let run_ext = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("ext_user::run_ext"))
+        .expect("ext_user::run_ext");
+    assert!(
+        run_ext.guards.is_empty(),
+        "external_pkg::config is not in scan, must not pull guard from pkg_a::config; got {:?}",
+        run_ext.guards
+    );
+    assert!(
+        run_ext
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains("assert_ok")),
+        "external_pkg::config::assert_ok not in scan must emit Unknown; got {:?}",
+        run_ext.unknowns
+    );
+}
+
+#[test]
+fn review_d4_vyper_bare_assert_extcall_emits_unknown() {
+    let src = r#"
+interface IERC20:
+    def transfer(receiver: address, amount: uint256) -> bool: nonpayable
+
+vault: public(IERC20)
+
+@external
+def claim(receiver: address, shares: uint256):
+    assert extcall self.vault.transfer(receiver, shares, default_return_value=True)
+"#;
+    let prog = vyper::parse_files(&[("contracts/Vesting.vy".into(), src.into())], None);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name == "claim")
+        .expect("claim");
+    assert!(
+        ep.unknowns
+            .iter()
+            .any(|u| u.reason.contains("external call assertion")),
+        "bare assert extcall must emit an external call assertion Unknown; got {:?}",
+        ep.unknowns
+    );
+    assert!(
+        !ep.guards.iter().any(|g| g.detail.contains("receiver")),
+        "bare assert extcall must still not print arguments as guards; got {:?}",
+        ep.guards
+    );
+}
+
+#[test]
+fn review_move_closure_precheck_preserved_while_post_state_remains_unknown() {
+    let src = r#"
+module demo::registry {
+    use std::signer;
+    use std::vector;
+    use aptos_std::simple_map;
+
+    struct Registry has key {
+        owner_address: address,
+        feeds: simple_map::SimpleMap<vector<u8>, u64>,
+    }
+
+    public entry fun remove_feeds(
+        authority: &signer, feed_ids: vector<vector<u8>>
+    ) acquires Registry {
+        let registry = borrow_global_mut<Registry>(@0x1);
+        assert!(registry.owner_address == signer::address_of(authority), 1);
+
+        vector::for_each(
+            feed_ids,
+            |feed_id| {
+                assert!(
+                    simple_map::contains_key(&registry.feeds, &feed_id),
+                    2
+                );
+                simple_map::remove(&mut registry.feeds, &feed_id);
+            }
+        );
+    }
+}
+"#;
+    let prog = move_lang::parse_files(
+        &[("sources/registry.move".into(), src.into())],
+        Some("aptos".into()),
+    );
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("remove_feeds"))
+        .expect("remove_feeds");
+    assert!(
+        ep.guards
+            .iter()
+            .any(|g| g.detail.contains("simple_map::contains_key")),
+        "direct pre-check assert at start of closure must be kept as a Require guard; got {:?}",
+        ep.guards
+    );
+    assert!(
+        !ep.unknowns.iter().any(|u| u.reason.contains("closure")),
+        "direct pre-check assert in remove_feeds should not become a closure Unknown; got {:?}",
+        ep.unknowns
+    );
+}

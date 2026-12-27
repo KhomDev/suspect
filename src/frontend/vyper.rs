@@ -1022,6 +1022,13 @@ fn record_vy_guard(
     }
 
     if is_bare_vy_external_call(cond) {
+        let reason = format!(
+            "external call assertion `{}` not resolved",
+            redact_vy_external_call_args(cond)
+        );
+        if !res.unknowns.iter().any(|u| u.reason == reason) {
+            res.unknowns.push(Unknown::at(reason, span));
+        }
         return;
     }
 

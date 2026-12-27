@@ -1209,6 +1209,134 @@ impl<'a> CwBodyVisitor<'a> {
         out
     }
 
+    fn record_inverted_if_cond(&mut self, expr: &syn::Expr, sp: Span) {
+        match expr {
+            syn::Expr::Paren(p) => self.record_inverted_if_cond(&p.expr, sp),
+            syn::Expr::Group(g) => self.record_inverted_if_cond(&g.expr, sp),
+            syn::Expr::Binary(bin) => match bin.op {
+                syn::BinOp::Or(_) => {
+                    self.record_inverted_if_cond(&bin.left, sp.clone());
+                    self.record_inverted_if_cond(&bin.right, sp);
+                }
+                syn::BinOp::Ne(_) => {
+                    let l = bin.left.to_token_stream().to_string();
+                    let r = bin.right.to_token_stream().to_string();
+                    self.record_comparison_guard(l.trim(), r.trim(), true, sp);
+                }
+                syn::BinOp::Eq(_) => {
+                    let l = bin.left.to_token_stream().to_string();
+                    let r = bin.right.to_token_stream().to_string();
+                    self.record_comparison_guard(l.trim(), r.trim(), false, sp);
+                }
+                syn::BinOp::Lt(_) | syn::BinOp::Le(_) | syn::BinOp::Gt(_) | syn::BinOp::Ge(_) => {
+                    let inv_op = match bin.op {
+                        syn::BinOp::Lt(_) => ">=",
+                        syn::BinOp::Le(_) => ">",
+                        syn::BinOp::Gt(_) => "<=",
+                        _ => "<",
+                    };
+                    let l =
+                        self.rewrite_with_origins(bin.left.to_token_stream().to_string().trim());
+                    let r =
+                        self.rewrite_with_origins(bin.right.to_token_stream().to_string().trim());
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: format!("{l} {inv_op} {r}"),
+                        span: sp,
+                    });
+                }
+                syn::BinOp::And(_) => {
+                    let inv_l = self.invert_cond_to_string(&bin.left);
+                    let inv_r = self.invert_cond_to_string(&bin.right);
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: format!("{inv_l} || {inv_r}"),
+                        span: sp,
+                    });
+                }
+                _ => {
+                    let detail = self.invert_cond_to_string(expr);
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail,
+                        span: sp,
+                    });
+                }
+            },
+            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => {
+                let inner_raw = clean_rust_expr(&u.expr);
+                let inner_trimmed = inner_raw.as_str();
+                if self.is_sender_expr(inner_trimmed)
+                    || inner_trimmed.contains("is_admin")
+                    || inner_trimmed.contains("is_owner")
+                {
+                    self.out.caller_authorized = true;
+                }
+                let detail = self.rewrite_with_origins(inner_trimmed);
+                self.out.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail,
+                    span: sp,
+                });
+            }
+            _ => {
+                let raw = expr.to_token_stream().to_string();
+                let trimmed = raw.trim();
+                if self.is_sender_expr(trimmed)
+                    || trimmed.contains("is_admin")
+                    || trimmed.contains("is_owner")
+                {
+                    self.out.caller_authorized = true;
+                }
+                let detail = self.invert_cond_to_string(expr);
+                self.out.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail,
+                    span: sp,
+                });
+            }
+        }
+    }
+
+    fn invert_cond_to_string(&mut self, expr: &syn::Expr) -> String {
+        match expr {
+            syn::Expr::Paren(p) => self.invert_cond_to_string(&p.expr),
+            syn::Expr::Group(g) => self.invert_cond_to_string(&g.expr),
+            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => {
+                let inner = clean_rust_expr(&u.expr);
+                self.rewrite_with_origins(&inner)
+            }
+            syn::Expr::Binary(bin) => {
+                let inv_op = match bin.op {
+                    syn::BinOp::Eq(_) => Some("!="),
+                    syn::BinOp::Ne(_) => Some("=="),
+                    syn::BinOp::Lt(_) => Some(">="),
+                    syn::BinOp::Le(_) => Some(">"),
+                    syn::BinOp::Gt(_) => Some("<="),
+                    syn::BinOp::Ge(_) => Some("<"),
+                    _ => None,
+                };
+                if let Some(op) = inv_op {
+                    let l =
+                        self.rewrite_with_origins(bin.left.to_token_stream().to_string().trim());
+                    let r =
+                        self.rewrite_with_origins(bin.right.to_token_stream().to_string().trim());
+                    return format!("{l} {op} {r}");
+                }
+                let raw = self.rewrite_with_origins(&clean_rust_expr(expr));
+                format!("!({raw})")
+            }
+            _ => {
+                let raw = self.rewrite_with_origins(&clean_rust_expr(expr));
+                if raw.contains(' ') {
+                    format!("!({raw})")
+                } else {
+                    format!("!{raw}")
+                }
+            }
+        }
+    }
+
     fn finish(self) -> CwAnalysis {
         self.out
     }
@@ -1411,28 +1539,11 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     }
 
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
-        let then_str = node.then_branch.to_token_stream().to_string();
-        if then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!") {
-            let cond_str = node.cond.to_token_stream().to_string();
+        if !matches!(&*node.cond, syn::Expr::Let(_))
+            && block_unconditionally_aborts(&node.then_branch)
+        {
             let sp = span_of(self.file, node.span());
-            if let Some((l, r)) = cond_str.split_once("!=") {
-                self.record_comparison_guard(l.trim(), r.trim(), true, sp);
-            } else if let Some((l, r)) = cond_str.split_once("==") {
-                self.record_comparison_guard(l.trim(), r.trim(), false, sp);
-            } else if !cond_str.is_empty() {
-                if self.is_sender_expr(&cond_str)
-                    || cond_str.contains("is_admin")
-                    || cond_str.contains("is_owner")
-                {
-                    self.out.caller_authorized = true;
-                }
-                let detail = self.rewrite_with_origins(&cond_str);
-                self.out.guards.push(Guard {
-                    kind: GuardKind::Require,
-                    detail,
-                    span: sp,
-                });
-            }
+            self.record_inverted_if_cond(&node.cond, sp);
         }
         visit::visit_expr_if(self, node);
     }
@@ -1618,6 +1729,57 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     }
 }
 
+fn clean_rust_expr(expr: &syn::Expr) -> String {
+    expr.to_token_stream()
+        .to_string()
+        .replace(" . ", ".")
+        .replace(" :: ", "::")
+        .replace(" (", "(")
+        .replace("( ", "(")
+        .replace(" )", ")")
+        .replace("& ", "&")
+        .trim()
+        .to_string()
+}
+
+fn expr_is_err_call(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::Paren(p) => expr_is_err_call(&p.expr),
+        syn::Expr::Group(g) => expr_is_err_call(&g.expr),
+        syn::Expr::Call(c) => {
+            if let syn::Expr::Path(p) = &*c.func {
+                p.path.segments.last().is_some_and(|s| s.ident == "Err")
+            } else {
+                false
+            }
+        }
+        _ => false,
+    }
+}
+
+fn macro_is_abort(mac: &syn::Macro) -> bool {
+    mac.path.segments.last().is_some_and(|s| {
+        matches!(
+            s.ident.to_string().as_str(),
+            "bail" | "panic" | "unreachable"
+        )
+    })
+}
+
+fn block_unconditionally_aborts(block: &syn::Block) -> bool {
+    block.stmts.iter().any(|stmt| match stmt {
+        syn::Stmt::Expr(syn::Expr::Return(r), _) => r.expr.as_deref().is_some_and(expr_is_err_call),
+        syn::Stmt::Expr(syn::Expr::Macro(m), _) => macro_is_abort(&m.mac),
+        syn::Stmt::Expr(e, None) => expr_is_err_call(e),
+        syn::Stmt::Macro(m) => macro_is_abort(&m.mac),
+        _ => false,
+    })
+}
+
+fn is_rust_ident(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 fn derive_origin_from_expr(
     rhs: &str,
     loaded_vars: &BTreeMap<String, CwArgOrigin>,
@@ -1626,51 +1788,56 @@ fn derive_origin_from_expr(
     let compact: String = rhs.chars().filter(|c| !c.is_whitespace()).collect();
     let mut clean = compact.as_str();
     loop {
-        if let Some(rest) = clean.strip_prefix("&mut") {
+        if clean.starts_with('(') && clean.ends_with(')') {
+            clean = &clean[1..clean.len() - 1];
+        } else if let Some(rest) = clean.strip_prefix("&mut") {
             clean = rest;
         } else if let Some(rest) = clean.strip_prefix('&') {
             clean = rest;
         } else if let Some(rest) = clean.strip_prefix('*') {
             clean = rest;
-        } else if let Some(rest) = clean.strip_prefix('(') {
-            clean = rest;
         } else {
             break;
         }
     }
-    let ident_len = clean
-        .bytes()
-        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
-        .count();
-    if ident_len == 0 {
+    for suffix in [
+        ".clone()",
+        ".as_str()",
+        ".as_ref()",
+        ".to_string()",
+        ".to_owned()",
+        ".unwrap()",
+        ".unwrap_or_default()",
+    ] {
+        if let Some(stripped) = clean.strip_suffix(suffix) {
+            clean = stripped;
+            break;
+        }
+    }
+    if let Some((head, tail)) = clean.rsplit_once(".unwrap_or(")
+        && tail.ends_with(')')
+        && !tail[..tail.len() - 1].contains('(')
+    {
+        clean = head;
+    }
+    if is_rust_ident(clean) {
+        if let Some(origin) = loaded_vars.get(clean) {
+            return Some(origin.clone());
+        }
+        if param_names.contains(clean) {
+            return Some(CwArgOrigin::Param(clean.to_string()));
+        }
         return None;
     }
-    let base = &clean[..ident_len];
-    let rest = &clean[ident_len..];
-    if let Some(origin) = loaded_vars.get(base) {
-        if let Some(after_dot) = rest.strip_prefix('.') {
-            let flen = after_dot
-                .bytes()
-                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
-                .count();
-            let field = &after_dot[..flen];
-            let is_method = after_dot[flen..].starts_with('(');
-            if !field.is_empty() && !is_method {
-                return Some(match origin {
-                    CwArgOrigin::Storage { item, field: None } => CwArgOrigin::Storage {
-                        item: item.clone(),
-                        field: Some(field.to_string()),
-                    },
-                    other => other.clone(),
-                });
-            }
-        }
-        return Some(origin.clone());
-    }
-    if param_names.contains(base)
-        && (rest.is_empty() || rest.starts_with('.') || rest.starts_with(')'))
+    if let Some((base, field)) = clean.split_once('.')
+        && is_rust_ident(base)
+        && is_rust_ident(field)
+        && let Some(CwArgOrigin::Storage { item, field: None }) = loaded_vars.get(base)
     {
-        return Some(CwArgOrigin::Param(base.to_string()));
+        return Some(CwArgOrigin::Storage {
+            item: item.clone(),
+            field: Some(field.to_string()),
+        });
     }
     None
 }
