@@ -126,6 +126,19 @@ pub fn parse_files_with_remappings(
         program.unknowns.extend(unknowns);
     }
 
+    let scanned_libraries: BTreeSet<String> = contracts
+        .iter()
+        .filter(|c| c.kind == "library")
+        .map(|c| c.name.clone())
+        .collect();
+    program.unknowns.retain(|u| {
+        if let Some(rest) = u.reason.strip_prefix("library attachment `using ")
+            && let Some(lib_name) = rest.strip_suffix("` not resolved")
+        {
+            return !scanned_libraries.contains(lib_name);
+        }
+        true
+    });
     let mut name_counts: BTreeMap<String, usize> = BTreeMap::new();
     for c in &contracts {
         if c.kind != "interface" {

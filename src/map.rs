@@ -223,9 +223,14 @@ pub fn build(program: &Program) -> Map {
                 }
             }
             bound.retain(|b| b.account != a.name);
+            let passed_to_unresolved_helper = ep.unknowns.iter().any(|u| {
+                u.reason.starts_with("unresolved helper call ")
+                    && u.reason.contains(&format!("`{}`", a.name))
+            });
             let is_unbound = bound.is_empty()
                 && !a.is_signer()
                 && !implicitly_checked(&a.kind)
+                && !passed_to_unresolved_helper
                 && constraints
                     .iter()
                     .all(|c| matches!(c.kind.as_str(), "mut" | "other"))

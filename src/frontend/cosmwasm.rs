@@ -64,6 +64,7 @@ struct CwAnalysis {
     read_items: BTreeMap<String, Span>,
     called_helpers: BTreeSet<Vec<String>>,
     helper_loaded_args: HelperLoadedArgs,
+    helper_arg_names: BTreeMap<Vec<String>, BTreeSet<String>>,
     unknowns: Vec<Unknown>,
 }
 
@@ -323,31 +324,86 @@ const KNOWN_COSMWASM_STD_FNS: &[&str] = &[
     "ed25519_verify",
 ];
 
+const KNOWN_CW2_FNS: &[&str] = &[
+    "set_contract_version",
+    "get_contract_version",
+    "assert_contract_version",
+    "ensure_from_older_version",
+];
+
+const KNOWN_CW_UTILS_FNS: &[&str] = &["nonpayable", "must_pay", "may_pay", "one_coin"];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KnownCwCrate {
+    None,
+    CosmwasmStd,
+    Cw2,
+    CwUtils,
+}
+
 fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
-    fn walk_tree(tree: &syn::UseTree, in_cw_std: bool, out: &mut BTreeSet<String>) {
+    fn walk_tree(tree: &syn::UseTree, krate: KnownCwCrate, out: &mut BTreeSet<String>) {
         match tree {
             syn::UseTree::Path(p) => {
-                let next_in = in_cw_std || p.ident == "cosmwasm_std";
-                walk_tree(&p.tree, next_in, out);
+                let next = if krate != KnownCwCrate::None {
+                    krate
+                } else if p.ident == "cosmwasm_std" {
+                    KnownCwCrate::CosmwasmStd
+                } else if p.ident == "cw2" {
+                    KnownCwCrate::Cw2
+                } else if p.ident == "cw_utils" {
+                    KnownCwCrate::CwUtils
+                } else {
+                    KnownCwCrate::None
+                };
+                walk_tree(&p.tree, next, out);
             }
             syn::UseTree::Name(n) => {
-                if in_cw_std {
-                    out.insert(n.ident.to_string());
+                let name = n.ident.to_string();
+                match krate {
+                    KnownCwCrate::CosmwasmStd => {
+                        out.insert(name);
+                    }
+                    KnownCwCrate::Cw2 if KNOWN_CW2_FNS.contains(&name.as_str()) => {
+                        out.insert(name);
+                    }
+                    KnownCwCrate::CwUtils if KNOWN_CW_UTILS_FNS.contains(&name.as_str()) => {
+                        out.insert(name);
+                    }
+                    _ => {}
                 }
             }
             syn::UseTree::Rename(r) => {
-                if in_cw_std {
-                    out.insert(r.rename.to_string());
+                let orig = r.ident.to_string();
+                let alias = r.rename.to_string();
+                match krate {
+                    KnownCwCrate::CosmwasmStd => {
+                        out.insert(alias);
+                    }
+                    KnownCwCrate::Cw2 if KNOWN_CW2_FNS.contains(&orig.as_str()) => {
+                        out.insert(alias);
+                    }
+                    KnownCwCrate::CwUtils if KNOWN_CW_UTILS_FNS.contains(&orig.as_str()) => {
+                        out.insert(alias);
+                    }
+                    _ => {}
                 }
             }
-            syn::UseTree::Glob(_) => {
-                if in_cw_std {
+            syn::UseTree::Glob(_) => match krate {
+                KnownCwCrate::CosmwasmStd => {
                     out.insert("*".to_string());
                 }
-            }
+                KnownCwCrate::Cw2 => {
+                    out.insert("cw2:*".to_string());
+                }
+                KnownCwCrate::CwUtils => {
+                    out.insert("cw_utils:*".to_string());
+                }
+                KnownCwCrate::None => {}
+            },
             syn::UseTree::Group(g) => {
                 for sub in &g.items {
-                    walk_tree(sub, in_cw_std, out);
+                    walk_tree(sub, krate, out);
                 }
             }
         }
@@ -355,7 +411,7 @@ fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for item in items {
         if let Item::Use(u) = item {
-            walk_tree(&u.tree, false, &mut out);
+            walk_tree(&u.tree, KnownCwCrate::None, &mut out);
         }
     }
     out
@@ -365,10 +421,22 @@ fn is_known_cw_std_call(compact: &str, last: &str, cw_std_imports: &BTreeSet<Str
     if compact.starts_with("cosmwasm_std::") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
         return true;
     }
+    if compact.starts_with("cw2::") && KNOWN_CW2_FNS.contains(&last) {
+        return true;
+    }
+    if compact.starts_with("cw_utils::") && KNOWN_CW_UTILS_FNS.contains(&last) {
+        return true;
+    }
     if cw_std_imports.contains(last) {
         return true;
     }
-    cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last)
+    if cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
+        return true;
+    }
+    if cw_std_imports.contains("cw2:*") && KNOWN_CW2_FNS.contains(&last) {
+        return true;
+    }
+    cw_std_imports.contains("cw_utils:*") && KNOWN_CW_UTILS_FNS.contains(&last)
 }
 
 fn is_query_signature(f: &ItemFn) -> bool {
@@ -1550,8 +1618,17 @@ fn resolve_helpers(
                 }
             }
             FnResolution::Missing => {
-                if seen_unresolved.insert(hpath) {
-                    let reason = format!("unresolved helper call `{hdisplay}`");
+                if seen_unresolved.insert(hpath.clone()) {
+                    let reason = match analysis.helper_arg_names.get(&hpath) {
+                        Some(args) if !args.is_empty() => {
+                            let list: Vec<String> = args.iter().map(|a| format!("`{a}`")).collect();
+                            format!(
+                                "unresolved helper call `{hdisplay}` (receives {})",
+                                list.join(", ")
+                            )
+                        }
+                        _ => format!("unresolved helper call `{hdisplay}`"),
+                    };
                     if !analysis.unknowns.iter().any(|u| u.reason == reason) {
                         analysis.unknowns.push(Unknown::new(reason));
                     }
@@ -1562,6 +1639,9 @@ fn resolve_helpers(
 }
 
 fn merge_cw_analysis(dst: &mut CwAnalysis, src: CwAnalysis) {
+    for (k, v) in src.helper_arg_names {
+        dst.helper_arg_names.entry(k).or_default().extend(v);
+    }
     dst.unknowns.extend(src.unknowns);
     dst.guards.extend(src.guards);
     dst.writes.extend(src.writes);
@@ -2078,12 +2158,13 @@ impl<'a> CwBodyVisitor<'a> {
                     "clone"
                         | "as_ref"
                         | "as_str"
+                        | "unwrap"
+                        | "expect"
+                        | "unwrap_or"
+                        | "unwrap_or_default"
                         | "to_owned"
                         | "to_string"
                         | "into"
-                        | "unwrap"
-                        | "expect"
-                        | "unwrap_or_default"
                         | "ok_or"
                         | "ok_or_else"
                 ) {
@@ -2274,6 +2355,30 @@ impl<'a> CwBodyVisitor<'a> {
         self.str_mentions_sender(&expr.to_token_stream().to_string())
     }
 
+    fn rewrite_loaded_vars_in_detail(&self, raw: &str) -> String {
+        let mut out = raw
+            .replace(" . ", ".")
+            .replace(" :: ", "::")
+            .replace(" (", "(")
+            .replace("( ", "(")
+            .replace(" )", ")")
+            .replace("& ", "&")
+            .trim()
+            .to_string();
+        for (var, (item_key, field_prefix)) in &self.loaded_vars {
+            if contains_word(&out, var) {
+                let replacement = match field_prefix {
+                    Some(f) => format!("{}.{f}", item_key.to_ascii_lowercase()),
+                    None => item_key.to_ascii_lowercase(),
+                };
+                if replacement != *var {
+                    out = replace_cw_word(&out, var, &replacement);
+                }
+            }
+        }
+        out
+    }
+
     fn str_mentions_sender(&self, s: &str) -> bool {
         let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
         if compact.contains(&format!("{}.sender", self.info_name))
@@ -2349,9 +2454,10 @@ impl<'a> CwBodyVisitor<'a> {
                             }
                         }
                     }
+                    let detail = self.rewrite_loaded_vars_in_detail(s);
                     self.out.guards.push(Guard {
                         kind: GuardKind::Require,
-                        detail: s.clone(),
+                        detail,
                         span: sp.clone(),
                     });
                     emitted_any = true;
@@ -2360,9 +2466,17 @@ impl<'a> CwBodyVisitor<'a> {
                     if self.is_sender_expr(s) || s.contains("is_admin") || s.contains("is_owner") {
                         self.out.caller_authorized = true;
                     }
+                    let clean = self.rewrite_loaded_vars_in_detail(s);
+                    let detail = invert_cw_inequality(&clean).unwrap_or_else(|| {
+                        if clean.contains(' ') {
+                            format!("!({clean})")
+                        } else {
+                            format!("!{clean}")
+                        }
+                    });
                     self.out.guards.push(Guard {
                         kind: GuardKind::Require,
-                        detail: format!("!({s})"),
+                        detail,
                         span: sp.clone(),
                     });
                     emitted_any = true;
@@ -2689,7 +2803,26 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 &|s| self.str_mentions_sender_for_guard(s),
                 &|s| self.canon_term(s),
             );
-            self.apply_cw_guard_eval(&eval, None, Some(&summary), sp);
+            if then_rejects && eval.has_leftover && eval.required.is_empty() {
+                if eval.authorizes_caller {
+                    self.out.caller_authorized = true;
+                }
+                let nnf = guard_eval::to_nnf(&combined, true);
+                let mut detail = self.rewrite_loaded_vars_in_detail(&format_cw_bool_expr(&nnf));
+                for key in self.storage_items.keys() {
+                    let lower = key.to_ascii_lowercase();
+                    if lower != *key && contains_word(&detail, key) {
+                        detail = replace_cw_word(&detail, key, &lower);
+                    }
+                }
+                self.out.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail,
+                    span: sp,
+                });
+            } else {
+                self.apply_cw_guard_eval(&eval, None, Some(&summary), sp);
+            }
             self.suppress_guard_depth += 1;
             self.visit_expr(&node.cond);
             self.conditional_depth += 1;
@@ -2928,6 +3061,12 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 _ => !self.in_conditional(),
             };
             if should_credit {
+                let arg_entry = self.out.helper_arg_names.entry(segs.clone()).or_default();
+                for arg in &node.args {
+                    if let Some(root) = expr_root_ident(arg) {
+                        arg_entry.insert(root);
+                    }
+                }
                 self.out.called_helpers.insert(segs);
             }
         }
@@ -2974,6 +3113,88 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
         }
         visit::visit_expr_binary(self, node);
     }
+}
+
+fn replace_cw_word(haystack: &str, needle: &str, replacement: &str) -> String {
+    let bytes = haystack.as_bytes();
+    let n_bytes = needle.as_bytes();
+    let mut out = String::with_capacity(haystack.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if i + n_bytes.len() <= bytes.len() && &bytes[i..i + n_bytes.len()] == n_bytes {
+            let before_ok = i == 0 || {
+                let b = bytes[i - 1];
+                !(b.is_ascii_alphanumeric() || b == b'_' || b == b'.')
+            };
+            let after_ok = i + n_bytes.len() == bytes.len() || {
+                let b = bytes[i + n_bytes.len()];
+                !(b.is_ascii_alphanumeric() || b == b'_')
+            };
+            if before_ok && after_ok {
+                out.push_str(replacement);
+                i += n_bytes.len();
+                continue;
+            }
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    out
+}
+
+fn format_cw_bool_expr(expr: &guard_eval::BoolExpr) -> String {
+    match expr {
+        guard_eval::BoolExpr::True => "true".to_string(),
+        guard_eval::BoolExpr::False => "false".to_string(),
+        guard_eval::BoolExpr::Atom(s) => s.clone(),
+        guard_eval::BoolExpr::Cmp { lhs, rhs, eq } => {
+            format!("{lhs} {} {rhs}", if *eq { "==" } else { "!=" })
+        }
+        guard_eval::BoolExpr::Not(inner) => match inner.as_ref() {
+            guard_eval::BoolExpr::Atom(s) => format!("!{s}"),
+            other => format!("!({})", format_cw_bool_expr(other)),
+        },
+        guard_eval::BoolExpr::And(xs) => xs
+            .iter()
+            .map(|x| match x {
+                guard_eval::BoolExpr::Or(_) => format!("({})", format_cw_bool_expr(x)),
+                _ => format_cw_bool_expr(x),
+            })
+            .collect::<Vec<_>>()
+            .join(" && "),
+        guard_eval::BoolExpr::Or(xs) => xs
+            .iter()
+            .map(format_cw_bool_expr)
+            .collect::<Vec<_>>()
+            .join(" || "),
+    }
+}
+
+fn invert_cw_inequality(expr: &str) -> Option<String> {
+    let bytes = expr.as_bytes();
+    let mut depth = 0i32;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b'<' if depth == 0 => {
+                if bytes.get(i + 1) == Some(&b'=') {
+                    return Some(format!("{} > {}", expr[..i].trim(), expr[i + 2..].trim()));
+                }
+                return Some(format!("{} >= {}", expr[..i].trim(), expr[i + 1..].trim()));
+            }
+            b'>' if depth == 0 => {
+                if bytes.get(i + 1) == Some(&b'=') {
+                    return Some(format!("{} < {}", expr[..i].trim(), expr[i + 2..].trim()));
+                }
+                return Some(format!("{} <= {}", expr[..i].trim(), expr[i + 1..].trim()));
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 fn peel_expr(mut expr: &Expr) -> &Expr {
