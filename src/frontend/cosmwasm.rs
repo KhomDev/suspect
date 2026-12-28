@@ -5013,4 +5013,51 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, _msg: ExecuteMsg) ->
             prog.entry_points[0].guards
         );
     }
+    #[test]
+    fn step5_kill_remaining_four_survivors() {
+        let mut dst = CwAnalysis::default();
+        let mut dst_args = BTreeMap::new();
+        dst_args.insert(0, Some(("CONFIG".to_string(), None)));
+        dst.helper_loaded_args.insert("h".to_string(), dst_args);
+
+        let mut src_same = CwAnalysis::default();
+        let mut same_args = BTreeMap::new();
+        same_args.insert(0, Some(("CONFIG".to_string(), None)));
+        src_same
+            .helper_loaded_args
+            .insert("h".to_string(), same_args);
+        merge_cw_analysis(&mut dst, src_same);
+        assert_eq!(
+            dst.helper_loaded_args["h"][&0],
+            Some(("CONFIG".to_string(), None))
+        );
+
+        let mut src_diff = CwAnalysis::default();
+        let mut diff_args = BTreeMap::new();
+        diff_args.insert(0, Some(("OTHER".to_string(), None)));
+        src_diff
+            .helper_loaded_args
+            .insert("h".to_string(), diff_args);
+        merge_cw_analysis(&mut dst, src_diff);
+        assert_eq!(dst.helper_loaded_args["h"][&0], None);
+
+        let inner: Expr = syn::parse_str("foo").unwrap();
+        let grp = Expr::Group(syn::ExprGroup {
+            attrs: vec![],
+            group_token: syn::token::Group::default(),
+            expr: Box::new(inner),
+        });
+        assert!(matches!(peel_expr(&grp), Expr::Path(_)));
+
+        let qself_expr: Expr = syn::parse_str("<T as Trait>::x").unwrap();
+        assert_eq!(expr_root_ident(&qself_expr), None);
+
+        let storage = BTreeMap::new();
+        let params = BTreeSet::new();
+        let vis = CwBodyVisitor::new("src/contract.rs", "info", &storage, &params);
+        let lower_call: Expr = syn::parse_str("make_ctx(info.sender)").unwrap();
+        assert!(!vis.is_wrapped_sender_expr(&lower_call));
+        let ctor_call: Expr = syn::parse_str("AuthCtx(info.sender)").unwrap();
+        assert!(vis.is_wrapped_sender_expr(&ctor_call));
+    }
 }
