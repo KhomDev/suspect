@@ -1112,7 +1112,6 @@ impl<'a> CwBodyVisitor<'a> {
     fn resolve_loaded_source(&self, expr: &Expr) -> Option<(String, Option<String>)> {
         match expr {
             Expr::Paren(p) => self.resolve_loaded_source(&p.expr),
-            Expr::Group(g) => self.resolve_loaded_source(&g.expr),
             Expr::Reference(r) => self.resolve_loaded_source(&r.expr),
             Expr::Try(t) => self.resolve_loaded_source(&t.expr),
             Expr::MethodCall(mc) => {
@@ -1140,9 +1139,10 @@ impl<'a> CwBodyVisitor<'a> {
                 None
             }
             Expr::Path(ep) => {
-                if ep.qself.is_none() && ep.path.segments.len() == 1 {
-                    let ident = ep.path.segments[0].ident.to_string();
-                    return self.loaded_vars.get(&ident).cloned();
+                if ep.qself.is_none()
+                    && let Some(ident) = ep.path.get_ident()
+                {
+                    return self.loaded_vars.get(&ident.to_string()).cloned();
                 }
                 None
             }
@@ -1176,7 +1176,6 @@ impl<'a> CwBodyVisitor<'a> {
                 }
             }
             Pat::Reference(pr) => self.bind_pat_from_loaded(&pr.pat, item_key, prefix),
-            Pat::Paren(pp) => self.bind_pat_from_loaded(&pp.pat, item_key, prefix),
             Pat::Type(pt) => self.bind_pat_from_loaded(&pt.pat, item_key, prefix),
             Pat::Struct(ps) => {
                 for fp in &ps.fields {

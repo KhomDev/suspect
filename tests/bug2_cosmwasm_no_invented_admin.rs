@@ -612,3 +612,247 @@ fn execute_drain(
         .unwrap();
     assert!(!ep.unknowns.is_empty());
 }
+
+#[test]
+fn helper_with_config_param_resolves_storage_item_by_name() {
+    let src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+
+pub struct Config {
+    pub admin: Addr,
+}
+
+pub const CONFIG: Item<Config> = Item::new("config");
+
+pub enum ExecuteMsg {
+    Action {},
+}
+
+#[entry_point]
+pub fn execute(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    msg: ExecuteMsg,
+) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::Action {} => execute_action(deps, info),
+    }
+}
+
+fn execute_action(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    check_cfg(&cfg, &info)?;
+    Ok(Response::new())
+}
+
+fn check_cfg(config: &Config, info: &MessageInfo) -> Result<(), ContractError> {
+    ensure!(info.sender == config.admin, ContractError::Unauthorized {});
+    Ok(())
+}
+"#;
+
+    let (prog, m, text) = map_contract("helper-cfg-param", src);
+    assert!(
+        text.contains("config.admin == info_sender.key()"),
+        "helper param matching storage item must bind config.admin:\n{text}"
+    );
+    let ix = m
+        .instructions
+        .iter()
+        .find(|i| i.name.ends_with("action"))
+        .unwrap();
+    let cfg = ix.accounts.iter().find(|a| a.name == "config").unwrap();
+    assert!(cfg.bound_to.iter().any(|b| b.account == "info_sender"));
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("action"))
+        .unwrap();
+    assert!(ep.unknowns.is_empty());
+}
+
+#[test]
+fn non_address_storage_item_direct_comparison_emits_unknown() {
+    let src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+
+pub struct Config {
+    pub admin: Addr,
+}
+
+pub const CONFIG: Item<Config> = Item::new("config");
+
+pub enum ExecuteMsg {
+    Action {},
+}
+
+#[entry_point]
+pub fn execute(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    msg: ExecuteMsg,
+) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::Action {} => execute_action(deps, info),
+    }
+}
+
+fn execute_action(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    ensure!(info.sender == cfg, ContractError::Unauthorized {});
+    Ok(Response::new())
+}
+"#;
+
+    let (prog, _m, text) = map_contract("non-addr-item", src);
+    assert!(
+        !text.contains("config.admin"),
+        "must not invent .admin on non-Addr item:\n{text}"
+    );
+    assert!(
+        !text.contains("config == info_sender.key()"),
+        "must not treat Item<Config> as direct Addr:\n{text}"
+    );
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("action"))
+        .unwrap();
+    assert_eq!(ep.unknowns.len(), 1);
+}
+
+#[test]
+fn duplicate_and_distinct_unresolved_comparisons_deduplicate_unknowns() {
+    let src = r#"
+use cosmwasm_std::{ensure, entry_point, DepsMut, Env, MessageInfo, Response};
+
+pub enum ExecuteMsg {
+    Action {},
+}
+
+#[entry_point]
+pub fn execute(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    msg: ExecuteMsg,
+) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::Action {} => execute_action(deps, env, info),
+    }
+}
+
+fn execute_action(
+    _deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+) -> Result<Response, ContractError> {
+    ensure!(info.sender == compute_boss(&env), ContractError::Unauthorized {});
+    ensure!(info.sender == compute_boss(&env), ContractError::Unauthorized {});
+    ensure!(info.sender == compute_other(&env), ContractError::Unauthorized {});
+    Ok(Response::new())
+}
+"#;
+
+    let (prog, _m, _text) = map_contract("dedup-unknowns", src);
+    let ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.ends_with("action"))
+        .unwrap();
+    assert_eq!(
+        ep.unknowns.len(),
+        2,
+        "expected 2 distinct unknowns, got {:?}",
+        ep.unknowns
+    );
+    assert!(
+        ep.unknowns
+            .iter()
+            .any(|u| u.reason.contains("compute_boss"))
+    );
+    assert!(
+        ep.unknowns
+            .iter()
+            .any(|u| u.reason.contains("compute_other"))
+    );
+}
+
+#[test]
+fn field_projection_paren_ref_try_and_typed_patterns_resolve_storage() {
+    let src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+
+pub struct Config {
+    pub owner: Addr,
+    pub guard: Option<Addr>,
+}
+
+pub const CONFIG: Item<Config> = Item::new("config");
+
+pub enum ExecuteMsg {
+    A {},
+    B {},
+    C {},
+}
+
+#[entry_point]
+pub fn execute(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    msg: ExecuteMsg,
+) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::A {} => execute_a(deps, info),
+        ExecuteMsg::B {} => execute_b(deps, info),
+        ExecuteMsg::C {} => execute_c(deps, info),
+    }
+}
+
+fn execute_a(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
+    let cfg: Config = (CONFIG.load(deps.storage)?);
+    let boss = cfg.owner;
+    ensure!(info.sender == boss, ContractError::Unauthorized {});
+    Ok(Response::new())
+}
+
+fn execute_b(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    let &Config { ref owner, .. } = &cfg;
+    ensure!(info.sender == owner, ContractError::Unauthorized {});
+    Ok(Response::new())
+}
+
+fn execute_c(deps: DepsMut, info: MessageInfo) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    let g = cfg.guard.ok_or(ContractError::Unauthorized {})?;
+    let wrapped = (g);
+    ensure!(info.sender == wrapped, ContractError::Unauthorized {});
+    Ok(Response::new())
+}
+"#;
+
+    let (prog, _m, text) = map_contract("pattern-variants", src);
+    assert!(
+        text.contains("config.owner == info_sender.key()"),
+        "expected config.owner binding:\n{text}"
+    );
+    assert!(
+        text.contains("config.guard == info_sender.key()"),
+        "expected config.guard binding:\n{text}"
+    );
+    for ep in &prog.entry_points {
+        assert!(
+            ep.unknowns.is_empty(),
+            "unexpected unknown in {}: {:?}",
+            ep.name,
+            ep.unknowns
+        );
+    }
+}
