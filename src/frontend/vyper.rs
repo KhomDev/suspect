@@ -690,7 +690,7 @@ fn analyze_lines(
             });
             if has_inline_raise || next_is_raise {
                 let cond = rest.split(':').next().unwrap_or(rest).trim();
-                record_vy_guard(
+                record_vy_negated_guard(
                     cond,
                     span.clone(),
                     state_names,
@@ -851,6 +851,126 @@ fn vy_direct_sender_field(
     None
 }
 
+fn strip_vy_not_prefix(s: &str) -> Option<&str> {
+    let rest = s.strip_prefix("not ")?.trim();
+    if rest.is_empty() {
+        return None;
+    }
+    if find_vy_top_level_cmp(rest).is_some() {
+        return None;
+    }
+    Some(rest)
+}
+
+fn find_vy_top_level_cmp(s: &str) -> Option<(usize, usize, &'static str)> {
+    let bytes = s.as_bytes();
+    let mut depth = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => {
+                if bytes[i..].starts_with(b"!=") {
+                    return Some((i, 2, "=="));
+                }
+                if bytes[i..].starts_with(b"==") {
+                    return Some((i, 2, "!="));
+                }
+                if bytes[i..].starts_with(b"<=") {
+                    return Some((i, 2, ">"));
+                }
+                if bytes[i..].starts_with(b">=") {
+                    return Some((i, 2, "<"));
+                }
+                if bytes[i] == b'<' {
+                    return Some((i, 1, ">="));
+                }
+                if bytes[i] == b'>' {
+                    return Some((i, 1, "<="));
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+fn invert_vy_top_level_cmp(s: &str) -> Option<String> {
+    let (idx, len, inv) = find_vy_top_level_cmp(s)?;
+    let lhs = s[..idx].trim();
+    let rhs = s[idx + len..].trim();
+    Some(format!("{lhs} {inv} {rhs}"))
+}
+
+fn is_vy_direct_sender_neq(clause: &str) -> bool {
+    if let Some((idx, len, _)) = find_vy_top_level_cmp(clause)
+        && &clause[idx..idx + len] == "!="
+    {
+        let l = strip_vy_outer_parens(clause[..idx].trim());
+        let r = strip_vy_outer_parens(clause[idx + len..].trim());
+        return l == "msg_sender" || r == "msg_sender";
+    }
+    false
+}
+
+fn record_vy_negated_guard(
+    cond: &str,
+    span: Span,
+    state_names: &BTreeSet<String>,
+    immutables: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    res: &mut VyAnalysis,
+) {
+    let cond = strip_vy_outer_parens(cond);
+    if cond.is_empty() {
+        return;
+    }
+
+    let or_clauses = split_vy_top_level_kw(cond, "or");
+    if or_clauses.len() > 1 {
+        for cl in or_clauses {
+            record_vy_negated_guard(cl, span.clone(), state_names, immutables, param_names, res);
+        }
+        return;
+    }
+
+    let and_clauses = split_vy_top_level_kw(cond, "and");
+    if and_clauses.len() > 1 {
+        let normalized = cond.replace("msg.sender", "msg_sender");
+        if and_clauses
+            .iter()
+            .all(|cl| cl.contains("msg.sender") || cl.contains("msg_sender"))
+        {
+            res.caller_authorized = true;
+        }
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: format!("not ({normalized})"),
+            span,
+        });
+        return;
+    }
+
+    if let Some(rest) = strip_vy_not_prefix(cond) {
+        record_vy_guard(rest, span, state_names, immutables, param_names, res);
+        return;
+    }
+
+    if let Some(inverted) = invert_vy_top_level_cmp(cond) {
+        record_vy_guard(&inverted, span, state_names, immutables, param_names, res);
+        return;
+    }
+
+    let normalized = cond.replace("msg.sender", "msg_sender");
+    res.guards.push(Guard {
+        kind: GuardKind::Require,
+        detail: format!("not {normalized}"),
+        span,
+    });
+}
+
 fn record_vy_guard(
     cond: &str,
     span: Span,
@@ -875,11 +995,19 @@ fn record_vy_guard(
     let normalized = cond.replace("msg.sender", "msg_sender");
     let or_clauses = split_vy_top_level_kw(&normalized, "or");
     if or_clauses.len() > 1 {
+        if or_clauses.iter().all(|cl| cl.contains("msg_sender")) {
+            res.caller_authorized = true;
+        }
         res.guards.push(Guard {
             kind: GuardKind::Require,
             detail: normalized,
             span,
         });
+        return;
+    }
+
+    if let Some(rest) = strip_vy_not_prefix(cond) {
+        record_vy_negated_guard(rest, span, state_names, immutables, param_names, res);
         return;
     }
 
@@ -889,7 +1017,9 @@ fn record_vy_guard(
         }
     }
 
-    if normalized.contains("msg_sender") {
+    let caller_enforced =
+        normalized.contains("msg_sender") && !is_vy_direct_sender_neq(&normalized);
+    if caller_enforced {
         res.caller_authorized = true;
         if let Some(field) = vy_direct_sender_field(&normalized, state_names, immutables) {
             res.caller_auth_fields.insert(field);
