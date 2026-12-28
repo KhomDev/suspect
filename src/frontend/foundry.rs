@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::guard_eval::{self, RequiredAtom, SyntaxStyle};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
@@ -1139,10 +1140,18 @@ fn analyze_body(
     let mut res = BodyAnalysis::default();
     let mut local_param_aliases: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut local_sender_aliases: BTreeSet<String> = BTreeSet::new();
+    let mut local_var_aliases: BTreeMap<String, String> = BTreeMap::new();
     let mut local_storage_aliases: BTreeMap<String, (String, bool)> = BTreeMap::new();
+    let mut cond_end_stack: Vec<usize> = Vec::new();
+    let mut seen_early_return = false;
+    let mut early_return_guards: Vec<(String, Span)> = Vec::new();
     let mut i = 0usize;
 
     while i < tokens.len() {
+        while cond_end_stack.last().is_some_and(|&end| i >= end) {
+            cond_end_stack.pop();
+        }
+        let in_cond = !cond_end_stack.is_empty() || seen_early_return;
         let t = tokens[i].text.as_str();
 
         if is_ident_word(t)
@@ -1161,6 +1170,14 @@ fn analyze_body(
             }
             if is_plain_sender_copy(rhs, &local_sender_aliases) {
                 local_sender_aliases.insert(t.to_string());
+                local_var_aliases.remove(t);
+            } else {
+                local_sender_aliases.remove(t);
+                if rhs.len() == 1 && is_ident_word(&rhs[0].text) {
+                    local_var_aliases.insert(t.to_string(), rhs[0].text.clone());
+                } else {
+                    local_var_aliases.remove(t);
+                }
             }
             let rhs_has_sender = has_msg_sender_or_alias(rhs, &local_sender_aliases);
             let is_storage_decl = i > 0 && tokens[i - 1].text == "storage";
@@ -1178,15 +1195,28 @@ fn analyze_body(
         {
             let cond_tokens = first_arg_tokens(&tokens[i + 2..close]);
             let span = Span::new(file, tokens[i].line, tokens[close].line);
-            record_guard_expr(
-                cond_tokens,
-                span,
-                state_names,
-                param_names,
-                &local_param_aliases,
-                &local_sender_aliases,
-                &mut res,
-            );
+            let cond_str = tokens_to_expr_str(cond_tokens);
+            if in_cond || guard_eval::has_conditional_expr(&cond_str, SyntaxStyle::CStyle) {
+                res.unknowns.push(Unknown::at(
+                    format!(
+                        "conditional check: {}",
+                        format_cond(cond_tokens, state_names)
+                    ),
+                    span,
+                ));
+            } else {
+                record_guard_via_eval(
+                    cond_tokens,
+                    true,
+                    span,
+                    state_names,
+                    param_names,
+                    &local_param_aliases,
+                    &local_sender_aliases,
+                    &local_var_aliases,
+                    &mut res,
+                );
+            }
             i = close + 1;
             continue;
         }
@@ -1197,18 +1227,62 @@ fn analyze_body(
             && let Some(close) = find_matching(tokens, i + 1, "(", ")")
         {
             let cond_tokens = &tokens[i + 2..close];
-            if branch_reverts(tokens, close + 1) {
-                let span = Span::new(file, tokens[i].line, tokens[close].line);
-                record_negated_guard_expr(
-                    cond_tokens,
-                    span,
-                    state_names,
-                    param_names,
-                    &local_param_aliases,
-                    &local_sender_aliases,
-                    &mut res,
-                );
+            let branch_start = close + 1;
+            let branch_end = find_branch_end(tokens, branch_start);
+            let span = Span::new(file, tokens[i].line, tokens[close].line);
+            let cond_str = tokens_to_expr_str(cond_tokens);
+            if branch_reverts(tokens, branch_start) {
+                if in_cond || guard_eval::has_conditional_expr(&cond_str, SyntaxStyle::CStyle) {
+                    res.unknowns.push(Unknown::at(
+                        format!(
+                            "conditional check: if ({}) revert",
+                            format_cond(cond_tokens, state_names)
+                        ),
+                        span,
+                    ));
+                } else {
+                    record_guard_via_eval(
+                        cond_tokens,
+                        false,
+                        span,
+                        state_names,
+                        param_names,
+                        &local_param_aliases,
+                        &local_sender_aliases,
+                        &local_var_aliases,
+                        &mut res,
+                    );
+                }
+            } else {
+                if branch_early_returns(tokens, branch_start, branch_end) && !in_cond {
+                    seen_early_return = true;
+                    if !branch_has_sink_tokens(tokens, branch_start, branch_end)
+                        && has_msg_sender_or_alias(cond_tokens, &local_sender_aliases)
+                    {
+                        early_return_guards.push((format_cond(cond_tokens, state_names), span));
+                    }
+                }
+                cond_end_stack.push(branch_end);
             }
+        }
+
+        if t == "else" && tokens.get(i + 1).map(|x| x.text.as_str()) != Some("if") {
+            let branch_end = find_branch_end(tokens, i + 1);
+            cond_end_stack.push(branch_end);
+        }
+
+        if (t == "for" || t == "while")
+            && i + 1 < tokens.len()
+            && tokens[i + 1].text == "("
+            && let Some(close) = find_matching(tokens, i + 1, "(", ")")
+        {
+            let branch_end = find_branch_end(tokens, close + 1);
+            cond_end_stack.push(branch_end);
+        }
+
+        if t == "do" {
+            let branch_end = find_branch_end(tokens, i + 1);
+            cond_end_stack.push(branch_end);
         }
 
         if t == "super"
@@ -1483,6 +1557,17 @@ fn analyze_body(
         i += 1;
     }
 
+    if !res.sinks.is_empty() && !res.caller_authorized {
+        for (cond, span) in early_return_guards {
+            res.unknowns.push(Unknown::at(
+                format!(
+                    "early return guard on `{cond}` protects subsequent sink without reverting"
+                ),
+                span,
+            ));
+        }
+    }
+
     res
 }
 
@@ -1533,6 +1618,38 @@ fn branch_reverts(tokens: &[Tok], start: usize) -> bool {
     }
     let end = find_stmt_end(tokens, start);
     tokens[start..end].iter().any(|t| is_revert_token(&t.text))
+}
+
+fn find_branch_end(tokens: &[Tok], start: usize) -> usize {
+    if start >= tokens.len() {
+        return start;
+    }
+    if tokens[start].text == "{"
+        && let Some(close) = find_matching(tokens, start, "{", "}")
+    {
+        return (close + 1).min(tokens.len());
+    }
+    (find_stmt_end(tokens, start) + 1).min(tokens.len())
+}
+
+fn branch_early_returns(tokens: &[Tok], start: usize, end: usize) -> bool {
+    if start >= end || end > tokens.len() {
+        return false;
+    }
+    tokens[start..end].iter().any(|t| t.text == "return")
+        && !tokens[start..end].iter().any(|t| is_revert_token(&t.text))
+}
+
+fn branch_has_sink_tokens(tokens: &[Tok], start: usize, end: usize) -> bool {
+    if start >= end || end > tokens.len() {
+        return false;
+    }
+    tokens[start..end].iter().any(|t| {
+        matches!(
+            t.text.as_str(),
+            "transfer" | "send" | "call" | "safeTransfer" | "safeTransferFrom" | "transferFrom"
+        )
+    })
 }
 
 fn has_call_value(tokens: &[Tok], start: usize) -> bool {
@@ -1649,6 +1766,7 @@ fn plain_param_copy(
     if out.is_empty() { None } else { Some(out) }
 }
 
+#[cfg(test)]
 fn split_top_level_op<'a>(cond: &'a [Tok], op: &str) -> Vec<&'a [Tok]> {
     let mut parts = Vec::new();
     let mut depth = 0usize;
@@ -1668,6 +1786,7 @@ fn split_top_level_op<'a>(cond: &'a [Tok], op: &str) -> Vec<&'a [Tok]> {
     parts
 }
 
+#[cfg(test)]
 fn find_top_level_cmp(cond: &[Tok]) -> Option<(usize, &'static str)> {
     let mut depth = 0usize;
     for (idx, t) in cond.iter().enumerate() {
@@ -1686,6 +1805,7 @@ fn find_top_level_cmp(cond: &[Tok]) -> Option<(usize, &'static str)> {
     None
 }
 
+#[cfg(test)]
 fn is_sender_expr(tokens: &[Tok], sender_aliases: &BTreeSet<String>) -> bool {
     let t = strip_outer_parens(tokens);
     (t.len() == 3 && t[0].text == "msg" && t[1].text == "." && t[2].text == "sender")
@@ -1693,6 +1813,7 @@ fn is_sender_expr(tokens: &[Tok], sender_aliases: &BTreeSet<String>) -> bool {
         || (t.len() == 1 && (t[0].text == "_msgSender" || sender_aliases.contains(&t[0].text)))
 }
 
+#[cfg(test)]
 fn direct_sender_state_field(
     cond: &[Tok],
     state_names: &BTreeSet<String>,
@@ -1730,6 +1851,7 @@ fn direct_sender_state_field(
     None
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn record_negated_guard_expr(
     cond: &[Tok],
@@ -1740,83 +1862,21 @@ fn record_negated_guard_expr(
     local_sender_aliases: &BTreeSet<String>,
     res: &mut BodyAnalysis,
 ) {
-    let cond = strip_outer_parens(cond);
-    if cond.is_empty() {
-        return;
-    }
-
-    let or_clauses = split_top_level_op(cond, "||");
-    if or_clauses.len() > 1 {
-        for cl in or_clauses {
-            record_negated_guard_expr(
-                cl,
-                span.clone(),
-                state_names,
-                param_names,
-                local_param_aliases,
-                local_sender_aliases,
-                res,
-            );
-        }
-        return;
-    }
-
-    let and_clauses = split_top_level_op(cond, "&&");
-    if and_clauses.len() > 1 {
-        if and_clauses
-            .iter()
-            .all(|b| has_msg_sender_or_alias(b, local_sender_aliases))
-        {
-            res.caller_authorized = true;
-        }
-        let raw = format!("!({})", format_cond(cond, state_names));
-        res.guards.push(Guard {
-            kind: GuardKind::Require,
-            detail: raw,
-            span,
-        });
-        return;
-    }
-
-    if cond[0].text == "!" && cond.len() > 1 {
-        let rest = &cond[1..];
-        if find_top_level_cmp(rest).is_none() {
-            record_guard_expr(
-                rest,
-                span,
-                state_names,
-                param_names,
-                local_param_aliases,
-                local_sender_aliases,
-                res,
-            );
-            return;
-        }
-    }
-
-    if let Some((cmp_idx, inv_op)) = find_top_level_cmp(cond) {
-        let mut inverted = cond.to_vec();
-        inverted[cmp_idx].text = inv_op.to_string();
-        record_guard_expr(
-            &inverted,
-            span,
-            state_names,
-            param_names,
-            local_param_aliases,
-            local_sender_aliases,
-            res,
-        );
-        return;
-    }
-
-    let raw = format!("!{}", format_cond(cond, state_names));
-    res.guards.push(Guard {
-        kind: GuardKind::Require,
-        detail: raw,
+    let empty_vars = BTreeMap::new();
+    record_guard_via_eval(
+        cond,
+        false,
         span,
-    });
+        state_names,
+        param_names,
+        local_param_aliases,
+        local_sender_aliases,
+        &empty_vars,
+        res,
+    );
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn record_guard_expr(
     cond: &[Tok],
@@ -1827,110 +1887,314 @@ fn record_guard_expr(
     local_sender_aliases: &BTreeSet<String>,
     res: &mut BodyAnalysis,
 ) {
-    let cond = strip_outer_parens(cond);
-    if cond.is_empty() {
-        return;
-    }
-
-    let and_clauses = split_top_level_op(cond, "&&");
-    if and_clauses.len() > 1 {
-        for cl in and_clauses {
-            record_guard_expr(
-                cl,
-                span.clone(),
-                state_names,
-                param_names,
-                local_param_aliases,
-                local_sender_aliases,
-                res,
-            );
-        }
-        return;
-    }
-
-    let or_clauses = split_top_level_op(cond, "||");
-    if or_clauses.len() > 1 {
-        if or_clauses
-            .iter()
-            .all(|b| has_msg_sender_or_alias(b, local_sender_aliases))
-        {
-            res.caller_authorized = true;
-        }
-        let raw = format_cond(cond, state_names);
-        res.guards.push(Guard {
-            kind: GuardKind::Require,
-            detail: raw,
-            span,
-        });
-        return;
-    }
-
-    let raw = format_cond(cond, state_names);
-
-    for tok in cond {
-        if param_names.contains(&tok.text) {
-            res.checked_params.insert(tok.text.clone());
-        }
-        if let Some(aliased) = local_param_aliases.get(&tok.text) {
-            res.checked_params.extend(aliased.iter().cloned());
-        }
-    }
-
-    let caller_enforced = has_msg_sender_or_alias(cond, local_sender_aliases)
-        && !is_direct_sender_neq(cond, local_sender_aliases);
-    if caller_enforced {
-        res.caller_authorized = true;
-        if let Some(field) = direct_sender_state_field(cond, state_names, local_sender_aliases) {
-            res.caller_auth_fields.insert(field);
-        }
-        res.guards.push(Guard {
-            kind: GuardKind::Signer,
-            detail: raw,
-            span,
-        });
-    } else {
-        let kind = if cond.iter().any(|t| t.text == "==") {
-            GuardKind::KeyEq
-        } else if cond.iter().any(|t| t.text == "!=") {
-            GuardKind::KeyNeq
-        } else {
-            GuardKind::Require
-        };
-        res.guards.push(Guard {
-            kind,
-            detail: raw,
-            span,
-        });
-    }
+    let empty_vars = BTreeMap::new();
+    record_guard_via_eval(
+        cond,
+        true,
+        span,
+        state_names,
+        param_names,
+        local_param_aliases,
+        local_sender_aliases,
+        &empty_vars,
+        res,
+    );
 }
 
-fn is_direct_sender_neq(cond: &[Tok], local_sender_aliases: &BTreeSet<String>) -> bool {
-    let mut depth = 0usize;
-    for (i, t) in cond.iter().enumerate() {
-        match t.text.as_str() {
-            "(" | "[" | "{" => depth += 1,
-            ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            "!=" if depth == 0 => {
-                let lhs = strip_outer_parens(&cond[..i]);
-                let rhs = strip_outer_parens(&cond[i + 1..]);
-                return is_exact_sender_expr(lhs, local_sender_aliases)
-                    || is_exact_sender_expr(rhs, local_sender_aliases);
+fn tokens_to_expr_str(tokens: &[Tok]) -> String {
+    let mut out = String::new();
+    for (idx, tok) in tokens.iter().enumerate() {
+        if idx > 0 {
+            let prev = tokens[idx - 1].text.as_str();
+            let cur = tok.text.as_str();
+            let tight = matches!(prev, "." | "(" | "[" | "!")
+                || matches!(cur, "." | "(" | ")" | "]" | "," | ";");
+            if !tight {
+                out.push(' ');
             }
-            _ => {}
+        }
+        out.push_str(&tok.text);
+    }
+    out
+}
+
+fn is_sol_exact_sender_str(expr: &str, sender_aliases: &BTreeSet<String>) -> bool {
+    let compact: String = guard_eval::strip_outer_parens(expr)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    compact == "msg.sender"
+        || compact == "_msgSender()"
+        || compact == "_msgSender"
+        || sender_aliases.contains(&compact)
+}
+
+fn sol_mentions_sender_str(expr: &str, sender_aliases: &BTreeSet<String>) -> bool {
+    let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+    if compact.contains("msg.sender") || compact.contains("_msgSender") {
+        return true;
+    }
+    sender_aliases.iter().any(|a| contains_ident_word(expr, a))
+}
+
+fn contains_ident_word(haystack: &str, word: &str) -> bool {
+    if word.is_empty() {
+        return false;
+    }
+    let bytes = haystack.as_bytes();
+    let needle = word.as_bytes();
+    if needle.len() > bytes.len() {
+        return false;
+    }
+    for i in 0..=(bytes.len() - needle.len()) {
+        if &bytes[i..i + needle.len()] == needle {
+            let left_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let right = i + needle.len();
+            let right_ok = right == bytes.len()
+                || !(bytes[right].is_ascii_alphanumeric() || bytes[right] == b'_');
+            if left_ok && right_ok {
+                return true;
+            }
         }
     }
     false
 }
 
-fn is_exact_sender_expr(expr: &[Tok], local_sender_aliases: &BTreeSet<String>) -> bool {
-    if expr.len() == 3 && expr[0].text == "msg" && expr[1].text == "." && expr[2].text == "sender" {
-        return true;
+fn sol_canon_term(
+    expr: &str,
+    sender_aliases: &BTreeSet<String>,
+    var_aliases: &BTreeMap<String, String>,
+) -> String {
+    let s = guard_eval::strip_outer_parens(expr);
+    let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    if is_sol_exact_sender_str(&compact, sender_aliases) {
+        return "__sender__".to_string();
     }
-    if expr.len() == 3 && expr[0].text == "_msgSender" && expr[1].text == "(" && expr[2].text == ")"
-    {
-        return true;
+    if let Some(target) = var_aliases.get(&compact) {
+        return target.clone();
     }
-    expr.len() == 1 && local_sender_aliases.contains(&expr[0].text)
+    compact
+}
+
+fn sol_mapping_sender_state_field(
+    expr: &str,
+    state_names: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+) -> Option<String> {
+    let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+    for sv in state_names {
+        let prefix = format!("{sv}[");
+        if let Some(pos) = compact.find(&prefix) {
+            let left_ok = pos == 0
+                || !(compact.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                    || compact.as_bytes()[pos - 1] == b'_');
+            if left_ok {
+                let rest = &compact[pos + prefix.len()..];
+                if let Some(close) = rest.find(']') {
+                    let inner = &rest[..close];
+                    if sol_mentions_sender_str(inner, sender_aliases) {
+                        return Some(sv.clone());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn format_sol_str(expr: &str, state_names: &BTreeSet<String>) -> String {
+    let mut out = expr
+        .replace("msg.sender", "msg_sender")
+        .replace("_msgSender()", "msg_sender")
+        .replace("_msgSender", "msg_sender");
+    for sv in state_names {
+        if contains_ident_word(&out, sv) && !out.contains(&format!("self.{sv}")) {
+            out = replace_ident_word(&out, sv, &format!("self.{sv}"));
+        }
+    }
+    out
+}
+
+fn replace_ident_word(haystack: &str, word: &str, replacement: &str) -> String {
+    let bytes = haystack.as_bytes();
+    let needle = word.as_bytes();
+    if needle.is_empty() || needle.len() > bytes.len() {
+        return haystack.to_string();
+    }
+    let mut out = String::with_capacity(haystack.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if i + needle.len() <= bytes.len() && &bytes[i..i + needle.len()] == needle {
+            let left_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let right = i + needle.len();
+            let right_ok = right == bytes.len()
+                || !(bytes[right].is_ascii_alphanumeric() || bytes[right] == b'_');
+            let dot_before = i > 0 && bytes[i - 1] == b'.';
+            if left_ok && right_ok && !dot_before {
+                out.push_str(replacement);
+                i = right;
+                continue;
+            }
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_guard_via_eval(
+    cond: &[Tok],
+    want_true: bool,
+    span: Span,
+    state_names: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    local_param_aliases: &BTreeMap<String, BTreeSet<String>>,
+    local_sender_aliases: &BTreeSet<String>,
+    local_var_aliases: &BTreeMap<String, String>,
+    res: &mut BodyAnalysis,
+) {
+    let cond = strip_outer_parens(cond);
+    if cond.is_empty() {
+        return;
+    }
+    let cond_str = tokens_to_expr_str(cond);
+    let eval = guard_eval::evaluate_guard(
+        &cond_str,
+        SyntaxStyle::CStyle,
+        want_true,
+        &|s| is_sol_exact_sender_str(s, local_sender_aliases),
+        &|s| sol_mentions_sender_str(s, local_sender_aliases),
+        &|s| sol_canon_term(s, local_sender_aliases, local_var_aliases),
+    );
+
+    if eval.authorizes_caller {
+        res.caller_authorized = true;
+    }
+
+    let mut emitted_any = false;
+    for atom in &eval.required {
+        match atom {
+            RequiredAtom::Cmp { lhs, rhs, eq } => {
+                for p in param_names {
+                    if contains_ident_word(lhs, p) || contains_ident_word(rhs, p) {
+                        res.checked_params.insert(p.clone());
+                    }
+                }
+                for (var, aliased) in local_param_aliases {
+                    if contains_ident_word(lhs, var) || contains_ident_word(rhs, var) {
+                        res.checked_params.extend(aliased.iter().cloned());
+                    }
+                }
+                let lhs_exact = is_sol_exact_sender_str(lhs, local_sender_aliases);
+                let rhs_exact = is_sol_exact_sender_str(rhs, local_sender_aliases);
+                let op = if *eq { "==" } else { "!=" };
+                let detail = format!(
+                    "{} {op} {}",
+                    format_sol_str(lhs, state_names),
+                    format_sol_str(rhs, state_names)
+                );
+                if *eq && (lhs_exact || rhs_exact) {
+                    let other = if lhs_exact { rhs } else { lhs };
+                    let other_clean = guard_eval::strip_outer_parens(other).trim();
+                    if state_names.contains(other_clean) {
+                        res.caller_auth_fields.insert(other_clean.to_string());
+                    } else if let Some(sv) = sol_mapping_sender_state_field(
+                        other_clean,
+                        state_names,
+                        local_sender_aliases,
+                    ) {
+                        res.caller_auth_fields.insert(sv);
+                    }
+                    res.guards.push(Guard {
+                        kind: GuardKind::Signer,
+                        detail,
+                        span: span.clone(),
+                    });
+                } else if !*eq
+                    && !lhs_exact
+                    && !rhs_exact
+                    && (sol_mentions_sender_str(lhs, local_sender_aliases)
+                        || sol_mentions_sender_str(rhs, local_sender_aliases))
+                {
+                    if let Some(sv) = sol_mapping_sender_state_field(
+                        &format!("{lhs} != {rhs}"),
+                        state_names,
+                        local_sender_aliases,
+                    ) {
+                        res.caller_auth_fields.insert(sv);
+                    }
+                    res.guards.push(Guard {
+                        kind: GuardKind::Signer,
+                        detail,
+                        span: span.clone(),
+                    });
+                } else {
+                    res.guards.push(Guard {
+                        kind: if *eq {
+                            GuardKind::KeyEq
+                        } else {
+                            GuardKind::KeyNeq
+                        },
+                        detail,
+                        span: span.clone(),
+                    });
+                }
+                emitted_any = true;
+            }
+            RequiredAtom::Atom(s) => {
+                for p in param_names {
+                    if contains_ident_word(s, p) {
+                        res.checked_params.insert(p.clone());
+                    }
+                }
+                for (var, aliased) in local_param_aliases {
+                    if contains_ident_word(s, var) {
+                        res.checked_params.extend(aliased.iter().cloned());
+                    }
+                }
+                let detail = format_sol_str(s, state_names);
+                if sol_mentions_sender_str(s, local_sender_aliases) {
+                    if let Some(sv) =
+                        sol_mapping_sender_state_field(s, state_names, local_sender_aliases)
+                    {
+                        res.caller_auth_fields.insert(sv);
+                    }
+                    res.guards.push(Guard {
+                        kind: GuardKind::Signer,
+                        detail,
+                        span: span.clone(),
+                    });
+                } else {
+                    res.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail,
+                        span: span.clone(),
+                    });
+                }
+                emitted_any = true;
+            }
+            RequiredAtom::NotAtom(s) => {
+                let detail = format!("!{}", format_sol_str(s, state_names));
+                res.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail,
+                    span: span.clone(),
+                });
+                emitted_any = true;
+            }
+        }
+    }
+
+    if eval.has_leftover || !emitted_any {
+        let raw = format_cond(cond, state_names);
+        let detail = if want_true { raw } else { format!("!({raw})") };
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail,
+            span,
+        });
+    }
 }
 
 fn format_cond(cond: &[Tok], state_names: &BTreeSet<String>) -> String {

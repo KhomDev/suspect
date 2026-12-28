@@ -4,11 +4,11 @@ use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, BinOp, Expr, ExprCall, ExprIf, ExprMacro, ExprMatch, ExprMethodCall, ExprPath, File,
-    FnArg, GenericArgument, Item, ItemConst, ItemFn, ItemMod, ItemStruct, Pat, PathArguments, Stmt,
-    Type, UnOp,
+    Attribute, Expr, ExprCall, ExprIf, ExprMacro, ExprMatch, ExprMethodCall, ExprPath, File, FnArg,
+    GenericArgument, Item, ItemConst, ItemFn, ItemMod, ItemStruct, Pat, PathArguments, Stmt, Type,
 };
 
+use super::guard_eval::{self, RequiredAtom, SyntaxStyle};
 use crate::frontend::parse;
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
@@ -1032,6 +1032,8 @@ struct CwBodyVisitor<'a> {
     sender_aliases: BTreeSet<String>,
     loaded_vars: BTreeMap<String, String>,
     sink_lines: BTreeSet<u32>,
+    conditional_depth: usize,
+    seen_early_return: bool,
     out: CwAnalysis,
 }
 
@@ -1051,8 +1053,14 @@ impl<'a> CwBodyVisitor<'a> {
             sender_aliases: BTreeSet::new(),
             loaded_vars: BTreeMap::new(),
             sink_lines: BTreeSet::new(),
+            conditional_depth: 0,
+            seen_early_return: false,
             out: CwAnalysis::default(),
         }
+    }
+
+    fn in_conditional(&self) -> bool {
+        self.conditional_depth > 0 || self.seen_early_return
     }
 
     fn with_cw_std_imports(mut self, imports: &BTreeSet<String>) -> Self {
@@ -1078,8 +1086,19 @@ impl<'a> CwBodyVisitor<'a> {
     }
 
     fn record_comparison_guard(&mut self, lhs: &str, rhs: &str, is_eq: bool, span: Span) {
+        if self.in_conditional() {
+            let op = if is_eq { "==" } else { "!=" };
+            self.out.unknowns.push(Unknown::at(
+                format!("conditional check: {lhs} {op} {rhs}"),
+                span,
+            ));
+            return;
+        }
         let lhs_sender = self.is_sender_expr(lhs);
         let rhs_sender = self.is_sender_expr(rhs);
+        if self.canon_term(lhs) == self.canon_term(rhs) {
+            return;
+        }
         let mut detail = if is_eq {
             format!("{lhs} == {rhs}")
         } else {
@@ -1145,119 +1164,94 @@ impl<'a> CwBodyVisitor<'a> {
         });
     }
 
-    fn collect_binop_leaves<'b>(expr: &'b Expr, is_and: bool, out: &mut Vec<&'b Expr>) {
-        match expr {
-            Expr::Paren(p) => Self::collect_binop_leaves(&p.expr, is_and, out),
-            Expr::Group(g) => Self::collect_binop_leaves(&g.expr, is_and, out),
-            Expr::Binary(b)
-                if (is_and && matches!(b.op, BinOp::And(_)))
-                    || (!is_and && matches!(b.op, BinOp::Or(_))) =>
-            {
-                Self::collect_binop_leaves(&b.left, is_and, out);
-                Self::collect_binop_leaves(&b.right, is_and, out);
-            }
-            _ => out.push(expr),
-        }
-    }
-
-    fn expr_mentions_sender(&self, expr: &Expr) -> bool {
-        let s = expr.to_token_stream().to_string();
+    fn str_mentions_sender(&self, s: &str) -> bool {
         let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
         if compact.contains(&format!("{}.sender", self.info_name))
             || compact.contains("info.sender")
         {
             return true;
         }
-        self.sender_aliases.iter().any(|a| contains_word(&s, a))
+        self.sender_aliases.iter().any(|a| contains_word(s, a))
+    }
+
+    fn canon_term(&self, s: &str) -> String {
+        let stripped = guard_eval::strip_outer_parens(s);
+        let compact: String = stripped.chars().filter(|c| !c.is_whitespace()).collect();
+        let no_ref = compact.trim_start_matches('&');
+        if self.is_sender_expr(no_ref) {
+            "__sender__".to_string()
+        } else {
+            no_ref.to_string()
+        }
     }
 
     fn record_expr_guard(&mut self, expr: &Expr, inverted: bool, sp: Span) {
-        match expr {
-            Expr::Paren(p) => self.record_expr_guard(&p.expr, inverted, sp),
-            Expr::Group(g) => self.record_expr_guard(&g.expr, inverted, sp),
-            Expr::Unary(u) if matches!(u.op, UnOp::Not(_)) => {
-                self.record_expr_guard(&u.expr, !inverted, sp);
-            }
-            Expr::Binary(b) => match b.op {
-                BinOp::And(_) => {
-                    if !inverted {
-                        self.record_expr_guard(&b.left, false, sp.clone());
-                        self.record_expr_guard(&b.right, false, sp);
-                    } else {
-                        let mut leaves = Vec::new();
-                        Self::collect_binop_leaves(expr, true, &mut leaves);
-                        if leaves.iter().all(|l| self.expr_mentions_sender(l)) {
-                            self.out.caller_authorized = true;
-                        }
-                        self.out.guards.push(Guard {
-                            kind: GuardKind::Require,
-                            detail: format!("!({})", expr.to_token_stream()),
-                            span: sp,
-                        });
-                    }
+        let cond_str = expr.to_token_stream().to_string();
+        if self.in_conditional() || guard_eval::has_conditional_expr(&cond_str, SyntaxStyle::CStyle)
+        {
+            self.out
+                .unknowns
+                .push(Unknown::at(format!("conditional check: {cond_str}"), sp));
+            return;
+        }
+        let eval = guard_eval::evaluate_guard(
+            &cond_str,
+            SyntaxStyle::CStyle,
+            !inverted,
+            &|s| self.is_sender_expr(s),
+            &|s| self.str_mentions_sender(s),
+            &|s| self.canon_term(s),
+        );
+        if eval.authorizes_caller {
+            self.out.caller_authorized = true;
+        }
+        let mut emitted_any = false;
+        for atom in &eval.required {
+            match atom {
+                RequiredAtom::Cmp { lhs, rhs, eq } => {
+                    self.record_comparison_guard(lhs.trim(), rhs.trim(), *eq, sp.clone());
+                    emitted_any = true;
                 }
-                BinOp::Or(_) => {
-                    if inverted {
-                        self.record_expr_guard(&b.left, true, sp.clone());
-                        self.record_expr_guard(&b.right, true, sp);
-                    } else {
-                        let mut leaves = Vec::new();
-                        Self::collect_binop_leaves(expr, false, &mut leaves);
-                        if leaves.iter().all(|l| self.expr_mentions_sender(l)) {
-                            self.out.caller_authorized = true;
-                        }
-                        self.out.guards.push(Guard {
-                            kind: GuardKind::Require,
-                            detail: expr.to_token_stream().to_string(),
-                            span: sp,
-                        });
-                    }
-                }
-                BinOp::Eq(_) => {
-                    let l = b.left.to_token_stream().to_string();
-                    let r = b.right.to_token_stream().to_string();
-                    self.record_comparison_guard(l.trim(), r.trim(), !inverted, sp);
-                }
-                BinOp::Ne(_) => {
-                    let l = b.left.to_token_stream().to_string();
-                    let r = b.right.to_token_stream().to_string();
-                    self.record_comparison_guard(l.trim(), r.trim(), inverted, sp);
-                }
-                _ => {
-                    let cond_str = expr.to_token_stream().to_string();
+                RequiredAtom::Atom(s) => {
                     for p in self.param_names {
-                        if contains_word(&cond_str, p) {
+                        if contains_word(s, p) {
                             self.out.checked_params.insert(p.clone());
                         }
                     }
-                    self.out.guards.push(Guard {
-                        kind: GuardKind::Require,
-                        detail: if inverted {
-                            format!("!({cond_str})")
-                        } else {
-                            cond_str
-                        },
-                        span: sp,
-                    });
-                }
-            },
-            _ => {
-                let cond_str = expr.to_token_stream().to_string();
-                if !cond_str.is_empty() {
-                    if inverted
-                        && (self.is_sender_expr(&cond_str)
-                            || cond_str.contains("is_admin")
-                            || cond_str.contains("is_owner"))
-                    {
+                    if s.contains("is_admin") || s.contains("is_owner") {
                         self.out.caller_authorized = true;
                     }
                     self.out.guards.push(Guard {
                         kind: GuardKind::Require,
-                        detail: cond_str,
-                        span: sp,
+                        detail: s.clone(),
+                        span: sp.clone(),
                     });
+                    emitted_any = true;
+                }
+                RequiredAtom::NotAtom(s) => {
+                    if self.is_sender_expr(s) || s.contains("is_admin") || s.contains("is_owner") {
+                        self.out.caller_authorized = true;
+                    }
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: format!("!({s})"),
+                        span: sp.clone(),
+                    });
+                    emitted_any = true;
                 }
             }
+        }
+        if eval.has_leftover || !emitted_any {
+            let detail = if inverted {
+                format!("!({cond_str})")
+            } else {
+                cond_str
+            };
+            self.out.guards.push(Guard {
+                kind: GuardKind::Require,
+                detail,
+                span: sp,
+            });
         }
     }
 
@@ -1359,13 +1353,64 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
         visit::visit_expr_macro(self, node);
     }
 
+    fn visit_stmt(&mut self, node: &'ast syn::Stmt) {
+        let has_cfg = stmt_has_cfg_attr(node);
+        if has_cfg {
+            self.conditional_depth += 1;
+        }
+        visit::visit_stmt(self, node);
+        if has_cfg {
+            self.conditional_depth -= 1;
+        }
+    }
+
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
         let then_str = node.then_branch.to_token_stream().to_string();
-        if then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!") {
+        let then_rejects =
+            then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!");
+        if then_rejects {
             let sp = span_of(self.file, node.span());
             self.record_expr_guard(&node.cond, true, sp);
         }
-        visit::visit_expr_if(self, node);
+        self.visit_expr(&node.cond);
+        self.conditional_depth += 1;
+        self.visit_block(&node.then_branch);
+        if let Some((_, else_branch)) = &node.else_branch {
+            self.visit_expr(else_branch);
+        }
+        self.conditional_depth -= 1;
+        if !then_rejects && block_has_early_ok_return(&node.then_branch) {
+            self.seen_early_return = true;
+        }
+    }
+
+    fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
+        self.visit_expr(&node.expr);
+        self.conditional_depth += 1;
+        for arm in &node.arms {
+            self.visit_arm(arm);
+        }
+        self.conditional_depth -= 1;
+    }
+
+    fn visit_expr_for_loop(&mut self, node: &'ast syn::ExprForLoop) {
+        self.visit_expr(&node.expr);
+        self.conditional_depth += 1;
+        self.visit_block(&node.body);
+        self.conditional_depth -= 1;
+    }
+
+    fn visit_expr_while(&mut self, node: &'ast syn::ExprWhile) {
+        self.visit_expr(&node.cond);
+        self.conditional_depth += 1;
+        self.visit_block(&node.body);
+        self.conditional_depth -= 1;
+    }
+
+    fn visit_expr_loop(&mut self, node: &'ast syn::ExprLoop) {
+        self.conditional_depth += 1;
+        self.visit_block(&node.body);
+        self.conditional_depth -= 1;
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
@@ -1417,6 +1462,14 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 });
             }
             "assert_admin" => {
+                if self.in_conditional() {
+                    self.out.unknowns.push(Unknown::at(
+                        "conditional check: assert_admin".to_string(),
+                        sp,
+                    ));
+                    visit::visit_expr_method_call(self, node);
+                    return;
+                }
                 self.out.caller_authorized = true;
                 let key = if is_known_storage {
                     recv_ident.to_string()
@@ -1450,6 +1503,13 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
         let sp = span_of(self.file, node.span());
 
         if compact.ends_with("assert_owner") || compact.ends_with("assert_admin") {
+            if self.in_conditional() {
+                self.out
+                    .unknowns
+                    .push(Unknown::at(format!("conditional check: {compact}"), sp));
+                visit::visit_expr_call(self, node);
+                return;
+            }
             self.out.caller_authorized = true;
             self.out
                 .caller_auth_fields
@@ -1579,6 +1639,36 @@ fn split_rust_field(expr: &str) -> Option<(String, String)> {
     } else {
         None
     }
+}
+
+fn attrs_have_cfg(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|a| a.path().is_ident("cfg"))
+}
+
+fn stmt_has_cfg_attr(stmt: &syn::Stmt) -> bool {
+    match stmt {
+        syn::Stmt::Local(l) => attrs_have_cfg(&l.attrs),
+        syn::Stmt::Macro(m) => attrs_have_cfg(&m.attrs),
+        syn::Stmt::Expr(e, _) => expr_has_cfg_attr(e),
+        syn::Stmt::Item(_) => false,
+    }
+}
+
+fn expr_has_cfg_attr(expr: &Expr) -> bool {
+    match expr {
+        Expr::Macro(m) => attrs_have_cfg(&m.attrs),
+        Expr::If(i) => attrs_have_cfg(&i.attrs),
+        Expr::Call(c) => attrs_have_cfg(&c.attrs),
+        Expr::MethodCall(m) => attrs_have_cfg(&m.attrs),
+        Expr::Block(b) => attrs_have_cfg(&b.attrs),
+        Expr::Match(m) => attrs_have_cfg(&m.attrs),
+        _ => false,
+    }
+}
+
+fn block_has_early_ok_return(block: &syn::Block) -> bool {
+    let s = block.to_token_stream().to_string();
+    s.contains("return Ok") && !s.contains("return Err")
 }
 
 fn split_macro_args(s: &str) -> Vec<String> {

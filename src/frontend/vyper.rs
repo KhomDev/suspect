@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::guard_eval::{self, RequiredAtom, SyntaxStyle};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
@@ -662,10 +663,24 @@ fn analyze_lines(
     param_names: &BTreeSet<String>,
 ) -> VyAnalysis {
     let mut res = VyAnalysis::default();
+    let mut cond_indents: Vec<usize> = Vec::new();
+    let mut seen_early_return = false;
 
     for (idx, (line_no, raw)) in lines.iter().enumerate() {
         let trimmed = raw.trim();
         let span = Span::new(file, *line_no, *line_no);
+        let indent = indent_of(raw);
+
+        if !trimmed.is_empty() && !trimmed.starts_with('#') {
+            while cond_indents.last().is_some_and(|&ci| indent <= ci) {
+                cond_indents.pop();
+            }
+        }
+        let in_cond = !cond_indents.is_empty() || seen_early_return;
+
+        if !cond_indents.is_empty() && (trimmed == "return" || trimmed.starts_with("return ")) {
+            seen_early_return = true;
+        }
 
         if trimmed.starts_with("assert ") {
             let (joined, end_line) = join_multiline_stmt(lines, idx);
@@ -675,30 +690,57 @@ fn analyze_lines(
                 .next()
                 .unwrap_or(rest)
                 .trim();
-            record_vy_guard(
-                cond,
-                Span::new(file, *line_no, end_line),
-                state_names,
-                immutables,
-                param_names,
-                &mut res,
-            );
-        } else if let Some(rest) = trimmed.strip_prefix("if ") {
-            let has_inline_raise = rest.contains("raise");
-            let next_is_raise = lines.get(idx + 1).is_some_and(|(_, next_raw)| {
-                indent_of(next_raw) > indent_of(raw) && next_raw.trim().starts_with("raise")
-            });
-            if has_inline_raise || next_is_raise {
-                let cond = rest.split(':').next().unwrap_or(rest).trim();
-                record_vy_negated_guard(
+            let guard_span = Span::new(file, *line_no, end_line);
+            if in_cond || guard_eval::has_conditional_expr(cond, SyntaxStyle::PythonStyle) {
+                res.unknowns.push(Unknown::at(
+                    format!("conditional check: {cond}"),
+                    guard_span,
+                ));
+            } else {
+                record_vy_guard_via_eval(
                     cond,
-                    span.clone(),
+                    true,
+                    guard_span,
                     state_names,
                     immutables,
                     param_names,
                     &mut res,
                 );
             }
+        } else if let Some(rest) = trimmed.strip_prefix("if ") {
+            let has_inline_raise = rest.contains("raise");
+            let next_is_raise = lines.get(idx + 1).is_some_and(|(_, next_raw)| {
+                indent_of(next_raw) > indent && next_raw.trim().starts_with("raise")
+            });
+            if has_inline_raise || next_is_raise {
+                let cond = rest.split(':').next().unwrap_or(rest).trim();
+                if in_cond || guard_eval::has_conditional_expr(cond, SyntaxStyle::PythonStyle) {
+                    res.unknowns.push(Unknown::at(
+                        format!("conditional check: if {cond}: raise"),
+                        span.clone(),
+                    ));
+                } else {
+                    record_vy_guard_via_eval(
+                        cond,
+                        false,
+                        span.clone(),
+                        state_names,
+                        immutables,
+                        param_names,
+                        &mut res,
+                    );
+                }
+            } else {
+                if rest.contains("return") {
+                    seen_early_return = true;
+                }
+                cond_indents.push(indent);
+            }
+        } else if trimmed.starts_with("elif ")
+            || trimmed.starts_with("else:")
+            || trimmed.starts_with("for ")
+        {
+            cond_indents.push(indent);
         }
 
         detect_vy_sinks(trimmed, span.clone(), param_names, &mut res);
@@ -755,6 +797,7 @@ fn join_multiline_stmt(lines: &[(u32, String)], start_idx: usize) -> (String, u3
     (joined, end_line)
 }
 
+#[cfg(test)]
 fn split_vy_top_level_kw<'a>(s: &'a str, kw: &str) -> Vec<&'a str> {
     let mut parts = Vec::new();
     let bytes = s.as_bytes();
@@ -785,6 +828,7 @@ fn split_vy_top_level_kw<'a>(s: &'a str, kw: &str) -> Vec<&'a str> {
     parts
 }
 
+#[cfg(test)]
 fn strip_vy_outer_parens(mut s: &str) -> &str {
     loop {
         let t = s.trim();
@@ -851,126 +895,7 @@ fn vy_direct_sender_field(
     None
 }
 
-fn strip_vy_not_prefix(s: &str) -> Option<&str> {
-    let rest = s.strip_prefix("not ")?.trim();
-    if rest.is_empty() {
-        return None;
-    }
-    if find_vy_top_level_cmp(rest).is_some() {
-        return None;
-    }
-    Some(rest)
-}
-
-fn find_vy_top_level_cmp(s: &str) -> Option<(usize, usize, &'static str)> {
-    let bytes = s.as_bytes();
-    let mut depth = 0usize;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            _ if depth == 0 => {
-                if bytes[i..].starts_with(b"!=") {
-                    return Some((i, 2, "=="));
-                }
-                if bytes[i..].starts_with(b"==") {
-                    return Some((i, 2, "!="));
-                }
-                if bytes[i..].starts_with(b"<=") {
-                    return Some((i, 2, ">"));
-                }
-                if bytes[i..].starts_with(b">=") {
-                    return Some((i, 2, "<"));
-                }
-                if bytes[i] == b'<' {
-                    return Some((i, 1, ">="));
-                }
-                if bytes[i] == b'>' {
-                    return Some((i, 1, "<="));
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
-}
-
-fn invert_vy_top_level_cmp(s: &str) -> Option<String> {
-    let (idx, len, inv) = find_vy_top_level_cmp(s)?;
-    let lhs = s[..idx].trim();
-    let rhs = s[idx + len..].trim();
-    Some(format!("{lhs} {inv} {rhs}"))
-}
-
-fn is_vy_direct_sender_neq(clause: &str) -> bool {
-    if let Some((idx, len, _)) = find_vy_top_level_cmp(clause)
-        && &clause[idx..idx + len] == "!="
-    {
-        let l = strip_vy_outer_parens(clause[..idx].trim());
-        let r = strip_vy_outer_parens(clause[idx + len..].trim());
-        return l == "msg_sender" || r == "msg_sender";
-    }
-    false
-}
-
-fn record_vy_negated_guard(
-    cond: &str,
-    span: Span,
-    state_names: &BTreeSet<String>,
-    immutables: &BTreeSet<String>,
-    param_names: &BTreeSet<String>,
-    res: &mut VyAnalysis,
-) {
-    let cond = strip_vy_outer_parens(cond);
-    if cond.is_empty() {
-        return;
-    }
-
-    let or_clauses = split_vy_top_level_kw(cond, "or");
-    if or_clauses.len() > 1 {
-        for cl in or_clauses {
-            record_vy_negated_guard(cl, span.clone(), state_names, immutables, param_names, res);
-        }
-        return;
-    }
-
-    let and_clauses = split_vy_top_level_kw(cond, "and");
-    if and_clauses.len() > 1 {
-        let normalized = cond.replace("msg.sender", "msg_sender");
-        if and_clauses
-            .iter()
-            .all(|cl| cl.contains("msg.sender") || cl.contains("msg_sender"))
-        {
-            res.caller_authorized = true;
-        }
-        res.guards.push(Guard {
-            kind: GuardKind::Require,
-            detail: format!("not ({normalized})"),
-            span,
-        });
-        return;
-    }
-
-    if let Some(rest) = strip_vy_not_prefix(cond) {
-        record_vy_guard(rest, span, state_names, immutables, param_names, res);
-        return;
-    }
-
-    if let Some(inverted) = invert_vy_top_level_cmp(cond) {
-        record_vy_guard(&inverted, span, state_names, immutables, param_names, res);
-        return;
-    }
-
-    let normalized = cond.replace("msg.sender", "msg_sender");
-    res.guards.push(Guard {
-        kind: GuardKind::Require,
-        detail: format!("not {normalized}"),
-        span,
-    });
-}
-
+#[cfg(test)]
 fn record_vy_guard(
     cond: &str,
     span: Span,
@@ -979,67 +904,150 @@ fn record_vy_guard(
     param_names: &BTreeSet<String>,
     res: &mut VyAnalysis,
 ) {
-    let cond = strip_vy_outer_parens(cond);
+    record_vy_guard_via_eval(cond, true, span, state_names, immutables, param_names, res);
+}
+
+fn is_vy_exact_sender(expr: &str) -> bool {
+    let compact: String = guard_eval::strip_outer_parens(expr)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    compact == "msg.sender" || compact == "msg_sender"
+}
+
+fn vy_mentions_sender(expr: &str) -> bool {
+    expr.contains("msg.sender") || expr.contains("msg_sender")
+}
+
+fn vy_canon_term(expr: &str) -> String {
+    let compact: String = guard_eval::strip_outer_parens(expr)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    if compact == "msg.sender" || compact == "msg_sender" {
+        "__sender__".to_string()
+    } else {
+        compact
+    }
+}
+
+fn record_vy_guard_via_eval(
+    cond: &str,
+    want_true: bool,
+    span: Span,
+    state_names: &BTreeSet<String>,
+    immutables: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    res: &mut VyAnalysis,
+) {
+    let cond = guard_eval::strip_outer_parens(cond);
     if cond.is_empty() {
         return;
     }
+    let eval = guard_eval::evaluate_guard(
+        cond,
+        SyntaxStyle::PythonStyle,
+        want_true,
+        &is_vy_exact_sender,
+        &vy_mentions_sender,
+        &vy_canon_term,
+    );
 
-    let and_clauses = split_vy_top_level_kw(cond, "and");
-    if and_clauses.len() > 1 {
-        for cl in and_clauses {
-            record_vy_guard(cl, span.clone(), state_names, immutables, param_names, res);
-        }
-        return;
-    }
-
-    let normalized = cond.replace("msg.sender", "msg_sender");
-    let or_clauses = split_vy_top_level_kw(&normalized, "or");
-    if or_clauses.len() > 1 {
-        if or_clauses.iter().all(|cl| cl.contains("msg_sender")) {
-            res.caller_authorized = true;
-        }
-        res.guards.push(Guard {
-            kind: GuardKind::Require,
-            detail: normalized,
-            span,
-        });
-        return;
-    }
-
-    if let Some(rest) = strip_vy_not_prefix(cond) {
-        record_vy_negated_guard(rest, span, state_names, immutables, param_names, res);
-        return;
-    }
-
-    for p in param_names {
-        if contains_ident(&normalized, p) {
-            res.checked_params.insert(p.clone());
-        }
-    }
-
-    let caller_enforced =
-        normalized.contains("msg_sender") && !is_vy_direct_sender_neq(&normalized);
-    if caller_enforced {
+    if eval.authorizes_caller {
         res.caller_authorized = true;
-        if let Some(field) = vy_direct_sender_field(&normalized, state_names, immutables) {
-            res.caller_auth_fields.insert(field);
+    }
+
+    let mut emitted_any = false;
+    for atom in &eval.required {
+        match atom {
+            RequiredAtom::Cmp { lhs, rhs, eq } => {
+                let op = if *eq { "==" } else { "!=" };
+                let norm = format!(
+                    "{} {op} {}",
+                    lhs.replace("msg.sender", "msg_sender"),
+                    rhs.replace("msg.sender", "msg_sender")
+                );
+                for p in param_names {
+                    if contains_ident(&norm, p) {
+                        res.checked_params.insert(p.clone());
+                    }
+                }
+                let lhs_exact = is_vy_exact_sender(lhs);
+                let rhs_exact = is_vy_exact_sender(rhs);
+                let is_signer_guard = (*eq && (lhs_exact || rhs_exact))
+                    || (!*eq
+                        && !lhs_exact
+                        && !rhs_exact
+                        && (vy_mentions_sender(lhs) || vy_mentions_sender(rhs)));
+                if is_signer_guard {
+                    if let Some(field) = vy_direct_sender_field(&norm, state_names, immutables) {
+                        res.caller_auth_fields.insert(field);
+                    }
+                    res.guards.push(Guard {
+                        kind: GuardKind::Signer,
+                        detail: norm,
+                        span: span.clone(),
+                    });
+                } else {
+                    res.guards.push(Guard {
+                        kind: if *eq {
+                            GuardKind::KeyEq
+                        } else {
+                            GuardKind::KeyNeq
+                        },
+                        detail: norm,
+                        span: span.clone(),
+                    });
+                }
+                emitted_any = true;
+            }
+            RequiredAtom::Atom(s) => {
+                let norm = s.replace("msg.sender", "msg_sender");
+                for p in param_names {
+                    if contains_ident(&norm, p) {
+                        res.checked_params.insert(p.clone());
+                    }
+                }
+                if vy_mentions_sender(s) {
+                    if let Some(field) = vy_direct_sender_field(&norm, state_names, immutables) {
+                        res.caller_auth_fields.insert(field);
+                    }
+                    res.guards.push(Guard {
+                        kind: GuardKind::Signer,
+                        detail: norm,
+                        span: span.clone(),
+                    });
+                } else {
+                    res.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: norm,
+                        span: span.clone(),
+                    });
+                }
+                emitted_any = true;
+            }
+            RequiredAtom::NotAtom(s) => {
+                let norm = format!("not {}", s.replace("msg.sender", "msg_sender"));
+                res.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail: norm,
+                    span: span.clone(),
+                });
+                emitted_any = true;
+            }
         }
-        res.guards.push(Guard {
-            kind: GuardKind::Signer,
-            detail: normalized,
-            span,
-        });
-    } else {
-        let kind = if normalized.contains("==") {
-            GuardKind::KeyEq
-        } else if normalized.contains("!=") {
-            GuardKind::KeyNeq
+    }
+
+    if eval.has_leftover || !emitted_any {
+        let norm = cond.replace("msg.sender", "msg_sender");
+        let detail = if want_true {
+            norm
         } else {
-            GuardKind::Require
+            format!("not ({norm})")
         };
         res.guards.push(Guard {
-            kind,
-            detail: normalized,
+            kind: GuardKind::Require,
+            detail,
             span,
         });
     }

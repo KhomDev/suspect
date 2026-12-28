@@ -1492,6 +1492,8 @@ struct Scan<'a> {
     param_accounts: &'a BTreeMap<String, String>,
     conditions: super::syntax::LocalConditions<'a>,
     outcomes: Outcomes,
+    conditional_depth: usize,
+    seen_early_return: bool,
     out: ScanOut,
 }
 
@@ -1510,6 +1512,8 @@ fn scan_fn<'a>(
         param_accounts,
         conditions: super::syntax::collect_conditions(&def.block),
         outcomes: Outcomes::of_function(&def.block, def.returns, demand),
+        conditional_depth: 0,
+        seen_early_return: false,
         out: ScanOut {
             base: Effects::default(),
             self_writes: Vec::new(),
@@ -2172,11 +2176,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                 } else {
                     GuardKind::Require
                 };
-                self.out.base.guards.push(Guard {
-                    kind,
-                    detail,
-                    span: Span::new(self.def.file.clone(), line(node.span()), line(node.span())),
-                });
+                self.push_guard(kind, detail, node.span());
             }
             name if is_effect_free_macro(name) => {}
             name => {
@@ -2194,13 +2194,84 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         syn::visit::visit_macro(self, node);
     }
 
+    fn visit_stmt(&mut self, node: &'ast syn::Stmt) {
+        let has_cfg = anchor_stmt_has_cfg(node);
+        if has_cfg {
+            self.conditional_depth += 1;
+        }
+        syn::visit::visit_stmt(self, node);
+        if has_cfg {
+            self.conditional_depth -= 1;
+        }
+    }
+
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
         match self.outcomes.needed(node) {
             Needed::Condition(want) => self.record_condition(&node.cond, want, node.span()),
             Needed::Unproven => self.note_unproven(&node.cond, node.span()),
             Needed::Nothing => {}
         }
-        syn::visit::visit_expr_if(self, node);
+        self.visit_expr(&node.cond);
+        self.conditional_depth += 1;
+        self.visit_block(&node.then_branch);
+        if let Some((_, else_branch)) = &node.else_branch {
+            self.visit_expr(else_branch);
+        }
+        self.conditional_depth -= 1;
+        let then_s = node.then_branch.to_token_stream().to_string();
+        if then_s.contains("return Ok") && !then_s.contains("return Err") {
+            self.seen_early_return = true;
+        }
+    }
+
+    fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
+        self.visit_expr(&node.expr);
+        self.conditional_depth += 1;
+        for arm in &node.arms {
+            self.visit_arm(arm);
+        }
+        self.conditional_depth -= 1;
+    }
+
+    fn visit_expr_for_loop(&mut self, node: &'ast syn::ExprForLoop) {
+        self.visit_expr(&node.expr);
+        self.conditional_depth += 1;
+        self.visit_block(&node.body);
+        self.conditional_depth -= 1;
+    }
+
+    fn visit_expr_while(&mut self, node: &'ast syn::ExprWhile) {
+        self.visit_expr(&node.cond);
+        self.conditional_depth += 1;
+        self.visit_block(&node.body);
+        self.conditional_depth -= 1;
+    }
+
+    fn visit_expr_loop(&mut self, node: &'ast syn::ExprLoop) {
+        self.conditional_depth += 1;
+        self.visit_block(&node.body);
+        self.conditional_depth -= 1;
+    }
+}
+
+fn anchor_attrs_have_cfg(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|a| a.path().is_ident("cfg"))
+}
+
+fn anchor_stmt_has_cfg(stmt: &syn::Stmt) -> bool {
+    match stmt {
+        syn::Stmt::Local(l) => anchor_attrs_have_cfg(&l.attrs),
+        syn::Stmt::Macro(m) => anchor_attrs_have_cfg(&m.attrs),
+        syn::Stmt::Expr(e, _) => match e {
+            Expr::Macro(m) => anchor_attrs_have_cfg(&m.attrs),
+            Expr::If(i) => anchor_attrs_have_cfg(&i.attrs),
+            Expr::Call(c) => anchor_attrs_have_cfg(&c.attrs),
+            Expr::MethodCall(m) => anchor_attrs_have_cfg(&m.attrs),
+            Expr::Block(b) => anchor_attrs_have_cfg(&b.attrs),
+            Expr::Match(m) => anchor_attrs_have_cfg(&m.attrs),
+            _ => false,
+        },
+        syn::Stmt::Item(_) => false,
     }
 }
 
@@ -2264,11 +2335,15 @@ fn reads_a_key(compact: &str) -> bool {
 
 impl<'a> Scan<'a> {
     fn push_guard(&mut self, kind: GuardKind, detail: String, at: PmSpan) {
-        self.out.base.guards.push(Guard {
-            kind,
-            detail,
-            span: Span::new(self.def.file.clone(), line(at), line(at)),
-        });
+        let span = Span::new(self.def.file.clone(), line(at), line(at));
+        if self.conditional_depth > 0 || self.seen_early_return {
+            self.out
+                .base
+                .unknowns
+                .push(Unknown::at(format!("conditional check: {detail}"), span));
+            return;
+        }
+        self.out.base.guards.push(Guard { kind, detail, span });
     }
 
     fn push_unproven(&mut self, check: &str, at: PmSpan) {

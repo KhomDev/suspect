@@ -1,6 +1,7 @@
 pub mod anchor;
 pub mod cosmwasm;
 pub mod foundry;
+pub(crate) mod guard_eval;
 pub mod move_lang;
 pub mod native;
 pub(crate) mod parse;

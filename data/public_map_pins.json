@@ -871,7 +871,7 @@
       "instructions": 5,
       "path": "tokens/token-swap/anchor/programs/token-swap",
       "repo": "program-examples",
-      "sha256": "6932f3ba69d7139f8d49d7da1772423a61b80edcfc6a30b5d8f16f951f4d59c8",
+      "sha256": "ba18766dab424622e8a93258b4a0851fb712614c7352f45f36efbb9485cd8a09",
       "unbound_accounts": 13
     },
     {
