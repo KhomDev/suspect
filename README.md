@@ -1,5 +1,7 @@
 # suspect
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-khomdev-suspect-9ff4b2e2/badge.svg)](https://www.tensorblock.co/mcp/servers/github-khomdev-suspect-9ff4b2e2)
+
 **Lists every account or access-control check in a smart contract, and shows where the contract's own entry points disagree about one.**
 
 `suspect map` reads the source of a Solana (Anchor, Native, Pinocchio), Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos), or CosmWasm project. For each instruction or entry point it prints every account or state item, what checks it, and the ones nothing checks. Then it compares entry points: if one enforces a relation on a state type and another that writes the same type does not, it names both. It gives no severity and no verdict. You decide whether the difference matters.
