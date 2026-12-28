@@ -626,3 +626,36 @@ fn the_summary_does_not_call_a_check_on_some_paths_missing() {
         "{line}"
     );
 }
+
+fn vault_with_helper(helper_body: &str) -> String {
+    let attribute = "#[account(mut, constraint = allowed(authority.key(), &vault))]
+         pub vault: Account<'info, Vault>, pub authority: Signer<'info>,";
+    anchor(
+        "pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }",
+        &(accounts("Go", attribute)
+            + &format!("pub fn allowed(who: Pubkey, vault: &Vault) -> bool {{ {helper_body} }}\n")),
+    )
+}
+
+#[test]
+fn a_comparison_that_only_picks_a_branch_of_a_helper_binds_nothing() {
+    let map = map_of(&vault_with_helper(
+        "if vault.authority == who { true } else { vault.total == 0 }",
+    ));
+    assert_eq!(partners(&map, "go", "vault"), Vec::<String>::new(), "{map}");
+}
+
+#[test]
+fn twin_a_comparison_a_helper_requires_on_one_branch_binds_on_that_branch() {
+    let source = anchor(
+        "pub fn go(ctx: Context<Go>) -> Result<()> {
+             allowed(ctx.accounts.authority.key(), &ctx.accounts.vault)?; Ok(()) }",
+        &(accounts("Go", VAULT_AND_AUTHORITY)
+            + "pub fn allowed(who: Pubkey, vault: &Vault) -> Result<()> {
+                 if vault.total == 0 { require_keys_eq!(vault.authority, who); } Ok(()) }\n"),
+    );
+    let map = map_of(&source);
+    let bound = &account(&map, "go", "vault")["bound_to"][0];
+    assert_eq!(bound["account"], "authority");
+    assert_eq!(bound["enforcement"]["condition"], "vault.total == 0");
+}

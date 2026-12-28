@@ -392,6 +392,20 @@ fn selects(enforcement: &Enforcement) -> bool {
     matches!(enforcement, Enforcement::Sometimes { condition, .. } if condition == SELECTS_A_BRANCH)
 }
 
+fn assumes(condition: &str, statement: &str) -> bool {
+    let sides = |text: &str| -> BTreeSet<String> {
+        split_outside_brackets(text, " == ")
+            .into_iter()
+            .map(str::to_string)
+            .collect()
+    };
+    split_outside_brackets(condition, " || ").iter().all(|way| {
+        split_outside_brackets(way, " && ").iter().any(|part| {
+            *part == statement || sides(part).len() > 1 && sides(part) == sides(statement)
+        })
+    })
+}
+
 fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
     let known: Vec<&Info> = ways
         .iter()
@@ -430,6 +444,20 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
             None => is_skipped.push(on_this_way),
         }
     }
+    let own_text = fact.text();
+    let has_other_reasons = runs
+        .iter()
+        .any(|way| !way.as_ref().is_some_and(|c| assumes(c, &own_text)));
+    if !has_other_reasons && !runs.is_empty() {
+        return Info {
+            enforcement: Enforcement::Sometimes {
+                condition: SELECTS_A_BRANCH.to_string(),
+                span: known[0].span.clone(),
+            },
+            ..known[0].clone()
+        };
+    }
+    runs.retain(|way| !way.as_ref().is_some_and(|c| assumes(c, &own_text)));
     let all_named = |conditions: Vec<Option<String>>| -> Option<String> {
         Some(any_of(&conditions.into_iter().collect::<Option<_>>()?))
     };

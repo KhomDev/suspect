@@ -90,21 +90,23 @@ pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
             .chain(&d.enforced_in)
             .map(|site| location(&site.span.file, site.span.start, site.span.end))
             .collect();
-        let names = |sites: &[crate::map::Site]| {
-            sites
-                .iter()
-                .map(|site| site.instruction.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
+        let enforced: Vec<&str> = d
+            .enforced_in
+            .iter()
+            .map(|s| s.instruction.as_str())
+            .collect();
+        let without: String = d
+            .places_without_it()
+            .into_iter()
+            .map(|(title, names)| format!("; {title}: {}", names.join(", ")))
+            .collect();
         results.push(result(
             "suspect.map/disagreement",
             format!(
-                "{}: {}; enforced in: {}; missing in: {}. {}",
+                "{}: {}; always enforced in: {}{without}. {}",
                 d.state_type,
                 d.relation,
-                names(&d.enforced_in),
-                names(&d.missing_in),
+                enforced.join(", "),
                 d.note
             ),
             locations,

@@ -167,6 +167,24 @@ pub struct Disagreement {
     pub note: String,
 }
 
+impl Disagreement {
+    pub(crate) fn places_without_it(&self) -> Vec<(&'static str, Vec<&str>)> {
+        [
+            ("not in", &self.missing_in),
+            ("only on some paths in", &self.sometimes_in),
+            ("not decided in", &self.unknown_in),
+        ]
+        .into_iter()
+        .filter(|(_, sites)| !sites.is_empty())
+        .map(|(title, sites)| {
+            let mut names: Vec<&str> = sites.iter().map(|s| s.instruction.as_str()).collect();
+            names.dedup();
+            (title, names)
+        })
+        .collect()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Map {
     pub schema: String,
