@@ -2913,10 +2913,10 @@ pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, E
         );
 
         let pset = BTreeSet::new();
-        let visitor = CwBodyVisitor::new("c.rs", "msg_info", &items, &pset);
-        assert!(visitor.is_sender_expr("msg_info.sender"));
+        let visitor = CwBodyVisitor::new("c.rs", "caller_ctx", &items, &pset);
+        assert!(visitor.is_sender_expr("caller_ctx.sender"));
         assert!(visitor.is_sender_expr("info.sender"));
-        assert!(visitor.is_sender_expr("msg_info.sender.as_str()"));
+        assert!(visitor.is_sender_expr("caller_ctx.sender.as_str()"));
         assert!(visitor.is_sender_expr("info.sender.as_str()"));
         assert!(!visitor.is_sender_expr("other.sender"));
 
@@ -2942,8 +2942,8 @@ pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, E
         assert!(!is_query_signature(&f_no_deps));
 
         let f_info: syn::ItemFn =
-            syn::parse_str("pub fn exec(deps: DepsMut, msg_info: MessageInfo) {}").unwrap();
-        assert_eq!(info_param_name(&f_info).as_deref(), Some("msg_info"));
+            syn::parse_str("pub fn exec(deps: DepsMut, caller_ctx: MessageInfo) {}").unwrap();
+        assert_eq!(info_param_name(&f_info).as_deref(), Some("caller_ctx"));
         assert_eq!(info_param_name(&f_no_deps), None);
     }
 
@@ -2989,26 +2989,26 @@ pub fn custom_query(deps: Deps, _env: Env) -> StdResult<()> {
 pub fn execute(
     deps: DepsMut,
     env: Env,
-    msg_info: MessageInfo,
+    caller_ctx: MessageInfo,
     msg: CustomMsg,
 ) -> Result<Response, ContractError> {
     let res = {
         match msg {
             CustomMsg::TupleCase(recipient) => {
-                let _ = handle_sinks(deps, env, msg_info, recipient)?;
+                let _ = handle_sinks(deps, env, caller_ctx, recipient)?;
                 Ok(Response::new())
             }
-            CustomMsg::UnitPath => handle_unit(deps, msg_info),
+            CustomMsg::UnitPath => handle_unit(deps, caller_ctx),
             BareUnit => {
-                ensure_ne!(msg_info.sender, "zero", ContractError::Unauthorized {});
+                ensure_ne!(caller_ctx.sender, "zero", ContractError::Unauthorized {});
                 let _ = ensure!(true, ContractError::Unauthorized {});
-                if msg_info.sender != "admin" {
+                if caller_ctx.sender != "admin" {
                     return Err(ContractError::Unauthorized {});
                 }
-                if is_admin(msg_info.sender) {
+                if is_admin(caller_ctx.sender) {
                     return Err(ContractError::Unauthorized {});
                 }
-                if is_owner(msg_info.sender) {
+                if is_owner(caller_ctx.sender) {
                     return Err(ContractError::Unauthorized {});
                 }
                 deps.storage.set(b"k", b"v");
@@ -3019,8 +3019,8 @@ pub fn execute(
     res
 }
 
-fn handle_unit(deps: DepsMut, msg_info: MessageInfo) -> Result<Response, ContractError> {
-    if msg_info.sender != "admin" {
+fn handle_unit(deps: DepsMut, caller_ctx: MessageInfo) -> Result<Response, ContractError> {
+    if caller_ctx.sender != "admin" {
         return Err(ContractError::Unauthorized {});
     }
     let _ = helper_leaf();
@@ -3035,7 +3035,7 @@ fn helper_leaf() -> u64 {
 fn handle_sinks(
     deps: DepsMut,
     _env: Env,
-    msg_info: MessageInfo,
+    caller_ctx: MessageInfo,
     recipient: String,
 ) -> Result<Response, ContractError> {
     ensure!(recipient != "bad", ContractError::Unauthorized {});
@@ -4173,6 +4173,73 @@ fn execute_go(_deps: DepsMut, info: MessageInfo) -> Result<Response, ContractErr
                 .any(|u| u.reason.contains("ambiguous helper call `amb_one`")),
             "expected ambiguous helper unknown alongside preexisting unknown, got: {:?}",
             analysis.unknowns
+        );
+    }
+
+    #[test]
+    fn r12_cosmwasm_survivor_kills() {
+        let paren_or_src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, BankMsg, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+pub struct Config { pub owner: Addr, pub admin: Addr, pub is_open: bool }
+pub const CONFIG: Item<Config> = Item::new("config");
+pub enum ExecuteMsg { Drain { to: String } }
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    ensure!((info.sender == cfg.owner || cfg.is_open) || info.sender == cfg.admin, ContractError::Unauthorized {});
+    Ok(Response::new().add_message(BankMsg::Send { to_address: "x".into(), amount: vec![] }))
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), paren_or_src.into())], None);
+        assert_eq!(prog.entry_points.len(), 1);
+        assert!(
+            !prog.entry_points[0].accounts.iter().any(|a| a.is_signer()),
+            "parenthesized disjunction with non-sender branch must not authorize caller"
+        );
+
+        let custom_info_src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, BankMsg, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+pub struct Config { pub owner: Addr, pub admin: Addr }
+pub const CONFIG: Item<Config> = Item::new("config");
+pub enum ExecuteMsg { Drain { to: String } }
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, caller_ctx: MessageInfo, _msg: ExecuteMsg) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    ensure!(caller_ctx.sender == cfg.owner || caller_ctx.sender == cfg.admin, ContractError::Unauthorized {});
+    Ok(Response::new().add_message(BankMsg::Send { to_address: "x".into(), amount: vec![] }))
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), custom_info_src.into())], None);
+        assert_eq!(prog.entry_points.len(), 1);
+        assert!(
+            prog.entry_points[0].accounts.iter().any(|a| a.is_signer()),
+            "non-info MessageInfo parameter must authorize disjunction leaves"
+        );
+
+        let deref_unary_src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, BankMsg, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::Item;
+pub struct Config { pub owner: Addr }
+pub const CONFIG: Item<Config> = Item::new("config");
+pub enum ExecuteMsg { Drain { to: String } }
+#[entry_point]
+pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, _msg: ExecuteMsg) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    ensure!(*(info.sender == cfg.owner), ContractError::Unauthorized {});
+    Ok(Response::new().add_message(BankMsg::Send { to_address: "x".into(), amount: vec![] }))
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), deref_unary_src.into())], None);
+        assert_eq!(prog.entry_points.len(), 1);
+        assert!(
+            prog.entry_points[0]
+                .guards
+                .iter()
+                .all(|g| g.kind == GuardKind::Require),
+            "non-Not unary op must not invert inner comparison into KeyNeq: {:?}",
+            prog.entry_points[0].guards
         );
     }
 }
