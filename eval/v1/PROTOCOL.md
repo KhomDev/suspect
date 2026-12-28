@@ -1,0 +1,87 @@
+# Measurement protocol for suspect 1.0
+
+Committed before the first run on any repository in `frame.json`. The thresholds are in `gates.json`. They are
+engineering judgement, not an industry standard. Neither file changes after a result has been seen.
+
+## Repositories
+
+`candidates.py` draws them. The pool is 1,324 public repositories found on 2026-12-28 and 2026-12-29 with GitHub
+repository search (Solana and Anchor topics), GitHub code search (four queries for Anchor source) and a hand list of
+known Anchor programs. `used_repos.txt` holds every repository this project has used before; none can be drawn. The
+script filters by size, stars and history, rejects tutorials, stubs, vendored code and copies, and takes the first 50 in
+the order of `sha256(seed|name)`. `.corpus/v1/metadata.json` (stars, size, default-branch commit) is not committed; the
+commits it led to are in `frame.json`.
+
+| Position in `frame.json` | Used for |
+|---|---|
+| 1 to 12 | G2, round 1 |
+| 13 to 24 | G2, round 2, only if round 1 fails |
+| 25 to 36 | G2, round 3, only if round 2 fails |
+| 37 to 50 | G5 |
+
+The five programs in `sweep.json` were read while fixing the tool, so they are in no gate.
+
+## G2: accuracy
+
+`sample.py` maps the `root` directory of each repository and draws 20 claims of each type: it goes round the
+repositories in seeded order and takes the next claim, in seeded order, from each. A claim that several instructions
+share because they use the same accounts struct counts once. If fewer than 20 exist, all are taken and that is reported.
+
+A claim is **correct** when all of it is true of the pinned source:
+
+- `binding`: the source ties the two accounts in the way stated, at the place stated. "Always" means on every path that
+  succeeds. "Sometimes" needs the stated condition to be right.
+- `unbound`: nothing in the program's own source checks the account: no attribute, no comparison in the handler or in a
+  helper, no address derived and compared, no type that fixes its address. A check made only by a program that is called
+  does not make the claim wrong, because the claim is about this program's source.
+- `disagreement`: the relation is enforced on every successful path of the instructions named as enforcing it (readers
+  check up to three), and the named instruction writes the same state type and does not enforce that relation (or, where
+  the claim says so, enforces it only under the stated condition). A different check that makes the gap harmless does not
+  make the claim wrong.
+- `no_signer`: the instruction can move tokens or lamports, and it succeeds without any account having signed.
+- `unknown`: the cited line holds the thing described, and the tool could not have read its answer from that line alone.
+
+**Wrong**: any part is false. **Ambiguous**: the source does not settle it, or the claim can be read two ways; counts as
+not correct in the strict figure.
+
+Two readers label every claim. Each is a separate AI agent with a fresh context, reads the pinned clone, and sees neither
+the other's labels nor any expected answer. Each label quotes the `file:line` that decides it. Raw agreement is reported
+before adjudication. Where the readers differ, the source is read again, and the reason is written down.
+
+## G3: human check
+
+30 claims drawn from the G2 sample by `sha256(seed|G3|id)`. The owner scores them blind. The sheet holds no AI label.
+
+## G4: the diff finds real fixes
+
+Candidates come from GitHub commit search with these queries, first 100 hits each, `sort=committer-date`:
+`anchor "missing signer"`, `anchor "signer check"`, `solana "missing has_one"`, `anchor "add has_one"`,
+`solana "missing owner check"`, `anchor "add constraint" authority`, `solana "account validation" fix`,
+`anchor "access control" fix`. Repositories in `used_repos.txt`, `sweep.json` or positions 1 to 36 are dropped. The rest are
+read in the order of `sha256(seed|G4|commit)`, at most two per repository. A pair is accepted when the patch adds a check
+on an account or a signer to an instruction that existed before, in an Anchor program. The instruction, the account and
+the added check are written down from the patch before the tool runs. Reading stops at 20 accepted pairs. Fewer than 15
+fails the gate.
+
+A pair is **found** when `suspect diff` reports a check added or strengthened on that account, or an account that is no
+longer unbound, or a signer that is now required, at that instruction.
+
+## G5: the diff is quiet
+
+All commits without a merge that change `.rs` files under the `root` of repositories 37 to 50, at most 400 changed lines
+in those files, in seeded order, one repository after the other. A reader sees the patch only and says whether it changes
+access checks: an instruction added or removed, an account or its type or attributes changed, or a condition that can make
+an instruction fail added, removed or changed. The first 50 that do not are the sample, fixed before the tool runs. A
+commit **passes** when the diff holds no change of any kind.
+
+## G6: robustness
+
+- Every repository in `eval/panel/pins.json` that still fetches, and every clone used above: exit code 0 or 2 within 60
+  seconds, no panic, and two runs with identical bytes.
+- Each fuzz target runs for 10 minutes without a crash.
+- Speed: of all programs in this protocol and in `sweep.json`, the one whose size is nearest to 25,000 lines by the map's
+  own count. Median of five runs of the release build, scaled to 25,000 lines.
+
+## G7
+
+Every CI job passes on the release commit, including coverage and every mutation shard.

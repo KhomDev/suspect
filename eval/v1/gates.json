@@ -1,0 +1,11 @@
+{
+  "seed": "suspect-1.0-gates",
+  "note": "Engineering judgement, not an industry standard. Fixed before the first run.",
+  "g1": {"rows": "A to L and their twins", "failures_allowed": 0},
+  "g2": {"per_type": 20, "types": ["binding", "unbound", "disagreement", "no_signer", "unknown"], "min_repositories": 5, "min_strict_share": 0.90, "min_wilson_95_lower": 0.80, "min_share_per_type": 0.85},
+  "g3": {"claims": 30, "min_correct": 27},
+  "g4": {"min_pairs": 15, "stop_at": 20, "min_found_share": 0.70},
+  "g5": {"commits": 50, "min_repositories": 5, "min_empty_share": 0.90},
+  "g6": {"timeout_seconds": 60, "fuzz_minutes_per_target": 10, "max_seconds_for_25000_lines": 1.0},
+  "g7": {"failing_jobs_allowed": 0}
+}
