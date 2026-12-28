@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::guard_eval::{self, RequiredAtom, SyntaxStyle};
+use super::guard_eval::{self, BoolExpr, GuardEvalResult, RequiredAtom, SyntaxStyle};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
@@ -664,6 +664,7 @@ fn analyze_lines(
 ) -> VyAnalysis {
     let mut res = VyAnalysis::default();
     let mut cond_indents: Vec<usize> = Vec::new();
+    let mut guard_suppress_until: usize = 0;
     let mut seen_early_return = false;
 
     for (idx, (line_no, raw)) in lines.iter().enumerate() {
@@ -680,6 +681,43 @@ fn analyze_lines(
 
         if !cond_indents.is_empty() && (trimmed == "return" || trimmed.starts_with("return ")) {
             seen_early_return = true;
+        }
+
+        if idx < guard_suppress_until {
+            detect_vy_sinks(trimmed, span.clone(), param_names, &mut res);
+            detect_vy_self_access(trimmed, span.clone(), state_names, &mut res);
+            detect_vy_arith(trimmed, span, &mut res);
+            continue;
+        }
+
+        if !in_cond
+            && trimmed.starts_with("if ")
+            && let Some((combined, has_guard, summary, chain_end)) =
+                extract_vy_if_chain(lines, idx, indent)
+            && has_guard
+        {
+            let eval = guard_eval::evaluate_bool_expr(
+                &combined,
+                true,
+                &is_vy_exact_sender,
+                &vy_mentions_sender,
+                &vy_canon_term,
+            );
+            apply_vy_guard_eval(
+                &eval,
+                None,
+                Some(&summary),
+                span.clone(),
+                state_names,
+                immutables,
+                param_names,
+                &mut res,
+            );
+            guard_suppress_until = chain_end;
+            detect_vy_sinks(trimmed, span.clone(), param_names, &mut res);
+            detect_vy_self_access(trimmed, span.clone(), state_names, &mut res);
+            detect_vy_arith(trimmed, span, &mut res);
+            continue;
         }
 
         if trimmed.starts_with("assert ") {
@@ -952,7 +990,235 @@ fn record_vy_guard_via_eval(
         &vy_mentions_sender,
         &vy_canon_term,
     );
+    let norm = cond.replace("msg.sender", "msg_sender");
+    let fallback_guard = if want_true {
+        norm
+    } else {
+        format!("not ({norm})")
+    };
+    apply_vy_guard_eval(
+        &eval,
+        Some(&fallback_guard),
+        None,
+        span,
+        state_names,
+        immutables,
+        param_names,
+        res,
+    );
+}
 
+fn find_vy_block_end(lines: &[(u32, String)], start_idx: usize, header_indent: usize) -> usize {
+    let mut i = start_idx;
+    while i < lines.len() {
+        let t = lines[i].1.trim();
+        if t.is_empty() || t.starts_with('#') {
+            i += 1;
+            continue;
+        }
+        if indent_of(&lines[i].1) <= header_indent {
+            break;
+        }
+        i += 1;
+    }
+    i
+}
+
+fn extract_vy_branch(
+    lines: &[(u32, String)],
+    start_idx: usize,
+    end_idx: usize,
+) -> (BoolExpr, bool, String) {
+    let mut body_indent: Option<usize> = None;
+    let mut exprs = Vec::new();
+    let mut parts = Vec::new();
+    let mut has_guard = false;
+    let mut i = start_idx;
+    while i < end_idx {
+        let t = lines[i].1.trim();
+        if t.is_empty() || t.starts_with('#') {
+            i += 1;
+            continue;
+        }
+        let ind = indent_of(&lines[i].1);
+        let base = *body_indent.get_or_insert(ind);
+        if ind > base {
+            i += 1;
+            continue;
+        }
+        if ind < base {
+            break;
+        }
+        if t == "raise" || t.starts_with("raise ") {
+            return (BoolExpr::False, true, "raise".to_string());
+        }
+        if t.starts_with("assert ") {
+            let (joined, _) = join_multiline_stmt(lines, i);
+            let rest = joined.trim().strip_prefix("assert ").unwrap_or("");
+            let cond = split_top_level(rest, ',')
+                .into_iter()
+                .next()
+                .unwrap_or(rest)
+                .trim();
+            if !cond.is_empty() && !guard_eval::has_conditional_expr(cond, SyntaxStyle::PythonStyle)
+            {
+                exprs.push(guard_eval::parse_bool_expr(cond, SyntaxStyle::PythonStyle));
+                parts.push(cond.replace("msg.sender", "msg_sender"));
+                has_guard = true;
+            }
+            i += 1;
+            continue;
+        }
+        if t.starts_with("if ")
+            && let Some((nested_expr, nested_has, nested_sum, nested_end)) =
+                extract_vy_if_chain(lines, i, ind)
+        {
+            if nested_has {
+                exprs.push(nested_expr);
+                parts.push(nested_sum);
+                has_guard = true;
+            }
+            i = nested_end.max(i + 1);
+            continue;
+        }
+        if t.starts_with("for ") {
+            i = find_vy_block_end(lines, i + 1, ind);
+            continue;
+        }
+        i += 1;
+    }
+    (
+        guard_eval::combine_and(exprs),
+        has_guard,
+        parts.join(" and "),
+    )
+}
+
+fn extract_vy_if_chain(
+    lines: &[(u32, String)],
+    start_idx: usize,
+    base_indent: usize,
+) -> Option<(BoolExpr, bool, String, usize)> {
+    let first = lines.get(start_idx)?.1.trim();
+    if !first.starts_with("if ") {
+        return None;
+    }
+    let mut branches: Vec<(BoolExpr, String, BoolExpr, String)> = Vec::new();
+    let mut has_any_guard = false;
+    let mut cur = start_idx;
+    loop {
+        let line = lines[cur].1.trim();
+        let rest = line
+            .strip_prefix("if ")
+            .or_else(|| line.strip_prefix("elif "))?;
+        let colon = rest.find(':')?;
+        let cond = rest[..colon].trim();
+        let inline_body = rest[colon + 1..].trim();
+        if cond.is_empty() || guard_eval::has_conditional_expr(cond, SyntaxStyle::PythonStyle) {
+            return None;
+        }
+        let cond_expr = guard_eval::parse_bool_expr(cond, SyntaxStyle::PythonStyle);
+        let cond_fmt = cond.replace("msg.sender", "msg_sender");
+        let block_end = find_vy_block_end(lines, cur + 1, base_indent);
+        let (then_expr, then_has, then_sum) = if !inline_body.is_empty() {
+            if inline_body == "raise" || inline_body.starts_with("raise ") {
+                (BoolExpr::False, true, "raise".to_string())
+            } else if let Some(arest) = inline_body.strip_prefix("assert ") {
+                let acond = split_top_level(arest, ',')
+                    .into_iter()
+                    .next()
+                    .unwrap_or(arest)
+                    .trim();
+                if !acond.is_empty()
+                    && !guard_eval::has_conditional_expr(acond, SyntaxStyle::PythonStyle)
+                {
+                    (
+                        guard_eval::parse_bool_expr(acond, SyntaxStyle::PythonStyle),
+                        true,
+                        acond.replace("msg.sender", "msg_sender"),
+                    )
+                } else {
+                    (BoolExpr::True, false, String::new())
+                }
+            } else {
+                (BoolExpr::True, false, String::new())
+            }
+        } else {
+            extract_vy_branch(lines, cur + 1, block_end)
+        };
+        has_any_guard |= then_has;
+        branches.push((cond_expr, cond_fmt, then_expr, then_sum));
+        cur = block_end;
+        while cur < lines.len() {
+            let t = lines[cur].1.trim();
+            if t.is_empty() || t.starts_with('#') {
+                cur += 1;
+            } else {
+                break;
+            }
+        }
+        if cur < lines.len() && indent_of(&lines[cur].1) == base_indent {
+            let next_t = lines[cur].1.trim();
+            if next_t.starts_with("elif ") {
+                continue;
+            }
+            if next_t.starts_with("else:") {
+                let else_inline = next_t.strip_prefix("else:").unwrap_or("").trim();
+                let else_end = find_vy_block_end(lines, cur + 1, base_indent);
+                let (else_expr, else_has, else_sum) = if !else_inline.is_empty() {
+                    if else_inline == "raise" || else_inline.starts_with("raise ") {
+                        (BoolExpr::False, true, "raise".to_string())
+                    } else {
+                        (BoolExpr::True, false, String::new())
+                    }
+                } else {
+                    extract_vy_branch(lines, cur + 1, else_end)
+                };
+                has_any_guard |= else_has;
+                let mut combined = else_expr;
+                let mut summary_parts = Vec::new();
+                for (c_expr, c_fmt, t_expr, t_sum) in branches.into_iter().rev() {
+                    combined = guard_eval::branch_combine(c_expr, t_expr, combined);
+                    summary_parts.push(if t_sum.is_empty() {
+                        format!("if {c_fmt}")
+                    } else {
+                        format!("if {c_fmt}: {t_sum}")
+                    });
+                }
+                summary_parts.reverse();
+                if !else_sum.is_empty() {
+                    summary_parts.push(format!("else: {else_sum}"));
+                }
+                return Some((combined, has_any_guard, summary_parts.join("; "), else_end));
+            }
+        }
+        break;
+    }
+    let mut combined = BoolExpr::True;
+    let mut summary_parts = Vec::new();
+    for (c_expr, c_fmt, t_expr, t_sum) in branches.into_iter().rev() {
+        combined = guard_eval::branch_combine(c_expr, t_expr, combined);
+        summary_parts.push(if t_sum.is_empty() {
+            format!("if {c_fmt}")
+        } else {
+            format!("if {c_fmt}: {t_sum}")
+        });
+    }
+    summary_parts.reverse();
+    Some((combined, has_any_guard, summary_parts.join("; "), cur))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_vy_guard_eval(
+    eval: &GuardEvalResult,
+    fallback_guard: Option<&str>,
+    fallback_unknown: Option<&str>,
+    span: Span,
+    state_names: &BTreeSet<String>,
+    immutables: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    res: &mut VyAnalysis,
+) {
     if eval.authorizes_caller {
         res.caller_authorized = true;
     }
@@ -1038,16 +1304,19 @@ fn record_vy_guard_via_eval(
         }
     }
 
-    if eval.has_leftover || !emitted_any {
-        let norm = cond.replace("msg.sender", "msg_sender");
-        let detail = if want_true {
-            norm
-        } else {
-            format!("not ({norm})")
-        };
+    if let Some(unknown_sum) = fallback_unknown {
+        if !emitted_any {
+            res.unknowns.push(Unknown::at(
+                format!("conditional check: {unknown_sum}"),
+                span,
+            ));
+        }
+    } else if (eval.has_leftover || !emitted_any)
+        && let Some(detail) = fallback_guard
+    {
         res.guards.push(Guard {
             kind: GuardKind::Require,
-            detail,
+            detail: detail.to_string(),
             span,
         });
     }

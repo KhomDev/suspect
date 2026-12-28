@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::guard_eval::{self, RequiredAtom, SyntaxStyle};
+use super::guard_eval::{self, BoolExpr, GuardEvalResult, RequiredAtom, SyntaxStyle};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
@@ -1143,6 +1143,7 @@ fn analyze_body(
     let mut local_var_aliases: BTreeMap<String, String> = BTreeMap::new();
     let mut local_storage_aliases: BTreeMap<String, (String, bool)> = BTreeMap::new();
     let mut cond_end_stack: Vec<usize> = Vec::new();
+    let mut guard_suppress_end: usize = 0;
     let mut seen_early_return = false;
     let mut early_return_guards: Vec<(String, Span)> = Vec::new();
     let mut i = 0usize;
@@ -1193,6 +1194,10 @@ fn analyze_body(
             && tokens[i + 1].text == "("
             && let Some(close) = find_matching(tokens, i + 1, "(", ")")
         {
+            if i < guard_suppress_end {
+                i = close + 1;
+                continue;
+            }
             let cond_tokens = first_arg_tokens(&tokens[i + 2..close]);
             let span = Span::new(file, tokens[i].line, tokens[close].line);
             let cond_str = tokens_to_expr_str(cond_tokens);
@@ -1231,7 +1236,34 @@ fn analyze_body(
             let branch_end = find_branch_end(tokens, branch_start);
             let span = Span::new(file, tokens[i].line, tokens[close].line);
             let cond_str = tokens_to_expr_str(cond_tokens);
-            if branch_reverts(tokens, branch_start) {
+            if i < guard_suppress_end {
+                cond_end_stack.push(branch_end);
+            } else if !in_cond
+                && let Some((combined, has_guard, summary, chain_end)) =
+                    extract_sol_if_chain(tokens, i, state_names)
+                && has_guard
+            {
+                let eval = guard_eval::evaluate_bool_expr(
+                    &combined,
+                    true,
+                    &|s| is_sol_exact_sender_str(s, &local_sender_aliases),
+                    &|s| sol_mentions_sender_str(s, &local_sender_aliases),
+                    &|s| sol_canon_term(s, &local_sender_aliases, &local_var_aliases),
+                );
+                apply_sol_guard_eval(
+                    &eval,
+                    None,
+                    Some(&summary),
+                    span,
+                    state_names,
+                    param_names,
+                    &local_param_aliases,
+                    &local_sender_aliases,
+                    &mut res,
+                );
+                guard_suppress_end = chain_end;
+                cond_end_stack.push(chain_end);
+            } else if branch_reverts(tokens, branch_start) {
                 if in_cond || guard_eval::has_conditional_expr(&cond_str, SyntaxStyle::CStyle) {
                     res.unknowns.push(Unknown::at(
                         format!(
@@ -1269,6 +1301,25 @@ fn analyze_body(
         if t == "else" && tokens.get(i + 1).map(|x| x.text.as_str()) != Some("if") {
             let branch_end = find_branch_end(tokens, i + 1);
             cond_end_stack.push(branch_end);
+        }
+
+        if t == "try" || t == "catch" {
+            let mut j = i + 1;
+            while j < tokens.len() && tokens[j].text != "{" && tokens[j].text != ";" {
+                if tokens[j].text == "("
+                    && let Some(c) = find_matching(tokens, j, "(", ")")
+                {
+                    j = c + 1;
+                } else {
+                    j += 1;
+                }
+            }
+            if j < tokens.len()
+                && tokens[j].text == "{"
+                && let Some(close) = find_matching(tokens, j, "{", "}")
+            {
+                cond_end_stack.push((close + 1).min(tokens.len()));
+            }
         }
 
         if (t == "for" || t == "while")
@@ -1514,7 +1565,14 @@ fn analyze_body(
                     | "payable"
             )
         {
-            res.called_helpers.insert(t.to_string());
+            if is_conditional_call_site(tokens, i) {
+                res.unknowns.push(Unknown::at(
+                    format!("conditional call: {t}()"),
+                    Span::new(file, tokens[i].line, tokens[i].line),
+                ));
+            } else if !in_cond {
+                res.called_helpers.insert(t.to_string());
+            }
         }
 
         if state_names.contains(t) && (i == 0 || tokens[i - 1].text != ".") {
@@ -1612,12 +1670,249 @@ fn branch_reverts(tokens: &[Tok], start: usize) -> bool {
     if tokens[start].text == "{"
         && let Some(close) = find_matching(tokens, start, "{", "}")
     {
-        return tokens[start + 1..close]
-            .iter()
-            .any(|t| is_revert_token(&t.text));
+        return slice_has_top_level_revert(&tokens[start + 1..close]);
     }
     let end = find_stmt_end(tokens, start);
-    tokens[start..end].iter().any(|t| is_revert_token(&t.text))
+    slice_has_top_level_revert(&tokens[start..end])
+}
+
+fn slice_has_top_level_revert(tokens: &[Tok]) -> bool {
+    let mut i = 0usize;
+    while i < tokens.len() {
+        let t = tokens[i].text.as_str();
+        if is_revert_token(t) {
+            return true;
+        }
+        if matches!(t, "if" | "for" | "while")
+            && i + 1 < tokens.len()
+            && tokens[i + 1].text == "("
+            && let Some(close) = find_matching(tokens, i + 1, "(", ")")
+        {
+            i = find_branch_end(tokens, close + 1);
+            continue;
+        }
+        if t == "else" {
+            if tokens.get(i + 1).map(|x| x.text.as_str()) == Some("if") {
+                i += 1;
+            } else {
+                i = find_branch_end(tokens, i + 1);
+            }
+            continue;
+        }
+        if t == "do" {
+            i = find_branch_end(tokens, i + 1);
+            continue;
+        }
+        if t == "try" || t == "catch" {
+            let mut j = i + 1;
+            while j < tokens.len() && tokens[j].text != "{" && tokens[j].text != ";" {
+                if tokens[j].text == "("
+                    && let Some(c) = find_matching(tokens, j, "(", ")")
+                {
+                    j = c + 1;
+                } else {
+                    j += 1;
+                }
+            }
+            if j < tokens.len()
+                && tokens[j].text == "{"
+                && let Some(close) = find_matching(tokens, j, "{", "}")
+            {
+                i = close + 1;
+                continue;
+            }
+        }
+        if t == "{"
+            && let Some(close) = find_matching(tokens, i, "{", "}")
+        {
+            i = close + 1;
+            continue;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn is_conditional_call_site(tokens: &[Tok], idx: usize) -> bool {
+    let mut j = idx;
+    let mut paren_depth = 0usize;
+    while j > 0 {
+        j -= 1;
+        let t = tokens[j].text.as_str();
+        match t {
+            ")" | "]" => paren_depth += 1,
+            "(" | "[" => paren_depth = paren_depth.saturating_sub(1),
+            ";" | "{" | "}" if paren_depth == 0 => return false,
+            "||" | "&&" | "?" | ":" if paren_depth == 0 => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+fn extract_sol_branch(
+    tokens: &[Tok],
+    start: usize,
+    end: usize,
+    state_names: &BTreeSet<String>,
+) -> (BoolExpr, bool, String) {
+    if start >= end || end > tokens.len() {
+        return (BoolExpr::True, false, String::new());
+    }
+    let slice =
+        if tokens[start].text == "{" && find_matching(tokens, start, "{", "}") == Some(end - 1) {
+            &tokens[start + 1..end - 1]
+        } else {
+            &tokens[start..end]
+        };
+    if slice_has_top_level_revert(slice) {
+        return (BoolExpr::False, true, "revert".to_string());
+    }
+    let mut exprs = Vec::new();
+    let mut parts = Vec::new();
+    let mut has_guard = false;
+    let mut j = 0usize;
+    while j < slice.len() {
+        let t = slice[j].text.as_str();
+        if (t == "require" || t == "assert")
+            && j + 1 < slice.len()
+            && slice[j + 1].text == "("
+            && let Some(close) = find_matching(slice, j + 1, "(", ")")
+        {
+            let cond_tokens = first_arg_tokens(&slice[j + 2..close]);
+            let cond_str = tokens_to_expr_str(cond_tokens);
+            if !cond_str.is_empty()
+                && !guard_eval::has_conditional_expr(&cond_str, SyntaxStyle::CStyle)
+            {
+                exprs.push(guard_eval::parse_bool_expr(&cond_str, SyntaxStyle::CStyle));
+                parts.push(format_cond(cond_tokens, state_names));
+                has_guard = true;
+            }
+            j = close + 1;
+            continue;
+        }
+        if t == "if"
+            && j + 1 < slice.len()
+            && slice[j + 1].text == "("
+            && let Some((nested_expr, nested_has, nested_sum, nested_end)) =
+                extract_sol_if_chain(slice, j, state_names)
+        {
+            if nested_has {
+                exprs.push(nested_expr);
+                parts.push(nested_sum);
+                has_guard = true;
+            }
+            j = nested_end;
+            continue;
+        }
+        if matches!(t, "for" | "while")
+            && j + 1 < slice.len()
+            && slice[j + 1].text == "("
+            && let Some(close) = find_matching(slice, j + 1, "(", ")")
+        {
+            j = find_branch_end(slice, close + 1);
+            continue;
+        }
+        if t == "do" {
+            j = find_branch_end(slice, j + 1);
+            continue;
+        }
+        if t == "try" || t == "catch" {
+            let mut k = j + 1;
+            while k < slice.len() && slice[k].text != "{" && slice[k].text != ";" {
+                if slice[k].text == "("
+                    && let Some(c) = find_matching(slice, k, "(", ")")
+                {
+                    k = c + 1;
+                } else {
+                    k += 1;
+                }
+            }
+            if k < slice.len()
+                && slice[k].text == "{"
+                && let Some(close) = find_matching(slice, k, "{", "}")
+            {
+                j = close + 1;
+                continue;
+            }
+        }
+        j += 1;
+    }
+    (
+        guard_eval::combine_and(exprs),
+        has_guard,
+        parts.join(" && "),
+    )
+}
+
+fn extract_sol_if_chain(
+    tokens: &[Tok],
+    start: usize,
+    state_names: &BTreeSet<String>,
+) -> Option<(BoolExpr, bool, String, usize)> {
+    if start + 1 >= tokens.len() || tokens[start].text != "if" || tokens[start + 1].text != "(" {
+        return None;
+    }
+    let mut branches: Vec<(BoolExpr, String, BoolExpr, String)> = Vec::new();
+    let mut has_any_guard = false;
+    let mut cur = start;
+    loop {
+        let close = find_matching(tokens, cur + 1, "(", ")")?;
+        let cond_tokens = &tokens[cur + 2..close];
+        let cond_str = tokens_to_expr_str(cond_tokens);
+        if cond_str.is_empty() || guard_eval::has_conditional_expr(&cond_str, SyntaxStyle::CStyle) {
+            return None;
+        }
+        let cond_expr = guard_eval::parse_bool_expr(&cond_str, SyntaxStyle::CStyle);
+        let cond_fmt = format_cond(cond_tokens, state_names);
+        let then_start = close + 1;
+        let then_end = find_branch_end(tokens, then_start);
+        let (then_expr, then_has, then_sum) =
+            extract_sol_branch(tokens, then_start, then_end, state_names);
+        has_any_guard |= then_has;
+        branches.push((cond_expr, cond_fmt, then_expr, then_sum));
+        cur = then_end;
+        if cur < tokens.len() && tokens[cur].text == "else" {
+            if cur + 2 < tokens.len() && tokens[cur + 1].text == "if" && tokens[cur + 2].text == "("
+            {
+                cur += 1;
+                continue;
+            }
+            let else_start = cur + 1;
+            let else_end = find_branch_end(tokens, else_start);
+            let (else_expr, else_has, else_sum) =
+                extract_sol_branch(tokens, else_start, else_end, state_names);
+            has_any_guard |= else_has;
+            let mut combined = else_expr;
+            let mut summary_parts = Vec::new();
+            for (c_expr, c_fmt, t_expr, t_sum) in branches.into_iter().rev() {
+                combined = guard_eval::branch_combine(c_expr, t_expr, combined);
+                summary_parts.push(if t_sum.is_empty() {
+                    format!("if ({c_fmt})")
+                } else {
+                    format!("if ({c_fmt}) {{ {t_sum} }}")
+                });
+            }
+            summary_parts.reverse();
+            if !else_sum.is_empty() {
+                summary_parts.push(format!("else {{ {else_sum} }}"));
+            }
+            return Some((combined, has_any_guard, summary_parts.join(" "), else_end));
+        }
+        break;
+    }
+    let mut combined = BoolExpr::True;
+    let mut summary_parts = Vec::new();
+    for (c_expr, c_fmt, t_expr, t_sum) in branches.into_iter().rev() {
+        combined = guard_eval::branch_combine(c_expr, t_expr, combined);
+        summary_parts.push(if t_sum.is_empty() {
+            format!("if ({c_fmt})")
+        } else {
+            format!("if ({c_fmt}) {{ {t_sum} }}")
+        });
+    }
+    summary_parts.reverse();
+    Some((combined, has_any_guard, summary_parts.join(" "), cur))
 }
 
 fn find_branch_end(tokens: &[Tok], start: usize) -> usize {
@@ -2067,7 +2362,36 @@ fn record_guard_via_eval(
         &|s| sol_mentions_sender_str(s, local_sender_aliases),
         &|s| sol_canon_term(s, local_sender_aliases, local_var_aliases),
     );
+    let fallback_guard = if want_true {
+        format_cond(cond, state_names)
+    } else {
+        format!("!({})", format_cond(cond, state_names))
+    };
+    apply_sol_guard_eval(
+        &eval,
+        Some(&fallback_guard),
+        None,
+        span,
+        state_names,
+        param_names,
+        local_param_aliases,
+        local_sender_aliases,
+        res,
+    );
+}
 
+#[allow(clippy::too_many_arguments)]
+fn apply_sol_guard_eval(
+    eval: &GuardEvalResult,
+    fallback_guard: Option<&str>,
+    fallback_unknown: Option<&str>,
+    span: Span,
+    state_names: &BTreeSet<String>,
+    param_names: &BTreeSet<String>,
+    local_param_aliases: &BTreeMap<String, BTreeSet<String>>,
+    local_sender_aliases: &BTreeSet<String>,
+    res: &mut BodyAnalysis,
+) {
     if eval.authorizes_caller {
         res.caller_authorized = true;
     }
@@ -2186,12 +2510,19 @@ fn record_guard_via_eval(
         }
     }
 
-    if eval.has_leftover || !emitted_any {
-        let raw = format_cond(cond, state_names);
-        let detail = if want_true { raw } else { format!("!({raw})") };
+    if let Some(unknown_sum) = fallback_unknown {
+        if !emitted_any {
+            res.unknowns.push(Unknown::at(
+                format!("conditional check: {unknown_sum}"),
+                span,
+            ));
+        }
+    } else if (eval.has_leftover || !emitted_any)
+        && let Some(detail) = fallback_guard
+    {
         res.guards.push(Guard {
             kind: GuardKind::Require,
-            detail,
+            detail: detail.to_string(),
             span,
         });
     }

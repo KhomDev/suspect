@@ -8,6 +8,8 @@ pub(crate) enum SyntaxStyle {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum BoolExpr {
+    True,
+    False,
     And(Vec<BoolExpr>),
     Or(Vec<BoolExpr>),
     Not(Box<BoolExpr>),
@@ -271,49 +273,80 @@ pub(crate) fn parse_bool_expr(input: &str, style: SyntaxStyle) -> BoolExpr {
     BoolExpr::Atom(s.to_string())
 }
 
+fn simplify_and(xs: Vec<BoolExpr>) -> BoolExpr {
+    let mut flat = Vec::new();
+    for x in xs {
+        match x {
+            BoolExpr::False => return BoolExpr::False,
+            BoolExpr::True => {}
+            BoolExpr::And(inner) => flat.extend(inner),
+            other => flat.push(other),
+        }
+    }
+    match flat.len() {
+        0 => BoolExpr::True,
+        1 => flat.into_iter().next().unwrap(),
+        _ => BoolExpr::And(flat),
+    }
+}
+
+fn simplify_or(xs: Vec<BoolExpr>) -> BoolExpr {
+    let mut flat = Vec::new();
+    for x in xs {
+        match x {
+            BoolExpr::True => return BoolExpr::True,
+            BoolExpr::False => {}
+            BoolExpr::Or(inner) => flat.extend(inner),
+            other => flat.push(other),
+        }
+    }
+    match flat.len() {
+        0 => BoolExpr::False,
+        1 => flat.into_iter().next().unwrap(),
+        _ => BoolExpr::Or(flat),
+    }
+}
+
+pub(crate) fn combine_and(exprs: Vec<BoolExpr>) -> BoolExpr {
+    simplify_and(exprs)
+}
+
+pub(crate) fn branch_combine(cond: BoolExpr, then_expr: BoolExpr, else_expr: BoolExpr) -> BoolExpr {
+    BoolExpr::Or(vec![
+        BoolExpr::And(vec![cond.clone(), then_expr]),
+        BoolExpr::And(vec![BoolExpr::Not(Box::new(cond)), else_expr]),
+    ])
+}
+
 pub(crate) fn to_nnf(expr: &BoolExpr, want_true: bool) -> BoolExpr {
     match expr {
+        BoolExpr::True => {
+            if want_true {
+                BoolExpr::True
+            } else {
+                BoolExpr::False
+            }
+        }
+        BoolExpr::False => {
+            if want_true {
+                BoolExpr::False
+            } else {
+                BoolExpr::True
+            }
+        }
         BoolExpr::Not(inner) => to_nnf(inner, !want_true),
         BoolExpr::And(xs) => {
             if want_true {
-                let mut flat = Vec::new();
-                for x in xs {
-                    match to_nnf(x, true) {
-                        BoolExpr::And(inner) => flat.extend(inner),
-                        other => flat.push(other),
-                    }
-                }
-                BoolExpr::And(flat)
+                simplify_and(xs.iter().map(|x| to_nnf(x, true)).collect())
             } else {
-                let mut flat = Vec::new();
-                for x in xs {
-                    match to_nnf(x, false) {
-                        BoolExpr::Or(inner) => flat.extend(inner),
-                        other => flat.push(other),
-                    }
-                }
-                BoolExpr::Or(flat)
+                simplify_or(xs.iter().map(|x| to_nnf(x, false)).collect())
             }
         }
         BoolExpr::Or(xs) => {
             if want_true {
-                let mut flat = Vec::new();
-                for x in xs {
-                    match to_nnf(x, true) {
-                        BoolExpr::Or(inner) => flat.extend(inner),
-                        other => flat.push(other),
-                    }
-                }
-                BoolExpr::Or(flat)
+                simplify_or(xs.iter().map(|x| to_nnf(x, true)).collect())
             } else {
-                let mut flat = Vec::new();
-                for x in xs {
-                    match to_nnf(x, false) {
-                        BoolExpr::And(inner) => flat.extend(inner),
-                        other => flat.push(other),
-                    }
-                }
-                BoolExpr::And(flat)
+                simplify_and(xs.iter().map(|x| to_nnf(x, false)).collect())
             }
         }
         BoolExpr::Cmp { lhs, rhs, eq } => BoolExpr::Cmp {
@@ -356,6 +389,7 @@ pub(crate) fn is_self_comparison(lhs: &str, rhs: &str, canon: &dyn Fn(&str) -> S
 
 fn required_atoms_nnf(nnf: &BoolExpr, canon: &dyn Fn(&str) -> String) -> Vec<RequiredAtom> {
     match nnf {
+        BoolExpr::True | BoolExpr::False => Vec::new(),
         BoolExpr::Cmp { lhs, rhs, eq } => {
             if is_self_comparison(lhs, rhs, canon) {
                 Vec::new()
@@ -428,6 +462,8 @@ fn nnf_authorizes_caller(
     canon: &dyn Fn(&str) -> String,
 ) -> bool {
     match nnf {
+        BoolExpr::True => false,
+        BoolExpr::False => true,
         BoolExpr::And(xs) => xs
             .iter()
             .any(|x| nnf_authorizes_caller(x, is_exact_sender, mentions_sender, canon)),
@@ -469,6 +505,24 @@ fn contains_or(nnf: &BoolExpr) -> bool {
     }
 }
 
+pub(crate) fn evaluate_bool_expr(
+    expr: &BoolExpr,
+    want_true: bool,
+    is_exact_sender: &dyn Fn(&str) -> bool,
+    mentions_sender: &dyn Fn(&str) -> bool,
+    canon: &dyn Fn(&str) -> String,
+) -> GuardEvalResult {
+    let nnf = to_nnf(expr, want_true);
+    let required = required_atoms_nnf(&nnf, canon);
+    let authorizes_caller = nnf_authorizes_caller(&nnf, is_exact_sender, mentions_sender, canon);
+    let has_leftover = contains_or(&nnf);
+    GuardEvalResult {
+        required,
+        authorizes_caller,
+        has_leftover,
+    }
+}
+
 pub(crate) fn evaluate_guard(
     input: &str,
     style: SyntaxStyle,
@@ -478,15 +532,7 @@ pub(crate) fn evaluate_guard(
     canon: &dyn Fn(&str) -> String,
 ) -> GuardEvalResult {
     let parsed = parse_bool_expr(input, style);
-    let nnf = to_nnf(&parsed, want_true);
-    let required = required_atoms_nnf(&nnf, canon);
-    let authorizes_caller = nnf_authorizes_caller(&nnf, is_exact_sender, mentions_sender, canon);
-    let has_leftover = contains_or(&nnf);
-    GuardEvalResult {
-        required,
-        authorizes_caller,
-        has_leftover,
-    }
+    evaluate_bool_expr(&parsed, want_true, is_exact_sender, mentions_sender, canon)
 }
 
 #[cfg(test)]
@@ -686,5 +732,55 @@ mod tests {
         let r_empty = evaluate_guard("", SyntaxStyle::CStyle, true, &is_s, &mentions_s, &canon);
         assert!(!r_empty.authorizes_caller);
         assert!(r_empty.required.is_empty());
+    }
+
+    #[test]
+    fn branch_combine_and_bool_constants() {
+        assert_eq!(to_nnf(&BoolExpr::True, true), BoolExpr::True);
+        assert_eq!(to_nnf(&BoolExpr::True, false), BoolExpr::False);
+        assert_eq!(to_nnf(&BoolExpr::False, true), BoolExpr::False);
+        assert_eq!(to_nnf(&BoolExpr::False, false), BoolExpr::True);
+        assert_eq!(combine_and(vec![]), BoolExpr::True);
+        assert_eq!(
+            combine_and(vec![BoolExpr::Atom("a".into())]),
+            BoolExpr::Atom("a".into())
+        );
+        assert_eq!(
+            combine_and(vec![BoolExpr::True, BoolExpr::False]),
+            BoolExpr::False
+        );
+
+        let c_neq = parse_bool_expr("msg.sender != owner", SyntaxStyle::CStyle);
+        let p_admin = parse_bool_expr("msg.sender == admin", SyntaxStyle::CStyle);
+        let b1 = branch_combine(c_neq.clone(), p_admin.clone(), BoolExpr::True);
+        let e1 = evaluate_bool_expr(&b1, true, &is_s, &mentions_s, &canon);
+        assert!(e1.authorizes_caller);
+        assert!(e1.required.is_empty());
+        assert!(e1.has_leftover);
+
+        let c_open = parse_bool_expr("open", SyntaxStyle::CStyle);
+        let p_owner = parse_bool_expr("msg.sender == owner", SyntaxStyle::CStyle);
+        let b2 = branch_combine(c_open.clone(), p_owner.clone(), p_admin);
+        let e2 = evaluate_bool_expr(&b2, true, &is_s, &mentions_s, &canon);
+        assert!(e2.authorizes_caller);
+        assert!(e2.required.is_empty());
+
+        let b3 = branch_combine(c_open.clone(), p_owner.clone(), p_owner.clone());
+        let e3 = evaluate_bool_expr(&b3, true, &is_s, &mentions_s, &canon);
+        assert!(e3.authorizes_caller);
+        assert_eq!(e3.required.len(), 1);
+
+        let b4 = branch_combine(p_owner, BoolExpr::True, BoolExpr::False);
+        let e4 = evaluate_bool_expr(&b4, true, &is_s, &mentions_s, &canon);
+        assert!(e4.authorizes_caller);
+        assert_eq!(e4.required.len(), 1);
+        assert!(!e4.has_leftover);
+
+        let e_true = evaluate_bool_expr(&BoolExpr::True, true, &is_s, &mentions_s, &canon);
+        assert!(!e_true.authorizes_caller);
+        assert!(e_true.required.is_empty());
+        let e_false = evaluate_bool_expr(&BoolExpr::False, true, &is_s, &mentions_s, &canon);
+        assert!(e_false.authorizes_caller);
+        assert!(e_false.required.is_empty());
     }
 }
