@@ -4,8 +4,9 @@ use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, Expr, ExprCall, ExprIf, ExprMacro, ExprMatch, ExprMethodCall, ExprPath, File, FnArg,
-    GenericArgument, Item, ItemConst, ItemFn, ItemMod, ItemStruct, Pat, PathArguments, Stmt, Type,
+    Attribute, BinOp, Expr, ExprCall, ExprIf, ExprMacro, ExprMatch, ExprMethodCall, ExprPath, File,
+    FnArg, GenericArgument, Item, ItemConst, ItemFn, ItemMod, ItemStruct, Pat, PathArguments, Stmt,
+    Type, UnOp,
 };
 
 use crate::frontend::parse;
@@ -1144,6 +1145,122 @@ impl<'a> CwBodyVisitor<'a> {
         });
     }
 
+    fn collect_binop_leaves<'b>(expr: &'b Expr, is_and: bool, out: &mut Vec<&'b Expr>) {
+        match expr {
+            Expr::Paren(p) => Self::collect_binop_leaves(&p.expr, is_and, out),
+            Expr::Group(g) => Self::collect_binop_leaves(&g.expr, is_and, out),
+            Expr::Binary(b)
+                if (is_and && matches!(b.op, BinOp::And(_)))
+                    || (!is_and && matches!(b.op, BinOp::Or(_))) =>
+            {
+                Self::collect_binop_leaves(&b.left, is_and, out);
+                Self::collect_binop_leaves(&b.right, is_and, out);
+            }
+            _ => out.push(expr),
+        }
+    }
+
+    fn expr_mentions_sender(&self, expr: &Expr) -> bool {
+        let s = expr.to_token_stream().to_string();
+        let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        if compact.contains(&format!("{}.sender", self.info_name))
+            || compact.contains("info.sender")
+        {
+            return true;
+        }
+        self.sender_aliases.iter().any(|a| contains_word(&s, a))
+    }
+
+    fn record_expr_guard(&mut self, expr: &Expr, inverted: bool, sp: Span) {
+        match expr {
+            Expr::Paren(p) => self.record_expr_guard(&p.expr, inverted, sp),
+            Expr::Group(g) => self.record_expr_guard(&g.expr, inverted, sp),
+            Expr::Unary(u) if matches!(u.op, UnOp::Not(_)) => {
+                self.record_expr_guard(&u.expr, !inverted, sp);
+            }
+            Expr::Binary(b) => match b.op {
+                BinOp::And(_) => {
+                    if !inverted {
+                        self.record_expr_guard(&b.left, false, sp.clone());
+                        self.record_expr_guard(&b.right, false, sp);
+                    } else {
+                        let mut leaves = Vec::new();
+                        Self::collect_binop_leaves(expr, true, &mut leaves);
+                        if leaves.iter().all(|l| self.expr_mentions_sender(l)) {
+                            self.out.caller_authorized = true;
+                        }
+                        self.out.guards.push(Guard {
+                            kind: GuardKind::Require,
+                            detail: format!("!({})", expr.to_token_stream()),
+                            span: sp,
+                        });
+                    }
+                }
+                BinOp::Or(_) => {
+                    if inverted {
+                        self.record_expr_guard(&b.left, true, sp.clone());
+                        self.record_expr_guard(&b.right, true, sp);
+                    } else {
+                        let mut leaves = Vec::new();
+                        Self::collect_binop_leaves(expr, false, &mut leaves);
+                        if leaves.iter().all(|l| self.expr_mentions_sender(l)) {
+                            self.out.caller_authorized = true;
+                        }
+                        self.out.guards.push(Guard {
+                            kind: GuardKind::Require,
+                            detail: expr.to_token_stream().to_string(),
+                            span: sp,
+                        });
+                    }
+                }
+                BinOp::Eq(_) => {
+                    let l = b.left.to_token_stream().to_string();
+                    let r = b.right.to_token_stream().to_string();
+                    self.record_comparison_guard(l.trim(), r.trim(), !inverted, sp);
+                }
+                BinOp::Ne(_) => {
+                    let l = b.left.to_token_stream().to_string();
+                    let r = b.right.to_token_stream().to_string();
+                    self.record_comparison_guard(l.trim(), r.trim(), inverted, sp);
+                }
+                _ => {
+                    let cond_str = expr.to_token_stream().to_string();
+                    for p in self.param_names {
+                        if contains_word(&cond_str, p) {
+                            self.out.checked_params.insert(p.clone());
+                        }
+                    }
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: if inverted {
+                            format!("!({cond_str})")
+                        } else {
+                            cond_str
+                        },
+                        span: sp,
+                    });
+                }
+            },
+            _ => {
+                let cond_str = expr.to_token_stream().to_string();
+                if !cond_str.is_empty() {
+                    if inverted
+                        && (self.is_sender_expr(&cond_str)
+                            || cond_str.contains("is_admin")
+                            || cond_str.contains("is_owner"))
+                    {
+                        self.out.caller_authorized = true;
+                    }
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail: cond_str,
+                        span: sp,
+                    });
+                }
+            }
+        }
+    }
+
     fn handle_macro(&mut self, mac: &syn::Macro, sp: Span) {
         let mac_name = mac
             .path
@@ -1159,16 +1276,16 @@ impl<'a> CwBodyVisitor<'a> {
                     .into_iter()
                     .next()
                     .unwrap_or_default();
-                if let Some((l, r)) = first_arg.split_once("==") {
-                    self.record_comparison_guard(l.trim(), r.trim(), true, sp);
-                } else if let Some((l, r)) = first_arg.split_once("!=") {
-                    self.record_comparison_guard(l.trim(), r.trim(), false, sp);
-                } else if !first_arg.is_empty() {
-                    self.out.guards.push(Guard {
-                        kind: GuardKind::Require,
-                        detail: first_arg,
-                        span: sp,
-                    });
+                if !first_arg.is_empty() {
+                    if let Ok(expr) = syn::parse_str::<Expr>(&first_arg) {
+                        self.record_expr_guard(&expr, false, sp);
+                    } else {
+                        self.out.guards.push(Guard {
+                            kind: GuardKind::Require,
+                            detail: first_arg,
+                            span: sp,
+                        });
+                    }
                 }
             }
             "ensure_eq" | "assert_eq" => {
@@ -1245,25 +1362,8 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
         let then_str = node.then_branch.to_token_stream().to_string();
         if then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!") {
-            let cond_str = node.cond.to_token_stream().to_string();
             let sp = span_of(self.file, node.span());
-            if let Some((l, r)) = cond_str.split_once("!=") {
-                self.record_comparison_guard(l.trim(), r.trim(), true, sp);
-            } else if let Some((l, r)) = cond_str.split_once("==") {
-                self.record_comparison_guard(l.trim(), r.trim(), false, sp);
-            } else if !cond_str.is_empty() {
-                if self.is_sender_expr(&cond_str)
-                    || cond_str.contains("is_admin")
-                    || cond_str.contains("is_owner")
-                {
-                    self.out.caller_authorized = true;
-                }
-                self.out.guards.push(Guard {
-                    kind: GuardKind::Require,
-                    detail: cond_str,
-                    span: sp,
-                });
-            }
+            self.record_expr_guard(&node.cond, true, sp);
         }
         visit::visit_expr_if(self, node);
     }

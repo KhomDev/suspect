@@ -1876,16 +1876,13 @@ fn record_guard_expr(
         }
     }
 
-    let caller_enforced = has_msg_sender_or_alias(cond, local_sender_aliases);
+    let caller_enforced = has_msg_sender_or_alias(cond, local_sender_aliases)
+        && !is_direct_sender_neq(cond, local_sender_aliases);
     if caller_enforced {
         res.caller_authorized = true;
         if let Some(field) = direct_sender_state_field(cond, state_names, local_sender_aliases) {
             res.caller_auth_fields.insert(field);
         }
-    }
-
-    if caller_enforced {
-        res.caller_authorized = true;
         res.guards.push(Guard {
             kind: GuardKind::Signer,
             detail: raw,
@@ -1905,6 +1902,35 @@ fn record_guard_expr(
             span,
         });
     }
+}
+
+fn is_direct_sender_neq(cond: &[Tok], local_sender_aliases: &BTreeSet<String>) -> bool {
+    let mut depth = 0usize;
+    for (i, t) in cond.iter().enumerate() {
+        match t.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "!=" if depth == 0 => {
+                let lhs = strip_outer_parens(&cond[..i]);
+                let rhs = strip_outer_parens(&cond[i + 1..]);
+                return is_exact_sender_expr(lhs, local_sender_aliases)
+                    || is_exact_sender_expr(rhs, local_sender_aliases);
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+fn is_exact_sender_expr(expr: &[Tok], local_sender_aliases: &BTreeSet<String>) -> bool {
+    if expr.len() == 3 && expr[0].text == "msg" && expr[1].text == "." && expr[2].text == "sender" {
+        return true;
+    }
+    if expr.len() == 3 && expr[0].text == "_msgSender" && expr[1].text == "(" && expr[2].text == ")"
+    {
+        return true;
+    }
+    expr.len() == 1 && local_sender_aliases.contains(&expr[0].text)
 }
 
 fn format_cond(cond: &[Tok], state_names: &BTreeSet<String>) -> String {

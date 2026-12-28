@@ -1933,6 +1933,102 @@ fn extract_if_abort_condition(stmt: &str) -> Option<String> {
     }
 }
 
+fn strip_move_outer_parens(mut s: &str) -> &str {
+    loop {
+        let t = s.trim();
+        if !(t.starts_with('(') && t.ends_with(')')) {
+            return t;
+        }
+        let mut depth = 0usize;
+        let mut wraps_all = true;
+        for (idx, b) in t.bytes().enumerate() {
+            match b {
+                b'(' => depth += 1,
+                b')' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && idx + 1 < t.len() {
+                        wraps_all = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if wraps_all {
+            s = &t[1..t.len() - 1];
+        } else {
+            return t;
+        }
+    }
+}
+
+fn split_move_top_level_op<'a>(s: &'a str, op: &str) -> Vec<&'a str> {
+    let mut parts = Vec::new();
+    let bytes = s.as_bytes();
+    let op_bytes = op.as_bytes();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ if depth == 0 && bytes[i..].starts_with(op_bytes) => {
+                parts.push(s[start..i].trim());
+                start = i + op_bytes.len();
+                i = start;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    parts.push(s[start..].trim());
+    parts
+}
+
+fn has_move_top_level_cmp(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut depth = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ if depth == 0
+                && (bytes[i..].starts_with(b"==")
+                    || bytes[i..].starts_with(b"!=")
+                    || bytes[i..].starts_with(b"<=")
+                    || bytes[i..].starts_with(b">=")
+                    || bytes[i] == b'<'
+                    || bytes[i] == b'>') =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+fn move_clause_has_sender(
+    clause: &str,
+    ctx_params: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+) -> bool {
+    if clause.contains("tx_context::sender") || clause.contains(".sender()") {
+        return true;
+    }
+    if ctx_params
+        .iter()
+        .any(|c| clause.contains(&format!("{c}.sender(")))
+    {
+        return true;
+    }
+    sender_aliases.iter().any(|a| contains_ident(clause, a))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn record_guard(
     cond: &str,
@@ -1947,14 +2043,87 @@ fn record_guard(
     shadowed_addr_params: &BTreeMap<String, String>,
     res: &mut MoveAnalysis,
 ) {
+    let cond = strip_move_outer_parens(cond);
+    if cond.is_empty() {
+        return;
+    }
+
+    let conj_op = if inverted { "||" } else { "&&" };
+    let conj_parts = split_move_top_level_op(cond, conj_op);
+    if conj_parts.len() > 1 {
+        for part in conj_parts {
+            record_guard(
+                part,
+                inverted,
+                span,
+                signer_params,
+                ctx_params,
+                account_names,
+                sender_aliases,
+                signer_addr_aliases,
+                global_var_aliases,
+                shadowed_addr_params,
+                res,
+            );
+        }
+        return;
+    }
+
+    let disj_op = if inverted { "&&" } else { "||" };
+    let disj_parts = split_move_top_level_op(cond, disj_op);
+    if disj_parts.len() > 1 {
+        if disj_parts
+            .iter()
+            .all(|p| move_clause_has_sender(p, ctx_params, sender_aliases))
+        {
+            res.sender_authorized = true;
+        }
+        let detail = if inverted {
+            format!("!({cond})")
+        } else {
+            cond.to_string()
+        };
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail,
+            span: span.clone(),
+        });
+        return;
+    }
+
+    if let Some(rest) = cond.strip_prefix('!') {
+        let rest = rest.trim();
+        if !rest.is_empty() && !has_move_top_level_cmp(rest) {
+            record_guard(
+                rest,
+                !inverted,
+                span,
+                signer_params,
+                ctx_params,
+                account_names,
+                sender_aliases,
+                signer_addr_aliases,
+                global_var_aliases,
+                shadowed_addr_params,
+                res,
+            );
+            return;
+        }
+    }
+
     let (lhs_raw, rhs_raw, is_eq) = if let Some((l, r)) = cond.split_once("==") {
         (l.trim(), r.trim(), !inverted)
     } else if let Some((l, r)) = cond.split_once("!=") {
         (l.trim(), r.trim(), inverted)
     } else {
+        let detail = if inverted {
+            format!("!{cond}")
+        } else {
+            cond.to_string()
+        };
         res.guards.push(Guard {
             kind: GuardKind::Require,
-            detail: cond.to_string(),
+            detail,
             span: span.clone(),
         });
         for name in account_names {
@@ -1975,7 +2144,11 @@ fn record_guard(
     let lhs_signer = resolve_signer_arg(lhs_raw, signer_params, signer_addr_aliases);
     let rhs_signer = resolve_signer_arg(rhs_raw, signer_params, signer_addr_aliases);
 
-    let mut normalized_detail = cond.to_string();
+    let mut normalized_detail = if is_eq {
+        format!("{lhs_raw} == {rhs_raw}")
+    } else {
+        format!("{lhs_raw} != {rhs_raw}")
+    };
 
     if is_eq && (lhs_is_sender || rhs_is_sender) {
         res.sender_authorized = true;
