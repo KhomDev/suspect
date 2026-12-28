@@ -378,6 +378,7 @@ pub(super) fn disagreements(
             .map(|(&i, account)| Site {
                 instruction: program.entry_points[i].name.clone(),
                 account: account.clone(),
+                partner: None,
                 span: program.entry_points[i].span.clone(),
                 condition: None,
                 examined: super::examined(&program.entry_points[i]),
@@ -391,6 +392,7 @@ pub(super) fn disagreements(
             .map(|(&i, account)| Site {
                 instruction: program.entry_points[i].name.clone(),
                 account: account.clone(),
+                partner: None,
                 span: program.entry_points[i].span.clone(),
                 condition: None,
                 examined: Vec::new(),

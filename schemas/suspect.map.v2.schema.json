@@ -556,6 +556,10 @@
         "account": {
           "type": "string"
         },
+        "partner": {
+          "type": "string",
+          "description": "The account compared with here, when its name is not the one in the relation."
+        },
         "span": {
           "$ref": "#/$defs/span"
         },

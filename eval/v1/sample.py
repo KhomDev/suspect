@@ -62,7 +62,10 @@ def claims_of(program_map: dict):
                 )
     for rule in program_map["disagreements"]:
         enforcing = "; ".join(
-            f"`{s['instruction']}` (account `{s['account']}`, {place(s['span'])})" for s in rule["enforced_in"]
+            f"`{s['instruction']}` (account `{s['account']}`"
+            + (f" with `{s['partner']}`" if s.get("partner") else "")
+            + f", {place(s['span'])})"
+            for s in rule["enforced_in"]
         )
         for kind in ("missing_in", "sometimes_in"):
             for site in rule[kind]:

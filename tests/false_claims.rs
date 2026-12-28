@@ -659,3 +659,32 @@ fn twin_a_comparison_a_helper_requires_on_one_branch_binds_on_that_branch() {
     assert_eq!(bound["account"], "authority");
     assert_eq!(bound["enforcement"]["condition"], "vault.total == 0");
 }
+
+#[test]
+fn a_relation_is_named_after_the_partner_most_instructions_use() {
+    let go = |name: &str| {
+        format!(
+            "pub fn {name}(ctx: Context<{name}>) -> Result<()> {{ ctx.accounts.vault.total = 1; Ok(()) }}\n"
+        )
+    };
+    let with = |name: &str, attribute: &str, signer: &str| {
+        accounts(
+            name,
+            &format!(
+                "#[account(mut{attribute})] pub vault: Account<'info, Vault>, pub {signer}: Signer<'info>,"
+            ),
+        )
+    };
+    let owner_is = |signer: &str| format!(", constraint = vault.owner == {signer}.key()");
+    let map = map_of(&anchor(
+        &["A", "B", "C", "D"].map(go).concat(),
+        &(with("A", &owner_is("old_owner"), "old_owner")
+            + &with("B", &owner_is("owner"), "owner")
+            + &with("C", &owner_is("owner"), "owner")
+            + &with("D", "", "owner")),
+    ));
+    let rule = &map["disagreements"][0];
+    assert_eq!(rule["relation"], "owner == owner.key()");
+    assert_eq!(rule["enforced_in"][0]["partner"], "old_owner");
+    assert!(rule["enforced_in"][1].get("partner").is_none(), "{rule}");
+}

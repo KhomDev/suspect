@@ -336,6 +336,7 @@ fn rules_of(ep: &EntryPoint, report: &CheckReport) -> Vec<(Rule, Use)> {
                     site: Site {
                         instruction: ep.name.clone(),
                         account: account.clone(),
+                        partner: None,
                         span: check.span.clone(),
                         condition: None,
                         examined: Vec::new(),
@@ -398,7 +399,7 @@ fn disagreement(
         .iter()
         .filter(|(_, u)| u.enforcement.is_always())
         .collect();
-    let first = always.first()?;
+    let partner = usual_partner(&always)?;
     let mut names: BTreeSet<String> = always
         .iter()
         .filter_map(|(_, u)| u.partner.as_deref())
@@ -431,7 +432,14 @@ fn disagreement(
                 .map(|(_, u)| u)
                 .collect();
             if let Some(used) = mine.iter().find(|u| u.enforcement.is_always()) {
-                enforced_in.push(used.site.clone());
+                let mut at = used.site.clone();
+                at.partner = used
+                    .partner
+                    .as_deref()
+                    .map(last_segment)
+                    .filter(|name| *name != partner)
+                    .map(str::to_string);
+                enforced_in.push(at);
                 continue;
             }
             if !takes_the_partner(ep, account, rule, &names, by_signer) {
@@ -440,6 +448,7 @@ fn disagreement(
             let site = |condition: Option<String>, examined: Vec<String>| Site {
                 instruction: ep.name.clone(),
                 account: account.name.clone(),
+                partner: None,
                 span: account.span.clone(),
                 condition,
                 examined,
@@ -494,14 +503,8 @@ fn disagreement(
     let comparable = instructions_of(&[&enforced_in, &missing_in, &sometimes_in, &unknown_in]);
     let is_common = enforcing.len() * MAJORITY >= comparable.len();
     let other = match &rule.other {
-        Other::KeyOfAnAccount => format!(
-            "{}.key()",
-            last_segment(first.1.partner.as_deref().unwrap_or("an account"))
-        ),
-        Other::FieldOf { path, .. } => format!(
-            "{}.{path}",
-            last_segment(first.1.partner.as_deref().unwrap_or("an account"))
-        ),
+        Other::KeyOfAnAccount => format!("{partner}.key()"),
+        Other::FieldOf { path, .. } => format!("{partner}.{path}"),
         Other::Constant(text) => text.clone(),
     };
     Some((
@@ -521,6 +524,19 @@ fn disagreement(
         },
         is_common,
     ))
+}
+
+fn usual_partner<'a>(always: &[&'a (usize, Use)]) -> Option<&'a str> {
+    let mut times: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, used) in always {
+        let name = used.partner.as_deref().map_or("an account", last_segment);
+        *times.entry(name).or_default() += 1;
+    }
+    let most = *times.values().max()?;
+    times
+        .into_iter()
+        .find(|(_, n)| *n == most)
+        .map(|(name, _)| name)
 }
 
 fn is_declared_here(program: &Program, state_type: &str) -> bool {

@@ -326,8 +326,13 @@ fn sites(label: &str, sites: &[Site], s: &mut String) {
             .as_ref()
             .map(|c| format!("; {c}"))
             .unwrap_or_default();
+        let partner = at
+            .partner
+            .as_ref()
+            .map(|p| format!(" with {p}"))
+            .unwrap_or_default();
         s.push_str(&format!(
-            "    {label:<13} {} ({}) [{}]{condition}\n",
+            "    {label:<13} {} ({}{partner}) [{}]{condition}\n",
             at.instruction,
             at.account,
             at.span.display()

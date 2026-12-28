@@ -149,6 +149,8 @@ pub struct NoSigner {
 pub struct Site {
     pub instruction: String,
     pub account: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partner: Option<String>,
     pub span: Span,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<String>,
