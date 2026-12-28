@@ -2013,4 +2013,77 @@ def initialize(token: address, yield_recipient: address):
         detect_vy_sinks("x = unsafe_div(a, b)", sp, &params, &mut r_sinks);
         assert_eq!(r_sinks.unknowns.len(), 1);
     }
+
+    #[test]
+    fn r12_vyper_guard_helper_survivor_kills() {
+        assert_eq!(strip_vy_not_prefix("not is_open"), Some("is_open"));
+        assert_eq!(strip_vy_not_prefix("not "), None);
+        assert_eq!(strip_vy_not_prefix("not a == b"), None);
+        assert_eq!(strip_vy_not_prefix("is_open"), None);
+
+        assert_eq!(
+            find_vy_top_level_cmp("owner != msg_sender"),
+            Some((6, 2, "=="))
+        );
+        assert_eq!(
+            find_vy_top_level_cmp("owner == msg_sender"),
+            Some((6, 2, "!="))
+        );
+        assert_eq!(find_vy_top_level_cmp("amount <= limit"), Some((7, 2, ">")));
+        assert_eq!(find_vy_top_level_cmp("amount >= limit"), Some((7, 2, "<")));
+        assert_eq!(find_vy_top_level_cmp("amount < limit"), Some((7, 1, ">=")));
+        assert_eq!(find_vy_top_level_cmp("amount > limit"), Some((7, 1, "<=")));
+        assert_eq!(find_vy_top_level_cmp("foo(a) == b"), Some((7, 2, "!=")));
+        assert_eq!(find_vy_top_level_cmp("(a == b)"), None);
+        assert_eq!(find_vy_top_level_cmp("is_open"), None);
+
+        assert_eq!(
+            invert_vy_top_level_cmp("owner != msg_sender").as_deref(),
+            Some("owner == msg_sender")
+        );
+        assert_eq!(
+            invert_vy_top_level_cmp("owner == msg_sender").as_deref(),
+            Some("owner != msg_sender")
+        );
+        assert_eq!(
+            invert_vy_top_level_cmp("amount <= limit").as_deref(),
+            Some("amount > limit")
+        );
+        assert_eq!(
+            invert_vy_top_level_cmp("amount >= limit").as_deref(),
+            Some("amount < limit")
+        );
+        assert_eq!(
+            invert_vy_top_level_cmp("amount < limit").as_deref(),
+            Some("amount >= limit")
+        );
+        assert_eq!(
+            invert_vy_top_level_cmp("amount > limit").as_deref(),
+            Some("amount <= limit")
+        );
+        assert_eq!(invert_vy_top_level_cmp("is_open"), None);
+
+        assert!(is_vy_direct_sender_neq("msg_sender != self.owner"));
+        assert!(is_vy_direct_sender_neq("self.owner != msg_sender"));
+        assert!(!is_vy_direct_sender_neq("msg_sender == self.owner"));
+        assert!(!is_vy_direct_sender_neq("self.owner != self.admin"));
+        assert!(!is_vy_direct_sender_neq("is_open"));
+
+        let sp = Span::new("c.vy", 1, 1);
+        let mut states = BTreeSet::new();
+        states.insert("owner".to_string());
+        states.insert("admin".to_string());
+        let imm = BTreeSet::new();
+        let params = BTreeSet::new();
+        let mut neg = VyAnalysis::default();
+        record_vy_negated_guard(
+            "msg.sender == self.owner and msg.sender == self.admin",
+            sp,
+            &states,
+            &imm,
+            &params,
+            &mut neg,
+        );
+        assert!(neg.caller_authorized);
+    }
 }
