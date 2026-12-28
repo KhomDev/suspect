@@ -117,7 +117,7 @@ How the three tools fit together is in [docs/pipeline.md](https://github.com/Kho
 
 ## Status
 
-**0.3.0.** The map is the product, across Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos), and CosmWasm. No held-out test has been run, so no recall number is claimed. Changes are in [CHANGELOG.md](https://github.com/KhomDev/suspect/blob/main/CHANGELOG.md).
+**0.4.0.** The map is the product, across Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos), and CosmWasm. No held-out test has been run, so no recall number is claimed. Changes are in [CHANGELOG.md](https://github.com/KhomDev/suspect/blob/main/CHANGELOG.md).
 
 ## Licence
 

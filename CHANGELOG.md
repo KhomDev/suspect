@@ -3,7 +3,16 @@
 All notable changes to `suspect`. The format follows Keep a Changelog; the
 version is the crate version.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-28
+
+Multi-ecosystem precision fixes (R11), audit remediation (PR #39 & #40), honest
+frontend `Unknown` reporting, and cross-frontend De Morgan guard polarity &
+boolean combinator fixes (R12).
+
+### Changed
+
+- **Cross-frontend guard polarity & boolean combinators (R12):** Enforced De Morgan polarity (`!(A || B) = !A && !B`, `!(A && B)` enforces neither side alone), top-level `&&`/`||` (`and`/`or`) splitting, unary `!`/`not` negation, and direct sender-exclusion (`!=`) filtering across Foundry, Vyper (`if ...: raise` regression fixed), Move, and CosmWasm (`syn::Expr` AST traversal). Raises a 40-case canonical guard soundness matrix from 22/40 (55.0%) to 40/40 (100.0%) with flat idle-box runtime (~45.7 ms across 22 examples). See `docs/research-r12.md`.
+- **Multi-ecosystem precision & audit remediation (R11, PR #38/#39/#40):** Removed fabricated Solidity `only*` checks, emitted honest `Unknown`s across all four non-Solana frontends, added matched replay auditing, and corrected R7–R10 reader provenance wording. See `docs/research-r11.md` and `docs/audit-remediation.md`.
 
 - **`suspect map` states what holds once a check has passed.** `if a != b { return Err }` was printed as an inequality and
   `if a == b { return Err }` as an equality; an `if` that rejects nothing was printed as a check. Conditions with `||`
