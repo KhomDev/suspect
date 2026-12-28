@@ -75,28 +75,99 @@ struct BodyAnalysis {
     unknowns: Vec<Unknown>,
 }
 
+#[derive(Debug, Clone)]
+enum SolImportKind {
+    All,
+    Namespace(String),
+    Symbols(Vec<(String, String)>),
+}
+
+#[derive(Debug, Clone)]
+struct SolImport {
+    path: String,
+    kind: SolImportKind,
+}
+
+enum BaseResolution {
+    One(usize),
+    Ambiguous,
+    UnresolvedImport(String),
+    Missing,
+}
+
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
+    parse_files_with_remappings(files, variant, &[])
+}
+
+pub fn parse_files_with_remappings(
+    files: &[(String, String)],
+    variant: Option<String>,
+    remappings: &[(Option<String>, String, String)],
+) -> Program {
     let mut program = Program::empty(Framework::Solidity);
     program.framework_variant = variant;
 
     let mut contracts: Vec<ParsedContract> = Vec::new();
-    for (path, src) in files {
+    let mut imports_by_file: BTreeMap<String, Vec<SolImport>> = BTreeMap::new();
+    let mut known_files: BTreeSet<String> = BTreeSet::new();
+
+    for (raw_path, src) in files {
+        let path = raw_path.replace('\\', "/");
+        known_files.insert(path.clone());
         program.files.push(path.clone());
         program.loc += src.lines().count();
         program.sources.push((path.clone(), src.clone()));
 
         let tokens = tokenize(src);
-        let (parsed, unknowns) = parse_contracts(path, &tokens);
+        let file_imports = parse_imports(&tokens);
+        imports_by_file.insert(path.clone(), file_imports);
+        let (parsed, unknowns) = parse_contracts(&path, &tokens);
         contracts.extend(parsed);
         program.unknowns.extend(unknowns);
     }
 
-    let mut contract_by_name: BTreeMap<String, usize> = BTreeMap::new();
     let mut name_counts: BTreeMap<String, usize> = BTreeMap::new();
-    for (i, c) in contracts.iter().enumerate() {
-        contract_by_name.entry(c.name.clone()).or_insert(i);
+    for c in &contracts {
         if c.kind != "interface" {
             *name_counts.entry(c.name.clone()).or_insert(0) += 1;
+        }
+    }
+
+    let mut resolved_bases: Vec<Vec<usize>> = vec![Vec::new(); contracts.len()];
+    let mut base_unknowns: Vec<Vec<Unknown>> = vec![Vec::new(); contracts.len()];
+    for (i, c) in contracts.iter().enumerate() {
+        for base in &c.bases {
+            match resolve_base(
+                i,
+                base,
+                &contracts,
+                &imports_by_file,
+                remappings,
+                &known_files,
+            ) {
+                BaseResolution::One(idx) => resolved_bases[i].push(idx),
+                BaseResolution::Ambiguous => {
+                    base_unknowns[i].push(Unknown::at(
+                        format!("ambiguous base contract `{base}` on `{}`", c.name),
+                        c.span.clone(),
+                    ));
+                }
+                BaseResolution::UnresolvedImport(import_path) => {
+                    base_unknowns[i].push(Unknown::at(
+                        format!(
+                            "unresolved base contract `{base}` on `{}` (import `{import_path}` not in scan)",
+                            c.name
+                        ),
+                        c.span.clone(),
+                    ));
+                }
+                BaseResolution::Missing => {
+                    base_unknowns[i].push(Unknown::at(
+                        format!("unresolved base contract `{base}` on `{}`", c.name),
+                        c.span.clone(),
+                    ));
+                }
+            }
         }
     }
 
@@ -106,11 +177,11 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         .count()
         > 1;
 
-    for c in &contracts {
+    for (i, c) in contracts.iter().enumerate() {
         if c.kind == "interface" {
             continue;
         }
-        let state_vars = collect_inherited_state(c, &contracts, &contract_by_name);
+        let state_vars = collect_inherited_state(i, &contracts, &resolved_bases);
         let state_type_name = qualified_contract_name(c, &name_counts);
         if !state_vars.is_empty() {
             program.state_types.push(StateType {
@@ -127,23 +198,16 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         }
     }
 
-    for c in &contracts {
+    for (i, c) in contracts.iter().enumerate() {
         if c.kind == "interface" || c.kind == "library" {
             continue;
         }
-        for base in &c.bases {
-            if !contract_by_name.contains_key(base) {
-                program.unknowns.push(Unknown::at(
-                    format!("unresolved base contract `{base}` on `{}`", c.name),
-                    c.span.clone(),
-                ));
-            }
-        }
-        let state_vars = collect_inherited_state(c, &contracts, &contract_by_name);
+        program.unknowns.extend(base_unknowns[i].iter().cloned());
+        let state_vars = collect_inherited_state(i, &contracts, &resolved_bases);
         let state_names: BTreeSet<String> = state_vars.iter().map(|(n, _, _)| n.clone()).collect();
-        let modifiers = collect_inherited_modifiers(c, &contracts, &contract_by_name);
-        let helpers = collect_inherited_helpers(c, &contracts, &contract_by_name);
-        let parent_methods = collect_parent_methods(c, &contracts, &contract_by_name);
+        let modifiers = collect_inherited_modifiers(i, &contracts, &resolved_bases);
+        let helpers = collect_inherited_helpers(i, &contracts, &resolved_bases);
+        let parent_methods = collect_parent_methods(i, &contracts, &resolved_bases);
         let state_type_name = qualified_contract_name(c, &name_counts);
 
         for f in &c.functions {
@@ -204,140 +268,508 @@ fn is_entry_function(f: &ParsedFunction) -> bool {
         || matches!(f.name.as_str(), "receive" | "fallback")
 }
 
+fn unquote_sol_string(s: &str) -> Option<String> {
+    if s.len() >= 2
+        && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')))
+    {
+        Some(s[1..s.len() - 1].replace('\\', "/"))
+    } else {
+        None
+    }
+}
+
+fn parse_imports(tokens: &[Tok]) -> Vec<SolImport> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i < tokens.len() {
+        if tokens[i].text != "import" {
+            i += 1;
+            continue;
+        }
+        let end = tokens[i + 1..]
+            .iter()
+            .position(|t| t.text == ";")
+            .map(|off| i + 1 + off)
+            .unwrap_or(tokens.len());
+        let stmt = &tokens[i + 1..end];
+        if !stmt.is_empty() {
+            if let Some(path) = unquote_sol_string(&stmt[0].text) {
+                if stmt.len() >= 3 && stmt[1].text == "as" && is_ident_word(&stmt[2].text) {
+                    out.push(SolImport {
+                        path,
+                        kind: SolImportKind::Namespace(stmt[2].text.clone()),
+                    });
+                } else {
+                    out.push(SolImport {
+                        path,
+                        kind: SolImportKind::All,
+                    });
+                }
+            } else if stmt[0].text == "*"
+                && stmt.len() >= 5
+                && stmt[1].text == "as"
+                && is_ident_word(&stmt[2].text)
+                && stmt[3].text == "from"
+                && let Some(path) = unquote_sol_string(&stmt[4].text)
+            {
+                out.push(SolImport {
+                    path,
+                    kind: SolImportKind::Namespace(stmt[2].text.clone()),
+                });
+            } else if stmt[0].text == "{"
+                && let Some(close) = stmt.iter().position(|t| t.text == "}")
+            {
+                let from_idx = close + 1;
+                if from_idx + 1 < stmt.len()
+                    && stmt[from_idx].text == "from"
+                    && let Some(path) = unquote_sol_string(&stmt[from_idx + 1].text)
+                {
+                    let mut syms = Vec::new();
+                    let mut j = 1usize;
+                    while j < close {
+                        if is_ident_word(&stmt[j].text) {
+                            let orig = stmt[j].text.clone();
+                            if j + 2 < close
+                                && stmt[j + 1].text == "as"
+                                && is_ident_word(&stmt[j + 2].text)
+                            {
+                                syms.push((orig, stmt[j + 2].text.clone()));
+                                j += 3;
+                            } else {
+                                syms.push((orig.clone(), orig));
+                                j += 1;
+                            }
+                        } else {
+                            j += 1;
+                        }
+                    }
+                    if !syms.is_empty() {
+                        out.push(SolImport {
+                            path,
+                            kind: SolImportKind::Symbols(syms),
+                        });
+                    }
+                }
+            }
+        }
+        i = (end + 1).min(tokens.len());
+    }
+    out
+}
+
+fn normalize_rel_path(path: &str) -> String {
+    let mut stack: Vec<&str> = Vec::new();
+    for seg in path.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                stack.pop();
+            }
+            other => stack.push(other),
+        }
+    }
+    stack.join("/")
+}
+
+fn resolve_sol_import_path(
+    from_file: &str,
+    import_path: &str,
+    remappings: &[(Option<String>, String, String)],
+    known_files: &BTreeSet<String>,
+) -> Option<String> {
+    let imp = import_path.replace('\\', "/");
+    if imp.starts_with("./") || imp.starts_with("../") {
+        let dir = from_file.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+        let joined = if dir.is_empty() {
+            imp.clone()
+        } else {
+            format!("{dir}/{imp}")
+        };
+        let norm = normalize_rel_path(&joined);
+        if known_files.contains(&norm) {
+            return Some(norm);
+        }
+    }
+
+    let mut best: Option<(usize, String)> = None;
+    for (ctx, prefix, target) in remappings {
+        if let Some(c) = ctx
+            && !from_file.starts_with(c.as_str())
+        {
+            continue;
+        }
+        if let Some(rest) = imp.strip_prefix(prefix.as_str()) {
+            let candidate = normalize_rel_path(&format!("{target}{rest}"));
+            if known_files.contains(&candidate) {
+                let score = prefix.len();
+                if best.as_ref().is_none_or(|(s, _)| score > *s) {
+                    best = Some((score, candidate));
+                }
+            }
+        }
+    }
+    if let Some((_, found)) = best {
+        return Some(found);
+    }
+
+    let direct = normalize_rel_path(&imp);
+    if known_files.contains(&direct) {
+        return Some(direct);
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_in_file_and_transitive(
+    target_file: &str,
+    symbol_name: &str,
+    contracts: &[ParsedContract],
+    imports_by_file: &BTreeMap<String, Vec<SolImport>>,
+    remappings: &[(Option<String>, String, String)],
+    known_files: &BTreeSet<String>,
+    visited_files: &mut BTreeSet<String>,
+    out: &mut Vec<usize>,
+    unresolved_import: &mut Option<String>,
+) {
+    if !visited_files.insert(target_file.to_string()) {
+        return;
+    }
+    for (idx, c) in contracts.iter().enumerate() {
+        if c.file == target_file && c.name == symbol_name && !out.contains(&idx) {
+            out.push(idx);
+        }
+    }
+    if !out.is_empty() {
+        return;
+    }
+    if let Some(imps) = imports_by_file.get(target_file) {
+        for imp in imps {
+            let resolved = resolve_sol_import_path(target_file, &imp.path, remappings, known_files);
+            match &imp.kind {
+                SolImportKind::All => {
+                    if let Some(next_file) = resolved {
+                        collect_in_file_and_transitive(
+                            &next_file,
+                            symbol_name,
+                            contracts,
+                            imports_by_file,
+                            remappings,
+                            known_files,
+                            visited_files,
+                            out,
+                            unresolved_import,
+                        );
+                    } else if unresolved_import.is_none() {
+                        *unresolved_import = Some(imp.path.clone());
+                    }
+                }
+                SolImportKind::Symbols(syms) => {
+                    for (orig, alias) in syms {
+                        if alias == symbol_name {
+                            if let Some(next_file) = resolved.as_ref() {
+                                collect_in_file_and_transitive(
+                                    next_file,
+                                    orig,
+                                    contracts,
+                                    imports_by_file,
+                                    remappings,
+                                    known_files,
+                                    visited_files,
+                                    out,
+                                    unresolved_import,
+                                );
+                            } else if unresolved_import.is_none() {
+                                *unresolved_import = Some(imp.path.clone());
+                            }
+                        }
+                    }
+                }
+                SolImportKind::Namespace(_) => {}
+            }
+        }
+    }
+}
+
+fn resolve_base(
+    caller_idx: usize,
+    base: &str,
+    contracts: &[ParsedContract],
+    imports_by_file: &BTreeMap<String, Vec<SolImport>>,
+    remappings: &[(Option<String>, String, String)],
+    known_files: &BTreeSet<String>,
+) -> BaseResolution {
+    let caller = &contracts[caller_idx];
+
+    if let Some((ns, sym)) = base.split_once('.') {
+        let mut matches = Vec::new();
+        let mut unresolved_ns: Option<String> = None;
+        if let Some(imps) = imports_by_file.get(&caller.file) {
+            for imp in imps {
+                if let SolImportKind::Namespace(alias) = &imp.kind
+                    && alias == ns
+                {
+                    if let Some(target_file) =
+                        resolve_sol_import_path(&caller.file, &imp.path, remappings, known_files)
+                    {
+                        let mut visited = BTreeSet::new();
+                        collect_in_file_and_transitive(
+                            &target_file,
+                            sym,
+                            contracts,
+                            imports_by_file,
+                            remappings,
+                            known_files,
+                            &mut visited,
+                            &mut matches,
+                            &mut unresolved_ns,
+                        );
+                    } else if unresolved_ns.is_none() {
+                        unresolved_ns = Some(imp.path.clone());
+                    }
+                }
+            }
+        }
+        return match matches.len() {
+            0 => unresolved_ns
+                .map(BaseResolution::UnresolvedImport)
+                .unwrap_or(BaseResolution::Missing),
+            1 => BaseResolution::One(matches[0]),
+            _ => BaseResolution::Ambiguous,
+        };
+    }
+
+    // 1. Same file
+    let same_file: Vec<usize> = contracts
+        .iter()
+        .enumerate()
+        .filter(|(idx, c)| *idx != caller_idx && c.file == caller.file && c.name == base)
+        .map(|(idx, _)| idx)
+        .collect();
+    if !same_file.is_empty() {
+        return if same_file.len() == 1 {
+            BaseResolution::One(same_file[0])
+        } else {
+            BaseResolution::Ambiguous
+        };
+    }
+
+    // 2. Imports in caller's file (named/aliased first, then whole-file imports)
+    let mut named_matches = Vec::new();
+    let mut all_matches = Vec::new();
+    let mut unresolved_named: Option<String> = None;
+    let mut unresolved_all: Option<String> = None;
+    if let Some(imps) = imports_by_file.get(&caller.file) {
+        for imp in imps {
+            let resolved =
+                resolve_sol_import_path(&caller.file, &imp.path, remappings, known_files);
+            match &imp.kind {
+                SolImportKind::Symbols(syms) => {
+                    for (orig, alias) in syms {
+                        if alias == base {
+                            if let Some(target_file) = resolved.as_ref() {
+                                let mut visited = BTreeSet::new();
+                                collect_in_file_and_transitive(
+                                    target_file,
+                                    orig,
+                                    contracts,
+                                    imports_by_file,
+                                    remappings,
+                                    known_files,
+                                    &mut visited,
+                                    &mut named_matches,
+                                    &mut unresolved_named,
+                                );
+                            } else if unresolved_named.is_none() {
+                                unresolved_named = Some(imp.path.clone());
+                            }
+                        }
+                    }
+                }
+                SolImportKind::All => {
+                    if let Some(target_file) = resolved {
+                        let mut visited = BTreeSet::new();
+                        collect_in_file_and_transitive(
+                            &target_file,
+                            base,
+                            contracts,
+                            imports_by_file,
+                            remappings,
+                            known_files,
+                            &mut visited,
+                            &mut all_matches,
+                            &mut unresolved_all,
+                        );
+                    } else if unresolved_all.is_none() {
+                        unresolved_all = Some(imp.path.clone());
+                    }
+                }
+                SolImportKind::Namespace(_) => {}
+            }
+        }
+    }
+    if !named_matches.is_empty() {
+        return if named_matches.len() == 1 {
+            BaseResolution::One(named_matches[0])
+        } else {
+            BaseResolution::Ambiguous
+        };
+    }
+    if let Some(imp_path) = unresolved_named {
+        return BaseResolution::UnresolvedImport(imp_path);
+    }
+    if !all_matches.is_empty() {
+        return if all_matches.len() == 1 {
+            BaseResolution::One(all_matches[0])
+        } else {
+            BaseResolution::Ambiguous
+        };
+    }
+    if let Some(imp_path) = unresolved_all {
+        return BaseResolution::UnresolvedImport(imp_path);
+    }
+
+    // 3. Fallback: only when no import could supply the name
+    let global: Vec<usize> = contracts
+        .iter()
+        .enumerate()
+        .filter(|(idx, c)| *idx != caller_idx && c.name == base)
+        .map(|(idx, _)| idx)
+        .collect();
+    match global.len() {
+        0 => BaseResolution::Missing,
+        1 => BaseResolution::One(global[0]),
+        _ => BaseResolution::Ambiguous,
+    }
+}
+
 fn collect_inherited_state(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
+    resolved_bases: &[Vec<usize>],
 ) -> Vec<(String, String, u32)> {
     let mut visited = BTreeSet::new();
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
-    collect_state_rec(c, all, by_name, &mut visited, &mut seen, &mut out);
+    collect_state_rec(idx, all, resolved_bases, &mut visited, &mut seen, &mut out);
     out
 }
 
 fn collect_state_rec(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
-    visited: &mut BTreeSet<String>,
+    resolved_bases: &[Vec<usize>],
+    visited: &mut BTreeSet<usize>,
     seen: &mut BTreeSet<String>,
     out: &mut Vec<(String, String, u32)>,
 ) {
-    if !visited.insert(c.name.clone()) {
+    if !visited.insert(idx) {
         return;
     }
+    let c = &all[idx];
     for (name, ty, line) in &c.state_vars {
         if seen.insert(name.clone()) {
             out.push((name.clone(), ty.clone(), *line));
         }
     }
-    for base in &c.bases {
-        if let Some(&idx) = by_name.get(base) {
-            collect_state_rec(&all[idx], all, by_name, visited, seen, out);
-        }
+    for &bidx in resolved_bases[idx].iter().rev() {
+        collect_state_rec(bidx, all, resolved_bases, visited, seen, out);
     }
 }
 
 fn collect_inherited_modifiers(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
+    resolved_bases: &[Vec<usize>],
 ) -> BTreeMap<String, ParsedModifier> {
     let mut visited = BTreeSet::new();
     let mut out = BTreeMap::new();
-    collect_modifiers_rec(c, all, by_name, &mut visited, &mut out);
+    collect_modifiers_rec(idx, all, resolved_bases, &mut visited, &mut out);
     out
 }
 
 fn collect_modifiers_rec(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
-    visited: &mut BTreeSet<String>,
+    resolved_bases: &[Vec<usize>],
+    visited: &mut BTreeSet<usize>,
     out: &mut BTreeMap<String, ParsedModifier>,
 ) {
-    if !visited.insert(c.name.clone()) {
+    if !visited.insert(idx) {
         return;
     }
+    let c = &all[idx];
     for m in &c.modifiers {
         out.entry(m.name.clone()).or_insert_with(|| m.clone());
     }
-    for base in &c.bases {
-        if let Some(&idx) = by_name.get(base) {
-            collect_modifiers_rec(&all[idx], all, by_name, visited, out);
-        }
+    for &bidx in resolved_bases[idx].iter().rev() {
+        collect_modifiers_rec(bidx, all, resolved_bases, visited, out);
     }
 }
 
 fn collect_inherited_helpers(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
+    resolved_bases: &[Vec<usize>],
 ) -> BTreeMap<String, ParsedFunction> {
     let mut visited = BTreeSet::new();
     let mut out = BTreeMap::new();
-    collect_helpers_rec(c, all, by_name, &mut visited, &mut out);
+    collect_helpers_rec(idx, all, resolved_bases, &mut visited, &mut out);
     out
 }
 
 fn collect_helpers_rec(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
-    visited: &mut BTreeSet<String>,
+    resolved_bases: &[Vec<usize>],
+    visited: &mut BTreeSet<usize>,
     out: &mut BTreeMap<String, ParsedFunction>,
 ) {
-    if !visited.insert(c.name.clone()) {
+    if !visited.insert(idx) {
         return;
     }
+    let c = &all[idx];
     for f in &c.functions {
         if matches!(f.visibility.as_str(), "internal" | "private") && f.body_resolved {
             out.entry(f.name.clone()).or_insert_with(|| f.clone());
         }
     }
-    for base in &c.bases {
-        if let Some(&idx) = by_name.get(base) {
-            collect_helpers_rec(&all[idx], all, by_name, visited, out);
-        }
+    for &bidx in resolved_bases[idx].iter().rev() {
+        collect_helpers_rec(bidx, all, resolved_bases, visited, out);
     }
 }
 
 fn collect_parent_methods(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
+    resolved_bases: &[Vec<usize>],
 ) -> BTreeMap<String, ParsedFunction> {
     let mut visited = BTreeSet::new();
-    visited.insert(c.name.clone());
+    visited.insert(idx);
     let mut out = BTreeMap::new();
-    for base in &c.bases {
-        if let Some(&idx) = by_name.get(base) {
-            collect_parent_methods_rec(&all[idx], all, by_name, &mut visited, &mut out);
-        }
+    for &bidx in resolved_bases[idx].iter().rev() {
+        collect_parent_methods_rec(bidx, all, resolved_bases, &mut visited, &mut out);
     }
     out
 }
 
 fn collect_parent_methods_rec(
-    c: &ParsedContract,
+    idx: usize,
     all: &[ParsedContract],
-    by_name: &BTreeMap<String, usize>,
-    visited: &mut BTreeSet<String>,
+    resolved_bases: &[Vec<usize>],
+    visited: &mut BTreeSet<usize>,
     out: &mut BTreeMap<String, ParsedFunction>,
 ) {
-    if !visited.insert(c.name.clone()) {
+    if !visited.insert(idx) {
         return;
     }
+    let c = &all[idx];
     for f in &c.functions {
         if f.body_resolved {
             out.entry(f.name.clone()).or_insert_with(|| f.clone());
         }
     }
-    for base in &c.bases {
-        if let Some(&idx) = by_name.get(base) {
-            collect_parent_methods_rec(&all[idx], all, by_name, visited, out);
-        }
+    for &bidx in resolved_bases[idx].iter().rev() {
+        collect_parent_methods_rec(bidx, all, resolved_bases, visited, out);
     }
 }
 
@@ -745,8 +1177,17 @@ fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unkn
             i += 1;
             while i < tokens.len() && tokens[i].text != "{" {
                 if is_ident_word(&tokens[i].text) {
-                    bases.push(tokens[i].text.clone());
+                    let mut base_name = tokens[i].text.clone();
                     i += 1;
+                    while i + 1 < tokens.len()
+                        && tokens[i].text == "."
+                        && is_ident_word(&tokens[i + 1].text)
+                    {
+                        base_name.push('.');
+                        base_name.push_str(&tokens[i + 1].text);
+                        i += 2;
+                    }
+                    bases.push(base_name);
                     if i < tokens.len()
                         && tokens[i].text == "("
                         && let Some(close) = find_matching(tokens, i, "(", ")")
@@ -3990,5 +4431,211 @@ contract SubERC20 is BaseERC20 {
             r.reads.iter().map(|w| w.field.clone()).collect::<Vec<_>>(),
             vec!["balances".to_string()]
         );
+    }
+
+    #[test]
+    fn pr41_unquote_and_parse_imports_edge_cases() {
+        assert_eq!(unquote_sol_string("\"a\\b.sol\""), Some("a/b.sol".into()));
+        assert_eq!(unquote_sol_string("'a.sol'"), Some("a.sol".into()));
+        assert_eq!(unquote_sol_string("\"a.sol'"), None);
+        assert_eq!(unquote_sol_string("'a.sol\""), None);
+        assert_eq!(unquote_sol_string("a.sol"), None);
+        assert_eq!(unquote_sol_string("\""), None);
+
+        let src = r#"
+pragma solidity ^0.8.20;
+import "plain.sol";
+import "ns1.sol" as NS1;
+import * as NS2 from "ns2.sol";
+import {Alpha, Beta as B2, Gamma} from "syms.sol";
+import {OnlyAlias as OA} from "oa.sol";
+import {Bad} "missing_from.sol";
+import
+"#;
+        let imps = parse_imports(&tokenize(src));
+        assert_eq!(imps.len(), 5, "got: {imps:?}");
+        assert_eq!(imps[0].path, "plain.sol");
+        assert!(matches!(imps[0].kind, SolImportKind::All));
+        assert_eq!(imps[1].path, "ns1.sol");
+        assert!(matches!(&imps[1].kind, SolImportKind::Namespace(n) if n == "NS1"));
+        assert_eq!(imps[2].path, "ns2.sol");
+        assert!(matches!(&imps[2].kind, SolImportKind::Namespace(n) if n == "NS2"));
+        assert_eq!(imps[3].path, "syms.sol");
+        match &imps[3].kind {
+            SolImportKind::Symbols(s) => {
+                assert_eq!(
+                    s,
+                    &vec![
+                        ("Alpha".into(), "Alpha".into()),
+                        ("Beta".into(), "B2".into()),
+                        ("Gamma".into(), "Gamma".into()),
+                    ]
+                );
+            }
+            other => panic!("expected Symbols, got {other:?}"),
+        }
+        assert_eq!(imps[4].path, "oa.sol");
+    }
+
+    #[test]
+    fn pr41_resolve_sol_import_path_context_and_longest_prefix() {
+        let mut known = BTreeSet::new();
+        known.insert("lib/general/access/Ownable.sol".to_string());
+        known.insert("lib/general/Ownable.sol".to_string());
+        known.insert("lib/specific/Ownable.sol".to_string());
+        known.insert("lib/ctx/Ownable.sol".to_string());
+
+        // Test longest prefix wins regardless of remapping order
+        let remaps_short_first = vec![
+            (None, "@oz/".into(), "lib/general/".into()),
+            (None, "@oz/access/".into(), "lib/specific/".into()),
+        ];
+        assert_eq!(
+            resolve_sol_import_path(
+                "src/V.sol",
+                "@oz/access/Ownable.sol",
+                &remaps_short_first,
+                &known
+            ),
+            Some("lib/specific/Ownable.sol".into())
+        );
+        let remaps_long_first = vec![
+            (None, "@oz/access/".into(), "lib/specific/".into()),
+            (None, "@oz/".into(), "lib/general/".into()),
+        ];
+        assert_eq!(
+            resolve_sol_import_path(
+                "src/V.sol",
+                "@oz/access/Ownable.sol",
+                &remaps_long_first,
+                &known
+            ),
+            Some("lib/specific/Ownable.sol".into())
+        );
+
+        // Context remapping only applies when from_file starts with ctx
+        let remaps_ctx = vec![
+            (Some("src/app/".into()), "@oz/".into(), "lib/ctx/".into()),
+            (None, "@oz/".into(), "lib/general/".into()),
+        ];
+        assert_eq!(
+            resolve_sol_import_path("src/app/V.sol", "@oz/Ownable.sol", &remaps_ctx, &known),
+            Some("lib/ctx/Ownable.sol".into())
+        );
+        assert_eq!(
+            resolve_sol_import_path("src/other/V.sol", "@oz/Ownable.sol", &remaps_ctx, &known),
+            Some("lib/general/Ownable.sol".into())
+        );
+    }
+
+    #[test]
+    fn pr41_namespace_transitive_self_and_dotted_base_parsing() {
+        // Namespace import resolving cleanly + transitive symbol re-export + cyclic imports + dotted base
+        let files = vec![
+            (
+                "src/C.sol".into(),
+                r#"
+pragma solidity ^0.8.20;
+import "./B.sol";
+contract Base {
+    address public owner;
+    modifier onlyOwner() { require(msg.sender == owner); _; }
+}
+"#
+                .into(),
+            ),
+            (
+                "src/B.sol".into(),
+                r#"
+pragma solidity ^0.8.20;
+import {Base as ReBase} from "./C.sol";
+import "./A.sol";
+"#
+                .into(),
+            ),
+            (
+                "src/A.sol".into(),
+                r#"
+pragma solidity ^0.8.20;
+import * as NS from "./B.sol";
+contract Vault is NS.ReBase {
+    function drain(address payable to) external onlyOwner {
+        to.transfer(address(this).balance);
+    }
+}
+contract SelfRef is SelfRef {
+    function ping() external {}
+}
+"#
+                .into(),
+            ),
+        ];
+        let prog = parse_files(&files, None);
+        let vault_ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == "Vault::drain")
+            .unwrap();
+        assert!(
+            vault_ep.guards.iter().any(|g| g.detail.contains("owner")),
+            "expected inherited owner guard via NS.ReBase -> B.sol -> C.sol, got: {:?}",
+            vault_ep.guards
+        );
+        assert!(
+            prog.unknowns.iter().any(|u| u.reason.contains("SelfRef")),
+            "self-inheriting contract must not resolve to itself: {:?}",
+            prog.unknowns
+        );
+
+        // Multi-segment dotted base & trailing dot at EOF in parse_contracts
+        let (cs, _) = parse_contracts(
+            "src/T.sol",
+            &tokenize("contract X is A.B.C { function f() external {} } contract Y is Z."),
+        );
+        assert_eq!(cs[0].bases, vec!["A.B.C".to_string()]);
+    }
+
+    #[test]
+    fn unit_foundry_mutant_kills_imports_resolve_base_and_dotted_eof() {
+        // Kills parse_imports line 322 (+ -> -, < -> <=, + -> *): truncated `from;` with no path token
+        let truncated = parse_imports(&tokenize("import { A } from;"));
+        assert!(truncated.is_empty());
+
+        // Kills parse_imports line 331 (j + 2 < close -> j * 2 < close): second symbol aliased at j = 3
+        let multi_alias = parse_imports(&tokenize("import { A, B as C } from \"./X.sol\";"));
+        assert_eq!(multi_alias.len(), 1);
+        match &multi_alias[0].kind {
+            SolImportKind::Symbols(syms) => assert_eq!(
+                syms,
+                &vec![
+                    ("A".to_string(), "A".to_string()),
+                    ("B".to_string(), "C".to_string()),
+                ]
+            ),
+            _ => panic!("expected Symbols import"),
+        }
+
+        // Kills resolve_base line 635 (*idx != caller_idx && c.name == base -> ||): 3 contracts, global fallback
+        let (cs_a, _) = parse_contracts(
+            "src/A.sol",
+            &tokenize("contract Caller is Base { function f() external {} }"),
+        );
+        let (cs_b, _) = parse_contracts("src/B.sol", &tokenize("contract Base { address owner; }"));
+        let (cs_c, _) =
+            parse_contracts("src/C.sol", &tokenize("contract Unrelated { uint256 x; }"));
+        let all_cs = vec![cs_a[0].clone(), cs_b[0].clone(), cs_c[0].clone()];
+        let empty_imps: BTreeMap<String, Vec<SolImport>> = BTreeMap::new();
+        let known: BTreeSet<String> = ["src/A.sol", "src/B.sol", "src/C.sol"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert!(matches!(
+            resolve_base(0, "Base", &all_cs, &empty_imps, &[], &known),
+            BaseResolution::One(1)
+        ));
+
+        // Kills parse_contracts line 1184 (tokens[i + 1] -> tokens[i - 1]): trailing dot before `{`
+        let (cs_dot, _) = parse_contracts("src/D.sol", &tokenize("contract Y is Z. {}"));
+        assert_eq!(cs_dot[0].bases, vec!["Z".to_string()]);
     }
 }

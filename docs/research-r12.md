@@ -5,7 +5,8 @@
 **Date:** 2026-12-28 (UTC+1)  
 **Repository:** `KhomDev/suspect` (`https://github.com/KhomDev/suspect`)  
 **Local Checkout:** clean desktop working tree on `audit/suspect-fixes` (`228d977`, already merged into `origin/main` `6690365` via PR #40)  
-**Engineering Branch (box):** `s/r12-guard-polarity` branched off `origin/s/r11-integration` (`7585875`, PR #38)  
+**Status (updated post-0.4.0):** Merged to `main` and shipped in `0.4.0` (`a9fe4b3`). Subsequent independent review identified additional false-check bugs in `0.4.0` that are addressed in the `0.4.1` PRs.
+**Engineering Branch (historical):** `s/r12-guard-polarity` branched off `origin/s/r11-integration` (`7585875`, PR #38)  
 **Toolchain:** `rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0`, `clippy 0.1.101` on Linux x86_64
 
 ---
@@ -51,7 +52,7 @@ Reviewing guard extraction across all four non-Solana frontends revealed that wh
 
 ## 3. Engineering Changes Implemented (`s/r12-guard-polarity`)
 
-All changes are local on branch `s/r12-guard-polarity` (branched from `s/r11-integration` `7585875`, not pushed):
+Historical summary of the R12 changes (originally developed on `s/r12-guard-polarity` from `s/r11-integration` `7585875`, since merged to `main` and shipped in `0.4.0`):
 
 - **`src/frontend/foundry.rs` (+36 / -10):** Added `is_direct_sender_neq` and `is_exact_sender_expr` so direct sender exclusions (`msg.sender != owner`, `if (msg.sender == owner) revert()`) do not set `caller_authorized`, while mapping checks (`roles[msg.sender] != 0`) continue to authorize and bind. Also removed a duplicate `if caller_enforced` block.
 - **`src/frontend/vyper.rs` (+134 / -4):** Added `record_vy_negated_guard`, `strip_vy_not_prefix`, `find_vy_top_level_cmp`, `invert_vy_top_level_cmp`, and `is_vy_direct_sender_neq`. Routed `if cond: raise` to `record_vy_negated_guard`, added full De Morgan splitting (`or`/`and`), unary `not` negation, all-sender `or`/`and` authorization, and direct `!=` exclusion filtering.
@@ -74,7 +75,7 @@ All changes are local on branch `s/r12-guard-polarity` (branched from `s/r11-int
 
 ### 4.2 Guard Polarity & Boolean Combinator Soundness Matrix (40 Canonical Cases)
 
-10 canonical guard shapes (`pos_eq`, `pos_neq_excl`, `pos_and`, `pos_or_bypass`, `pos_or_all_sender`, `neg_neq`, `neg_eq_excl`, `neg_and_bypass`, `neg_or_demorgan`, `neg_not_eq`) evaluated via `suspect map --json` against mathematical De Morgan ground truth for both `no_signer` and `owner` field binding:
+10 canonical guard shapes (`pos_eq`, `pos_neq_excl`, `pos_and`, `pos_or_bypass`, `pos_or_all_sender`, `neg_neq`, `neg_eq_excl`, `neg_and_bypass`, `neg_or_demorgan`, `neg_not_eq`) evaluated via `suspect map --json` against mathematical De Morgan ground truth for both `no_signer` and `owner` field binding. **Note:** These 40 cases are the specific shapes R12 was built to fix, so 40/40 is a targeted regression-panel count, not a real-world accuracy figure.
 
 | Frontend | `main` (`6690365`) | `s/r11-integration` (`7585875`) | `s/r12-guard-polarity` (ours) | Delta vs. R11 |
 |---|---:|---:|---:|---:|
@@ -97,14 +98,14 @@ Resolves the open idle-box timing item in `docs/research-r11.md` (§3) by runnin
 | CosmWasm | 2 | 6.80 | 7.27 | 7.07 | +3.87% | -2.74% |
 | **All 22 examples** | **22** | **46.65** | **46.85** | **45.68** | **-2.07%** | **-2.50%** |
 
-All three binaries run within ~1 ms of each other (~46 ms total for 22 contracts), confirming zero runtime regression from R11 or R12.
+**Scope note:** These timings cover only the 22 small `examples/` fixtures (~1,984 lines of code in total). Large-corpus runtime on the 22 pinned repositories (~787,000 lines of code) was not measured here, so no general zero-regression runtime claim is made.
 
 ---
 
 ## 5. Recommended Next Steps
 
-1. **Merge or fold `s/r12-guard-polarity` into PR #38 (`s/r11-integration`)** before merging PR #38 to `main`, especially to eliminate the Vyper `if msg.sender != self.owner: raise` regression.
+1. **Completed in `0.4.0`:** R12 and PR #38 were merged to `main` and released in `0.4.0`. Follow-up false-check fixes (cross-contract resolution, shared guard evaluator, conditional checks, and `s/next-round` port) are tracked in the `0.4.1` PRs.
 2. **Run `cargo mutants`** on the newly added helper functions in `foundry.rs`, `vyper.rs`, `move_lang.rs`, and `cosmwasm.rs` (matching the repo's R10/R11 mutation-testing bar) and pin any equivalent mutants in `.cargo/mutants.toml`.
 3. **Apply `src/frontend/rejection.rs` to CosmWasm `visit_expr_if`:** Replace `then_str.contains("Err(")` with structural rejection analysis so nested non-returning `Err(...)` expressions inside an `if` branch cannot trigger false guards.
 4. **Update `docs/limitations.md`** to clearly distinguish `suspect map` (all 5 ecosystems) from `suspect scan` (Solana-only), removing the stale "Solidity is not implemented" sentence.
-5. **Independent human adjudication on `eval/r11/`:** Complete independent labeling of the 156 new-cell packets left unmeasured in PR #38.
+5. **Superseded (`eval/r11/` out of date):** Do not label the `eval/r11/` packets (31 of the 156 cells are no longer printed and the committed files do not match the merged R11 build). A fresh unseen-repo sample (R14) follows the `0.4.1` fixes.
