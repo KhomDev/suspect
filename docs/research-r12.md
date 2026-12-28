@@ -1,5 +1,7 @@
 # R12 Research Report: Cross-Frontend Guard Polarity, Boolean Combinators, and Idle-Box Benchmarking
 
+![Suspect R12: Cross-Frontend Guard Polarity and Idle-Box Benchmarks](assets/research-r12-cover.png)
+
 **Date:** 2026-12-28 (UTC+1)  
 **Repository:** `KhomDev/suspect` (`https://github.com/KhomDev/suspect`)  
 **Local Windows Checkout:** `C:\Users\Yura\Desktop\audit-runs\suspect` (clean tree on `audit/suspect-fixes` `228d977`, already merged into `origin/main` `6690365` via PR #40)  
