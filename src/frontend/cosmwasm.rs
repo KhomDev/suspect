@@ -891,11 +891,8 @@ fn finalize_entry_point(
             .or_insert((span.clone(), false));
     }
 
-    if touched_storage.is_empty() && (!analysis.writes.is_empty() || analysis.caller_authorized) {
-        touched_storage.insert(
-            "state".to_string(),
-            (span.clone(), !analysis.writes.is_empty()),
-        );
+    if touched_storage.is_empty() && !analysis.writes.is_empty() {
+        touched_storage.insert("state".to_string(), (span.clone(), true));
     }
 
     for (item_key, (item_span, writable)) in touched_storage {
@@ -917,16 +914,23 @@ fn finalize_entry_point(
         if writable {
             constraints.push(Constraint::Mut);
         }
+        let format_auth_expr = |acct: &str, field: &str| {
+            if field.is_empty() {
+                format!("{acct} == info_sender.key()")
+            } else {
+                format!("{acct}.{field} == info_sender.key()")
+            }
+        };
         if let Some(fields) = analysis.caller_auth_fields.get(&item_key) {
             for field in fields {
                 constraints.push(Constraint::Constraint {
-                    expr: format!("{acct_name}.{field} == info_sender.key()"),
+                    expr: format_auth_expr(&acct_name, field),
                 });
             }
         }
         if let Some(fields) = analysis.caller_auth_fields.get(&acct_name) {
             for field in fields {
-                let expr = format!("{acct_name}.{field} == info_sender.key()");
+                let expr = format_auth_expr(&acct_name, field);
                 if !constraints
                     .iter()
                     .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
@@ -1030,7 +1034,7 @@ struct CwBodyVisitor<'a> {
     param_names: &'a BTreeSet<String>,
     cw_std_imports: BTreeSet<String>,
     sender_aliases: BTreeSet<String>,
-    loaded_vars: BTreeMap<String, String>,
+    loaded_vars: BTreeMap<String, (String, Option<String>)>,
     sink_lines: BTreeSet<u32>,
     conditional_depth: usize,
     seen_early_return: bool,
@@ -1085,6 +1089,119 @@ impl<'a> CwBodyVisitor<'a> {
         self.sender_aliases.contains(stripped)
     }
 
+    fn find_storage_item_by_var(&self, var: &str) -> Option<String> {
+        if self.storage_items.contains_key(var) {
+            return Some(var.to_string());
+        }
+        self.storage_items
+            .keys()
+            .find(|k| k.eq_ignore_ascii_case(var))
+            .cloned()
+    }
+
+    fn is_direct_addr_item(&self, item_key: &str) -> bool {
+        self.storage_items.get(item_key).is_some_and(|item| {
+            let compact: String = item
+                .value_ty
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            let last = compact.rsplit("::").next().unwrap_or(&compact);
+            matches!(last, "Addr" | "String" | "CanonicalAddr")
+        })
+    }
+
+    fn push_unknown(&mut self, reason: String, span: Span) {
+        if !self.out.unknowns.iter().any(|u| u.reason == reason) {
+            self.out.unknowns.push(Unknown::at(reason, span));
+        }
+    }
+
+    fn resolve_loaded_source(&self, expr: &Expr) -> Option<(String, Option<String>)> {
+        match expr {
+            Expr::Paren(p) => self.resolve_loaded_source(&p.expr),
+            Expr::Reference(r) => self.resolve_loaded_source(&r.expr),
+            Expr::Try(t) => self.resolve_loaded_source(&t.expr),
+            Expr::MethodCall(mc) => {
+                let rhs_str = expr.to_token_stream().to_string();
+                if let Some(item_name) = extract_storage_load_item(&rhs_str, self.storage_items) {
+                    return Some((item_name, None));
+                }
+                let method = mc.method.to_string();
+                if matches!(
+                    method.as_str(),
+                    "clone"
+                        | "as_ref"
+                        | "as_str"
+                        | "to_owned"
+                        | "to_string"
+                        | "into"
+                        | "unwrap"
+                        | "expect"
+                        | "unwrap_or_default"
+                        | "ok_or"
+                        | "ok_or_else"
+                ) {
+                    return self.resolve_loaded_source(&mc.receiver);
+                }
+                None
+            }
+            Expr::Path(ep) => {
+                if ep.qself.is_none()
+                    && let Some(ident) = ep.path.get_ident()
+                {
+                    return self.loaded_vars.get(&ident.to_string()).cloned();
+                }
+                None
+            }
+            Expr::Field(ef) => {
+                let (item_key, base_field) = self.resolve_loaded_source(&ef.base)?;
+                let member = match &ef.member {
+                    syn::Member::Named(id) => id.to_string(),
+                    syn::Member::Unnamed(idx) => idx.index.to_string(),
+                };
+                let joined = match base_field {
+                    Some(b) => format!("{b}.{member}"),
+                    None => member,
+                };
+                Some((item_key, Some(joined)))
+            }
+            _ => {
+                let rhs_str = expr.to_token_stream().to_string();
+                extract_storage_load_item(&rhs_str, self.storage_items).map(|k| (k, None))
+            }
+        }
+    }
+
+    fn bind_pat_from_loaded(&mut self, pat: &Pat, item_key: &str, prefix: Option<&str>) {
+        match pat {
+            Pat::Ident(pi) => {
+                let var = pi.ident.to_string();
+                self.loaded_vars
+                    .insert(var, (item_key.to_string(), prefix.map(str::to_string)));
+                if let Some((_, sub)) = &pi.subpat {
+                    self.bind_pat_from_loaded(sub, item_key, prefix);
+                }
+            }
+            Pat::Reference(pr) => self.bind_pat_from_loaded(&pr.pat, item_key, prefix),
+            Pat::Type(pt) => self.bind_pat_from_loaded(&pt.pat, item_key, prefix),
+            Pat::Struct(ps) => {
+                for fp in &ps.fields {
+                    let field_name = match &fp.member {
+                        syn::Member::Named(id) => id.to_string(),
+                        syn::Member::Unnamed(idx) => idx.index.to_string(),
+                    };
+                    let next_prefix = match prefix {
+                        Some(p) => format!("{p}.{field_name}"),
+                        None => field_name,
+                    };
+                    self.bind_pat_from_loaded(&fp.pat, item_key, Some(&next_prefix));
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn record_comparison_guard(&mut self, lhs: &str, rhs: &str, is_eq: bool, span: Span) {
         if self.in_conditional() {
             let op = if is_eq { "==" } else { "!=" };
@@ -1104,46 +1221,101 @@ impl<'a> CwBodyVisitor<'a> {
         } else {
             format!("{lhs} != {rhs}")
         };
+        let mut guard_kind = if is_eq {
+            GuardKind::KeyEq
+        } else {
+            GuardKind::KeyNeq
+        };
 
         if is_eq && (lhs_sender || rhs_sender) {
             self.out.caller_authorized = true;
             let other = if lhs_sender { rhs } else { lhs };
             let clean_other = other.trim().trim_start_matches('&').trim();
+            let lookup_ident = strip_simple_method_suffix(clean_other);
+            let as_written = || {
+                let l = if lhs_sender {
+                    "info_sender".to_string()
+                } else {
+                    format_expr_text(lhs)
+                };
+                let r = if rhs_sender {
+                    "info_sender".to_string()
+                } else {
+                    format_expr_text(rhs)
+                };
+                format!("{l} == {r}")
+            };
+
             if let Some((var, field)) = split_rust_field(clean_other) {
-                let item_key = self
-                    .loaded_vars
-                    .get(&var)
-                    .cloned()
-                    .unwrap_or_else(|| var.clone());
-                self.out
-                    .caller_auth_fields
-                    .entry(item_key.clone())
-                    .or_default()
-                    .insert(field.clone());
-                detail = format!(
-                    "{}.{field} == info_sender.key()",
-                    item_key.to_ascii_lowercase()
-                );
-            } else if let Some(item_key) = self.loaded_vars.get(clean_other).cloned() {
-                self.out
-                    .caller_auth_fields
-                    .entry(item_key.clone())
-                    .or_default()
-                    .insert("admin".to_string());
-                detail = format!(
-                    "{}.admin == info_sender.key()",
-                    item_key.to_ascii_lowercase()
-                );
-            } else if self.param_names.contains(clean_other) {
-                self.out.checked_params.insert(clean_other.to_string());
-                detail = format!("{clean_other} == info_sender.key()");
+                if let Some((item_key, base_field)) = self.loaded_vars.get(&var).cloned() {
+                    let full_field = match base_field {
+                        Some(base) => format!("{base}.{field}"),
+                        None => field,
+                    };
+                    self.out
+                        .caller_auth_fields
+                        .entry(item_key.clone())
+                        .or_default()
+                        .insert(full_field.clone());
+                    detail = format!(
+                        "{}.{full_field} == info_sender.key()",
+                        item_key.to_ascii_lowercase()
+                    );
+                } else if let Some(item_key) = self.find_storage_item_by_var(&var) {
+                    self.out
+                        .caller_auth_fields
+                        .entry(item_key.clone())
+                        .or_default()
+                        .insert(field.clone());
+                    detail = format!(
+                        "{}.{field} == info_sender.key()",
+                        item_key.to_ascii_lowercase()
+                    );
+                } else {
+                    detail = as_written();
+                    guard_kind = GuardKind::Require;
+                    self.push_unknown(
+                        format!("unresolved sender comparison `{detail}`"),
+                        span.clone(),
+                    );
+                }
+            } else if let Some((item_key, field_opt)) = self.loaded_vars.get(lookup_ident).cloned()
+            {
+                if let Some(field) = field_opt {
+                    self.out
+                        .caller_auth_fields
+                        .entry(item_key.clone())
+                        .or_default()
+                        .insert(field.clone());
+                    detail = format!(
+                        "{}.{field} == info_sender.key()",
+                        item_key.to_ascii_lowercase()
+                    );
+                } else if self.is_direct_addr_item(&item_key) {
+                    self.out
+                        .caller_auth_fields
+                        .entry(item_key.clone())
+                        .or_default()
+                        .insert(String::new());
+                    detail = format!("{} == info_sender.key()", item_key.to_ascii_lowercase());
+                } else {
+                    detail = as_written();
+                    guard_kind = GuardKind::Require;
+                    self.push_unknown(
+                        format!("unresolved sender comparison `{detail}`"),
+                        span.clone(),
+                    );
+                }
+            } else if self.param_names.contains(lookup_ident) {
+                self.out.checked_params.insert(lookup_ident.to_string());
+                detail = format!("{lookup_ident} == info_sender.key()");
             } else {
-                self.out
-                    .caller_auth_fields
-                    .entry("state".to_string())
-                    .or_default()
-                    .insert("admin".to_string());
-                detail = "state.admin == info_sender.key()".to_string();
+                detail = as_written();
+                guard_kind = GuardKind::Require;
+                self.push_unknown(
+                    format!("unresolved sender comparison `{detail}`"),
+                    span.clone(),
+                );
             }
         } else {
             for p in self.param_names {
@@ -1154,11 +1326,7 @@ impl<'a> CwBodyVisitor<'a> {
         }
 
         self.out.guards.push(Guard {
-            kind: if is_eq {
-                GuardKind::KeyEq
-            } else {
-                GuardKind::KeyNeq
-            },
+            kind: guard_kind,
             detail,
             span,
         });
@@ -1329,15 +1497,14 @@ impl<'a> CwBodyVisitor<'a> {
 impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     fn visit_local(&mut self, node: &'ast syn::Local) {
         if let Some(init) = &node.init {
-            let rhs_str = init.expr.to_token_stream().to_string();
             if let Pat::Ident(pi) = &node.pat {
-                let var = pi.ident.to_string();
+                let rhs_str = init.expr.to_token_stream().to_string();
                 if self.is_sender_expr(&rhs_str) {
-                    self.sender_aliases.insert(var.clone());
+                    self.sender_aliases.insert(pi.ident.to_string());
                 }
-                if let Some(item_name) = extract_storage_load_item(&rhs_str, self.storage_items) {
-                    self.loaded_vars.insert(var, item_name);
-                }
+            }
+            if let Some((item_key, field_prefix)) = self.resolve_loaded_source(&init.expr) {
+                self.bind_pat_from_loaded(&node.pat, &item_key, field_prefix.as_deref());
             }
         }
         visit::visit_local(self, node);
@@ -1625,20 +1792,50 @@ fn extract_storage_load_item(
     None
 }
 
+fn format_expr_text(expr: &str) -> String {
+    crate::pretty::rust_spacing(expr.trim())
+        .replace(" (& ", "(&")
+        .replace(" (&", "(&")
+}
+
+fn strip_simple_method_suffix(expr: &str) -> &str {
+    let s = expr.trim().trim_start_matches('&').trim();
+    for suffix in [
+        ".as_str()",
+        ".as_ref()",
+        ".clone()",
+        ".to_string()",
+        ".to_owned()",
+    ] {
+        if let Some(base) = s.strip_suffix(suffix) {
+            return base.trim();
+        }
+    }
+    s
+}
+
 fn split_rust_field(expr: &str) -> Option<(String, String)> {
     let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
     let clean = compact.trim_start_matches('&');
-    let (obj, rest) = clean.split_once('.')?;
-    let field = rest.split(['(', '.']).next()?;
-    if !obj.is_empty()
-        && !field.is_empty()
-        && obj.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-        && field.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
-        Some((obj.to_string(), field.to_string()))
-    } else {
-        None
+    let mut parts = clean.split('.');
+    let obj = parts.next()?;
+    if obj.is_empty() || !obj.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return None;
     }
+    let mut fields = Vec::new();
+    for part in parts {
+        if part.contains('(') {
+            break;
+        }
+        if part.is_empty() || !part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return None;
+        }
+        fields.push(part);
+    }
+    if fields.is_empty() {
+        return None;
+    }
+    Some((obj.to_string(), fields.join(".")))
 }
 
 fn attrs_have_cfg(attrs: &[syn::Attribute]) -> bool {
@@ -2351,11 +2548,8 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> 
             .iter()
             .find(|e| e.name == "alpha::execute::unit_path")
             .unwrap();
-        assert!(
-            unit.accounts
-                .iter()
-                .any(|a| a.name == "state" && !a.writable)
-        );
+        assert!(!unit.accounts.iter().any(|a| a.name == "state"));
+        assert!(!unit.unknowns.is_empty());
         assert!(
             unit.accounts
                 .iter()
@@ -2511,8 +2705,7 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> 
             vec![],
             &items,
         );
-        let st_a = ep_a.accounts.iter().find(|a| a.name == "state").unwrap();
-        assert!(!st_a.writable);
+        assert!(!ep_a.accounts.iter().any(|a| a.name == "state"));
 
         let ep_empty = finalize_entry_point(
             "e",
