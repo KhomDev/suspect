@@ -3396,4 +3396,43 @@ contract SubERC20 is BaseERC20 {
             vec!["balances".to_string()]
         );
     }
+
+    #[test]
+    fn r12_foundry_sender_neq_and_exact_sender_survivor_kills() {
+        let mut aliases = BTreeSet::new();
+        aliases.insert("caller".to_string());
+
+        let tok = |s: &str| tokenize(s);
+
+        assert!(is_direct_sender_neq(&tok("msg.sender != owner"), &aliases));
+        assert!(is_direct_sender_neq(&tok("owner != msg.sender"), &aliases));
+        assert!(is_direct_sender_neq(&tok("foo(a) != msg.sender"), &aliases));
+        assert!(is_direct_sender_neq(&tok("caller != owner"), &aliases));
+        assert!(is_direct_sender_neq(
+            &tok("foo(a != b) || x != msg.sender"),
+            &aliases
+        ));
+        assert!(!is_direct_sender_neq(
+            &tok("foo(a != msg.sender)"),
+            &aliases
+        ));
+        assert!(!is_direct_sender_neq(
+            &tok("arr[a != msg.sender]"),
+            &aliases
+        ));
+        assert!(!is_direct_sender_neq(&tok("owner == msg.sender"), &aliases));
+        assert!(!is_direct_sender_neq(&tok("owner != admin"), &aliases));
+
+        assert!(is_exact_sender_expr(&tok("msg.sender"), &aliases));
+        assert!(is_exact_sender_expr(&tok("_msgSender()"), &aliases));
+        assert!(is_exact_sender_expr(&tok("caller"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("msg.value"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("tx.sender"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("foo()"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("_msgSender(x)"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("_msgSender[0]"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("_msgSender(x"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("caller.x"), &aliases));
+        assert!(!is_exact_sender_expr(&tok("other"), &aliases));
+    }
 }

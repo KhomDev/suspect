@@ -347,5 +347,25 @@ exclude_re = [
     '^src/frontend/vyper\.rs:433:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:450:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:782:11: replace \+= with \*= in split_vy_top_level_kw$',
-]
 
+    # R12 CosmWasm: syn::parse_file on .rs source text never constructs
+    # Expr::Group (only proc-macro token streams with Delimiter::None do), so
+    # these arms are unreachable for any source input.
+    "^src/frontend/cosmwasm\\.rs:1319:13: delete match arm Expr::Group\\(g\\) in CwBodyVisitor<'a>::collect_binop_leaves$",
+    "^src/frontend/cosmwasm\\.rs:1345:13: delete match arm Expr::Group\\(g\\) in CwBodyVisitor<'a>::record_expr_guard$",
+
+    # R12 Move & Vyper: loop-index mutations that never terminate.
+    # `start = i - op_bytes.len(); i = start;` rewinds `i` before the matched
+    # operator so the loop re-matches it forever; `i *= 1` keeps `i == 0`
+    # forever on any non-empty input.
+    '^src/frontend/move_lang\.rs:1978:27: replace \+ with - in split_move_top_level_op$',
+    '^src/frontend/move_lang\.rs:1984:11: replace \+= with \*= in split_move_top_level_op$',
+    '^src/frontend/move_lang\.rs:2010:11: replace \+= with \*= in has_move_top_level_cmp$',
+    '^src/frontend/vyper\.rs:895:11: replace \+= with \*= in find_vy_top_level_cmp$',
+
+    # R12 Move: equivalent mutant — `starts_with(b"<=") && starts_with(b">=")`
+    # is always false, and both `starts_with(b"<=")` and `starts_with(b">=")`
+    # are subsumed by the later `|| bytes[i] == b'<' || bytes[i] == b'>'`, so
+    # no input can change the return value of `has_move_top_level_cmp`.
+    '^src/frontend/move_lang\.rs:2002:21: replace \|\| with && in has_move_top_level_cmp$',
+]
