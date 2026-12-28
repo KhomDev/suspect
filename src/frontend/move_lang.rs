@@ -3518,4 +3518,74 @@ module demo::deployer {
         collect_cross_module_unknowns("demo::math::weird   ", &sp, &imports, &mut u);
         assert!(u.is_empty());
     }
+
+    #[test]
+    fn r12_move_guard_helper_survivor_kills() {
+        assert_eq!(strip_move_outer_parens("(a)"), "a");
+        assert_eq!(strip_move_outer_parens("((a))"), "a");
+        assert_eq!(strip_move_outer_parens("(a) && (b)"), "(a) && (b)");
+        assert_eq!(strip_move_outer_parens("a"), "a");
+
+        assert_eq!(
+            split_move_top_level_op("(a || b) && c", "||"),
+            vec!["(a || b) && c"]
+        );
+        assert_eq!(
+            split_move_top_level_op("(a && b) || c", "||"),
+            vec!["(a && b)", "c"]
+        );
+        assert_eq!(
+            split_move_top_level_op("a || b || c", "||"),
+            vec!["a", "b", "c"]
+        );
+
+        assert!(has_move_top_level_cmp("a == b"));
+        assert!(has_move_top_level_cmp("a != b"));
+        assert!(has_move_top_level_cmp("a <= b"));
+        assert!(has_move_top_level_cmp("a >= b"));
+        assert!(has_move_top_level_cmp("a < b"));
+        assert!(has_move_top_level_cmp("a > b"));
+        assert!(has_move_top_level_cmp("foo(x) == b"));
+        assert!(!has_move_top_level_cmp("(a == b)"));
+        assert!(!has_move_top_level_cmp("foo(a == b)"));
+        assert!(!has_move_top_level_cmp("is_admin"));
+
+        let ctx_params = BTreeSet::new();
+        let sender_aliases = BTreeSet::new();
+        assert!(move_clause_has_sender(
+            "tx_context::sender(ctx) == admin",
+            &ctx_params,
+            &sender_aliases
+        ));
+        assert!(move_clause_has_sender(
+            "ctx.sender() == admin",
+            &ctx_params,
+            &sender_aliases
+        ));
+        assert!(!move_clause_has_sender(
+            "is_open == true",
+            &ctx_params,
+            &sender_aliases
+        ));
+
+        let sp = Span::new("sources/m.move", 1, 1);
+        let empty = BTreeSet::new();
+        let empty_map = BTreeMap::new();
+        let mut res = MoveAnalysis::default();
+        record_guard(
+            "!is_owner == true",
+            false,
+            &sp,
+            &empty,
+            &empty,
+            &empty,
+            &empty,
+            &empty_map,
+            &empty_map,
+            &empty_map,
+            &mut res,
+        );
+        assert_eq!(res.guards.len(), 1);
+        assert_eq!(res.guards[0].kind, GuardKind::KeyEq);
+    }
 }
