@@ -1,65 +1,78 @@
 suspect map - account-constraint map (suspect 0.4.0)
-framework: anchor; 4 instructions; 14 accounts; 3 unbound; 90 LOC
+framework: anchor; 4 instructions; 14 accounts; 0 unbound; 90 LOC
 
-instruction create_pool
+instruction create_pool [programs/pool/src/lib.rs:11-16]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:46]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: init                                     [programs/pool/src/lib.rs:46] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:46] at attribute
-      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:46] at attribute
+      constraint: space = 8 + Pool::LEN                    [programs/pool/src/lib.rs:46] at attribute
       constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:46] at attribute
-      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:13] at handler
-      bound to:   authority (guard `assign-binding`); mint (token authority, declared on mint)
+      bound to:   mint (field equality, declared on mint)
   mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:48]
+      by type:    owned by a token program, and deserialises as `Mint`
       constraint: init                                     [programs/pool/src/lib.rs:48] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:48] at attribute
       constraint: mint::decimals = 6                       [programs/pool/src/lib.rs:48] at attribute
       constraint: mint::authority = pool                   [programs/pool/src/lib.rs:48] at attribute
       constraint: mint::freeze_authority = pool            [programs/pool/src/lib.rs:48] at attribute
-      bound to:   pool (token authority)
+      bound to:   pool (field equality)
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:50]
       constraint: mut                                      [programs/pool/src/lib.rs:50] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:52]
-      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:13] at handler
-      bound to:   pool (guard `assign-binding`)
   token_program            Program<Token>               read-only  [programs/pool/src/lib.rs:53]
-      bound to:   nothing
+      by type:    address is the `Token` program, and it is executable
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:54]
-      bound to:   nothing
-  accounts with no binding to anything: token_program, system_program
+      by type:    address is the `System` program, and it is executable
+  required signer: authority [programs/pool/src/lib.rs:52] at attribute
+  required signer: payer [programs/pool/src/lib.rs:50] at attribute
 
-instruction set_authority
+instruction set_authority [programs/pool/src/lib.rs:20-23]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:59]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:59] at attribute
+      bound to:   nothing; only its type is checked
   approval                 Signer                       read-only, signer  [programs/pool/src/lib.rs:61]
+  required signer: approval [programs/pool/src/lib.rs:61] at attribute
+  examined: programs/pool/src/lib.rs:20-23, programs/pool/src/lib.rs:58-62
 
-instruction set_fee
+instruction set_fee [programs/pool/src/lib.rs:25-28]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:66]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:66] at attribute
       constraint: has_one = authority                      [programs/pool/src/lib.rs:66] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:68]
       bound to:   pool (field equality, declared on pool)
+  required signer: authority [programs/pool/src/lib.rs:68] at attribute
 
-instruction migrate
+instruction migrate [programs/pool/src/lib.rs:31-41]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:73]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:73] at attribute
       constraint: has_one = authority                      [programs/pool/src/lib.rs:73] at attribute
-      bound to:   authority (field equality)
+      guard:      spl_token::set_authority: current_authority.key == the current authority of the selected authority type, and it signed [programs/pool/src/lib.rs:39] at cpi-callee
+      bound to:   authority (field equality); mint (cpi-callee spl_token::set_authority)
   mint                     Mint (owner spl_token|spl_token_2022) writable  [programs/pool/src/lib.rs:75]
+      by type:    owned by a token program, and deserialises as `Mint`
       constraint: mut                                      [programs/pool/src/lib.rs:75] at attribute
+      guard:      spl_token::set_authority: current_authority.key == the current authority of the selected authority type, and it signed [programs/pool/src/lib.rs:39] at cpi-callee
+      bound to:   pool (cpi-callee spl_token::set_authority)
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:77]
       bound to:   pool (field equality, declared on pool)
   token_program            Program<Token>               read-only  [programs/pool/src/lib.rs:78]
-      bound to:   nothing
-  accounts with no binding to anything: token_program
+      by type:    address is the `Token` program, and it is executable
+  required signer: authority [programs/pool/src/lib.rs:77] at attribute
+  required signer: pool [programs/pool/src/lib.rs:39] at cpi-callee
 
 cross-instruction disagreements
   Pool: authority == authority.key()
-    enforced in: migrate, set_fee
-    missing in:  set_authority
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+    enforced in:  set_fee (pool) [programs/pool/src/lib.rs:66]
+    enforced in:  migrate (pool) [programs/pool/src/lib.rs:73]
+    missing in:   set_authority (pool) [programs/pool/src/lib.rs:59]
+    at least half of the instructions that write this state type enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
 
-coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 4 of 4; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

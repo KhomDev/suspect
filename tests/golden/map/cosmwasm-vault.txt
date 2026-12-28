@@ -1,23 +1,24 @@
 suspect map - account-constraint map (suspect 0.4.0)
-framework: cosmwasm; 6 instructions; 11 accounts; 2 unbound; 193 LOC
+framework: cosmwasm (experimental: checks and gaps may be wrong); 6 instructions; 11 accounts; 2 unbound; 193 LOC
 
-instruction instantiate
+instruction instantiate [src/contract.rs:24-45]
   config                   Account<Config>              writable  [src/contract.rs:41]
       constraint: mut                                      [src/contract.rs:41] at attribute
 
-instruction execute::deposit
+instruction execute::deposit [src/contract.rs:66-86]
   balances                 Account<Uint128>             writable  [src/contract.rs:80]
       constraint: mut                                      [src/contract.rs:80] at attribute
   config                   Account<Config>              read-only  [src/contract.rs:67]
 
-instruction execute::set_fee_recipient
+instruction execute::set_fee_recipient [src/contract.rs:88-101]
   config                   Account<Config>              writable  [src/contract.rs:96]
       constraint: mut                                      [src/contract.rs:96] at attribute
   recipient                UncheckedAccount             read-only  [src/contract.rs:91]
       bound to:   nothing
   accounts with no binding to anything: recipient
+  examined: src/contract.rs:88-101
 
-instruction execute::withdraw
+instruction execute::withdraw [src/contract.rs:103-129]
   balances                 Account<Uint128>             writable  [src/contract.rs:117]
       constraint: mut                                      [src/contract.rs:117] at attribute
   config                   Account<Config>              read-only  [src/contract.rs:110]
@@ -25,8 +26,9 @@ instruction execute::withdraw
       bound to:   nothing
   accounts with no binding to anything: recipient
   no signer: this instruction moves tokens or lamports, and no account is declared or checked as a signer [src/contract.rs:119-122]
+  examined: src/contract.rs:103-129
 
-instruction execute::set_fee_bps
+instruction execute::set_fee_bps [src/contract.rs:131-145]
   config                   Account<Config>              writable  [src/contract.rs:140]
       constraint: mut                                      [src/contract.rs:140] at attribute
       constraint: constraint = config.admin == info_sender.key() [src/contract.rs:140] at attribute
@@ -36,18 +38,16 @@ instruction execute::set_fee_bps
       constraint: signer                                   [src/contract.rs:131-145] at attribute
       guard:      config.admin == info_sender.key()        [src/contract.rs:137] at handler
       bound to:   config (guard `key-eq`)
+  required signer: info_sender [src/contract.rs:131-145] at attribute
 
-instruction migrate
+instruction migrate [src/contract.rs:147-157]
   config                   Account<Config>              read-only  [src/contract.rs:153]
 
 cross-instruction disagreements
-  Config: admin == info_sender.key()
-    enforced in: execute::set_fee_bps
-    missing in:  instantiate, execute::set_fee_recipient
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+  none: no relation is enforced by at least half of the comparable writers of a state type and left out by another
+  1 more relation(s) are enforced by fewer than half of the comparable writers; they are in the JSON output under `minority_relations`
 
-coverage: 42 of 42 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 6 of 6; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 42 of 42 cells read; the map runs no generator, so none is hypothesised over
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

@@ -79,6 +79,8 @@ pub struct EntryPoint {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub handler_spans: Vec<Span>,
     pub unknowns: Vec<Unknown>,
+    #[serde(skip)]
+    pub checks: Option<crate::checks::CheckReport>,
 }
 
 impl EntryPoint {
@@ -395,6 +397,7 @@ mod tests {
 
     fn ep_with_unknowns(reasons: &[&str]) -> EntryPoint {
         EntryPoint {
+            checks: None,
             name: "go".into(),
             handler: String::new(),
             body_resolved: true,

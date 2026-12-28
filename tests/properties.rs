@@ -60,6 +60,7 @@ fn ep_writing(name: &str, fields: &[&str]) -> EntryPoint {
         span: span.clone(),
     };
     EntryPoint {
+        checks: None,
         name: name.into(),
         handler: name.into(),
         body_resolved: true,

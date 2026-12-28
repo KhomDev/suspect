@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Args, Parser, Subcommand};
 
+use crate::diff::{self, ChangeKind};
 use crate::render;
 use crate::scan::{self, FrameworkChoice};
 
@@ -11,7 +12,7 @@ use crate::scan::{self, FrameworkChoice};
 #[command(
     name = "suspect",
     version,
-    about = "Account-constraint map for Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui/Aptos), and CosmWasm programs. Never a verdict."
+    about = "Maps which checks bind each account in an Anchor program, and shows when a change removes one. It asks questions; it never gives a verdict. Other frameworks are experimental."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -20,27 +21,87 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    #[command(about = "Scan a target tree and print ranked hypotheses")]
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: print ranked hypotheses for a target tree")]
     Scan(ScanArgs),
-    #[command(about = "Explain why a generator exists and how it can be wrong")]
+    #[command(hide = true)]
+    #[command(
+        about = "Experimental and frozen: explain why a generator exists and how it can be wrong"
+    )]
     Explain { id: String },
-    #[command(about = "Emit the falsifier and the realism-gate/priorart hand-off for a hypothesis")]
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: emit the falsifier for a hypothesis")]
     Falsify(FalsifyArgs),
-    #[command(about = "Run the experiment a hypothesis names (Route L). Never a verdict")]
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: run the experiment a hypothesis names")]
     Confirm(ConfirmArgs),
-    #[command(about = "Print a bounded question card for a hypothesis")]
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: print a question card for a hypothesis")]
     Card(CardArgs),
-    #[command(about = "Kill ledger (local, append-only). Not implemented in this build")]
-    Ledger {
-        #[command(subcommand)]
-        cmd: LedgerCmd,
-    },
-    #[command(about = "Print only the coverage map")]
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: print what the hypothesis generators examined")]
     Coverage(ScanArgs),
     #[command(
-        about = "Print the account-constraint map: every account, the constraints and guards bound to it and where each was enforced, the accounts with no binding, and the cross-instruction disagreements. Never a verdict"
+        about = "Map every account of every instruction: what checks it, on which paths, and what no check was found for. Anchor is supported; every other framework is experimental"
     )]
     Map(MapArgs),
+    #[command(
+        about = "Show which account checks a change removes, weakens or adds, instruction by instruction",
+        after_help = DIFF_EXIT_CODES
+    )]
+    Diff(DiffArgs),
+}
+
+const DIFF_EXIT_CODES: &str = "Exit codes:
+  0  the two versions were compared
+  2  an error: a path, a revision or an argument was wrong, and nothing was compared
+  3  --fail-on was given and the diff holds a change of one of those kinds";
+const FOUND_WHAT_FAIL_ON_NAMES: u8 = 3;
+
+#[derive(Args)]
+pub struct DiffArgs {
+    #[arg(
+        help = "The old and the new version, as two directories or files; with --git, the repository instead (default: the current directory)"
+    )]
+    #[arg(num_args = 0..=2, value_name = "PATH")]
+    pub paths: Vec<PathBuf>,
+    #[arg(
+        long,
+        value_name = "OLD..NEW",
+        help = "Compare two revisions of a git repository; the working tree is not read or changed"
+    )]
+    pub git: Option<String>,
+    #[arg(
+        help = "auto|anchor, or an experimental frontend: native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
+    )]
+    #[arg(long, alias = "frontend", default_value = "auto")]
+    pub framework: String,
+    #[arg(
+        long,
+        value_enum,
+        value_delimiter = ',',
+        value_name = "KIND",
+        help = "Exit with code 3 when the diff holds a change of this kind (repeatable, or separated by commas)"
+    )]
+    pub fail_on: Vec<ChangeKind>,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the diff as JSON (suspect.diff/v1)"
+    )]
+    pub json: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Print the diff as text; this is the default"
+    )]
+    pub text: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the diff as SARIF 2.1.0; every result is level note"
+    )]
+    pub sarif: bool,
 }
 
 #[derive(Args)]
@@ -49,13 +110,27 @@ pub struct MapArgs {
     #[arg(default_value = ".")]
     pub target: PathBuf,
     #[arg(
-        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
+        help = "auto|anchor, or an experimental frontend: native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
     )]
     #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
-    #[arg(long, group = "format")]
+    #[arg(
+        long,
+        group = "format",
+        help = "Print every account, its checks, and the lines that were examined"
+    )]
+    pub full: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the whole map as JSON (suspect.map/v2)"
+    )]
     pub json: bool,
-    #[arg(long, group = "format")]
+    #[arg(
+        long,
+        group = "format",
+        help = "Print the one-screen summary; this is the default"
+    )]
     pub text: bool,
     #[arg(
         long,
@@ -71,7 +146,7 @@ pub struct ScanArgs {
     #[arg(default_value = ".")]
     pub target: PathBuf,
     #[arg(
-        help = "Framework/frontend: auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
+        help = "auto|anchor, or an experimental frontend: native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
     )]
     #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
@@ -166,26 +241,9 @@ pub struct CardArgs {
     pub budget: usize,
 }
 
-#[derive(Subcommand)]
-pub enum LedgerCmd {
-    Kill {
-        id: String,
-        #[arg(long)]
-        reason: String,
-    },
-    Promote {
-        id: String,
-    },
-    Import {
-        #[arg(long)]
-        file: PathBuf,
-    },
-    Show,
-}
-
 pub fn main_entry() -> ExitCode {
     match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(e) => {
             eprintln!("suspect: {e:#}");
             ExitCode::from(2)
@@ -193,8 +251,9 @@ pub fn main_entry() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<()> {
+fn run(cli: Cli) -> Result<ExitCode> {
     match cli.cmd {
+        Cmd::Diff(args) => return cmd_diff(args),
         Cmd::Scan(args) => cmd_scan(args, false),
         Cmd::Coverage(args) => cmd_scan(args, true),
         Cmd::Explain { id } => {
@@ -205,8 +264,63 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Confirm(args) => cmd_confirm(args),
         Cmd::Card(args) => cmd_card(args),
         Cmd::Map(args) => cmd_map(args),
-        Cmd::Ledger { cmd } => cmd_ledger(cmd),
+    }?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn cmd_diff(args: DiffArgs) -> Result<ExitCode> {
+    let fw = framework(&args.framework)?;
+    let load = |path: &Path, label: &str| -> Result<crate::ir::Program> {
+        let (program, warnings) =
+            scan::load_program(path, fw).with_context(|| format!("cannot read {label}"))?;
+        for (path, msg) in &warnings {
+            eprintln!("warning: {label}: {path}: {msg}");
+        }
+        Ok(program)
+    };
+    let (labels, old, new) = match (&args.git, args.paths.as_slice()) {
+        (Some(range), repo) if repo.len() < 2 => {
+            let repo = repo.first().map_or(Path::new("."), PathBuf::as_path);
+            let range = diff::git::range(range)?;
+            let read = |rev: &str| -> Result<crate::ir::Program> {
+                let dir = tempfile::tempdir().context("cannot make a temporary directory")?;
+                diff::git::checkout(repo, rev, dir.path())?;
+                load(dir.path(), rev)
+            };
+            let (old, new) = (read(&range.old)?, read(&range.new)?);
+            ((range.old, range.new), old, new)
+        }
+        (None, [old, new]) => {
+            let label = |path: &Path| path.display().to_string().replace('\\', "/");
+            let labels = (label(old), label(new));
+            let (old, new) = (load(old, &labels.0)?, load(new, &labels.1)?);
+            (labels, old, new)
+        }
+        (Some(_), _) => bail!("with --git, give one repository, not two paths"),
+        (None, _) => bail!("give the old and the new version, or --git <old-rev>..<new-rev>"),
+    };
+    let diff = diff::build(
+        &diff::Source {
+            label: &labels.0,
+            program: &old,
+        },
+        &diff::Source {
+            label: &labels.1,
+            program: &new,
+        },
+    )?;
+    if args.json {
+        print!("{}", diff::json(&diff)?);
+    } else if args.sarif {
+        print!("{}", render::sarif::diff_sarif(&diff)?);
+    } else {
+        print!("{}", diff::text(&diff));
     }
+    Ok(if diff.has_any(&args.fail_on) {
+        ExitCode::from(FOUND_WHAT_FAIL_ON_NAMES)
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
 fn cmd_map(args: MapArgs) -> Result<()> {
@@ -220,8 +334,10 @@ fn cmd_map(args: MapArgs) -> Result<()> {
         print!("{}", crate::map::json(&map)?);
     } else if args.sarif {
         print!("{}", render::sarif::map_sarif(&map)?);
-    } else {
+    } else if args.full {
         print!("{}", crate::map::text(&map));
+    } else {
+        print!("{}", crate::map::summary(&map));
     }
     Ok(())
 }
@@ -357,15 +473,6 @@ fn cmd_card(args: CardArgs) -> Result<()> {
     });
     println!("{}", serde_json::to_string_pretty(&card)?);
     Ok(())
-}
-
-fn cmd_ledger(cmd: LedgerCmd) -> Result<()> {
-    match cmd {
-        LedgerCmd::Show => bail!("ledger support is not implemented in this build"),
-        LedgerCmd::Kill { .. } => bail!("ledger support is not implemented in this build"),
-        LedgerCmd::Promote { .. } => bail!("ledger support is not implemented in this build"),
-        LedgerCmd::Import { .. } => bail!("ledger support is not implemented in this build"),
-    }
 }
 
 pub fn explain(id: &str) -> Result<String> {

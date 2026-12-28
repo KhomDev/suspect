@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KhomDev/suspect/schemas/v2/map.schema.json",
+  "title": "suspect.map/v2",
+  "description": "Per instruction: every account, the checks on it and on which paths they are enforced, the accounts no check was found for with the lines that were examined, and the places that could not be followed. Across instructions: relations that at least half of the comparable instructions enforce and another does not. It grades nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "tool",
+    "framework",
+    "support",
+    "inputs",
+    "loc",
+    "summary",
+    "instructions",
+    "disagreements",
+    "minority_relations",
+    "blind_spots",
+    "not_read"
+  ],
+  "properties": {
+    "schema": {
+      "const": "suspect.map/v2"
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "framework": {
+      "type": "string",
+      "enum": [
+        "anchor",
+        "native",
+        "pinocchio",
+        "solidity",
+        "vyper",
+        "move",
+        "cosmwasm"
+      ]
+    },
+    "support": {
+      "type": "string",
+      "enum": [
+        "stable",
+        "experimental"
+      ]
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "lines"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "loc": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "instructions",
+        "bodies_read",
+        "accounts",
+        "unbound_accounts",
+        "type_only_accounts",
+        "sometimes_accounts",
+        "unknown_accounts",
+        "no_signer",
+        "disagreements",
+        "unresolved"
+      ],
+      "properties": {
+        "instructions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bodies_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unbound_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type_only_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sometimes_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_accounts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "no_signer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disagreements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "instructions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/instruction"
+      }
+    },
+    "disagreements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/disagreement"
+      }
+    },
+    "minority_relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/disagreement"
+      }
+    },
+    "blind_spots": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "not_read": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "enforcement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "always",
+            "sometimes",
+            "unknown"
+          ]
+        },
+        "condition": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "enforced_at": {
+      "type": "string",
+      "enum": [
+        "attribute",
+        "handler",
+        "helper",
+        "cpi-callee"
+      ]
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "detail",
+        "span",
+        "enforced_at",
+        "enforcement"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "enforced_at": {
+          "$ref": "#/$defs/enforced_at"
+        },
+        "enforcement": {
+          "$ref": "#/$defs/enforcement"
+        }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "span",
+        "leaves_a_question"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "leaves_a_question": {
+          "type": "boolean"
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "writable",
+        "signer",
+        "optional",
+        "span",
+        "constraints",
+        "guards",
+        "bound_to",
+        "status",
+        "unbound"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "writable": {
+          "type": "boolean"
+        },
+        "signer": {
+          "type": "boolean"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        },
+        "bound_to": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "account",
+              "via",
+              "span",
+              "enforcement"
+            ],
+            "properties": {
+              "account": {
+                "type": "string"
+              },
+              "via": {
+                "type": "string"
+              },
+              "span": {
+                "$ref": "#/$defs/span"
+              },
+              "enforcement": {
+                "$ref": "#/$defs/enforcement"
+              }
+            }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "bound",
+            "checked",
+            "sometimes",
+            "type-only",
+            "unbound",
+            "unknown"
+          ]
+        },
+        "unbound": {
+          "type": "boolean"
+        },
+        "by_type": {
+          "type": "string"
+        },
+        "examined": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gap"
+          }
+        },
+        "passed_to": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "callee",
+              "span"
+            ],
+            "properties": {
+              "callee": {
+                "type": "string"
+              },
+              "span": {
+                "$ref": "#/$defs/span"
+              }
+            }
+          }
+        },
+        "compared": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "detail",
+              "span"
+            ],
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "span": {
+                "$ref": "#/$defs/span"
+              }
+            }
+          }
+        }
+      }
+    },
+    "instruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "handler",
+        "span",
+        "body_resolved",
+        "accounts",
+        "unbound_accounts",
+        "sinks",
+        "signers",
+        "unresolved"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "handler": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "body_resolved": {
+          "type": "boolean"
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/account"
+          }
+        },
+        "unbound_accounts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sinks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "signers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "account",
+              "enforced_at",
+              "enforcement",
+              "span"
+            ],
+            "properties": {
+              "account": {
+                "type": "string"
+              },
+              "enforced_at": {
+                "$ref": "#/$defs/enforced_at"
+              },
+              "enforcement": {
+                "$ref": "#/$defs/enforcement"
+              },
+              "span": {
+                "$ref": "#/$defs/span"
+              }
+            }
+          }
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gap"
+          }
+        },
+        "no_signer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sink",
+            "span",
+            "note",
+            "examined"
+          ],
+          "properties": {
+            "sink": {
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/span"
+            },
+            "note": {
+              "type": "string"
+            },
+            "examined": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "called_by_chain": {
+          "type": "boolean"
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "instruction",
+        "account",
+        "span"
+      ],
+      "properties": {
+        "instruction": {
+          "type": "string"
+        },
+        "account": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "condition": {
+          "type": "string"
+        },
+        "examined": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "disagreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state_type",
+        "relation",
+        "enforced_in",
+        "missing_in",
+        "sometimes_in",
+        "unknown_in",
+        "note"
+      ],
+      "properties": {
+        "state_type": {
+          "type": "string"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "enforced_in": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/site"
+          }
+        },
+        "missing_in": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/site"
+          }
+        },
+        "sometimes_in": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/site"
+          }
+        },
+        "unknown_in": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/site"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

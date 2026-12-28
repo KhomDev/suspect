@@ -293,7 +293,7 @@ fn check_program(ixs: &[Ix]) -> Result<(), TestCaseError> {
     let b = render_map(&src);
     prop_assert_eq!(&a.text, &b.text, "text differs across runs\n{}", src);
     prop_assert_eq!(&a.json, &b.json, "JSON differs across runs\n{}", src);
-    prop_assert_eq!(a.value["schema"].as_str(), Some("suspect.map/v1"));
+    prop_assert_eq!(a.value["schema"].as_str(), Some("suspect.map/v2"));
     for out in [&a.text, &a.json] {
         let low = out.to_lowercase();
         for word in VERDICT_WORDS {

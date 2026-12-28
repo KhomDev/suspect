@@ -1,0 +1,2895 @@
+mod calls;
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use syn::Expr;
+use syn::spanned::Spanned;
+
+use super::value::{
+    Cond, Fact, Facts, Info, Label, Names, Val, add, clip, common, comparison, merge, under,
+};
+use super::{
+    AccountKind, AccountParam, AttributeItem, Expander, FnDef, Model, Resolve, Returns,
+    crate_prefix, fn_key, member_name, module_ends_with, resolve_ty_string,
+};
+use crate::checks::{
+    Bond, Check, CheckKind, CheckReport, EnforcedAt, Enforcement, PassedTo, SELECTS_A_BRANCH, Side,
+    Unresolved,
+};
+use crate::frontend::syntax::{macro_name, peel};
+use crate::pretty::rust_spacing;
+use crate::span::Span;
+
+const MAX_CALL_DEPTH: usize = 16;
+const MAX_STEPS: usize = 400_000;
+const MAX_UNROLLED: usize = 16;
+const MAX_SAME_FUNCTION: usize = 2;
+
+type FunctionKey = (Vec<String>, Option<String>, Vec<String>, String);
+type MethodKey = (String, String, String);
+
+pub(super) struct Resolver<'a> {
+    model: &'a Model,
+    expander: Expander<'a>,
+    functions: RefCell<BTreeMap<FunctionKey, Option<usize>>>,
+    methods: RefCell<BTreeMap<MethodKey, Option<usize>>>,
+    module_names: Names,
+}
+
+impl<'a> Resolver<'a> {
+    pub(super) fn new(model: &'a Model) -> Self {
+        let expander = Expander::new(model);
+        let mut module_names: Names = expander.known_modules().into_iter().flatten().collect();
+        for file in &model.files {
+            let root = crate_prefix(file).trim_end_matches("/src/");
+            if let Some(name) = root.rsplit('/').next().filter(|n| !n.is_empty()) {
+                module_names.insert(name.replace('-', "_"));
+            }
+        }
+        Resolver {
+            model,
+            expander,
+            functions: RefCell::default(),
+            methods: RefCell::default(),
+            module_names,
+        }
+    }
+
+    fn method(&self, ty: &str, name: &str, file: &str) -> Option<&'a FnDef> {
+        let key = (
+            ty.to_string(),
+            name.to_string(),
+            crate_prefix(file).to_string(),
+        );
+        let found = *self.methods.borrow_mut().entry(key).or_insert_with(|| {
+            match self.expander.resolve_method(ty, name, file) {
+                Resolve::One(at) => Some(at),
+                Resolve::Ambiguous | Resolve::None => None,
+            }
+        });
+        found.map(|at| &self.model.methods[at])
+    }
+
+    fn imported_path(&self, path: &[String], module: &[String]) -> Vec<String> {
+        let Some(first) = path.first() else {
+            return Vec::new();
+        };
+        for import in &self.model.imports {
+            if import.module != module || import.glob {
+                continue;
+            }
+            if import.alias.as_deref().or(import.name.as_deref()) == Some(first.as_str()) {
+                let mut full = import.target.clone();
+                if let Some(name) = &import.name
+                    && name != "self"
+                {
+                    full.push(name.clone());
+                }
+                full.extend(path[1..].iter().cloned());
+                return full;
+            }
+        }
+        path.to_vec()
+    }
+
+    fn is_foreign(&self, full: &[String]) -> bool {
+        full.len() > 1
+            && full.first().is_some_and(|root| {
+                !matches!(root.as_str(), "crate" | "self" | "super" | "Self")
+                    && !self.module_names.contains(root)
+            })
+    }
+
+    fn function(
+        &self,
+        path: &[String],
+        ctx_type: Option<&str>,
+        module: &[String],
+        file: &str,
+        caller: usize,
+    ) -> Option<&'a FnDef> {
+        let key = (
+            path.to_vec(),
+            ctx_type.map(str::to_string),
+            module.to_vec(),
+            crate_prefix(file).to_string(),
+        );
+        let found = *self.functions.borrow_mut().entry(key).or_insert_with(|| {
+            let full = self.imported_path(path, module);
+            if self.is_foreign(&full) {
+                return None;
+            }
+            let Resolve::One(at) = self.expander.resolve_free(path, ctx_type, module, caller)
+            else {
+                return None;
+            };
+            let modules: Vec<String> = full[..full.len() - 1]
+                .iter()
+                .filter(|m| !matches!(m.as_str(), "crate" | "self" | "super"))
+                .cloned()
+                .collect();
+            let there = &self.model.free[at].module;
+            let reachable = modules.is_empty()
+                || module_ends_with(there, &modules)
+                || modules.iter().all(|m| self.module_names.contains(m));
+            reachable.then_some(at)
+        });
+        found.map(|at| &self.model.free[at])
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct Path {
+    vars: BTreeMap<String, Val>,
+    store: BTreeMap<(String, String), Val>,
+    version: usize,
+    facts: Facts,
+    label: Option<Label>,
+}
+
+struct Exit {
+    facts: Facts,
+    store: BTreeMap<(String, String), Val>,
+    version: usize,
+    label: Option<Label>,
+    val: Val,
+}
+
+struct Frame {
+    file: String,
+    module: Vec<String>,
+    ctx_type: Option<String>,
+    impl_ty: Option<String>,
+    key: usize,
+    depth: usize,
+    declared_on: Option<String>,
+    answers: bool,
+    exits: Vec<Exit>,
+    failed: Option<Facts>,
+    loops: Vec<Vec<Path>>,
+}
+
+impl Frame {
+    fn of(def: &FnDef, depth: usize) -> Frame {
+        Frame {
+            file: def.file.clone(),
+            module: def.module.clone(),
+            ctx_type: def.ctx_type.clone(),
+            impl_ty: def.impl_ty.clone(),
+            key: fn_key(def),
+            depth,
+            declared_on: None,
+            answers: def.returns == Returns::Bool,
+            exits: Vec::new(),
+            failed: None,
+            loops: Vec::new(),
+        }
+    }
+
+    fn fails_with(&mut self, facts: &Facts) {
+        let failed = self.failed.take();
+        self.failed = Some(common(failed, facts));
+    }
+}
+
+#[derive(Clone)]
+struct Outcome {
+    always: Facts,
+    val: Option<Val>,
+}
+
+type CallKey = (usize, Vec<Val>, usize);
+
+pub(super) struct Machine<'r, 'a> {
+    resolver: &'r Resolver<'a>,
+    accounts: BTreeMap<String, AccountParam>,
+    nested: BTreeMap<String, String>,
+    unresolved: BTreeSet<Unresolved>,
+    passed_to: BTreeSet<PassedTo>,
+    examined: BTreeSet<Span>,
+    closures: Vec<(syn::ExprClosure, BTreeMap<String, Val>)>,
+    memo: BTreeMap<CallKey, Outcome>,
+    running: Vec<usize>,
+    steps: usize,
+    versions: usize,
+}
+
+pub(super) fn report(
+    resolver: &Resolver<'_>,
+    def: &FnDef,
+    accounts: &[AccountParam],
+) -> CheckReport {
+    let mut machine = Machine {
+        resolver,
+        accounts: accounts
+            .iter()
+            .map(|a| (a.name.clone(), a.clone()))
+            .collect(),
+        nested: BTreeMap::new(),
+        unresolved: BTreeSet::new(),
+        passed_to: BTreeSet::new(),
+        examined: BTreeSet::new(),
+        closures: Vec::new(),
+        memo: BTreeMap::new(),
+        running: Vec::new(),
+        steps: 0,
+        versions: 0,
+    };
+    machine.run(def)
+}
+
+fn lines(span: proc_macro2::Span) -> (u32, u32) {
+    (span.start().line as u32, span.end().line as u32)
+}
+
+fn tokens_text(node: &impl quote::ToTokens) -> String {
+    clip(rust_spacing(&node.to_token_stream().to_string()))
+}
+
+fn path_segments(path: &syn::Path) -> Vec<String> {
+    path.segments.iter().map(|s| s.ident.to_string()).collect()
+}
+
+fn mentions(val: &Val) -> Names {
+    match val {
+        Val::Account { name, .. } | Val::Key(name) | Val::Owner(name) | Val::Bytes(name) => {
+            Names::from([name.clone()])
+        }
+        Val::Data { account, .. } => Names::from([account.clone()]),
+        Val::Derived { accounts, .. } => accounts.clone(),
+        Val::Struct { fields, .. } => fields.values().flat_map(mentions).collect(),
+        Val::Items(items) => items.iter().flat_map(mentions).collect(),
+        Val::Success { value, .. } => mentions(value),
+        Val::Opaque {
+            mentions, carries, ..
+        } => mentions.union(carries).cloned().collect(),
+        Val::Bool(cond) => cond
+            .yes
+            .iter()
+            .chain(cond.no.iter())
+            .flat_map(|facts| facts.keys())
+            .flat_map(Fact::mentions)
+            .collect(),
+        Val::Context | Val::Accounts { .. } | Val::Failure | Val::Closure(_) => Names::new(),
+    }
+}
+
+fn is_key_type(ty: Option<&str>) -> Option<bool> {
+    let ty = ty?;
+    if ty.contains("Pubkey") || ty == "Address" {
+        return Some(true);
+    }
+    let base = ty.trim_start_matches('&').trim_start_matches("mut");
+    let number = base.len() <= 5
+        && base.starts_with(['u', 'i', 'f'])
+        && base[1..].chars().all(|c| c.is_ascii_digit());
+    (number || matches!(base, "bool" | "String" | "usize" | "isize" | "str" | "char"))
+        .then_some(false)
+}
+
+fn known_field_type(ty: &str, field: &str) -> Option<&'static str> {
+    let token = ty.ends_with("TokenAccount") || ty == "TokenAccount";
+    let mint = ty == "Mint" || ty.ends_with("Mint");
+    match field {
+        "mint" | "owner" | "delegate" | "close_authority" if token => Some("Pubkey"),
+        "amount" | "delegated_amount" if token => Some("u64"),
+        "mint_authority" | "freeze_authority" if mint => Some("Pubkey"),
+        "decimals" if mint => Some("u8"),
+        "supply" if mint => Some("u64"),
+        _ => None,
+    }
+}
+
+fn is_raw_kind(kind: &AccountKind) -> bool {
+    matches!(
+        kind,
+        AccountKind::AccountInfo
+            | AccountKind::UncheckedAccount
+            | AccountKind::Signer
+            | AccountKind::SystemAccount
+            | AccountKind::Program { .. }
+            | AccountKind::Interface { .. }
+            | AccountKind::Other { .. }
+    )
+}
+
+fn is_type_name(segment: &str) -> bool {
+    segment.chars().next().is_some_and(char::is_uppercase)
+}
+
+fn is_constant_name(segment: &str) -> bool {
+    segment
+        .chars()
+        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+impl<'a> Machine<'_, 'a> {
+    fn run(&mut self, def: &FnDef) -> CheckReport {
+        let mut path = Path::default();
+        let mut frame = Frame::of(def, 0);
+        let top = def.ctx_type.clone().unwrap_or_default();
+        self.collect_nested("", &top, &def.file, 0);
+        self.examined.insert(def.span.clone());
+        self.attributes("", &top, &def.file, &mut path, 0);
+        let declared: Facts = path.facts.clone();
+
+        for (i, name) in def.inputs.iter().enumerate() {
+            let val = if i == 0 && def.ctx_type.is_some() {
+                Val::Context
+            } else {
+                Val::opaque(name.clone())
+            };
+            path.vars.insert(name.clone(), val);
+        }
+        self.running.push(fn_key(def));
+        let live = self.access_control(def, &mut path, &mut frame);
+        if live.is_some() {
+            let start_label = path.label.clone();
+            if let Some(val) = self.block(&def.block, &mut path, &mut frame) {
+                self.leave(val, &path, &mut frame);
+            }
+            path.label = start_label;
+        }
+        let ended = self.finish(def.returns, &mut path, frame);
+        let mut facts = ended.always;
+        match ended.val {
+            Some(Val::Success { when_ok, .. }) => {
+                facts = super::value::both(facts, when_ok);
+            }
+            Some(Val::Failure) | None => {
+                self.note_all("this instruction always returns an error", &def.span);
+            }
+            Some(_) => {}
+        }
+        let facts = super::value::both(declared, facts);
+        self.report(facts)
+    }
+
+    fn report(&mut self, facts: Facts) -> CheckReport {
+        let mut checks = Vec::new();
+        for (fact, info) in facts {
+            let hidden = fact.hidden_identities();
+            if !hidden.is_empty() {
+                self.unresolved.insert(Unresolved {
+                    reason: format!(
+                        "checked in a form this tool does not follow: `{}`",
+                        fact.text()
+                    ),
+                    span: info.span.clone(),
+                    accounts: hidden,
+                    may_check_signer: false,
+                });
+            }
+            let only_with = info
+                .declared_on
+                .clone()
+                .filter(|a| self.accounts.get(a).is_some_and(|p| p.optional));
+            checks.push(Check {
+                kind: info.kind.unwrap_or_else(|| fact.kind()),
+                text: fact.text(),
+                span: info.span,
+                at: info.at,
+                enforcement: info.enforcement,
+                declared_on: info.declared_on,
+                only_with,
+                accounts: fact.mentions(),
+                identifies: fact.identifies(),
+                identifies_in_some: fact.identifies_in_some_alternative(),
+                signer: fact.required_signer(),
+                bonds: fact
+                    .bonds()
+                    .into_iter()
+                    .map(|(accounts, via)| Bond { accounts, via })
+                    .collect(),
+                statement: match fact {
+                    Fact::Compare {
+                        left, equal, right, ..
+                    } => Some(crate::checks::Statement { left, equal, right }),
+                    _ => None,
+                },
+            });
+        }
+        checks.sort_by(|a, b| (&a.span, &a.text, a).cmp(&(&b.span, &b.text, b)));
+        CheckReport {
+            checks,
+            unresolved: std::mem::take(&mut self.unresolved).into_iter().collect(),
+            passed_to: std::mem::take(&mut self.passed_to).into_iter().collect(),
+            examined: std::mem::take(&mut self.examined).into_iter().collect(),
+        }
+    }
+
+    fn collect_nested(&mut self, prefix: &str, ty: &str, file: &str, depth: usize) {
+        self.nested.insert(prefix.to_string(), ty.to_string());
+        let Some(raw) = self.resolver.model.account_for(ty, file) else {
+            return;
+        };
+        self.examined.insert(raw.span.clone());
+        if depth > super::MAX_COMPOSITE_DEPTH {
+            return;
+        }
+        for field in &raw.params {
+            if let AccountKind::Other { ty } = &field.kind
+                && self.resolver.model.accounts.contains_key(ty)
+            {
+                let inner = format!("{prefix}{}.", field.name);
+                self.collect_nested(&inner, ty, &raw.span.file, depth + 1);
+            }
+        }
+    }
+
+    fn note(&mut self, reason: impl Into<String>, span: Span, accounts: Names, signer: bool) {
+        if accounts.is_empty() && !signer {
+            return;
+        }
+        self.unresolved.insert(Unresolved {
+            reason: reason.into(),
+            span,
+            accounts,
+            may_check_signer: signer,
+        });
+    }
+
+    fn note_all(&mut self, reason: &str, span: &Span) {
+        let all = self.accounts.keys().cloned().collect();
+        self.note(reason, span.clone(), all, true);
+    }
+
+    fn note_values(&mut self, reason: String, span: Span, vals: &[Val]) {
+        let carried: Names = vals.iter().flat_map(|v| self.carries(v)).collect();
+        if carried.is_empty() {
+            return;
+        }
+        let mut accounts = carried;
+        for val in vals {
+            if let Val::Data { ty, .. } = val
+                && is_key_type(ty.as_deref()) != Some(false)
+            {
+                accounts.extend(mentions(val));
+            }
+        }
+        let signer = vals.iter().any(|v| self.carries_account_info(v));
+        self.note(reason, span, accounts, signer);
+    }
+
+    fn carries_account_info(&self, val: &Val) -> bool {
+        match val {
+            Val::Context | Val::Accounts { .. } | Val::Account { .. } => true,
+            Val::Struct { fields, .. } => fields.values().any(|v| self.carries_account_info(v)),
+            Val::Items(items) => items.iter().any(|v| self.carries_account_info(v)),
+            Val::Success { value, .. } => self.carries_account_info(value),
+            Val::Opaque { text, .. } => text.contains("remaining_accounts"),
+            _ => false,
+        }
+    }
+
+    fn carries(&self, val: &Val) -> Names {
+        match val {
+            Val::Context => self.accounts.keys().cloned().collect(),
+            Val::Accounts { prefix, .. } => self
+                .accounts
+                .keys()
+                .filter(|name| name.starts_with(prefix.as_str()))
+                .cloned()
+                .collect(),
+            Val::Account { name, .. } | Val::Key(name) | Val::Owner(name) | Val::Bytes(name) => {
+                Names::from([name.clone()])
+            }
+            Val::Data { account, path, .. } if path.is_empty() => Names::from([account.clone()]),
+            Val::Struct { fields, .. } => fields.values().flat_map(|v| self.carries(v)).collect(),
+            Val::Items(items) => items.iter().flat_map(|v| self.carries(v)).collect(),
+            Val::Success { value, .. } => self.carries(value),
+            Val::Opaque { carries, .. } => carries.clone(),
+            Val::Closure(at) => {
+                let (closure, vars) = &self.closures[*at];
+                let mut seen = Names::new();
+                IdentUse::of(&closure.body, &mut seen);
+                vars.iter()
+                    .filter(|(name, val)| seen.contains(*name) && !matches!(val, Val::Closure(_)))
+                    .flat_map(|(_, val)| self.carries(val))
+                    .collect()
+            }
+            Val::Data { .. } | Val::Derived { .. } | Val::Bool(_) | Val::Failure => Names::new(),
+        }
+    }
+
+    fn blend(&self, text: impl Into<String>, vals: &[&Val]) -> Val {
+        Val::Opaque {
+            text: clip(text.into()),
+            mentions: vals.iter().flat_map(|v| mentions(v)).collect(),
+            carries: vals.iter().flat_map(|v| self.carries(v)).collect(),
+        }
+    }
+
+    fn attributes(&mut self, prefix: &str, ty: &str, file: &str, path: &mut Path, depth: usize) {
+        let Some(raw) = self.resolver.model.account_for(ty, file) else {
+            return;
+        };
+        if depth > super::MAX_COMPOSITE_DEPTH {
+            return;
+        }
+        let here = Val::Accounts {
+            prefix: prefix.to_string(),
+            ty: ty.to_string(),
+        };
+        let mut frame = Frame {
+            file: raw.span.file.clone(),
+            module: raw.module.clone(),
+            ctx_type: Some(ty.to_string()),
+            impl_ty: Some(ty.to_string()),
+            key: 0,
+            depth: 0,
+            declared_on: None,
+            answers: false,
+            exits: Vec::new(),
+            failed: None,
+            loops: Vec::new(),
+        };
+        let mut scope = path.clone();
+        if depth == 0 {
+            scope.vars.insert("ctx".to_string(), Val::Context);
+        }
+        for field in &raw.params {
+            let val = self.field(&here, &field.name, &scope, &frame);
+            scope.vars.insert(field.name.clone(), val);
+        }
+        for (field, items) in raw.params.iter().zip(&raw.attributes) {
+            let name = format!("{prefix}{}", field.name);
+            if let AccountKind::Other { ty } = &field.kind
+                && self.resolver.model.accounts.contains_key(ty)
+            {
+                self.attributes(
+                    &format!("{name}."),
+                    ty,
+                    &raw.span.file,
+                    &mut scope,
+                    depth + 1,
+                );
+            } else {
+                self.type_facts(&name, field, &mut scope);
+            }
+            frame.declared_on = Some(name.clone());
+            for item in items {
+                self.attribute(&name, prefix, item, &mut scope, &mut frame);
+            }
+            frame.declared_on = None;
+        }
+        path.facts = scope.facts;
+    }
+
+    fn declare(&self, facts: &mut Facts, fact: Fact, kind: CheckKind, on: &str, span: Span) {
+        add(
+            facts,
+            fact,
+            Info {
+                kind: Some(kind),
+                span,
+                at: EnforcedAt::Attribute,
+                declared_on: Some(on.to_string()),
+                enforcement: Enforcement::Always,
+            },
+        );
+    }
+
+    fn type_facts(&mut self, name: &str, field: &AccountParam, path: &mut Path) {
+        let (kind, text) = match &field.kind {
+            AccountKind::Typed { ty } | AccountKind::Loader { ty } => (
+                CheckKind::Type,
+                format!("owned by the program that declares `{ty}`, with its discriminator"),
+            ),
+            AccountKind::InterfaceAccount { ty } => (
+                CheckKind::Type,
+                format!("owned by a program that `{ty}` allows, and deserialises as `{ty}`"),
+            ),
+            AccountKind::TokenAccount { ty, .. } if ty == "TokenInterface" => (
+                CheckKind::Address,
+                "address is a token program (SPL Token or Token-2022)".to_string(),
+            ),
+            AccountKind::TokenAccount { ty, .. } => (
+                CheckKind::Type,
+                format!("owned by a token program, and deserialises as `{ty}`"),
+            ),
+            AccountKind::Program { program: Some(p) } => (
+                CheckKind::Address,
+                format!("address is the `{p}` program, and it is executable"),
+            ),
+            AccountKind::Program { program: None } => {
+                (CheckKind::Other, "it is executable".to_string())
+            }
+            AccountKind::Interface { ty } => (
+                CheckKind::Address,
+                format!("address is one of the programs that `{ty}` allows"),
+            ),
+            AccountKind::Sysvar { ty } => {
+                (CheckKind::Address, format!("address is the `{ty}` sysvar"))
+            }
+            AccountKind::SystemAccount => {
+                (CheckKind::Owner, "owned by the system program".to_string())
+            }
+            AccountKind::Signer => {
+                self.declare(
+                    &mut path.facts,
+                    Fact::Signer(name.to_string()),
+                    CheckKind::Signer,
+                    name,
+                    field.span.clone(),
+                );
+                return;
+            }
+            AccountKind::Other { ty } => {
+                self.note(
+                    format!("`{ty}` is a type this tool does not know; it may check the account"),
+                    field.span.clone(),
+                    Names::from([name.to_string()]),
+                    true,
+                );
+                return;
+            }
+            AccountKind::UncheckedAccount | AccountKind::AccountInfo => return,
+        };
+        let fact = Fact::Property {
+            account: name.to_string(),
+            kind,
+            text,
+        };
+        self.declare(&mut path.facts, fact, kind, name, field.span.clone());
+    }
+
+    fn attribute(
+        &mut self,
+        name: &str,
+        prefix: &str,
+        item: &AttributeItem,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) {
+        let span = item.span.clone();
+        let key = Side::Key {
+            account: name.to_string(),
+        };
+        let evaluated = match &item.value {
+            Some(expr) => match self.eval(expr, path, frame) {
+                Some(val) => Some(settled(val)),
+                None => return,
+            },
+            None => None,
+        };
+        let property = |kind: CheckKind, text: String| Fact::Property {
+            account: name.to_string(),
+            kind,
+            text,
+        };
+        match (item.key.as_str(), evaluated) {
+            ("signer", _) => {
+                let fact = Fact::Signer(name.to_string());
+                self.declare(&mut path.facts, fact, CheckKind::Signer, name, span);
+            }
+            ("init", _) => {
+                let fact = property(CheckKind::Init, "created by this instruction".to_string());
+                self.declare(&mut path.facts, fact, CheckKind::Init, name, span);
+            }
+            ("zero", _) => {
+                let fact = property(
+                    CheckKind::Type,
+                    "not initialised yet (its discriminator is zero)".to_string(),
+                );
+                self.declare(&mut path.facts, fact, CheckKind::Type, name, span);
+            }
+            ("executable", _) => {
+                let fact = property(CheckKind::Other, format!("{name}.executable"));
+                self.declare(&mut path.facts, fact, CheckKind::Other, name, span);
+            }
+            ("has_one", _) => {
+                let Some(target) = &item.target else { return };
+                let stored = Val::Account {
+                    name: name.to_string(),
+                    raw: false,
+                };
+                let left = self.side(&self.field(&stored, target, path, frame));
+                let right = Side::Key {
+                    account: format!("{prefix}{target}"),
+                };
+                let fact = comparison(left, true, right, true);
+                self.declare(&mut path.facts, fact, CheckKind::HasOne, name, span);
+            }
+            ("address", Some(val)) => {
+                let fact = self.equality(&Val::Key(name.to_string()), &val, true);
+                self.declare(&mut path.facts, fact, CheckKind::Address, name, span);
+            }
+            ("owner", Some(val)) => {
+                let fact = self.equality(&Val::Owner(name.to_string()), &val, true);
+                self.declare(&mut path.facts, fact, CheckKind::Owner, name, span);
+            }
+            ("constraint", Some(val)) => {
+                let cond = self.truth(val, &span, frame);
+                let Some(facts) = cond.yes else {
+                    path.facts = Facts::new();
+                    return;
+                };
+                for (fact, mut info) in facts {
+                    info.at = EnforcedAt::Attribute;
+                    info.declared_on = Some(name.to_string());
+                    add(&mut path.facts, fact, info);
+                }
+            }
+            ("seeds", val) => {
+                let parts = match &val {
+                    Some(Val::Items(items)) => items.clone(),
+                    Some(other) => vec![other.clone()],
+                    None => Vec::new(),
+                };
+                let mut accounts: Names = parts.iter().flat_map(mentions).collect();
+                accounts.remove(name);
+                let right = Side::Derived {
+                    text: clip(format!(
+                        "PDA of seeds [{}]",
+                        parts.iter().map(Val::text).collect::<Vec<_>>().join(", ")
+                    )),
+                    accounts,
+                };
+                let fact = comparison(key, true, right, true);
+                self.declare(&mut path.facts, fact, CheckKind::Seeds, name, span);
+            }
+            (token_key, Some(val)) if token_key.contains("::") => {
+                let stored = |path: &str| Side::Field {
+                    account: name.to_string(),
+                    path: path.to_string(),
+                };
+                let left = match token_key {
+                    "token::mint" | "associated_token::mint" => stored("mint"),
+                    "token::authority" | "associated_token::authority" => stored("owner"),
+                    "mint::authority" => stored("mint_authority"),
+                    "mint::freeze_authority" => stored("freeze_authority"),
+                    "token::token_program"
+                    | "associated_token::token_program"
+                    | "mint::token_program" => Side::OwnerProgram {
+                        account: name.to_string(),
+                    },
+                    "seeds::program" => return,
+                    other => {
+                        let fact = property(CheckKind::Token, format!("{other} == {}", val.text()));
+                        self.declare(&mut path.facts, fact, CheckKind::Token, name, span);
+                        return;
+                    }
+                };
+                let right = self.key_side(&val);
+                let fact = comparison(left, true, right, true);
+                self.declare(&mut path.facts, fact, CheckKind::Token, name, span);
+            }
+            ("constraint" | "address" | "owner", None) => {
+                self.note(
+                    format!("`{} = {}` could not be read", item.key, item.text),
+                    span,
+                    Names::from([name.to_string()]),
+                    false,
+                );
+            }
+            _ => {}
+        }
+    }
+
+    fn access_control(&mut self, def: &FnDef, path: &mut Path, frame: &mut Frame) -> Option<()> {
+        for attr in &def.attrs {
+            if !attr.path().is_ident("access_control") {
+                continue;
+            }
+            let syn::Meta::List(list) = &attr.meta else {
+                continue;
+            };
+            for part in super::split_top_commas(list.tokens.clone()) {
+                match syn::parse2::<Expr>(part) {
+                    Ok(expr) => {
+                        let val = self.eval(&expr, path, frame)?;
+                        self.unwrap_or_fail(val, path, frame, true)?;
+                    }
+                    Err(_) => {
+                        let (start, end) = lines(attr.span());
+                        let span = Span::new(def.file.clone(), start, end);
+                        self.note_all(
+                            "an `#[access_control(..)]` argument could not be read",
+                            &span,
+                        );
+                    }
+                }
+            }
+        }
+        Some(())
+    }
+
+    fn span(&self, node: &impl Spanned, frame: &Frame) -> Span {
+        let (start, end) = lines(node.span());
+        Span::new(frame.file.clone(), start, end)
+    }
+
+    fn info(&self, span: Span, frame: &Frame) -> Info {
+        Info {
+            kind: None,
+            span,
+            at: if frame.declared_on.is_some() {
+                EnforcedAt::Attribute
+            } else if frame.depth == 0 {
+                EnforcedAt::Handler
+            } else {
+                EnforcedAt::Helper
+            },
+            declared_on: frame.declared_on.clone(),
+            enforcement: Enforcement::Always,
+        }
+    }
+
+    fn leave(&mut self, val: Val, path: &Path, frame: &mut Frame) {
+        if matches!(val, Val::Failure) {
+            frame.fails_with(&path.facts);
+            return;
+        }
+        frame.exits.push(Exit {
+            facts: path.facts.clone(),
+            store: path.store.clone(),
+            version: path.version,
+            label: path.label.clone(),
+            val,
+        });
+    }
+
+    fn finish(&mut self, returns: Returns, path: &mut Path, frame: Frame) -> Outcome {
+        let Frame { exits, failed, .. } = frame;
+        let may_fail = failed.is_some();
+        if exits.is_empty() {
+            return Outcome {
+                always: failed.unwrap_or_default(),
+                val: may_fail.then_some(Val::Failure),
+            };
+        }
+        let mut always = failed;
+        for exit in &exits {
+            always = Some(common(always, &exit.facts));
+        }
+        let always = always.unwrap_or_default();
+        let same_store = exits.iter().all(|e| e.version == exits[0].version);
+        if same_store {
+            path.store = exits[0].store.clone();
+            path.version = exits[0].version;
+        } else {
+            let stores = exits.iter().map(|e| &e.store).collect();
+            path.store = self.join_stores(stores);
+            path.version = self.next_version();
+        }
+
+        let is_result = may_fail || exits.iter().any(|e| matches!(e.val, Val::Success { .. }));
+        if is_result {
+            let mut ways = Vec::new();
+            let mut vals = Vec::new();
+            let mut certain = !may_fail;
+            for exit in exits {
+                let (val, facts) = match exit.val {
+                    Val::Success {
+                        value,
+                        when_ok,
+                        certain: sure,
+                    } => {
+                        certain &= sure;
+                        (*value, super::value::both(exit.facts, when_ok))
+                    }
+                    other => {
+                        certain &= returns != Returns::Value;
+                        (other, exit.facts)
+                    }
+                };
+                ways.push((facts, exit.label));
+                vals.push(val);
+            }
+            let value = self.join_vals("the returned value", vals);
+            return Outcome {
+                always,
+                val: Some(Val::Success {
+                    value: Box::new(value),
+                    when_ok: merge(ways),
+                    certain,
+                }),
+            };
+        }
+        if returns == Returns::Bool || exits.iter().all(|e| matches!(e.val, Val::Bool(_))) {
+            let mut yes = Vec::new();
+            let mut no = Vec::new();
+            let mut text = String::new();
+            let single = exits.len() == 1;
+            for exit in exits {
+                let span = always
+                    .values()
+                    .next()
+                    .map_or_else(|| Span::new("", 0, 0), |i| i.span.clone());
+                let cond = match exit.val {
+                    Val::Bool(cond) => cond,
+                    other => self.opaque_cond(&other, &span),
+                };
+                if single {
+                    text = cond.text.clone();
+                }
+                if let Some(facts) = cond.yes {
+                    yes.push((
+                        super::value::both(exit.facts.clone(), facts),
+                        exit.label.clone(),
+                    ));
+                }
+                if let Some(facts) = cond.no {
+                    no.push((super::value::both(exit.facts, facts), exit.label));
+                }
+            }
+            let side = |ways: Vec<(Facts, Option<Label>)>| {
+                let mut ways = ways.into_iter().map(|w| w.0);
+                let first = ways.next()?;
+                Some(ways.fold(first, super::value::either))
+            };
+            return Outcome {
+                always,
+                val: Some(Val::Bool(Cond {
+                    yes: side(yes),
+                    no: side(no),
+                    text,
+                })),
+            };
+        }
+        let mut ways = Vec::new();
+        let mut vals = Vec::new();
+        for exit in exits {
+            ways.push((exit.facts, exit.label));
+            vals.push(exit.val);
+        }
+        let val = self.join_vals("the returned value", vals);
+        Outcome {
+            always: merge(ways),
+            val: Some(val),
+        }
+    }
+
+    fn next_version(&mut self) -> usize {
+        self.versions += 1;
+        self.versions
+    }
+
+    fn join_vals(&self, name: &str, vals: Vec<Val>) -> Val {
+        let Some(first) = vals.first() else {
+            return Val::opaque(name);
+        };
+        if vals.iter().all(|v| v == first) {
+            return first.clone();
+        }
+        if vals.iter().all(|v| matches!(v, Val::Items(_))) {
+            let rows: Vec<&Vec<Val>> = vals
+                .iter()
+                .filter_map(|v| match v {
+                    Val::Items(items) => Some(items),
+                    _ => None,
+                })
+                .collect();
+            if rows.iter().all(|r| r.len() == rows[0].len()) {
+                return Val::Items(
+                    (0..rows[0].len())
+                        .map(|i| self.join_vals(name, rows.iter().map(|r| r[i].clone()).collect()))
+                        .collect(),
+                );
+            }
+        }
+        if vals
+            .iter()
+            .all(|v| matches!(v, Val::Success { .. } | Val::Failure))
+        {
+            let mut inner = Vec::new();
+            let mut ways = Vec::new();
+            let mut certain = true;
+            for val in vals {
+                match val {
+                    Val::Success {
+                        value,
+                        when_ok,
+                        certain: sure,
+                    } => {
+                        inner.push(*value);
+                        ways.push((when_ok, None));
+                        certain &= sure;
+                    }
+                    _ => certain = false,
+                }
+            }
+            return Val::Success {
+                value: Box::new(self.join_vals(name, inner)),
+                when_ok: merge(ways),
+                certain,
+            };
+        }
+        let texts: BTreeSet<String> = vals.iter().map(Val::text).collect();
+        let text = if name.is_empty() || texts.len() <= 2 {
+            texts.into_iter().collect::<Vec<_>>().join(" or ")
+        } else {
+            name.to_string()
+        };
+        self.blend(text, &vals.iter().collect::<Vec<_>>())
+    }
+
+    fn join_stores(
+        &self,
+        stores: Vec<&BTreeMap<(String, String), Val>>,
+    ) -> BTreeMap<(String, String), Val> {
+        let keys: BTreeSet<&(String, String)> = stores.iter().flat_map(|s| s.keys()).collect();
+        let mut out = BTreeMap::new();
+        for key in keys {
+            let vals: Vec<Val> = stores
+                .iter()
+                .map(|s| {
+                    s.get(key).cloned().unwrap_or_else(|| Val::Data {
+                        account: key.0.clone(),
+                        path: key.1.clone(),
+                        ty: None,
+                    })
+                })
+                .collect();
+            out.insert(key.clone(), self.join_vals("", vals));
+        }
+        out
+    }
+
+    fn join(&mut self, ways: Vec<(Path, Val)>, path: &mut Path) -> Option<Val> {
+        let label = path.label.clone();
+        if ways.len() <= 1 {
+            let (only, val) = ways.into_iter().next()?;
+            *path = only;
+            path.label = label;
+            return Some(val);
+        }
+        let version = ways[0].0.version;
+        let same = ways.iter().all(|(w, _)| w.version == version);
+        path.store = if same {
+            ways[0].0.store.clone()
+        } else {
+            self.join_stores(ways.iter().map(|(w, _)| &w.store).collect())
+        };
+        path.version = if same { version } else { self.next_version() };
+        let names: Vec<String> = ways[0]
+            .0
+            .vars
+            .keys()
+            .filter(|name| ways.iter().all(|(w, _)| w.vars.contains_key(*name)))
+            .cloned()
+            .collect();
+        path.vars = names
+            .into_iter()
+            .map(|name| {
+                let vals = ways.iter().map(|(w, _)| w.vars[&name].clone()).collect();
+                let val = self.join_vals(&name, vals);
+                (name, val)
+            })
+            .collect();
+        let learned: Vec<Facts> = ways
+            .iter()
+            .map(|(way, _)| {
+                way.facts
+                    .iter()
+                    .filter(|(fact, info)| {
+                        info.enforcement.is_always() && !path.facts.contains_key(*fact)
+                    })
+                    .map(|(fact, info)| (fact.clone(), info.clone()))
+                    .collect()
+            })
+            .collect();
+        let answer = answer_of(&ways, &learned);
+        let on_success = ways
+            .iter()
+            .zip(&learned)
+            .filter(|((_, val), _)| !matches!(val, Val::Failure))
+            .fold(None, |shared, (_, facts)| {
+                Some(super::value::common(shared, facts))
+            });
+        let mut facts = Vec::new();
+        let mut vals = Vec::new();
+        for (way, val) in ways {
+            facts.push((way.facts, way.label));
+            vals.push(val);
+        }
+        path.facts = merge(facts);
+        if let Some(cond) = answer {
+            return Some(Val::Bool(cond));
+        }
+        Some(match self.join_vals("", vals) {
+            Val::Success {
+                value,
+                when_ok,
+                certain,
+            } => Val::Success {
+                value,
+                when_ok: super::value::both(when_ok, on_success.unwrap_or_default()),
+                certain,
+            },
+            other => other,
+        })
+    }
+
+    fn block(&mut self, block: &syn::Block, path: &mut Path, frame: &mut Frame) -> Option<Val> {
+        let outer = path.vars.clone();
+        let mut declared = Names::new();
+        let mut last = Val::Items(Vec::new());
+        let only_when_built = built_only_with(block);
+        if let Some(cfg) = &only_when_built {
+            self.unresolved.insert(Unresolved {
+                reason: format!("this code exists only in builds with `{cfg}`"),
+                span: self.span(block, frame),
+                accounts: Names::new(),
+                may_check_signer: false,
+            });
+        }
+        for stmt in &block.stmts {
+            last = if only_when_built.is_some() {
+                self.plain_stmt(stmt, path, frame, &mut declared)?
+            } else {
+                self.stmt(stmt, path, frame, &mut declared)?
+            };
+        }
+        for name in declared {
+            match outer.get(&name) {
+                Some(val) => path.vars.insert(name, val.clone()),
+                None => path.vars.remove(&name),
+            };
+        }
+        Some(last)
+    }
+
+    fn stmt(
+        &mut self,
+        stmt: &syn::Stmt,
+        path: &mut Path,
+        frame: &mut Frame,
+        declared: &mut Names,
+    ) -> Option<Val> {
+        let unit = Val::Items(Vec::new());
+        if let Some(cfg) = cfg_of(stmt) {
+            let span = self.span(stmt, frame);
+            let mut inside = path.clone();
+            inside.label = Some(
+                Label {
+                    text: cfg.clone(),
+                    span,
+                }
+                .inside(&path.label),
+            );
+            let done = self.plain_stmt(stmt, &mut inside, frame, declared);
+            let mut without = path.clone();
+            without.label = Some(
+                Label {
+                    text: format!("!({cfg})"),
+                    span: self.span(stmt, frame),
+                }
+                .inside(&path.label),
+            );
+            let mut ways = vec![(without, unit.clone())];
+            if done.is_some() {
+                for (name, val) in &inside.vars {
+                    ways[0]
+                        .0
+                        .vars
+                        .entry(name.clone())
+                        .or_insert_with(|| val.clone());
+                }
+                ways.push((inside, unit));
+            }
+            return self.join(ways, path);
+        }
+        self.plain_stmt(stmt, path, frame, declared)
+    }
+
+    fn plain_stmt(
+        &mut self,
+        stmt: &syn::Stmt,
+        path: &mut Path,
+        frame: &mut Frame,
+        declared: &mut Names,
+    ) -> Option<Val> {
+        let unit = Val::Items(Vec::new());
+        match stmt {
+            syn::Stmt::Local(local) => {
+                pattern_names(&local.pat, declared);
+                let Some(init) = &local.init else {
+                    let mut names = Names::new();
+                    pattern_names(&local.pat, &mut names);
+                    for name in names {
+                        path.vars.insert(name.clone(), Val::opaque(name));
+                    }
+                    return Some(unit);
+                };
+                let val = self.eval(&init.expr, path, frame)?;
+                let val = with_type(val, annotated_type(&local.pat));
+                if let Some((_, otherwise)) = &init.diverge {
+                    let mut missed = path.clone();
+                    self.eval(otherwise, &mut missed, frame);
+                }
+                let matched = self.bind(&local.pat, val, path, frame)?;
+                path.facts = super::value::both(std::mem::take(&mut path.facts), matched);
+                Some(unit)
+            }
+            syn::Stmt::Expr(expr, semi) => {
+                let val = self.eval(expr, path, frame)?;
+                if semi.is_some() {
+                    self.dropped(&val, path, frame, expr);
+                    return Some(unit);
+                }
+                Some(val)
+            }
+            syn::Stmt::Macro(m) => {
+                let val = self.macro_call(&m.mac, path, frame)?;
+                Some(if m.semi_token.is_some() { unit } else { val })
+            }
+            syn::Stmt::Item(_) => Some(unit),
+        }
+    }
+
+    fn dropped(&mut self, val: &Val, path: &mut Path, frame: &Frame, expr: &Expr) {
+        if let Val::Success { when_ok, .. } = val {
+            let span = self.span(expr, frame);
+            let ignored = under(when_ok.clone(), "its error is ignored here", &span);
+            for (fact, info) in ignored {
+                if !fact.identifies().is_empty() {
+                    add(&mut path.facts, fact, info);
+                }
+            }
+        }
+    }
+
+    fn bind(&mut self, pat: &syn::Pat, val: Val, path: &mut Path, frame: &Frame) -> Option<Facts> {
+        use syn::Pat;
+        match pat {
+            Pat::Ident(p) => {
+                let name = p.ident.to_string();
+                if name == "None" {
+                    return match val {
+                        Val::Success { certain: true, .. } => None,
+                        _ => Some(Facts::new()),
+                    };
+                }
+                if is_constant_name(&name) && name.len() > 1 || is_type_name(&name) {
+                    return Some(Facts::new());
+                }
+                let val = match val {
+                    Val::Opaque {
+                        text,
+                        mentions,
+                        carries,
+                    } if text.chars().count() > 40 || text.contains(['(', ' ']) => Val::Opaque {
+                        text: name.clone(),
+                        mentions,
+                        carries,
+                    },
+                    other => other,
+                };
+                path.vars.insert(name, val);
+                Some(Facts::new())
+            }
+            Pat::Type(p) => self.bind(&p.pat, val, path, frame),
+            Pat::Reference(p) => self.bind(&p.pat, val, path, frame),
+            Pat::Paren(p) => self.bind(&p.pat, val, path, frame),
+            Pat::Tuple(p) => self.bind_each(&p.elems, val, path, frame),
+            Pat::Slice(p) => self.bind_each(&p.elems, val, path, frame),
+            Pat::Struct(p) => {
+                let val = settled(val);
+                let mut facts = Facts::new();
+                for field in &p.fields {
+                    let inner = self.field(&val, &member_name(&field.member), path, frame);
+                    facts = super::value::both(facts, self.bind(&field.pat, inner, path, frame)?);
+                }
+                Some(facts)
+            }
+            Pat::TupleStruct(p) => {
+                let name = p
+                    .path
+                    .segments
+                    .last()
+                    .map(|s| s.ident.to_string())
+                    .unwrap_or_default();
+                match (name.as_str(), val) {
+                    ("Ok" | "Some", Val::Failure) => None,
+                    ("Ok" | "Some", Val::Success { value, when_ok, .. }) => {
+                        let inner = self.bind_each(&p.elems, *value, path, frame)?;
+                        Some(super::value::both(when_ok, inner))
+                    }
+                    ("Err", Val::Success { certain: true, .. }) => None,
+                    ("Ok" | "Some", val) => self.bind_each(&p.elems, val, path, frame),
+                    (_, val) => {
+                        let inner = self.blend(val.text(), &[&val]);
+                        for elem in &p.elems {
+                            self.bind(elem, inner.clone(), path, frame);
+                        }
+                        Some(Facts::new())
+                    }
+                }
+            }
+            Pat::Lit(p) => match (&p.lit, val) {
+                (syn::Lit::Bool(b), Val::Bool(cond)) => {
+                    if b.value {
+                        cond.yes
+                    } else {
+                        cond.no
+                    }
+                }
+                _ => Some(Facts::new()),
+            },
+            Pat::Or(p) => {
+                let mut any = false;
+                for case in &p.cases {
+                    any |= self.bind(case, val.clone(), path, frame).is_some();
+                }
+                any.then(Facts::new)
+            }
+            _ => Some(Facts::new()),
+        }
+    }
+
+    fn bind_each(
+        &mut self,
+        pats: &syn::punctuated::Punctuated<syn::Pat, syn::Token![,]>,
+        val: Val,
+        path: &mut Path,
+        frame: &Frame,
+    ) -> Option<Facts> {
+        let mut facts = Facts::new();
+        let items = match &val {
+            Val::Items(items)
+                if items.len() == pats.len()
+                    && !pats.iter().any(|p| matches!(p, syn::Pat::Rest(_))) =>
+            {
+                Some(items.clone())
+            }
+            _ => None,
+        };
+        for (i, pat) in pats.iter().enumerate() {
+            let inner = match &items {
+                Some(items) => items[i].clone(),
+                None if pats.len() == 1 => val.clone(),
+                None => self.blend(format!("{}.{i}", val.text()), &[&val]),
+            };
+            facts = super::value::both(facts, self.bind(pat, inner, path, frame)?);
+        }
+        Some(facts)
+    }
+
+    fn unwrap_or_fail(
+        &mut self,
+        val: Val,
+        path: &mut Path,
+        frame: &mut Frame,
+        returns_error: bool,
+    ) -> Option<Val> {
+        match val {
+            Val::Success {
+                value,
+                when_ok,
+                certain,
+            } => {
+                if !certain && returns_error {
+                    frame.fails_with(&path.facts);
+                }
+                path.facts = super::value::both(std::mem::take(&mut path.facts), when_ok);
+                Some(*value)
+            }
+            Val::Failure => {
+                if returns_error {
+                    frame.fails_with(&path.facts);
+                }
+                None
+            }
+            other => {
+                if returns_error {
+                    frame.fails_with(&path.facts);
+                }
+                Some(other)
+            }
+        }
+    }
+
+    fn side(&self, val: &Val) -> Side {
+        match val {
+            Val::Key(account) => Side::Key {
+                account: account.clone(),
+            },
+            Val::Account { name, .. } => Side::Key {
+                account: name.clone(),
+            },
+            Val::Owner(account) => Side::OwnerProgram {
+                account: account.clone(),
+            },
+            Val::Data { account, path, .. } => Side::Field {
+                account: account.clone(),
+                path: path.clone(),
+            },
+            Val::Derived { text, accounts } => Side::Derived {
+                text: text.clone(),
+                accounts: accounts.clone(),
+            },
+            Val::Success { value, .. } => self.side(value),
+            other => Side::Value { text: other.text() },
+        }
+    }
+
+    fn key_side(&self, val: &Val) -> Side {
+        self.side(val)
+    }
+
+    fn equality(&self, left: &Val, right: &Val, equal: bool) -> Fact {
+        self.compared(left, right, equal, true)
+    }
+
+    fn compared(&self, left: &Val, right: &Val, equal: bool, known_keys: bool) -> Fact {
+        let hidden = |v: &Val| match v {
+            Val::Opaque { carries, .. } => !carries.is_empty(),
+            Val::Items(_) | Val::Struct { .. } | Val::Bytes(_) | Val::Bool(_) => true,
+            _ => false,
+        };
+        let (left, right) = (inner_value(left), inner_value(right));
+        let op = if equal { "==" } else { "!=" };
+        if hidden(left) || hidden(right) {
+            return Fact::Holds {
+                text: clip(format!("{} {op} {}", left.text(), right.text())),
+                mentions: mentions(left).union(&mentions(right)).cloned().collect(),
+                carries: self
+                    .carries(left)
+                    .union(&self.carries(right))
+                    .cloned()
+                    .collect(),
+            };
+        }
+        let key_type = |v: &Val| match v {
+            Val::Data { ty, .. } => is_key_type(ty.as_deref()),
+            Val::Key(_) | Val::Account { .. } | Val::Owner(_) | Val::Derived { .. } => Some(true),
+            _ => None,
+        };
+        let both_stored = matches!(left, Val::Data { .. }) && matches!(right, Val::Data { .. });
+        let (a, b) = (key_type(left), key_type(right));
+        let identity = known_keys
+            || a == Some(true)
+            || b == Some(true)
+            || (both_stored && a != Some(false) && b != Some(false));
+        comparison(self.side(left), equal, self.side(right), identity)
+    }
+
+    fn compare(&self, left: Val, right: Val, keys: bool, span: &Span, frame: &Frame) -> Cond {
+        match (&left, &right) {
+            (Val::Bool(a), Val::Bool(b)) => {
+                for (constant, other) in [(a, b), (b, a)] {
+                    match (&constant.yes, &constant.no) {
+                        (Some(_), None) => return other.clone(),
+                        (None, Some(_)) => return other.clone().negated(),
+                        _ => {}
+                    }
+                }
+            }
+            _ if left == right && left.is_simple() => {
+                return Cond::unknown(format!("{} == {}", left.text(), right.text()));
+            }
+            _ => {}
+        }
+        let info = self.info(span.clone(), frame);
+        let yes = self.compared(&left, &right, true, keys);
+        let no = self.compared(&left, &right, false, keys);
+        Cond {
+            text: yes.text(),
+            yes: Some(Facts::from([(yes, info.clone())])),
+            no: Some(Facts::from([(no, info)])),
+        }
+    }
+
+    fn opaque_cond(&self, val: &Val, span: &Span) -> Cond {
+        let text = val.text();
+        let holds = |text: String| Fact::Holds {
+            text,
+            mentions: mentions(val),
+            carries: self.carries(val),
+        };
+        let info = Info {
+            kind: None,
+            span: span.clone(),
+            at: EnforcedAt::Handler,
+            declared_on: None,
+            enforcement: Enforcement::Always,
+        };
+        Cond {
+            yes: Some(Facts::from([(holds(text.clone()), info.clone())])),
+            no: Some(Facts::from([(holds(super::value::opposite(&text)), info)])),
+            text,
+        }
+    }
+
+    fn truth(&self, val: Val, span: &Span, frame: &Frame) -> Cond {
+        match val {
+            Val::Bool(cond) => cond,
+            Val::Success { value, .. } => self.truth(*value, span, frame),
+            other => {
+                let mut cond = self.opaque_cond(&other, span);
+                let at = self.info(span.clone(), frame);
+                for facts in [&mut cond.yes, &mut cond.no].into_iter().flatten() {
+                    for info in facts.values_mut() {
+                        *info = at.clone();
+                    }
+                }
+                cond
+            }
+        }
+    }
+
+    fn with_facts(&self, path: &Path, facts: Option<Facts>, label: Label) -> Option<Path> {
+        let facts = facts?;
+        let mut out = path.clone();
+        out.facts = super::value::both(out.facts, facts);
+        out.label = Some(label.inside(&path.label));
+        Some(out)
+    }
+
+    fn test(
+        &mut self,
+        cond: &Expr,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<(Option<Path>, Option<Path>)> {
+        let span = self.span(cond, frame);
+        match cond {
+            Expr::Paren(e) => return self.test(&e.expr, path, frame),
+            Expr::Let(e) => {
+                let val = self.eval(&e.expr, path, frame)?;
+                let text = clip(format!("{} is `{}`", val.text(), tokens_text(&*e.pat)));
+                let certain = matches!(
+                    (&val, &*e.pat),
+                    (Val::Success { certain: true, .. }, syn::Pat::TupleStruct(_))
+                );
+                let holds_otherwise = match &val {
+                    Val::Success { when_ok, .. } if is_any_error(&e.pat) => when_ok.clone(),
+                    _ => Facts::new(),
+                };
+                let mut inside = path.clone();
+                let matched = self.bind(&e.pat, val, &mut inside, frame);
+                let yes = self.with_facts(
+                    &inside,
+                    matched,
+                    Label {
+                        text: text.clone(),
+                        span: span.clone(),
+                    },
+                );
+                let no = self.with_facts(
+                    path,
+                    (!certain).then_some(holds_otherwise),
+                    Label {
+                        text: super::value::opposite(&text),
+                        span,
+                    },
+                );
+                return Some((yes, no));
+            }
+            Expr::Binary(e) if matches!(e.op, syn::BinOp::And(_)) && has_let(cond) => {
+                let (yes, _) = self.test(&e.left, path, frame)?;
+                let yes = match yes {
+                    Some(mut yes) => self.test(&e.right, &mut yes, frame).and_then(|(y, _)| y),
+                    None => None,
+                };
+                let mut no = path.clone();
+                no.label = Some(
+                    Label {
+                        text: format!("!({})", tokens_text(cond)),
+                        span,
+                    }
+                    .inside(&path.label),
+                );
+                return Some((yes, Some(no)));
+            }
+            _ => {}
+        }
+        let val = self.eval(cond, path, frame)?;
+        let cond = self.truth(val, &span, frame);
+        let label = |text: String| Label {
+            text,
+            span: span.clone(),
+        };
+        let yes = self.with_facts(path, cond.yes, label(cond.text.clone()));
+        let no = self.with_facts(path, cond.no, label(super::value::opposite(&cond.text)));
+        Some((yes, no))
+    }
+
+    fn choose(
+        &mut self,
+        branches: Branches,
+        ways: Vec<(Path, Val)>,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<Val> {
+        let Branches {
+            before,
+            assumed,
+            alive,
+            exits_before,
+        } = branches;
+        let survivors = ways.len();
+        let selections: Vec<Fact> = if alive > 1 && !frame.answers {
+            assumed
+                .into_iter()
+                .flatten()
+                .map(|(fact, _)| fact)
+                .filter(|fact| !before.contains_key(fact))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        for exit in frame.exits.iter_mut().skip(exits_before) {
+            drop_selections(&mut exit.facts, &selections);
+        }
+        let val = self.join(ways, path)?;
+        drop_selections(&mut path.facts, &selections);
+        if survivors > 1 {
+            for fact in &selections {
+                if let Some(info) = path.facts.get_mut(fact)
+                    && let Enforcement::Sometimes { condition, .. } = &mut info.enforcement
+                {
+                    *condition = SELECTS_A_BRANCH.into();
+                }
+            }
+        }
+        Some(val)
+    }
+
+    fn if_expr(&mut self, node: &syn::ExprIf, path: &mut Path, frame: &mut Frame) -> Option<Val> {
+        let before = path.facts.clone();
+        let (yes, no) = self.test(&node.cond, path, frame)?;
+        let new_facts = |way: &Option<Path>| -> Facts {
+            way.iter()
+                .flat_map(|w| w.facts.iter())
+                .filter(|(fact, _)| !before.contains_key(*fact))
+                .map(|(fact, info)| (fact.clone(), info.clone()))
+                .collect()
+        };
+        let assumed = vec![new_facts(&yes), new_facts(&no)];
+        let exits_before = frame.exits.len();
+        let mut alive = 0;
+        let mut ways = Vec::new();
+        if let Some(mut yes) = yes {
+            if let Some(val) = self.block(&node.then_branch, &mut yes, frame) {
+                ways.push((yes, val));
+            }
+            alive += usize::from(!ways.is_empty() || frame.exits.len() > exits_before);
+        }
+        let (ways_then, exits_then) = (ways.len(), frame.exits.len());
+        if let Some(mut no) = no {
+            match &node.else_branch {
+                Some((_, otherwise)) => {
+                    if let Some(val) = self.eval(otherwise, &mut no, frame) {
+                        ways.push((no, val));
+                    }
+                }
+                None => ways.push((no, Val::Items(Vec::new()))),
+            }
+        }
+        alive += usize::from(ways.len() > ways_then || frame.exits.len() > exits_then);
+        let branches = Branches {
+            before,
+            assumed,
+            alive,
+            exits_before,
+        };
+        self.choose(branches, ways, path, frame)
+    }
+
+    fn match_expr(
+        &mut self,
+        node: &syn::ExprMatch,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<Val> {
+        let val = self.eval(&node.expr, path, frame)?;
+        let before = path.facts.clone();
+        let subject = val.text();
+        let exits_before = frame.exits.len();
+        let mut alive = 0;
+        let mut assumed = Vec::new();
+        let mut ways = Vec::new();
+        for arm in &node.arms {
+            let mut inside = path.clone();
+            let Some(matched) = self.bind(&arm.pat, val.clone(), &mut inside, frame) else {
+                continue;
+            };
+            let span = self.span(&arm.pat, frame);
+            let mut text = clip(format!("{subject} is `{}`", tokens_text(&arm.pat)));
+            let mut guard_facts = Facts::new();
+            if let Some((_, guard)) = &arm.guard {
+                let Some(answer) = self.eval(guard, &mut inside, frame) else {
+                    continue;
+                };
+                let cond = self.truth(answer, &span, frame);
+                text = clip(format!("{text} && {}", cond.text));
+                let Some(facts) = cond.yes else { continue };
+                guard_facts = facts;
+            }
+            let facts = super::value::both(matched, guard_facts);
+            assumed.push(facts.clone());
+            let Some(mut inside) = self.with_facts(&inside, Some(facts), Label { text, span })
+            else {
+                continue;
+            };
+            let exits_here = frame.exits.len();
+            let ended = self.eval(&arm.body, &mut inside, frame);
+            alive += usize::from(ended.is_some() || frame.exits.len() > exits_here);
+            if let Some(val) = ended {
+                for name in inside.vars.keys().cloned().collect::<Vec<_>>() {
+                    if !path.vars.contains_key(&name) {
+                        inside.vars.remove(&name);
+                    }
+                }
+                ways.push((inside, val));
+            }
+        }
+        let branches = Branches {
+            before,
+            assumed,
+            alive,
+            exits_before,
+        };
+        self.choose(branches, ways, path, frame)
+    }
+
+    fn repeat(
+        &mut self,
+        path: &mut Path,
+        frame: &mut Frame,
+        span: Span,
+        endless: bool,
+        body: &syn::Block,
+        enter: impl FnOnce(&mut Self, &mut Path, &mut Frame) -> Option<()>,
+    ) -> Option<Val> {
+        let mut assigned = Names::new();
+        AssignedIn::of(body, &mut assigned);
+        for name in &assigned {
+            if let Some(val) = path.vars.get(name).cloned() {
+                let val = self.blend(name.clone(), &[&val]);
+                path.vars.insert(name.clone(), val);
+            }
+        }
+        let before = path.clone();
+        let mut inside = path.clone();
+        frame.loops.push(Vec::new());
+        let mut ended = Vec::new();
+        if enter(self, &mut inside, frame).is_some()
+            && self.block(body, &mut inside, frame).is_some()
+        {
+            ended.push(inside);
+        }
+        ended.extend(frame.loops.pop().unwrap_or_default());
+        let mut ways: Vec<(Path, Val)> = ended
+            .into_iter()
+            .map(|mut way| {
+                let new: Facts = way
+                    .facts
+                    .iter()
+                    .filter(|(fact, _)| !before.facts.contains_key(*fact))
+                    .map(|(fact, info)| (fact.clone(), info.clone()))
+                    .collect();
+                let new = under(new, "inside a loop that may not run", &span);
+                way.facts = super::value::both(before.facts.clone(), new);
+                way.label = None;
+                (way, Val::Items(Vec::new()))
+            })
+            .collect();
+        if !endless {
+            ways.push((before, Val::Items(Vec::new())));
+        }
+        self.join(ways, path)
+    }
+
+    fn for_loop(
+        &mut self,
+        node: &syn::ExprForLoop,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<Val> {
+        let over = self.eval(&node.expr, path, frame)?;
+        let span = self.span(node, frame);
+        if let Val::Items(items) = &over
+            && items.len() <= MAX_UNROLLED
+            && !leaves_early(&node.body)
+        {
+            for item in items.clone() {
+                let facts = self.bind(&node.pat, item, path, frame)?;
+                path.facts = super::value::both(std::mem::take(&mut path.facts), facts);
+                self.block(&node.body, path, frame)?;
+            }
+            return Some(Val::Items(Vec::new()));
+        }
+        let item = self.element(&over);
+        self.repeat(path, frame, span, false, &node.body, |me, inside, frame| {
+            me.bind(&node.pat, item, inside, frame).map(|_| ())
+        })
+    }
+
+    fn element(&self, over: &Val) -> Val {
+        match over {
+            Val::Data { account, path, ty } => Val::Data {
+                account: account.clone(),
+                path: format!("{path}[..]"),
+                ty: ty.as_deref().map(element_type),
+            },
+            Val::Items(items) => self.join_vals("an element", items.clone()),
+            Val::Success { value, .. } => self.element(value),
+            other => self.blend(format!("{}[..]", other.text()), &[other]),
+        }
+    }
+
+    fn eval(&mut self, expr: &Expr, path: &mut Path, frame: &mut Frame) -> Option<Val> {
+        self.steps += 1;
+        if self.steps == MAX_STEPS {
+            let span = self.span(expr, frame);
+            self.note_all(
+                "the instruction is too large; the rest was not examined",
+                &span,
+            );
+        }
+        if self.steps >= MAX_STEPS {
+            return Some(Val::opaque("a value that was not examined"));
+        }
+        match expr {
+            Expr::Paren(e) => self.eval(&e.expr, path, frame),
+            Expr::Group(e) => self.eval(&e.expr, path, frame),
+            Expr::Reference(e) => self.eval(&e.expr, path, frame),
+            Expr::Unary(e) => {
+                let val = self.eval(&e.expr, path, frame)?;
+                match e.op {
+                    syn::UnOp::Deref(_) => Some(val),
+                    syn::UnOp::Not(_) => {
+                        let span = self.span(expr, frame);
+                        Some(Val::Bool(self.truth(val, &span, frame).negated()))
+                    }
+                    _ => Some(self.blend(format!("-{}", val.text()), &[&val])),
+                }
+            }
+            Expr::Lit(e) => Some(match &e.lit {
+                syn::Lit::Bool(b) => Val::Bool(Cond::constant(b.value)),
+                _ => Val::opaque(tokens_text(e)),
+            }),
+            Expr::Path(e) => Some(self.named(&e.path, path, frame)),
+            Expr::Field(e) => {
+                let base = self.eval(&e.base, path, frame)?;
+                let val = self.field(&base, &member_name(&e.member), path, frame);
+                if member_name(&e.member) == "is_signer" {
+                    let span = self.span(e, frame);
+                    return Some(self.stamped(val, &span, frame));
+                }
+                Some(val)
+            }
+            Expr::Index(e) => {
+                let base = self.eval(&e.expr, path, frame)?;
+                let at = self.eval(&e.index, path, frame)?;
+                Some(self.indexed(base, &at, peel(&e.index)))
+            }
+            Expr::Array(e) => self.items(&e.elems, path, frame),
+            Expr::Tuple(e) => self.items(&e.elems, path, frame),
+            Expr::Cast(e) => {
+                let val = self.eval(&e.expr, path, frame)?;
+                Some(self.blend(val.text(), &[&val]))
+            }
+            Expr::Binary(e) => self.binary(e, path, frame),
+            Expr::Assign(e) => {
+                let val = self.eval(&e.right, path, frame)?;
+                self.assign(&e.left, val, path, frame)?;
+                Some(Val::Items(Vec::new()))
+            }
+            Expr::If(e) => self.if_expr(e, path, frame),
+            Expr::Match(e) => self.match_expr(e, path, frame),
+            Expr::Block(e) => self.block(&e.block, path, frame),
+            Expr::Unsafe(e) => self.block(&e.block, path, frame),
+            Expr::Return(e) => {
+                let val = match &e.expr {
+                    Some(value) => self.eval(value, path, frame)?,
+                    None => Val::Items(Vec::new()),
+                };
+                self.leave(val, path, frame);
+                None
+            }
+            Expr::Try(e) => {
+                let val = self.eval(&e.expr, path, frame)?;
+                self.unwrap_or_fail(val, path, frame, true)
+            }
+            Expr::Macro(e) => self.macro_call(&e.mac, path, frame),
+            Expr::Closure(e) => {
+                self.closures.push((e.clone(), path.vars.clone()));
+                Some(Val::Closure(self.closures.len() - 1))
+            }
+            Expr::Struct(e) => {
+                let name = e.path.segments.last().map(|s| s.ident.to_string());
+                let mut fields = BTreeMap::new();
+                for field in &e.fields {
+                    let val = self.eval(&field.expr, path, frame)?;
+                    fields.insert(member_name(&field.member), val);
+                }
+                if let Some(rest) = &e.rest {
+                    self.eval(rest, path, frame)?;
+                }
+                Some(Val::Struct {
+                    name: name.unwrap_or_default(),
+                    fields,
+                })
+            }
+            Expr::Call(e) => self.call(e, path, frame),
+            Expr::MethodCall(e) => self.method_call(e, path, frame),
+            Expr::ForLoop(e) => self.for_loop(e, path, frame),
+            Expr::While(e) => {
+                let span = self.span(e, frame);
+                self.repeat(path, frame, span, false, &e.body, |me, inside, frame| {
+                    let (yes, _) = me.test(&e.cond, inside, frame)?;
+                    *inside = yes?;
+                    Some(())
+                })
+            }
+            Expr::Loop(e) => {
+                let span = self.span(e, frame);
+                self.repeat(path, frame, span, true, &e.body, |_, _, _| Some(()))
+            }
+            Expr::Break(_) | Expr::Continue(_) => {
+                if let Some(ends) = frame.loops.last_mut() {
+                    ends.push(path.clone());
+                }
+                None
+            }
+            Expr::Let(_) => {
+                let (yes, no) = self.test(expr, path, frame)?;
+                let facts = |way: Option<Path>| way.map(|_| Facts::new());
+                Some(Val::Bool(Cond {
+                    yes: facts(yes),
+                    no: facts(no),
+                    text: tokens_text(expr),
+                }))
+            }
+            Expr::Range(e) => {
+                for end in [&e.start, &e.end].into_iter().flatten() {
+                    self.eval(end, path, frame)?;
+                }
+                Some(Val::opaque(tokens_text(e)))
+            }
+            Expr::Repeat(e) => {
+                let val = self.eval(&e.expr, path, frame)?;
+                Some(self.blend(tokens_text(expr), &[&val]))
+            }
+            Expr::Await(e) => self.eval(&e.base, path, frame),
+            other => {
+                let val = self.scanned(other, path);
+                let span = self.span(other, frame);
+                self.note_values(
+                    format!("`{}` was not examined", tokens_text(other)),
+                    span,
+                    std::slice::from_ref(&val),
+                );
+                Some(val)
+            }
+        }
+    }
+
+    fn scanned(&self, node: &Expr, path: &Path) -> Val {
+        let mut seen = Names::new();
+        IdentUse::of(node, &mut seen);
+        let vals: Vec<&Val> = path
+            .vars
+            .iter()
+            .filter(|(name, _)| seen.contains(*name))
+            .map(|(_, val)| val)
+            .collect();
+        self.blend(tokens_text(node), &vals)
+    }
+
+    fn items(
+        &mut self,
+        elems: &syn::punctuated::Punctuated<Expr, syn::Token![,]>,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<Val> {
+        let mut out = Vec::new();
+        for elem in elems {
+            out.push(self.eval(elem, path, frame)?);
+        }
+        Some(Val::Items(out))
+    }
+
+    fn named(&self, name: &syn::Path, path: &Path, frame: &Frame) -> Val {
+        if let Some(ident) = name.get_ident() {
+            let ident = ident.to_string();
+            if let Some(val) = path.vars.get(&ident) {
+                return val.clone();
+            }
+            if ident == "None" {
+                return Val::Failure;
+            }
+            return Val::opaque(ident);
+        }
+        if name.segments.last().is_some_and(|s| s.ident == "None") {
+            return Val::Failure;
+        }
+        let mut segments = path_segments(name);
+        if segments[0] == "Self"
+            && let Some(ty) = &frame.impl_ty
+        {
+            segments[0] = ty.clone();
+        }
+        Val::opaque(segments.join("::"))
+    }
+
+    fn data(&self, account: &str, at: String, ty: Option<String>, path: &Path) -> Val {
+        if let Some(val) = path.store.get(&(account.to_string(), at.clone())) {
+            return val.clone();
+        }
+        Val::Data {
+            account: account.to_string(),
+            path: at,
+            ty,
+        }
+    }
+
+    fn state_type(&self, account: &str) -> Option<String> {
+        let kind = &self.accounts.get(account)?.kind;
+        match kind {
+            AccountKind::Typed { ty }
+            | AccountKind::Loader { ty }
+            | AccountKind::InterfaceAccount { ty }
+            | AccountKind::TokenAccount { ty, .. }
+            | AccountKind::Sysvar { ty } => Some(ty.clone()),
+            _ => None,
+        }
+    }
+
+    fn field_type(&self, ty: Option<&str>, field: &str, file: &str) -> Option<String> {
+        let ty = resolve_ty_string(ty?);
+        if let Some(known) = known_field_type(&ty, field) {
+            return Some(known.to_string());
+        }
+        let structs = self.resolver.model.structs.get(&ty)?;
+        let prefix = crate_prefix(file);
+        let found = structs
+            .iter()
+            .find(|s| crate_prefix(&s.0) == prefix)
+            .or_else(|| structs.first())?;
+        found.1.get(field).cloned()
+    }
+
+    fn field(&self, base: &Val, member: &str, path: &Path, frame: &Frame) -> Val {
+        match base {
+            Val::Context => match member {
+                "accounts" => Val::Accounts {
+                    prefix: String::new(),
+                    ty: self.nested.get("").cloned().unwrap_or_default(),
+                },
+                other => Val::opaque(other),
+            },
+            Val::Accounts { prefix, ty } => {
+                let full = format!("{prefix}{member}");
+                if self.accounts.contains_key(&full) {
+                    return Val::Account {
+                        name: full,
+                        raw: false,
+                    };
+                }
+                if let Some(inner) = self.nested.get(&format!("{full}.")) {
+                    return Val::Accounts {
+                        prefix: format!("{full}."),
+                        ty: inner.clone(),
+                    };
+                }
+                if let Some(target) = self.deref_target(ty, frame) {
+                    let inner = Val::Accounts {
+                        prefix: format!("{prefix}{target}."),
+                        ty: self
+                            .nested
+                            .get(&format!("{prefix}{target}."))
+                            .cloned()
+                            .unwrap_or_default(),
+                    };
+                    if inner != *base && self.nested.contains_key(&format!("{prefix}{target}.")) {
+                        return self.field(&inner, member, path, frame);
+                    }
+                }
+                Val::opaque(full)
+            }
+            Val::Account { name, raw } => {
+                let raw = *raw || self.accounts.get(name).is_none_or(|p| is_raw_kind(&p.kind));
+                match member {
+                    "key" => return Val::Key(name.clone()),
+                    "is_signer" if raw => return self.signer_value(name, frame),
+                    "owner" if raw => return Val::Owner(name.clone()),
+                    "data" if raw => return Val::Bytes(name.clone()),
+                    "lamports" | "is_writable" | "executable" | "rent_epoch" if raw => {
+                        return Val::Opaque {
+                            text: format!("{name}.{member}"),
+                            mentions: Names::from([name.clone()]),
+                            carries: Names::new(),
+                        };
+                    }
+                    _ => {}
+                }
+                if let Some(stored) = path.store.get(&(name.clone(), String::new())) {
+                    return self.field(&stored.clone(), member, path, frame);
+                }
+                let state = self.state_type(name);
+                let ty = self.field_type(state.as_deref(), member, &frame.file);
+                self.data(name, member.to_string(), ty, path)
+            }
+            Val::Data {
+                account,
+                path: at,
+                ty,
+            } => {
+                let ty = self.field_type(ty.as_deref(), member, &frame.file);
+                let full = if at.is_empty() {
+                    member.to_string()
+                } else {
+                    format!("{at}.{member}")
+                };
+                self.data(account, full, ty, path)
+            }
+            Val::Struct { fields, name } => fields
+                .get(member)
+                .cloned()
+                .unwrap_or_else(|| Val::opaque(format!("{name}.{member}"))),
+            Val::Items(items) => member
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| items.get(i).cloned())
+                .unwrap_or_else(|| Val::opaque(format!("{}.{member}", base.text()))),
+            Val::Success { value, .. } => self.field(value, member, path, frame),
+            Val::Opaque { .. } if member == "is_signer" => {
+                let info = self.info(Span::new(frame.file.clone(), 1, 1), frame);
+                let fact = Fact::Signer(base.text());
+                Val::Bool(Cond {
+                    text: fact.text(),
+                    yes: Some(Facts::from([(fact, info)])),
+                    no: Some(Facts::new()),
+                })
+            }
+            other => self.blend(format!("{}.{member}", other.text()), &[other]),
+        }
+    }
+
+    fn signer_value(&self, account: &str, frame: &Frame) -> Val {
+        let fact = Fact::Signer(account.to_string());
+        let info = self.info(Span::new(frame.file.clone(), 0, 0), frame);
+        let text = fact.text();
+        Val::Bool(Cond {
+            no: Some(Facts::from([(
+                Fact::Holds {
+                    text: format!("!{text}"),
+                    mentions: Names::from([account.to_string()]),
+                    carries: Names::new(),
+                },
+                info.clone(),
+            )])),
+            yes: Some(Facts::from([(fact, info)])),
+            text,
+        })
+    }
+
+    fn deref_target(&self, ty: &str, frame: &Frame) -> Option<String> {
+        let def = self.resolver.method(ty, "deref", &frame.file)?;
+        let [syn::Stmt::Expr(tail, None)] = def.block.stmts.as_slice() else {
+            return None;
+        };
+        match peel_reference(tail) {
+            Expr::Field(f) if matches!(&*f.base, Expr::Path(p) if p.path.is_ident("self")) => {
+                Some(member_name(&f.member))
+            }
+            _ => None,
+        }
+    }
+
+    fn indexed(&self, base: Val, at: &Val, index: &Expr) -> Val {
+        if matches!(index, Expr::Range(_)) {
+            return match base {
+                Val::Items(_) => self.blend(format!("{}[..]", base.text()), &[&base]),
+                other => other,
+            };
+        }
+        match &base {
+            Val::Items(items) => at
+                .text()
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| items.get(i).cloned())
+                .unwrap_or_else(|| self.element(&base)),
+            Val::Data { account, path, ty } => Val::Data {
+                account: account.clone(),
+                path: format!("{path}[{}]", at.text()),
+                ty: ty.as_deref().map(element_type),
+            },
+            Val::Bytes(_) => base,
+            other => self.blend(format!("{}[{}]", other.text(), at.text()), &[other]),
+        }
+    }
+
+    fn binary(
+        &mut self,
+        node: &syn::ExprBinary,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<Val> {
+        use syn::BinOp;
+        let span = self.span(node, frame);
+        if matches!(node.op, BinOp::And(_) | BinOp::Or(_)) {
+            let left = self.eval(&node.left, path, frame)?;
+            let left = self.truth(left, &span, frame);
+            let mut inside = path.clone();
+            let right = self.eval(&node.right, &mut inside, frame);
+            let new: Facts = inside
+                .facts
+                .into_iter()
+                .filter(|(fact, _)| !path.facts.contains_key(fact))
+                .collect();
+            for (fact, info) in under(new, &left.text, &span) {
+                add(&mut path.facts, fact, info);
+            }
+            let Some(right) = right else {
+                return Some(Val::Bool(left));
+            };
+            let right = self.truth(right, &span, frame);
+            return Some(Val::Bool(if matches!(node.op, BinOp::And(_)) {
+                left.and(right)
+            } else {
+                left.or(right)
+            }));
+        }
+        let left = self.eval(&node.left, path, frame)?;
+        let right = self.eval(&node.right, path, frame)?;
+        let ordered = |op: &str, reverse: &str| {
+            let holds = |text: String| Fact::Holds {
+                text: clip(text),
+                mentions: mentions(&left).union(&mentions(&right)).cloned().collect(),
+                carries: Names::new(),
+            };
+            let info = self.info(span.clone(), frame);
+            let text = clip(format!("{} {op} {}", left.text(), right.text()));
+            Val::Bool(Cond {
+                yes: Some(Facts::from([(holds(text.clone()), info.clone())])),
+                no: Some(Facts::from([(
+                    holds(format!("{} {reverse} {}", left.text(), right.text())),
+                    info,
+                )])),
+                text,
+            })
+        };
+        Some(match node.op {
+            BinOp::Eq(_) => Val::Bool(self.compare(left, right, false, &span, frame)),
+            BinOp::Ne(_) => Val::Bool(self.compare(left, right, false, &span, frame).negated()),
+            BinOp::Lt(_) => ordered("<", ">="),
+            BinOp::Le(_) => ordered("<=", ">"),
+            BinOp::Gt(_) => ordered(">", "<="),
+            BinOp::Ge(_) => ordered(">=", "<"),
+            _ => {
+                let op = quote::ToTokens::to_token_stream(&node.op).to_string();
+                self.blend(
+                    format!("{} {op} {}", left.text(), right.text()),
+                    &[&left, &right],
+                )
+            }
+        })
+    }
+
+    fn assign(&mut self, place: &Expr, val: Val, path: &mut Path, frame: &mut Frame) -> Option<()> {
+        let target = peel_reference(place);
+        if let Expr::Path(p) = target
+            && let Some(ident) = p.path.get_ident()
+        {
+            let name = ident.to_string();
+            match path.vars.get(&name) {
+                Some(Val::Account { .. } | Val::Data { .. }) if !std::ptr::eq(target, place) => {}
+                _ => {
+                    path.vars.insert(name, val);
+                    return Some(());
+                }
+            }
+        }
+        if let Expr::Tuple(t) = target {
+            if let Val::Items(items) = &val
+                && items.len() == t.elems.len()
+            {
+                for (elem, item) in t.elems.iter().zip(items.clone()) {
+                    self.assign(elem, item, path, frame)?;
+                }
+            }
+            return Some(());
+        }
+        if let Expr::Field(field) = target {
+            if let Expr::Path(p) = peel_reference(&field.base)
+                && let Some(ident) = p.path.get_ident()
+                && let Some(Val::Struct { fields, .. }) = path.vars.get_mut(&ident.to_string())
+            {
+                fields.insert(member_name(&field.member), val);
+                return Some(());
+            }
+            let base = self.eval(&field.base, path, frame)?;
+            let (account, at) = match base {
+                Val::Account { name, .. } => (name, member_name(&field.member)),
+                Val::Data { account, path, .. } if path.is_empty() => {
+                    (account, member_name(&field.member))
+                }
+                Val::Data { account, path, .. } => {
+                    (account, format!("{path}.{}", member_name(&field.member)))
+                }
+                _ => return Some(()),
+            };
+            self.write(account, at, val, path);
+            return Some(());
+        }
+        match self.eval(target, path, frame)? {
+            Val::Account { name, .. } => self.write(name, String::new(), val, path),
+            Val::Data {
+                account, path: at, ..
+            } => self.write(account, at, val, path),
+            _ => {}
+        }
+        Some(())
+    }
+
+    fn write(&mut self, account: String, at: String, val: Val, path: &mut Path) {
+        let inside = format!("{at}.");
+        path.store
+            .retain(|(a, p), _| *a != account || !(at.is_empty() || p.starts_with(&inside)));
+        path.store.insert((account, at), val);
+        path.version = self.next_version();
+    }
+
+    fn assume(&mut self, facts: Option<Facts>, path: &mut Path) -> Option<()> {
+        path.facts = super::value::both(std::mem::take(&mut path.facts), facts?);
+        Some(())
+    }
+
+    fn macro_call(&mut self, mac: &syn::Macro, path: &mut Path, frame: &mut Frame) -> Option<Val> {
+        let name = macro_name(mac);
+        let span = self.span(mac, frame);
+        let unit = Val::Items(Vec::new());
+        let returns_error = name.starts_with("require") || name.starts_with("assert_keys");
+        match name.as_str() {
+            "require" | "assert" | "invariant" => {
+                let Some(cond) = first_argument(mac) else {
+                    self.note_tokens(mac, path, span);
+                    return Some(unit);
+                };
+                let val = self.eval(&cond, path, frame)?;
+                let cond = self.truth(val, &span, frame);
+                if returns_error {
+                    frame.fails_with(&path.facts);
+                }
+                self.assume(cond.yes, path)?;
+                Some(unit)
+            }
+            "require_keys_eq" | "assert_keys_eq" | "require_eq" | "assert_eq"
+            | "require_keys_neq" | "assert_keys_neq" | "require_neq" | "assert_ne"
+            | "require_gt" | "require_gte" => {
+                let Some((left, right)) = crate::frontend::syntax::macro_pair(mac.tokens.clone())
+                else {
+                    self.note_tokens(mac, path, span);
+                    return Some(unit);
+                };
+                let left = self.eval(&left, path, frame)?;
+                let right = self.eval(&right, path, frame)?;
+                if returns_error {
+                    frame.fails_with(&path.facts);
+                }
+                let facts = if name.starts_with("require_gt") {
+                    let op = if name == "require_gt" { ">" } else { ">=" };
+                    let fact = Fact::Holds {
+                        text: clip(format!("{} {op} {}", left.text(), right.text())),
+                        mentions: mentions(&left).union(&mentions(&right)).cloned().collect(),
+                        carries: Names::new(),
+                    };
+                    Some(Facts::from([(fact, self.info(span, frame))]))
+                } else {
+                    let keys = name.contains("_keys_");
+                    let cond = self.compare(left, right, keys, &span, frame);
+                    if name.contains("ne") {
+                        cond.no
+                    } else {
+                        cond.yes
+                    }
+                };
+                self.assume(facts, path)?;
+                Some(unit)
+            }
+            "debug_assert" | "debug_assert_eq" | "debug_assert_ne" => Some(unit),
+            "err" => Some(Val::Failure),
+            "bail" => {
+                frame.fails_with(&path.facts);
+                None
+            }
+            "panic" | "unreachable" | "todo" | "unimplemented" => None,
+            "matches" => {
+                let text = clip(rust_spacing(&mac.tokens.to_string()));
+                let Some(subject) = first_argument_loosely(mac) else {
+                    return Some(Val::opaque(text));
+                };
+                let val = self.eval(&subject, path, frame)?;
+                let info = self.info(span, frame);
+                let holds = |text: String| Fact::Holds {
+                    text,
+                    mentions: mentions(&val),
+                    carries: Names::new(),
+                };
+                let text = format!("matches!({text})");
+                Some(Val::Bool(Cond {
+                    yes: Some(Facts::from([(holds(text.clone()), info.clone())])),
+                    no: Some(Facts::from([(holds(format!("!{text}")), info)])),
+                    text,
+                }))
+            }
+            "vec" => {
+                use syn::parse::Parser;
+                let parser = syn::punctuated::Punctuated::<Expr, syn::Token![,]>::parse_terminated;
+                match parser.parse2(mac.tokens.clone()) {
+                    Ok(elems) => self.items(&elems, path, frame),
+                    Err(_) => Some(Val::opaque("vec![..]")),
+                }
+            }
+            "cfg" => {
+                let text = tokens_text(mac);
+                Some(Val::Bool(Cond::unknown(text)))
+            }
+            other if super::is_effect_free_macro(other) || other == "error" => {
+                Some(Val::opaque(format!("{other}!(..)")))
+            }
+            _ => {
+                let reason = format!("macro `{name}!` is not expanded");
+                match crate::frontend::syntax::macro_arguments(mac.tokens.clone()) {
+                    Some(args) => {
+                        let mut inside = path.clone();
+                        let mut vals = Vec::new();
+                        for arg in &args {
+                            vals.extend(self.eval(arg, &mut inside, frame));
+                        }
+                        self.note_values(reason, span, &vals);
+                        let refs: Vec<&Val> = vals.iter().collect();
+                        Some(self.blend(format!("{name}!(..)"), &refs))
+                    }
+                    None => {
+                        self.note_tokens(mac, path, span);
+                        Some(Val::opaque(format!("{name}!(..)")))
+                    }
+                }
+            }
+        }
+    }
+
+    fn note_tokens(&mut self, mac: &syn::Macro, path: &Path, span: Span) {
+        let mut seen = Names::new();
+        idents_in(mac.tokens.clone(), &mut seen);
+        let vals: Vec<Val> = path
+            .vars
+            .iter()
+            .filter(|(name, _)| seen.contains(*name))
+            .map(|(_, val)| val.clone())
+            .collect();
+        self.note_values(
+            format!("macro `{}!` is not expanded", macro_name(mac)),
+            span,
+            &vals,
+        );
+    }
+
+    fn enter(
+        &mut self,
+        def: &FnDef,
+        args: Vec<Val>,
+        path: &mut Path,
+        frame: &Frame,
+        span: &Span,
+    ) -> Option<Val> {
+        let key = fn_key(def);
+        let nested_too_far = frame.depth >= MAX_CALL_DEPTH
+            || self.running.iter().filter(|k| **k == key).count() >= MAX_SAME_FUNCTION;
+        if nested_too_far || args.len() != def.inputs.len() {
+            let reason = if nested_too_far {
+                format!(
+                    "the call to `{}` is nested too deeply; it was not examined",
+                    def.name
+                )
+            } else {
+                format!(
+                    "the arguments of `{}` do not match its parameters",
+                    def.name
+                )
+            };
+            self.note_values(reason, span.clone(), &args);
+            return Some(self.returned(def, &args));
+        }
+        let has_closure = args.iter().any(|a| matches!(a, Val::Closure(_)));
+        let memo_key = (key, args.clone(), path.version);
+        if !has_closure && let Some(known) = self.memo.get(&memo_key) {
+            let known = known.clone();
+            path.facts = super::value::both(std::mem::take(&mut path.facts), known.always);
+            return known.val;
+        }
+        self.examined.insert(def.span.clone());
+        let mut inner = Path {
+            store: path.store.clone(),
+            version: path.version,
+            ..Path::default()
+        };
+        for (i, (name, val)) in def.inputs.iter().zip(args).enumerate() {
+            let val = with_type(val, def.input_types.get(i).cloned().flatten());
+            let val = match val {
+                Val::Opaque {
+                    text,
+                    mentions,
+                    carries,
+                } if text.chars().count() > 40 => Val::Opaque {
+                    text: name.clone(),
+                    mentions,
+                    carries,
+                },
+                other => other,
+            };
+            inner.vars.insert(name.clone(), val);
+        }
+        self.running.push(key);
+        let mut callee = Frame::of(def, frame.depth + 1);
+        callee.declared_on = frame.declared_on.clone();
+        if self.access_control(def, &mut inner, &mut callee).is_some()
+            && let Some(val) = self.block(&def.block, &mut inner, &mut callee)
+        {
+            self.leave(val, &inner, &mut callee);
+        }
+        self.running.pop();
+        let mut outcome = self.finish(def.returns, &mut inner, callee);
+        outcome.val = outcome.val.map(|val| with_type(val, def.output.clone()));
+        if !has_closure && inner.version == path.version {
+            self.memo.insert(memo_key, outcome.clone());
+        }
+        path.store = inner.store;
+        path.version = inner.version;
+        path.facts = super::value::both(std::mem::take(&mut path.facts), outcome.always);
+        outcome.val
+    }
+
+    fn returned(&self, def: &FnDef, args: &[Val]) -> Val {
+        let refs: Vec<&Val> = args.iter().collect();
+        self.blend(format!("{}(..)", def.name), &refs)
+    }
+
+    fn apply(
+        &mut self,
+        closure: usize,
+        args: Vec<Val>,
+        path: &mut Path,
+        frame: &Frame,
+    ) -> Option<Val> {
+        let (node, vars) = self.closures[closure].clone();
+        if frame.depth >= MAX_CALL_DEPTH {
+            return Some(Val::opaque("a closure result"));
+        }
+        let mut inner = Path {
+            vars,
+            store: path.store.clone(),
+            version: path.version,
+            ..Path::default()
+        };
+        let mut body = Frame {
+            file: frame.file.clone(),
+            module: frame.module.clone(),
+            ctx_type: frame.ctx_type.clone(),
+            impl_ty: frame.impl_ty.clone(),
+            key: frame.key,
+            depth: frame.depth + 1,
+            declared_on: frame.declared_on.clone(),
+            answers: true,
+            exits: Vec::new(),
+            failed: None,
+            loops: Vec::new(),
+        };
+        for (i, pat) in node.inputs.iter().enumerate() {
+            let arg = args
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| Val::opaque("an argument"));
+            self.bind(pat, arg, &mut inner, &body)?;
+        }
+        if let Some(val) = self.eval(&node.body, &mut inner, &mut body) {
+            self.leave(val, &inner, &mut body);
+        }
+        let outcome = self.finish(Returns::Nothing, &mut inner, body);
+        path.store = inner.store;
+        path.version = inner.version;
+        path.facts = super::value::both(std::mem::take(&mut path.facts), outcome.always);
+        outcome.val
+    }
+}
+
+struct Branches {
+    before: Facts,
+    assumed: Vec<Facts>,
+    alive: usize,
+    exits_before: usize,
+}
+
+fn answer_of(ways: &[(Path, Val)], learned: &[Facts]) -> Option<Cond> {
+    let mut answer = Cond {
+        yes: None,
+        no: None,
+        text: String::new(),
+    };
+    let mut yes_when = BTreeSet::new();
+    for ((way, val), facts) in ways.iter().zip(learned) {
+        let Val::Bool(cond) = val else { return None };
+        for (total, here) in [(&mut answer.yes, &cond.yes), (&mut answer.no, &cond.no)] {
+            if let Some(here) = here {
+                let here = super::value::both(here.clone(), facts.clone());
+                *total = Some(match total.take() {
+                    Some(known) => super::value::either(known, here),
+                    None => here,
+                });
+            }
+        }
+        if cond.yes.is_some() {
+            let label = way.label.as_ref().map_or("", |l| l.text.as_str());
+            yes_when.insert(match (label, cond.no.is_some()) {
+                ("", _) => cond.text.clone(),
+                (label, false) => label.to_string(),
+                (label, true) => format!("{label} && {}", cond.text),
+            });
+        }
+    }
+    answer.text = clip(yes_when.into_iter().collect::<Vec<_>>().join(" || "));
+    Some(answer)
+}
+
+fn drop_selections(facts: &mut Facts, selections: &[Fact]) {
+    for fact in selections {
+        if fact.identifies().is_empty() && fact.required_signer().is_none() {
+            facts.remove(fact);
+        }
+    }
+}
+
+fn settled(val: Val) -> Val {
+    match val {
+        Val::Success { value, .. } => *value,
+        other => other,
+    }
+}
+
+fn inner_value(val: &Val) -> &Val {
+    match val {
+        Val::Success { value, .. } => inner_value(value),
+        other => other,
+    }
+}
+
+fn element_type(ty: &str) -> String {
+    let inner = ty
+        .split_once('<')
+        .and_then(|(_, rest)| rest.strip_suffix('>'))
+        .or_else(|| {
+            ty.trim_start_matches('&')
+                .strip_prefix('[')
+                .and_then(|rest| rest.split([';', ']']).next())
+        });
+    inner.unwrap_or(ty).to_string()
+}
+
+fn with_type(val: Val, ty: Option<String>) -> Val {
+    let Some(ty) = ty else { return val };
+    match val {
+        Val::Data {
+            account,
+            path,
+            ty: None,
+        } => Val::Data {
+            account,
+            path,
+            ty: Some(ty),
+        },
+        Val::Success {
+            value,
+            when_ok,
+            certain,
+        } => {
+            let inner = ["Result<", "Option<"]
+                .iter()
+                .find_map(|head| ty.strip_prefix(head)?.strip_suffix('>'))
+                .map(|inner| inner.split(',').next().unwrap_or(inner).to_string());
+            Val::Success {
+                value: Box::new(with_type(*value, inner)),
+                when_ok,
+                certain,
+            }
+        }
+        other => other,
+    }
+}
+
+fn annotated_type(pat: &syn::Pat) -> Option<String> {
+    match pat {
+        syn::Pat::Type(t) if !matches!(&*t.ty, syn::Type::Infer(_)) => {
+            Some(super::type_to_string(&t.ty))
+        }
+        _ => None,
+    }
+}
+
+fn peel_reference(mut expr: &Expr) -> &Expr {
+    loop {
+        expr = match expr {
+            Expr::Paren(e) => &e.expr,
+            Expr::Group(e) => &e.expr,
+            Expr::Reference(e) => &e.expr,
+            Expr::Unary(e) if matches!(e.op, syn::UnOp::Deref(_)) => &e.expr,
+            _ => return expr,
+        };
+    }
+}
+
+fn has_let(expr: &Expr) -> bool {
+    match expr {
+        Expr::Let(_) => true,
+        Expr::Paren(e) => has_let(&e.expr),
+        Expr::Binary(e) if matches!(e.op, syn::BinOp::And(_)) => {
+            has_let(&e.left) || has_let(&e.right)
+        }
+        _ => false,
+    }
+}
+
+fn built_only_with(block: &syn::Block) -> Option<String> {
+    let mut found: Option<String> = None;
+    for stmt in &block.stmts {
+        match cfg_of(stmt) {
+            Some(cfg) if found.as_ref().is_none_or(|known| *known == cfg) => found = Some(cfg),
+            Some(_) => return None,
+            None => match stmt {
+                syn::Stmt::Expr(Expr::Call(call), None) if matches!(&*call.func, Expr::Path(p) if p.path.is_ident("Ok")) =>
+                    {}
+                _ => return None,
+            },
+        }
+    }
+    found
+}
+
+fn cfg_of(stmt: &syn::Stmt) -> Option<String> {
+    let attrs: &[syn::Attribute] = match stmt {
+        syn::Stmt::Local(l) => &l.attrs,
+        syn::Stmt::Macro(m) => &m.attrs,
+        syn::Stmt::Expr(e, _) => match e {
+            Expr::Macro(e) => &e.attrs,
+            Expr::If(e) => &e.attrs,
+            Expr::Call(e) => &e.attrs,
+            Expr::MethodCall(e) => &e.attrs,
+            Expr::Block(e) => &e.attrs,
+            Expr::Match(e) => &e.attrs,
+            Expr::Try(e) => &e.attrs,
+            Expr::Assign(e) => &e.attrs,
+            Expr::ForLoop(e) => &e.attrs,
+            Expr::Return(e) => &e.attrs,
+            _ => &[],
+        },
+        syn::Stmt::Item(_) => &[],
+    };
+    attrs
+        .iter()
+        .find(|a| a.path().is_ident("cfg"))
+        .map(|a| match &a.meta {
+            syn::Meta::List(list) => {
+                format!("cfg({})", rust_spacing(&list.tokens.to_string()))
+            }
+            _ => "cfg".to_string(),
+        })
+}
+
+fn is_any_error(pat: &syn::Pat) -> bool {
+    match pat {
+        syn::Pat::TupleStruct(p) => {
+            p.path.segments.last().is_some_and(|s| s.ident == "Err")
+                && p.elems.iter().all(|inner| match inner {
+                    syn::Pat::Wild(_) | syn::Pat::Rest(_) => true,
+                    syn::Pat::Ident(p) => p.subpat.is_none() && !is_type_name(&p.ident.to_string()),
+                    _ => false,
+                })
+        }
+        _ => false,
+    }
+}
+
+fn pattern_names(pat: &syn::Pat, out: &mut Names) {
+    struct Idents<'n>(&'n mut Names);
+    impl<'ast> syn::visit::Visit<'ast> for Idents<'_> {
+        fn visit_pat_ident(&mut self, node: &'ast syn::PatIdent) {
+            self.0.insert(node.ident.to_string());
+            syn::visit::visit_pat_ident(self, node);
+        }
+    }
+    syn::visit::Visit::visit_pat(&mut Idents(out), pat);
+}
+
+struct IdentUse<'n>(&'n mut Names);
+
+impl IdentUse<'_> {
+    fn of(expr: &Expr, out: &mut Names) {
+        syn::visit::Visit::visit_expr(&mut IdentUse(out), expr);
+    }
+}
+
+impl<'ast> syn::visit::Visit<'ast> for IdentUse<'_> {
+    fn visit_ident(&mut self, node: &'ast proc_macro2::Ident) {
+        self.0.insert(node.to_string());
+    }
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        idents_in(node.tokens.clone(), self.0);
+    }
+}
+
+fn idents_in(tokens: proc_macro2::TokenStream, out: &mut Names) {
+    for token in tokens {
+        match token {
+            proc_macro2::TokenTree::Ident(i) => {
+                out.insert(i.to_string());
+            }
+            proc_macro2::TokenTree::Group(g) => idents_in(g.stream(), out),
+            _ => {}
+        }
+    }
+}
+
+struct AssignedIn<'n>(&'n mut Names);
+
+impl AssignedIn<'_> {
+    fn of(block: &syn::Block, out: &mut Names) {
+        syn::visit::Visit::visit_block(&mut AssignedIn(out), block);
+    }
+}
+
+impl<'ast> syn::visit::Visit<'ast> for AssignedIn<'_> {
+    fn visit_expr_assign(&mut self, node: &'ast syn::ExprAssign) {
+        if let Expr::Path(p) = peel_reference(&node.left)
+            && let Some(ident) = p.path.get_ident()
+        {
+            self.0.insert(ident.to_string());
+        }
+        syn::visit::visit_expr_assign(self, node);
+    }
+}
+
+fn leaves_early(block: &syn::Block) -> bool {
+    struct Leaves(bool);
+    impl<'ast> syn::visit::Visit<'ast> for Leaves {
+        fn visit_expr_break(&mut self, _: &'ast syn::ExprBreak) {
+            self.0 = true;
+        }
+        fn visit_expr_continue(&mut self, _: &'ast syn::ExprContinue) {
+            self.0 = true;
+        }
+    }
+    let mut leaves = Leaves(false);
+    syn::visit::Visit::visit_block(&mut leaves, block);
+    leaves.0
+}
+
+fn first_argument(mac: &syn::Macro) -> Option<Expr> {
+    crate::frontend::syntax::macro_condition(mac.tokens.clone())
+}
+
+fn first_argument_loosely(mac: &syn::Macro) -> Option<Expr> {
+    let first = super::split_top_commas(mac.tokens.clone())
+        .into_iter()
+        .next()?;
+    syn::parse2(first).ok()
+}

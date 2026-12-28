@@ -922,6 +922,7 @@ fn build_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: format!("{state_type_name}::{}", func.name),
         body_resolved: func.body_resolved,
@@ -3073,7 +3074,7 @@ contract Vault {
             .unwrap();
         assert!(recipient.unbound);
         assert!(
-            !map.disagreements.is_empty(),
+            !map.minority_relations.is_empty(),
             "withdraw checks owner while sweep mutates Vault without owner check"
         );
     }

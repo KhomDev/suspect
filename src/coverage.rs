@@ -39,25 +39,6 @@ pub fn build(program: &Program, facts: &Facts) -> Coverage {
     build_with(program, facts, true)
 }
 
-pub fn build_map(program: &Program, facts: &Facts) -> Coverage {
-    let mut cov = build_with(program, facts, true);
-    let read = cov
-        .rows
-        .iter()
-        .filter(|r| {
-            !r.not_examined_reason.as_deref().is_some_and(|x| {
-                x.starts_with(BODY_NOT_RESOLVED) || x.starts_with(NO_ACCOUNTS_RESOLVED)
-            })
-        })
-        .map(|r| r.mechanisms.len())
-        .sum::<usize>();
-    cov.summary = format!(
-        "{read} of {} cells read; the map runs no generator, so none is hypothesised over",
-        cov.cells_total
-    );
-    cov
-}
-
 pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Coverage {
     let mechanisms = implemented_ids();
     let mut rows = Vec::new();
@@ -219,6 +200,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
 
     fn ep_with_unknowns(reasons: &[&str]) -> crate::ir::EntryPoint {
         crate::ir::EntryPoint {
+            checks: None,
             name: "go".into(),
             handler: String::new(),
             body_resolved: false,

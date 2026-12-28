@@ -374,15 +374,7 @@ fn map_json(dir: &Path) -> Value {
 }
 
 fn unknown_count(dir: &Path) -> usize {
-    let text = String::from_utf8(run_map(dir, "--text")).unwrap();
-    text.lines()
-        .find_map(|l| {
-            let rest = l.strip_prefix("blind spot: ")?;
-            let (n, tail) = rest.split_once(' ')?;
-            tail.starts_with("IR Unknown(s)")
-                .then(|| n.parse().unwrap())
-        })
-        .unwrap_or(0)
+    map_json(dir)["summary"]["unresolved"].as_u64().unwrap() as usize
 }
 
 fn instruction<'a>(map: &'a Value, name: &str) -> &'a Value {
@@ -440,7 +432,7 @@ fn stdlib_shadowed_method_chains_map_deterministically_in_every_format() {
     let dir = single_file(STDLIB_SHADOW_CHAIN);
     assert_three_identical_runs(dir.path(), "stdlib shadow chain");
     let map = map_json(dir.path());
-    assert_eq!(map["schema"], "suspect.map/v1");
+    assert_eq!(map["schema"], "suspect.map/v2");
     assert_eq!(map["framework"], "anchor");
     let names: Vec<&str> = map["instructions"]
         .as_array()
@@ -507,8 +499,9 @@ fn composite_anchor_accounts_with_validate_parse_without_panic_or_unknown_explos
     let rescue = instruction(&map, "rescue_tokens");
     let miner = account(rescue, "miner_token_account");
     assert!(
-        bound_to(miner).contains(&"token_vault".to_string()),
-        "assert_keys_neq! in rescue_tokens validate must bind miner_token_account to token_vault: {miner}"
+        guard_details(miner)
+            .contains(&"miner_token_account.key() != token_vault.key()".to_string()),
+        "assert_keys_neq! in rescue_tokens validate must be listed on miner_token_account: {miner}"
     );
     let unknowns = unknown_count(dir.path());
     assert!(
@@ -1036,7 +1029,7 @@ fn stdlib_position_and_ok_chains_emit_no_struct_method_unknowns() {
     let dir = single_file(STDLIB_SHADOW_CHAIN);
     let map = map_json(dir.path());
     let pool = account(instruction(&map, "add_liquidity"), "pool");
-    assert_eq!(bound_to(pool), ["authority"]);
+    assert_eq!(bound_to(pool), ["authority", "custody_mint"]);
 }
 
 #[test]
@@ -1054,10 +1047,6 @@ fn composite_validate_propagates_nested_stake_guards_and_bindings() {
         "nested StakeAccounts::validate must bind stake.stake to stake.mint_wrapper: {stake_bindings:?}"
     );
     assert!(
-        stake_bindings.contains(&("stake.mint_wrapper".into(), "guard `key-eq`".into())),
-        "nested validate key-eq guard must reach stake.stake: {stake_bindings:?}"
-    );
-    assert!(
         guard_details(stake)
             .iter()
             .any(|d| d.contains("stake.stake.mint") && d.contains("stake.mint_wrapper")),
@@ -1066,9 +1055,8 @@ fn composite_validate_propagates_nested_stake_guards_and_bindings() {
     );
     let wrapper_bindings = bindings(wrapper);
     for expected in [
-        ("stake.stake", "guard `key-eq`"),
+        ("stake.stake", "field equality"),
         ("rewards_token_mint", "key equality"),
-        ("rewards_token_mint", "guard `key-eq`"),
     ] {
         assert!(
             wrapper_bindings.contains(&(expected.0.to_string(), expected.1.to_string())),
@@ -1098,17 +1086,16 @@ fn same_named_accounts_in_two_crates_keep_composite_validate_propagation() {
     }
     let mm = bindings(account(merge, "stake.mm"));
     assert!(
-        mm.contains(&("stake.miner".into(), "guard `key-eq`".into())),
+        mm.contains(&("stake.miner".into(), "field equality".into())),
         "nested QuarryStake::validate must bind stake.mm to stake.miner: {mm:?}"
     );
     assert!(
-        mm.contains(&("reward_vault".into(), "guard `key-eq`".into())),
+        mm.contains(&("reward_vault".into(), "field equality".into())),
         "outer validate must bind stake.mm to reward_vault: {mm:?}"
     );
     let miner = bindings(account(merge, "stake.miner"));
     assert!(
-        miner.contains(&("stake.mm".into(), "field equality".into()))
-            && miner.contains(&("stake.mm".into(), "guard `key-eq`".into())),
+        miner.contains(&("stake.mm".into(), "field equality".into())),
         "stake.miner must receive the propagated nested binding: {miner:?}"
     );
     assert!(
@@ -1134,71 +1121,25 @@ fn same_named_accounts_in_two_crates_keep_composite_validate_propagation() {
 }
 
 #[test]
-fn disagreement_keeps_assert_keys_neq_inequality_and_qualifies_cpi_binding() {
+fn an_inequality_is_listed_on_both_accounts_and_never_compared_across_instructions() {
     let dir = single_file(DISAGREEMENT_NEQ_CPI);
-    assert_three_identical_runs(dir.path(), "disagreement neq retention");
+    assert_three_identical_runs(dir.path(), "inequality retention");
     let map = map_json(dir.path());
-    let disagreements = map["disagreements"].as_array().expect("disagreements");
-    let relations: Vec<&str> = disagreements
-        .iter()
-        .map(|d| d["relation"].as_str().unwrap())
-        .collect();
-    let cpi: Vec<&Value> = disagreements
-        .iter()
-        .filter(|d| {
-            d["relation"]
-                .as_str()
-                .unwrap()
-                .starts_with("spl_token::transfer binds it to miner_token_account")
-        })
-        .collect();
-    assert_eq!(
-        cpi.len(),
-        1,
-        "expected one CPI binding disagreement: {relations:?}"
-    );
-    assert_eq!(
-        cpi[0]["relation"],
-        "spl_token::transfer binds it to miner_token_account (with token_vault_key != miner_token_account.key())",
-        "CPI binding disagreement must be qualified with the retained inequality"
-    );
-    assert_eq!(cpi[0]["state_type"], "Miner");
-    assert_eq!(cpi[0]["enforced_in"], serde_json::json!(["rescue_tokens"]));
-    assert_eq!(cpi[0]["missing_in"], serde_json::json!(["withdraw_tokens"]));
-    for expected in [
-        "token_vault_key != miner_token_account.key()",
-        "token_vault_key != destination_token_account.key()",
-    ] {
-        let hit = disagreements
-            .iter()
-            .find(|d| d["relation"] == expected)
-            .unwrap_or_else(|| {
-                panic!("inequality {expected} dropped from disagreements: {relations:?}")
-            });
-        assert_eq!(hit["enforced_in"], serde_json::json!(["rescue_tokens"]));
-        assert_eq!(hit["missing_in"], serde_json::json!(["withdraw_tokens"]));
-    }
-    for flipped in [
-        "token_vault_key == miner_token_account.key()",
-        "token_vault_key == destination_token_account.key()",
-        "spl_token::transfer binds it to miner_token_account",
-    ] {
-        assert!(
-            !relations.contains(&flipped),
-            "polarity lost or CPI binding left unqualified: {flipped} in {relations:?}"
-        );
-    }
     let rescue = instruction(&map, "rescue_tokens");
-    let miner = bindings(account(rescue, "miner"));
+    let expected = "miner.token_vault_key != miner_token_account.key()".to_string();
+    for name in ["miner", "miner_token_account"] {
+        let listed = guard_details(account(rescue, name));
+        assert!(listed.contains(&expected), "{name}: {listed:?}");
+    }
+    let vias = bindings(account(rescue, "miner_token_account"));
     assert!(
-        miner.contains(&("miner_token_account".into(), "field inequality".into())),
-        "rescue_tokens miner must record the field inequality: {miner:?}"
+        vias.iter().all(|(_, via)| via.starts_with("cpi-callee")),
+        "{vias:?}"
     );
-    let text = String::from_utf8(run_map(dir.path(), "--text")).unwrap();
-    assert!(
-        text.contains(
-            "spl_token::transfer binds it to miner_token_account (with token_vault_key != miner_token_account.key())"
-        ),
-        "text map must print the qualified CPI binding:\n{text}"
-    );
+    for list in ["disagreements", "minority_relations"] {
+        for d in map[list].as_array().unwrap() {
+            let relation = d["relation"].as_str().unwrap();
+            assert!(!relation.contains("token_vault_key"), "{relation}");
+        }
+    }
 }

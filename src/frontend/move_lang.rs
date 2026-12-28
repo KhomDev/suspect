@@ -1313,6 +1313,7 @@ fn build_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: format!("{}::{}", module.name, func.name),
         body_resolved: true,
@@ -3126,7 +3127,7 @@ module demo::aptos_vault {
         assert!(drain.no_signer.is_some());
         assert!(drain.unbound_accounts.contains(&"recipient".to_string()));
         assert!(
-            !m.disagreements.is_empty(),
+            !m.minority_relations.is_empty(),
             "expected disagreement between set_admin and drain_unchecked on Vault"
         );
     }

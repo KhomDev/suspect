@@ -300,7 +300,12 @@ fn a_bool_helper_with_a_second_way_to_pass_is_an_unknown() {
             "if v.total == 0 { return true; } v.authority == s.key()",
         ),
     );
-    assert_not_enforced(&source);
+    let map = map_of(&source);
+    assert_eq!(bound_to(&map, "go", "vault"), Vec::<String>::new());
+    assert!(
+        checks(&map).iter().all(|c| c.starts_with("one-of ")),
+        "{map}"
+    );
     assert_eq!(unproven(&source), 1);
 }
 
@@ -439,24 +444,20 @@ fn a_dispatch_arm_that_discards_the_handler_error_enforces_nothing() {
 }
 
 #[test]
-fn a_bool_helper_inside_require_is_printed_as_written() {
+fn a_bool_helper_inside_require_is_printed_as_the_check_it_makes() {
     let map = map_of(&anchor_source(
         &format!("require!(chk{ARGS}, E::X);"),
         &helper("-> bool", "v.authority == s.key()"),
     ));
+    assert_eq!(bound_to(&map, "go", "vault"), [FIELD_EQUALITY]);
     assert_eq!(
-        bound_to(&map, "go", "vault"),
-        ["authority via guard `require`"]
-    );
-    let printed = map.to_string().replace(' ', "");
-    assert!(
-        printed.contains("chk(&mutctx.accounts.vault,&ctx.accounts.authority)"),
-        "{map}"
+        guard_lines(&map, "go", "vault"),
+        ["key-eq vault.authority == authority.key()"]
     );
 }
 
 #[test]
-fn an_option_turned_into_an_error_is_an_unknown() {
+fn an_option_turned_into_an_error_is_enforced() {
     let source = anchor_source(
         &format!("chk{ARGS}.ok_or(E::X)?;"),
         &helper(
@@ -464,8 +465,10 @@ fn an_option_turned_into_an_error_is_an_unknown() {
             &format!("if {DIFFERENT} {{ return None; }} Some(1)"),
         ),
     );
-    assert_not_enforced(&source);
-    assert_eq!(unproven(&source), 1);
+    assert_eq!(bound_to(&map_of(&source), "go", "vault"), [FIELD_EQUALITY]);
+    let dropped = source.replace(".ok_or(E::X)?", ".ok_or(E::X).ok()");
+    assert_ne!(dropped, source);
+    assert_not_enforced(&dropped);
 }
 
 #[test]

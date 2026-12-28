@@ -18,10 +18,7 @@ fn a_state_field_with_the_name_of_an_account_is_not_that_account() {
     ));
     assert_eq!(guard_lines(&m, "go", "admin"), Vec::<String>::new());
     assert_eq!(account(&m, "go", "admin")["unbound"], true);
-    assert_eq!(
-        bound_to(&m, "go", "vault"),
-        ["current via field equality", "current via guard `key-eq`"]
-    );
+    assert_eq!(bound_to(&m, "go", "vault"), ["current via field equality"]);
 }
 
 #[test]
@@ -43,19 +40,22 @@ fn an_account_compared_with_a_constant_is_not_unbound() {
 }
 
 #[test]
-fn a_writer_with_two_accounts_of_the_type_is_named_once() {
+fn a_writer_with_two_accounts_of_the_type_is_named_once_for_each_account() {
     let m = map_of(&anchor(
         WRITERS_A_AND_B,
         &(accounts("A", HAS_ONE)
             + &accounts(
                 "B",
-                "#[account(mut)] pub vault: Account<'info, Vault>, #[account(mut)] pub other: Account<'info, Vault>,",
+                "#[account(mut)] pub vault: Account<'info, Vault>, #[account(mut)] pub other: Account<'info, Vault>, pub authority: Signer<'info>,",
             )),
     ));
-    assert_eq!(
-        m["disagreements"][0]["missing_in"],
-        serde_json::json!(["b"])
-    );
+    let missing: Vec<&str> = m["disagreements"][0]["missing_in"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|at| at["account"].as_str().unwrap())
+        .collect();
+    assert_eq!(missing, ["vault", "other"]);
 }
 
 #[test]
@@ -80,20 +80,20 @@ fn two_programs_with_one_type_name_do_not_disagree_with_each_other() {
 }
 
 #[test]
-fn an_instruction_with_no_listed_accounts_is_not_counted_as_read() {
+fn an_instruction_with_no_listed_accounts_lists_none() {
     let m = map_of(&anchor(
         "pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }",
         "#[derive(Accounts)] pub struct Go {}",
     ));
-    let spots = m["blind_spots"].to_string();
-    assert!(spots.contains("0 of 7 cells read"), "{spots}");
+    assert_eq!(m["summary"]["accounts"], 0);
+    assert_eq!(m["instructions"][0]["accounts"], serde_json::json!([]));
 }
 
 #[test]
-fn the_unknown_count_says_the_facts_are_missing() {
+fn a_macro_that_is_not_expanded_is_listed_with_its_instruction() {
     let m = map_of(&anchor_go("check!(ctx);", VAULT_AND_AUTHORITY));
-    let spots = m["blind_spots"].to_string();
-    assert!(spots.contains("1 IR Unknown(s)"), "{spots}");
-    assert!(!spots.contains("never omitted"), "{spots}");
-    assert!(spots.contains("--dump-ir"), "{spots}");
+    let gaps = m["instructions"][0]["unresolved"].to_string();
+    assert!(gaps.contains("macro `check!` is not expanded"), "{gaps}");
+    assert_eq!(m["summary"]["unresolved"], 1);
+    assert_eq!(account(&m, "go", "vault")["status"], "unknown");
 }

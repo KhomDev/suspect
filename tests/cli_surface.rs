@@ -89,7 +89,7 @@ fn explain_unknown_id_is_an_error_with_the_implemented_list() {
 }
 
 #[test]
-fn every_ledger_subcommand_is_a_clean_not_implemented_error() {
+fn the_removed_ledger_command_is_a_usage_error() {
     for args in [
         vec!["ledger", "show"],
         vec!["ledger", "kill", "abc", "--reason", "test"],
@@ -99,7 +99,7 @@ fn every_ledger_subcommand_is_a_clean_not_implemented_error() {
         let out = run(&args);
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         assert!(
-            stderr(&out).contains("not implemented"),
+            stderr(&out).contains("unrecognized subcommand"),
             "{args:?}: {}",
             stderr(&out)
         );
@@ -222,7 +222,7 @@ fn map_json_is_the_map_schema_and_text_is_not_json() {
     let json = run(&["map", &f(), "--json"]);
     assert!(json.status.success());
     let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
-    assert_eq!(v["schema"], "suspect.map/v1");
+    assert_eq!(v["schema"], "suspect.map/v2");
     assert!(v["instructions"].as_array().unwrap().len() >= 4);
 
     let text = run(&["map", &f(), "--text"]);

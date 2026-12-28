@@ -1,31 +1,36 @@
 suspect map - account-constraint map (suspect 0.4.0)
-framework: anchor; 2 instructions; 6 accounts; 2 unbound; 97 LOC
+framework: anchor; 2 instructions; 6 accounts; 0 unbound; 97 LOC
 
-instruction initialize
+instruction initialize [programs/pool/src/lib.rs:27-32]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:64]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: init                                     [programs/pool/src/lib.rs:64] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:64] at attribute
-      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:64] at attribute
+      constraint: space = 8 + Pool::LEN                    [programs/pool/src/lib.rs:64] at attribute
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:66]
       constraint: mut                                      [programs/pool/src/lib.rs:66] at attribute
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:68]
-      bound to:   nothing
-  accounts with no binding to anything: system_program
+      by type:    address is the `System` program, and it is executable
+  required signer: payer [programs/pool/src/lib.rs:66] at attribute
 
-instruction stake
+instruction stake [programs/pool/src/lib.rs:36-43]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:73]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:73] at attribute
+      unknown:    the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
   user                     Signer                       writable, signer  [programs/pool/src/lib.rs:75]
       constraint: mut                                      [programs/pool/src/lib.rs:75] at attribute
   vault                    SystemAccount                writable  [programs/pool/src/lib.rs:77]
+      by type:    owned by the system program
       constraint: mut                                      [programs/pool/src/lib.rs:77] at attribute
-      bound to:   nothing
-  accounts with no binding to anything: vault
+      unknown:    the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
+  required signer: user [programs/pool/src/lib.rs:75] at attribute
+  not followed: the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
 
 cross-instruction disagreements
-  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+  none: no relation is enforced by at least half of the comparable writers of a state type and left out by another
 
-coverage: 14 of 14 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 2 of 2; places that could not be followed: 1
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

@@ -69,15 +69,14 @@ The end of what `suspect map examples/two-withdraws` prints:
 ```text
 cross-instruction disagreements
   Vault: authority == authority.key()
-    enforced in: withdraw
-    missing in:  withdraw_fees
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+    enforced in:  withdraw (vault) [src/lib.rs:29]
+    missing in:   withdraw_fees (vault) [src/lib.rs:37]
+    at least half of the instructions that write this state type enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
 
-coverage: 14 of 14 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 2 of 2; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 4 IR Unknown(s): an account or a check the frontend did not resolve is missing above; `suspect scan <target> --dump-ir` lists each with its reason
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
 ```
 <!-- END GENERATED MAP EXAMPLE -->
 

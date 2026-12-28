@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
+pub mod checks;
 pub mod cli;
 pub mod confirm;
 pub mod coverage;
 pub mod cpi_contracts;
+pub mod diff;
 pub mod facts;
 pub mod falsify;
 pub mod frontend;

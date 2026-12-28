@@ -288,6 +288,7 @@ fn build_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: format!("{}::{}", contract.name, func.name),
         body_resolved: true,
@@ -1657,7 +1658,7 @@ def drain(recipient: address):
             .unwrap();
         assert!(recipient.unbound);
         assert!(
-            !map.disagreements.is_empty(),
+            !map.minority_relations.is_empty(),
             "withdraw checks owner via helper while drain mutates Vault without owner check"
         );
     }

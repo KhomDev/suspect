@@ -45,8 +45,11 @@ fn readme_map_example_matches_fixture() {
         .expect("section");
     let shown = &text[tail..];
     // What the README says the example shows.
-    assert!(shown.contains("enforced in: withdraw\n"), "{shown}");
-    assert!(shown.contains("missing in:  withdraw_fees\n"), "{shown}");
+    assert!(shown.contains("enforced in:  withdraw (vault)"), "{shown}");
+    assert!(
+        shown.contains("missing in:   withdraw_fees (vault)"),
+        "{shown}"
+    );
     block("README.md", "GENERATED MAP EXAMPLE", "text", shown);
 }
 

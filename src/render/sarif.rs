@@ -1,8 +1,10 @@
 use serde_json::{Value, json};
 
+use crate::diff::{self, Diff};
 use crate::map::Map;
+use crate::run::Tool;
 
-const RULES: [(&str, &str); 5] = [
+const MAP_RULES: [(&str, &str); 6] = [
     (
         "suspect.map/unbound-account",
         "an account with no binding to anything in this instruction",
@@ -18,6 +20,10 @@ const RULES: [(&str, &str); 5] = [
     (
         "suspect.map/body-not-resolved",
         "an instruction whose handler body was not resolved, so its checks were not read",
+    ),
+    (
+        "suspect.map/not-read",
+        "source that was not read, so nothing is said about it",
     ),
     (
         "suspect.map/blind-spot",
@@ -44,17 +50,6 @@ fn result(rule: &str, message: String, locations: Vec<Value>) -> Value {
 }
 
 pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
-    let rules: Vec<Value> = RULES
-        .iter()
-        .map(|(id, text)| {
-            json!({
-                "id": id,
-                "shortDescription": { "text": text },
-                "defaultConfiguration": { "level": "note" },
-            })
-        })
-        .collect();
-
     let mut results = Vec::new();
     for ins in &map.instructions {
         if !ins.body_resolved {
@@ -88,23 +83,38 @@ pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
         }
     }
     for d in &map.disagreements {
-        let locations = map
-            .instructions
+        let locations = d
+            .missing_in
             .iter()
-            .filter(|i| d.enforced_in.contains(&i.name) || d.missing_in.contains(&i.name))
-            .map(|i| location(&i.span.file, i.span.start, i.span.end))
+            .chain(&d.sometimes_in)
+            .chain(&d.enforced_in)
+            .map(|site| location(&site.span.file, site.span.start, site.span.end))
             .collect();
+        let names = |sites: &[crate::map::Site]| {
+            sites
+                .iter()
+                .map(|site| site.instruction.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         results.push(result(
             "suspect.map/disagreement",
             format!(
                 "{}: {}; enforced in: {}; missing in: {}. {}",
                 d.state_type,
                 d.relation,
-                d.enforced_in.join(", "),
-                d.missing_in.join(", "),
+                names(&d.enforced_in),
+                names(&d.missing_in),
                 d.note
             ),
             locations,
+        ));
+    }
+    for file in &map.not_read {
+        results.push(result(
+            "suspect.map/not-read",
+            format!("not read: {file}"),
+            Vec::new(),
         ));
     }
     for spot in &map.blind_spots {
@@ -115,23 +125,87 @@ pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
         ));
     }
 
+    let rules = MAP_RULES.map(|(id, text)| rule(id.to_string(), text));
+    document(
+        &map.tool,
+        &rules,
+        json!({
+            "schema": map.schema,
+            "framework": map.framework,
+            "support": map.support,
+            "summary": map.summary,
+        }),
+        results,
+    )
+}
+
+pub fn diff_sarif(diff: &Diff) -> anyhow::Result<String> {
+    let id = |kind| format!("suspect.diff/{}", diff::kind_name(kind));
+    let rules = diff::SECTIONS.map(|(kind, title)| rule(id(kind), title));
+    let results = diff
+        .changes
+        .iter()
+        .map(|change| {
+            let mut message = diff::instructions(change);
+            for part in [Some(diff::headline(change)), change.reason.clone()]
+                .into_iter()
+                .flatten()
+                .filter(|part| !part.is_empty())
+            {
+                message.push_str(": ");
+                message.push_str(&part);
+            }
+            let at = change.new_span.as_ref().or(change.old_span.as_ref());
+            result(
+                &id(change.kind),
+                message,
+                at.map(|s| location(&s.file, s.start, s.end))
+                    .into_iter()
+                    .collect(),
+            )
+        })
+        .collect();
+    document(
+        &diff.tool,
+        &rules,
+        json!({
+            "schema": diff.schema,
+            "framework": diff.framework,
+            "support": diff.support,
+            "old": diff.old,
+            "new": diff.new,
+        }),
+        results,
+    )
+}
+
+fn rule(id: String, text: &str) -> Value {
+    json!({
+        "id": id,
+        "shortDescription": { "text": text },
+        "defaultConfiguration": { "level": "note" },
+    })
+}
+
+fn document(
+    tool: &Tool,
+    rules: &[Value],
+    properties: Value,
+    results: Vec<Value>,
+) -> anyhow::Result<String> {
     let doc = json!({
         "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
         "version": "2.1.0",
         "runs": [{
             "tool": { "driver": {
-                "name": map.tool.name,
-                "version": map.tool.version,
+                "name": tool.name,
+                "version": tool.version,
                 "informationUri": "https://github.com/KhomDev/suspect",
                 "rules": rules
             }},
             "invocations": [{
                 "executionSuccessful": true,
-                "properties": {
-                    "schema": map.schema,
-                    "framework": map.framework,
-                    "summary": map.summary,
-                }
+                "properties": properties
             }],
             "results": results
         }]
@@ -311,11 +385,11 @@ pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
             .filter(|r| r["ruleId"] == "suspect.map/disagreement")
             .collect();
         assert_eq!(dis.len(), 1, "{:?}", rule_ids(&rs));
-        let mut want: Vec<(String, u64)> = m
-            .instructions
+        let mut want: Vec<(String, u64)> = d
+            .enforced_in
             .iter()
-            .filter(|i| d.enforced_in.contains(&i.name) || d.missing_in.contains(&i.name))
-            .map(|i| (i.span.file.clone(), i.span.start as u64))
+            .chain(&d.missing_in)
+            .map(|at| (at.span.file.clone(), at.span.start as u64))
             .collect();
         let mut got: Vec<(String, u64)> = dis[0]["locations"]
             .as_array()

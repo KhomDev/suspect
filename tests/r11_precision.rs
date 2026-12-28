@@ -340,7 +340,7 @@ module demo::sale {
         m_bug
             .disagreements
             .iter()
-            .any(|d| d.missing_in.iter().any(|x| x == "unguarded")),
+            .any(|d| d.missing_in.iter().any(|x| x.instruction == "unguarded")),
         "missing AdminCap MUST still trigger a disagreement: {:?}",
         m_bug.disagreements
     );
@@ -516,7 +516,7 @@ module demo::vesting {
             .any(|d| d.state_type == "vesting::Params"
                 && d.missing_in
                     .iter()
-                    .any(|x| x == "vesting::update_unchecked")),
+                    .any(|x| x.instruction == "vesting::update_unchecked")),
         "same-module vesting::Params mismatch MUST still be flagged with qualified type: {:?}",
         m.disagreements
     );
@@ -1130,14 +1130,12 @@ fn run_map_json(rel_dir: &str) -> Value {
 }
 
 fn total_missing_in(v: &Value) -> usize {
-    v["disagreements"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .map(|d| d["missing_in"].as_array().map_or(0, Vec::len))
-                .sum()
-        })
-        .unwrap_or(0)
+    ["disagreements", "minority_relations"]
+        .iter()
+        .filter_map(|list| v[list].as_array())
+        .flatten()
+        .map(|d| d["missing_in"].as_array().map_or(0, Vec::len))
+        .sum()
 }
 
 fn total_no_signer(v: &Value) -> usize {

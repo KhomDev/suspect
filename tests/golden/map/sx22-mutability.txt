@@ -1,46 +1,58 @@
 suspect map - account-constraint map (suspect 0.4.0)
-framework: anchor; 3 instructions; 11 accounts; 5 unbound; 118 LOC
+framework: anchor; 3 instructions; 11 accounts; 1 unbound; 118 LOC
 
-instruction initialize
+instruction initialize [programs/pool/src/lib.rs:26-31]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:61]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: init                                     [programs/pool/src/lib.rs:61] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:61] at attribute
-      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:61] at attribute
+      constraint: space = 8 + Pool::LEN                    [programs/pool/src/lib.rs:61] at attribute
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:63]
       constraint: mut                                      [programs/pool/src/lib.rs:63] at attribute
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:65]
-      bound to:   nothing
-  accounts with no binding to anything: system_program
+      by type:    address is the `System` program, and it is executable
+  required signer: payer [programs/pool/src/lib.rs:63] at attribute
 
-instruction deploy
+instruction deploy [programs/pool/src/lib.rs:34-48]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:70]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:70] at attribute
+      bound to:   nothing; only its type is checked
   vault                    UncheckedAccount             writable  [programs/pool/src/lib.rs:72]
       constraint: mut                                      [programs/pool/src/lib.rs:72] at attribute
-      bound to:   nothing
+      unknown:    the body of method `cpi_handle` is not in this source tree [programs/pool/src/lib.rs:41]
   yield_state              Account<YieldState>          writable  [programs/pool/src/lib.rs:75]
+      by type:    owned by the program that declares `YieldState`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:75] at attribute
+      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:39]
   yield_position           UncheckedAccount             writable  [programs/pool/src/lib.rs:77]
       constraint: mut                                      [programs/pool/src/lib.rs:77] at attribute
-      bound to:   nothing
+      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:40]
   yield_vault              UncheckedAccount             writable  [programs/pool/src/lib.rs:80]
       constraint: mut                                      [programs/pool/src/lib.rs:80] at attribute
-      bound to:   nothing
+      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:42]
   yield_program            UncheckedAccount             read-only  [programs/pool/src/lib.rs:83]
-      bound to:   nothing
-  accounts with no binding to anything: vault, yield_position, yield_vault, yield_program
-  no signer: this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer [programs/pool/src/lib.rs:36]
+      bound to:   nothing; it is passed to cpi::deposit [programs/pool/src/lib.rs:45]
+  accounts with no binding to anything: yield_program
+  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:39]
+  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:40]
+  not followed: the body of method `cpi_handle` is not in this source tree [programs/pool/src/lib.rs:41]
+  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:42]
+  examined: programs/pool/src/lib.rs:34-48, programs/pool/src/lib.rs:69-85
 
-instruction set_limit
+instruction set_limit [programs/pool/src/lib.rs:51-56]
   config                   Account<Config>              read-only  [programs/pool/src/lib.rs:89]
+      by type:    owned by the program that declares `Config`, with its discriminator
+      unknown:    the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:54]
   user                     Signer                       writable, signer  [programs/pool/src/lib.rs:90]
       constraint: mut                                      [programs/pool/src/lib.rs:90] at attribute
+  required signer: user [programs/pool/src/lib.rs:90] at attribute
+  not followed: the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:54]
 
 cross-instruction disagreements
-  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+  none: no relation is enforced by at least half of the comparable writers of a state type and left out by another
 
-coverage: 21 of 21 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 3 of 3; places that could not be followed: 5
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 6 IR Unknown(s): an account or a check the frontend did not resolve is missing above; `suspect scan <target> --dump-ir` lists each with its reason
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

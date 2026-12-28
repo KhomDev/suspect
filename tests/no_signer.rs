@@ -68,12 +68,31 @@ fn a_transfer_with_no_signer_is_called_out() {
 }
 
 #[test]
-fn an_unchecked_authority_is_not_a_signer() {
-    let authority = format!("{TOKENS}\n/// CHECK: none\npub authority: AccountInfo<'info>,");
-    let l = line(&program(&authority, TRANSFER)).expect("an AccountInfo is not a signer");
+fn an_unchecked_authority_the_program_signs_for_is_not_a_signer() {
+    let by_seeds = TRANSFER.replace(
+        "CpiContext::new(ctx.accounts.token_program.to_account_info(), cpi)",
+        "CpiContext::new_with_signer(ctx.accounts.token_program.to_account_info(), cpi, &[&[b\"a\"]])",
+    );
+    assert_ne!(by_seeds, TRANSFER);
+    let authority = format!(
+        "{TOKENS}
+/// CHECK: none
+pub authority: AccountInfo<'info>,"
+    );
+    let l = line(&program(&authority, &by_seeds)).expect("the program signs, no caller does");
     assert!(l.contains("moves tokens or lamports"), "{l}");
     let unchecked = authority.replace("AccountInfo<'info>", "UncheckedAccount<'info>");
-    assert!(line(&program(&unchecked, TRANSFER)).is_some());
+    assert!(line(&program(&unchecked, &by_seeds)).is_some());
+}
+
+#[test]
+fn an_unchecked_authority_the_token_program_needs_a_signature_from_is_a_signer() {
+    let authority = format!(
+        "{TOKENS}
+/// CHECK: none
+pub authority: AccountInfo<'info>,"
+    );
+    assert_eq!(line(&program(&authority, TRANSFER)), None);
 }
 
 #[test]

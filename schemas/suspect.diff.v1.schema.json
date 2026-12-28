@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KhomDev/suspect/schemas/v1/diff.schema.json",
+  "title": "suspect.diff/v1",
+  "description": "What changed in the account checks between two versions of a program. Every entry names the instructions, the check before and after, and where both are in the source. It grades nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "tool",
+    "framework",
+    "support",
+    "old",
+    "new",
+    "changes",
+    "matched_as_renames",
+    "blind_spots"
+  ],
+  "properties": {
+    "schema": {
+      "const": "suspect.diff/v1"
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "framework": {
+      "type": "string",
+      "enum": [
+        "anchor",
+        "native",
+        "pinocchio",
+        "solidity",
+        "vyper",
+        "move",
+        "cosmwasm"
+      ]
+    },
+    "support": {
+      "type": "string",
+      "enum": [
+        "stable",
+        "experimental"
+      ]
+    },
+    "old": {
+      "$ref": "#/$defs/version"
+    },
+    "new": {
+      "$ref": "#/$defs/version"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "instructions"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "removed",
+              "weakened",
+              "unbound",
+              "no-signer",
+              "changed",
+              "unclear",
+              "added",
+              "strengthened",
+              "instruction-removed",
+              "instruction-added"
+            ]
+          },
+          "instructions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "account": {
+            "type": "string"
+          },
+          "was": {
+            "type": "string"
+          },
+          "now": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "old_span": {
+            "$ref": "#/$defs/span"
+          },
+          "new_span": {
+            "$ref": "#/$defs/span"
+          }
+        }
+      }
+    },
+    "matched_as_renames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "what",
+          "instruction",
+          "old",
+          "new"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "account",
+              "instruction"
+            ]
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "old": {
+            "type": "string"
+          },
+          "new": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "blind_spots": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "instructions",
+        "bodies_read",
+        "unresolved",
+        "loc"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bodies_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "loc": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

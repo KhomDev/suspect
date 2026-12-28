@@ -1,27 +1,29 @@
 suspect map - account-constraint map (suspect 0.4.0)
-framework: solidity; 7 instructions; 17 accounts; 0 unbound; 80 LOC
+framework: solidity (experimental: checks and gaps may be wrong); 7 instructions; 17 accounts; 0 unbound; 80 LOC
 
-instruction receive
+instruction receive [src/Vault.sol:40-43]
   self                     Account<Vault>               writable  [src/Vault.sol:40-43]
       constraint: mut                                      [src/Vault.sol:40-43] at attribute
-      guard:      self.balances[msg_sender] scoped muta... [src/Vault.sol:41] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:41] at handler
       bound to:   msg_sender (guard `key-eq`)
   msg_sender               Signer                       read-only, signer  [src/Vault.sol:40-43]
       constraint: signer                                   [src/Vault.sol:40-43] at attribute
-      guard:      self.balances[msg_sender] scoped muta... [src/Vault.sol:41] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:41] at handler
       bound to:   self (guard `key-eq`)
+  required signer: msg_sender [src/Vault.sol:40-43] at attribute
 
-instruction deposit
+instruction deposit [src/Vault.sol:45-48]
   self                     Account<Vault>               writable  [src/Vault.sol:45-48]
       constraint: mut                                      [src/Vault.sol:45-48] at attribute
-      guard:      self.balances[msg_sender] scoped muta... [src/Vault.sol:46] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:46] at handler
       bound to:   msg_sender (guard `key-eq`)
   msg_sender               Signer                       read-only, signer  [src/Vault.sol:45-48]
       constraint: signer                                   [src/Vault.sol:45-48] at attribute
-      guard:      self.balances[msg_sender] scoped muta... [src/Vault.sol:46] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:46] at handler
       bound to:   self (guard `key-eq`)
+  required signer: msg_sender [src/Vault.sol:45-48] at attribute
 
-instruction setFeeRecipient
+instruction setFeeRecipient [src/Vault.sol:50-54]
   self                     Account<Vault>               writable  [src/Vault.sol:50-54]
       constraint: mut                                      [src/Vault.sol:50-54] at attribute
       constraint: constraint = self.owner == msg_sender.key() [src/Vault.sol:50-54] at attribute
@@ -34,8 +36,9 @@ instruction setFeeRecipient
   recipient                UncheckedAccount             read-only  [src/Vault.sol:50]
       constraint: constraint = checked(recipient)          [src/Vault.sol:50] at attribute
       guard:      recipient != address(0)                  [src/Vault.sol:51] at handler
+  required signer: msg_sender [src/Vault.sol:50-54] at attribute
 
-instruction sweep
+instruction sweep [src/Vault.sol:56-60]
   self                     Account<Vault>               read-only  [src/Vault.sol:56-60]
       constraint: constraint = self.owner == msg_sender.key() [src/Vault.sol:56-60] at attribute
       guard:      msg_sender == self.owner                 [src/Vault.sol:23] at helper
@@ -52,24 +55,28 @@ instruction sweep
       constraint: constraint = checked(to)                 [src/Vault.sol:56] at attribute
       guard:      token.transfer(to, amount)               [src/Vault.sol:58] at handler
       bound to:   token (guard `require`)
+  required signer: msg_sender [src/Vault.sol:56-60] at attribute
+  not followed: library/external call `token.balanceOf` not resolved [src/Vault.sol:57]
 
-instruction withdraw
+instruction withdraw [src/Vault.sol:62-68]
   self                     Account<Vault>               writable  [src/Vault.sol:62-68]
       constraint: mut                                      [src/Vault.sol:62-68] at attribute
       constraint: constraint = self.balances == msg_sender.key() [src/Vault.sol:62-68] at attribute
       constraint: constraint = nonReentrant(self)          [src/Vault.sol:62-68] at attribute
       guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:63] at handler
-      guard:      self.balances[msg_sender] scoped muta... [src/Vault.sol:64] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:64] at handler
       guard:      modifier nonReentrant (self)             [src/Vault.sol:62] at handler
       guard:      !self.entered                            [src/Vault.sol:28] at helper
       bound to:   msg_sender (field equality); msg_sender (guard `key-eq`); msg_sender (guard `signer`)
   msg_sender               Signer                       read-only, signer  [src/Vault.sol:62-68]
       constraint: signer                                   [src/Vault.sol:62-68] at attribute
       guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:63] at handler
-      guard:      self.balances[msg_sender] scoped muta... [src/Vault.sol:64] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:64] at handler
       bound to:   self (guard `key-eq`); self (guard `signer`)
+  required signer: msg_sender [src/Vault.sol:62-68] at attribute
+  not followed: low-level `sender.call` target/effects not resolved [src/Vault.sol:65]
 
-instruction execute
+instruction execute [src/Vault.sol:70-74]
   self                     Account<Vault>               read-only  [src/Vault.sol:70-74]
       constraint: constraint = self.owner == msg_sender.key() [src/Vault.sol:70-74] at attribute
       guard:      msg_sender == self.owner                 [src/Vault.sol:23] at helper
@@ -78,8 +85,10 @@ instruction execute
       constraint: signer                                   [src/Vault.sol:70-74] at attribute
       guard:      msg_sender == self.owner                 [src/Vault.sol:23] at helper
       bound to:   self (guard `signer`)
+  required signer: msg_sender [src/Vault.sol:70-74] at attribute
+  not followed: low-level `implementation.delegatecall` target/effects not resolved [src/Vault.sol:71]
 
-instruction setFeeBps
+instruction setFeeBps [src/Vault.sol:76-79]
   self                     Account<Vault>               writable  [src/Vault.sol:76-79]
       constraint: mut                                      [src/Vault.sol:76-79] at attribute
       constraint: constraint = self.owner == msg_sender.key() [src/Vault.sol:76-79] at attribute
@@ -89,19 +98,21 @@ instruction setFeeBps
       constraint: signer                                   [src/Vault.sol:76-79] at attribute
       guard:      msg_sender == self.owner                 [src/Vault.sol:23] at helper
       bound to:   self (guard `signer`)
+  required signer: msg_sender [src/Vault.sol:76-79] at attribute
 
 cross-instruction disagreements
-  Vault: balances == msg_sender.key()
-    enforced in: withdraw
-    missing in:  receive, deposit, setFeeRecipient, setFeeBps
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
   Vault: owner == msg_sender.key()
-    enforced in: execute, setFeeBps, setFeeRecipient, sweep
-    missing in:  receive, deposit, withdraw
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+    enforced in:  execute (self) [src/Vault.sol:70-74]
+    enforced in:  setFeeBps (self) [src/Vault.sol:76-79]
+    enforced in:  setFeeRecipient (self) [src/Vault.sol:50-54]
+    enforced in:  sweep (self) [src/Vault.sol:56-60]
+    missing in:   receive (self) [src/Vault.sol:40-43]
+    missing in:   deposit (self) [src/Vault.sol:45-48]
+    missing in:   withdraw (self) [src/Vault.sol:62-68]
+    at least half of the instructions that write this state type enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
+  1 more relation(s) are enforced by fewer than half of the comparable writers; they are in the JSON output under `minority_relations`
 
-coverage: 49 of 49 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 7 of 7; places that could not be followed: 3
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 3 IR Unknown(s): an account or a check the frontend did not resolve is missing above; `suspect scan <target> --dump-ir` lists each with its reason
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
