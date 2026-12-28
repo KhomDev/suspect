@@ -383,7 +383,7 @@ pub(super) fn merge(ways: Vec<(Facts, Option<Label>)>) -> Facts {
         out.insert(fact.clone(), across_ways(fact, &ways));
     }
     for (fact, info) in alternatives_across(&ways) {
-        out.entry(fact).or_insert(info);
+        add(&mut out, fact, info);
     }
     out
 }
@@ -468,27 +468,41 @@ fn alternatives_across(ways: &[(Facts, Option<Label>)]) -> Vec<(Fact, Info)> {
     }
     let mut out = Vec::new();
     for account in accounts.unwrap_or_default() {
-        let mut common = false;
+        let on_every_way = |fact: &Fact| {
+            ways.iter().all(|(facts, _)| {
+                facts
+                    .get(fact)
+                    .is_some_and(|info| info.enforcement.is_always())
+            })
+        };
+        let mut already_tied = false;
+        let mut every_way_adds_one = true;
         let mut alternatives: Vec<Vec<Fact>> = Vec::new();
         let mut first: Option<Info> = None;
         for (facts, _) in ways {
-            let naming: Vec<(&Fact, &Info)> = facts
+            let naming = facts.iter().filter(|(fact, info)| {
+                info.enforcement.is_always() && fact.identifies().contains(&account)
+            });
+            let (shared, own): (Vec<_>, Vec<_>) = naming.partition(|(fact, _)| on_every_way(fact));
+            already_tied |= shared
                 .iter()
-                .filter(|(fact, info)| {
-                    info.enforcement.is_always() && fact.identifies().contains(&account)
-                })
-                .collect();
-            common |= naming
-                .iter()
-                .any(|(fact, _)| ways.iter().all(|(other, _)| other.contains_key(*fact)));
-            first = first.or_else(|| naming.first().map(|(_, info)| (*info).clone()));
-            let alternative: Vec<Fact> = naming.iter().map(|(fact, _)| (*fact).clone()).collect();
-            if !alternatives.contains(&alternative) {
-                alternatives.push(alternative);
+                .any(|(fact, _)| !matches!(fact, Fact::Signer(_) | Fact::Property { .. }));
+            every_way_adds_one &= !own.is_empty();
+            first = first.or_else(|| own.first().map(|(_, info)| (*info).clone()));
+            let alternative: Vec<Fact> = own.iter().map(|(fact, _)| (*fact).clone()).collect();
+            let nested = match alternative.as_slice() {
+                [Fact::AnyOf(nested)] => nested.clone(),
+                _ => vec![alternative],
+            };
+            for alternative in nested {
+                if !alternatives.contains(&alternative) {
+                    alternatives.push(alternative);
+                }
             }
         }
         alternatives.sort();
-        if !common
+        if !already_tied
+            && every_way_adds_one
             && alternatives.len() <= MAX_ALTERNATIVES
             && let Some(info) = first
         {

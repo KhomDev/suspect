@@ -3,6 +3,7 @@ mod support;
 use serde_json::Value;
 use support::{
     VAULT_AND_AUTHORITY, account, accounts, anchor, anchor_go, bound_to, instruction, map_of,
+    summary_of,
 };
 
 fn is_unbound(map: &Value, instruction_name: &str, name: &str) -> bool {
@@ -528,5 +529,100 @@ fn twin_an_unchecked_account_with_the_name_of_the_authority_is_still_reported() 
     assert_eq!(
         missing_relations(&map, "pay_in"),
         ["authority == authority.key()"]
+    );
+}
+
+const ADMIN_OR_OWNER_BY_FLAG: &str = "let mut only_admin = false;
+     for i in 0..8 { if amount & (1 << i) != 0 { only_admin = true; } }
+     if only_admin {
+         require!(ctx.accounts.vault.admin == ctx.accounts.authority.key(), ErrorCode::X);
+     } else {
+         require!(ctx.accounts.vault.admin == ctx.accounts.authority.key()
+             || ctx.accounts.vault.owner == ctx.accounts.authority.key(), ErrorCode::X);
+     }
+     ctx.accounts.vault.total = 1;";
+
+#[test]
+fn a_condition_on_a_flag_set_in_a_loop_names_the_flag() {
+    let body = format!(
+        "let mut only_admin = false;
+         for i in 0..8 {{ if amount & (1 << i) != 0 {{ only_admin = true; }} }}
+         if only_admin {{ {CHECK_KEYS} }}"
+    );
+    assert_eq!(conditions(&body), ["only_admin"]);
+}
+
+#[test]
+fn a_check_that_is_one_of_two_on_every_path_names_each_side_once() {
+    let map = map_of(&anchor_go(ADMIN_OR_OWNER_BY_FLAG, VAULT_AND_AUTHORITY));
+    let always: Vec<&str> = account(&map, "go", "vault")["guards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|g| g["enforcement"]["state"] == "always")
+        .map(|g| g["detail"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        always,
+        ["vault.admin == authority.key() || vault.owner == authority.key()"]
+    );
+}
+
+fn vault_and_destination(destination: &str) -> String {
+    anchor(
+        "pub fn pay(ctx: Context<Pay>) -> Result<()> { Ok(()) }
+         pub fn collect(ctx: Context<Collect>) -> Result<()> { Ok(()) }",
+        &(accounts(
+            "Pay",
+            "#[account(mut, constraint = pool_tokens.owner == pool_signer.key())]
+             pub pool_tokens: InterfaceAccount<'info, TokenLayout>,
+             pub pool_signer: Signer<'info>,",
+        ) + &accounts(
+            "Collect",
+            &format!(
+                "#[account(mut)] pub {destination}: InterfaceAccount<'info, TokenLayout>,
+                 pub pool_signer: Signer<'info>,"
+            ),
+        )),
+    )
+}
+
+#[test]
+fn accounts_of_a_shared_layout_with_different_roles_do_not_disagree() {
+    let map = map_of(&vault_and_destination("user_tokens"));
+    assert_eq!(map["disagreements"].as_array().unwrap().len(), 0, "{map}");
+}
+
+#[test]
+fn twin_accounts_of_a_shared_layout_with_the_same_role_do_disagree() {
+    let map = map_of(&vault_and_destination("pool_tokens"));
+    assert_eq!(
+        missing_relations(&map, "collect"),
+        ["owner == pool_signer.key()"]
+    );
+}
+
+#[test]
+fn the_summary_does_not_call_a_check_on_some_paths_missing() {
+    let go = |name: &str, body: &str| {
+        format!(
+            "pub fn {name}(ctx: Context<Go>, amount: u64) -> Result<()> {{ {body} ctx.accounts.vault.total = 1; Ok(()) }}\n"
+        )
+    };
+    let source = anchor(
+        &(go("one", CHECK_KEYS)
+            + &go("two", CHECK_KEYS)
+            + &go("three", &format!("if amount > 5 {{ {CHECK_KEYS} }}"))
+            + &go("four", "")),
+        &accounts("Go", VAULT_AND_AUTHORITY),
+    );
+    let summary = summary_of(&source);
+    let line = summary
+        .lines()
+        .find(|l| l.contains("always enforced"))
+        .unwrap_or_else(|| panic!("{summary}"));
+    assert!(
+        line.ends_with("always enforced in 2 place(s); not in: four; only on some paths in: three"),
+        "{line}"
     );
 }

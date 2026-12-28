@@ -1,0 +1,19 @@
+{
+  "purpose": "Five Anchor programs read by hand before the 1.0 sample was drawn. They may not be used in any gate.",
+  "read_on": "2026-12-28",
+  "read_by": "ai",
+  "lines_read": "every account with no check, every no-signer line and every missing-in line in the default map",
+  "repositories": [
+    {"url": "https://github.com/Kamino-Finance/kfarms", "commit": "f4191331df7d3085e10183a280c00389d6e628c2"},
+    {"url": "https://github.com/marinade-finance/validator-bonds", "commit": "27b039720c59f333b401af767043339314db746f"},
+    {"url": "https://github.com/blockworks-foundation/mango-v4", "commit": "ee671d24bb4f9386adc2d146f5180d4760838222"},
+    {"url": "https://github.com/TribecaHQ/tribeca", "commit": "5ea1ea0b3695947f70d271ae5a004eb0d2a129f5"},
+    {"url": "https://github.com/nosana-ci/nosana-programs", "commit": "79b69715642e650538995ac78d5920885f1929fe"}
+  ],
+  "wrong_or_unhelpful_lines": [
+    {"class": "a flag set in a loop was printed as `x or x or true`", "test": "a_condition_on_a_flag_set_in_a_loop_names_the_flag"},
+    {"class": "a check that is one of two on every path was printed as sometimes, or with a side repeated", "test": "a_check_that_is_one_of_two_on_every_path_names_each_side_once"},
+    {"class": "token accounts with different roles were compared with each other", "test": "accounts_of_a_shared_layout_with_different_roles_do_not_disagree"},
+    {"class": "the summary said `not in` for a check that runs on some paths", "test": "the_summary_does_not_call_a_check_on_some_paths_missing"}
+  ]
+}

@@ -478,6 +478,18 @@ fn disagreement(
     if missing_in.is_empty() && sometimes_in.is_empty() || enforced_in.is_empty() {
         return None;
     }
+    if !is_declared_here(program, &rule.state_type) {
+        let roles: BTreeSet<String> = enforced_in
+            .iter()
+            .map(|site| last_segment(&site.account).to_string())
+            .collect();
+        for sites in [&mut missing_in, &mut sometimes_in, &mut unknown_in] {
+            sites.retain(|site| roles.contains(last_segment(&site.account)));
+        }
+        if missing_in.is_empty() && sometimes_in.is_empty() {
+            return None;
+        }
+    }
     let enforcing: BTreeSet<&str> = instructions_of(&[&enforced_in]);
     let comparable = instructions_of(&[&enforced_in, &missing_in, &sometimes_in, &unknown_in]);
     let is_common = enforcing.len() * MAJORITY >= comparable.len();
@@ -509,6 +521,10 @@ fn disagreement(
         },
         is_common,
     ))
+}
+
+fn is_declared_here(program: &Program, state_type: &str) -> bool {
+    program.state_types.iter().any(|s| s.name == state_type)
 }
 
 fn instructions_of<'a>(lists: &[&'a Vec<Site>]) -> BTreeSet<&'a str> {

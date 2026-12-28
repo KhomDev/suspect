@@ -1018,7 +1018,8 @@ impl<'a> Machine<'_, 'a> {
             };
         }
         let texts: BTreeSet<String> = vals.iter().map(Val::text).collect();
-        let text = if name.is_empty() || texts.len() <= 2 {
+        let says_nothing_alone = ["true", "false", name].iter().any(|t| texts.contains(*t));
+        let text = if name.is_empty() || texts.len() <= 2 && !says_nothing_alone {
             texts.into_iter().collect::<Vec<_>>().join(" or ")
         } else {
             name.to_string()

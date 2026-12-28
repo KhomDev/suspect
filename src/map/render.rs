@@ -64,20 +64,25 @@ pub fn summary(map: &Map) -> String {
         .disagreements
         .iter()
         .map(|d| {
-            let mut absent: Vec<&str> = d
-                .missing_in
-                .iter()
-                .chain(&d.sometimes_in)
-                .map(|site| site.instruction.as_str())
-                .collect();
-            absent.dedup();
-            format!(
-                "{}: `{}` is always enforced in {} place(s), not in: {}",
+            let lists = [
+                ("not in", &d.missing_in),
+                ("only on some paths in", &d.sometimes_in),
+                ("not decided in", &d.unknown_in),
+            ];
+            let mut row = format!(
+                "{}: `{}` is always enforced in {} place(s)",
                 d.state_type,
                 d.relation,
-                d.enforced_in.len(),
-                some(&absent)
-            )
+                d.enforced_in.len()
+            );
+            for (title, sites) in lists {
+                let mut names: Vec<&str> = sites.iter().map(|s| s.instruction.as_str()).collect();
+                names.dedup();
+                if !names.is_empty() {
+                    row.push_str(&format!("; {title}: {}", some(&names)));
+                }
+            }
+            row
         })
         .collect();
     let unread: Vec<String> = map

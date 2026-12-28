@@ -48,6 +48,14 @@ pub fn map_of(source: &str) -> Value {
     serde_json::from_str(&map::json(&map::build(&program)).unwrap()).unwrap()
 }
 
+pub fn summary_of(source: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), source).unwrap();
+    let (program, _) = load_program(dir.path(), FrameworkChoice::Auto).unwrap();
+    map::summary(&map::build(&program))
+}
+
 pub fn unknown_reasons(source: &str) -> Vec<String> {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
