@@ -407,16 +407,23 @@ fn signers(ep: &EntryPoint) -> Vec<RequiredSigner> {
     out
 }
 
+const MAY_HIDE_A_CALLER_CHECK: [&str; 3] = [
+    "unresolved sender flow",
+    "unresolved modifier",
+    crate::frontend::foundry::callers::CALLER_CHECK_NOT_RESOLVED,
+];
+
 fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
     if called_by_chain || !ep.body_resolved {
         return None;
     }
     let unresolved = match &ep.checks {
         Some(report) => report.unresolved.iter().any(|u| u.may_check_signer),
-        None => ep
-            .unknowns
-            .iter()
-            .any(|u| u.reason.starts_with("unresolved sender flow")),
+        None => ep.unknowns.iter().any(|u| {
+            MAY_HIDE_A_CALLER_CHECK
+                .iter()
+                .any(|why| u.reason.starts_with(why))
+        }),
     };
     let checked = signers(ep).iter().any(|s| s.enforcement.is_always())
         || ep.checks.is_none() && ep.guards.iter().any(|g| g.detail.contains("is_signer"));

@@ -65,8 +65,8 @@ contract Vault {
         "must not invent msg_sender signer: {rendered}"
     );
     assert!(
-        drain.no_signer.is_some(),
-        "unresolved only* modifier must not suppress no_signer: {rendered}"
+        drain.signers.is_empty() && drain.no_signer.is_none(),
+        "an unread modifier is neither a caller check nor proof that there is none: {rendered}"
     );
 }
 

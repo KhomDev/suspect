@@ -497,8 +497,8 @@ contract Child is Base {
     let m = map::build(&prog);
     let d = find_ins(&m, "Child::drain");
     assert!(
-        d.no_signer.is_some(),
-        "ambiguous Base must not invent src/a/Base.sol check"
+        d.signers.is_empty() && d.no_signer.is_none(),
+        "an unread modifier is neither a caller check nor proof that there is none: ambiguous Base must not invent src/a/Base.sol check"
     );
     let unknowns = all_unknowns(&prog);
     assert!(

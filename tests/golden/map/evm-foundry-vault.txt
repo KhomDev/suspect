@@ -45,10 +45,9 @@ instruction sweep [src/Vault.sol:48-52]
 instruction withdraw [src/Vault.sol:54-60]
   self                     Account<Vault>               writable  [src/Vault.sol:54-60]
       constraint: mut                                      [src/Vault.sol:54-60] at attribute
-      constraint: constraint = self.balances == msg_sender.key() [src/Vault.sol:54-60] at attribute
       guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:55] at handler
       guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:58] at handler
-      bound to:   msg_sender (field equality); msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
   msg_sender               Signer                       read-only, signer  [src/Vault.sol:54-60]
       constraint: signer                                   [src/Vault.sol:54-60] at attribute
       guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:55] at handler
@@ -80,7 +79,7 @@ instruction setFeeBps [src/Vault.sol:68-71]
 
 cross-instruction disagreements
   none: no relation is enforced by at least half of the comparable writers of a state type and left out by another
-  2 more relation(s) are enforced by fewer than half of the comparable writers; they are in the JSON output under `minority_relations`
+  1 more relation(s) are enforced by fewer than half of the comparable writers; they are in the JSON output under `minority_relations`
 
 bodies read: 7 of 7; places that could not be followed: 3
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

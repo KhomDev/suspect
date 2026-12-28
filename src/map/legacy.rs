@@ -89,7 +89,11 @@ pub(super) fn accounts(
             }
         }
         bound.retain(|(account, _)| *account != a.name);
+        let passed_to_unread_helper = ep.unknowns.iter().any(|u| {
+            u.reason.starts_with(UNRESOLVED_HELPER) && u.reason.contains(&format!("`{}`", a.name))
+        });
         let unbound = bound.is_empty()
+            && !passed_to_unread_helper
             && !a.is_signer()
             && !implicitly_checked(&a.kind)
             && constraints
@@ -109,6 +113,8 @@ pub(super) fn accounts(
             compared: Vec::new(),
             status: if unbound {
                 AccountStatus::Unbound
+            } else if passed_to_unread_helper && bound.is_empty() {
+                AccountStatus::Unknown
             } else if bound.is_empty() {
                 AccountStatus::Checked
             } else {
@@ -193,6 +199,8 @@ fn native_constraint_site(
     let at = enforced_at(ep, &span);
     (span, at)
 }
+
+const UNRESOLVED_HELPER: &str = "unresolved helper call ";
 
 fn implicitly_checked(kind: &AccountKind) -> bool {
     matches!(

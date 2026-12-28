@@ -61,13 +61,12 @@ instruction sweep [src/Vault.sol:56-60]
 instruction withdraw [src/Vault.sol:62-68]
   self                     Account<Vault>               writable  [src/Vault.sol:62-68]
       constraint: mut                                      [src/Vault.sol:62-68] at attribute
-      constraint: constraint = self.balances == msg_sender.key() [src/Vault.sol:62-68] at attribute
       constraint: constraint = nonReentrant(self)          [src/Vault.sol:62-68] at attribute
       guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:63] at handler
       guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:64] at handler
       guard:      modifier nonReentrant (self)             [src/Vault.sol:62] at handler
       guard:      !self.entered                            [src/Vault.sol:28] at helper
-      bound to:   msg_sender (field equality); msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
   msg_sender               Signer                       read-only, signer  [src/Vault.sol:62-68]
       constraint: signer                                   [src/Vault.sol:62-68] at attribute
       guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:63] at handler
@@ -110,7 +109,6 @@ cross-instruction disagreements
     missing in:   deposit (self) [src/Vault.sol:45-48]
     missing in:   withdraw (self) [src/Vault.sol:62-68]
     at least half of the instructions that write this state type enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
-  1 more relation(s) are enforced by fewer than half of the comparable writers; they are in the JSON output under `minority_relations`
 
 bodies read: 7 of 7; places that could not be followed: 3
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
