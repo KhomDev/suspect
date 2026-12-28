@@ -100,6 +100,7 @@ pub struct Check {
     pub kind: CheckKind,
     pub text: String,
     pub span: Span,
+    pub also_at: BTreeSet<Span>,
     pub at: EnforcedAt,
     pub enforcement: Enforcement,
     pub declared_on: Option<String>,

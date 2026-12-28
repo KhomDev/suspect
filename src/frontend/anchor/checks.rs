@@ -392,6 +392,7 @@ impl<'a> Machine<'_, 'a> {
                 at: info.at,
                 enforcement: info.enforcement,
                 declared_on: info.declared_on,
+                also_at: info.also_at,
                 only_with,
                 accounts: fact.mentions(),
                 identifies: fact.identifies(),
@@ -587,6 +588,7 @@ impl<'a> Machine<'_, 'a> {
                 at: EnforcedAt::Attribute,
                 declared_on: Some(on.to_string()),
                 enforcement: Enforcement::Always,
+                also_at: BTreeSet::new(),
             },
         );
     }
@@ -834,6 +836,7 @@ impl<'a> Machine<'_, 'a> {
             },
             declared_on: frame.declared_on.clone(),
             enforcement: Enforcement::Always,
+            also_at: BTreeSet::new(),
         }
     }
 
@@ -1020,7 +1023,10 @@ impl<'a> Machine<'_, 'a> {
         let texts: BTreeSet<String> = vals.iter().map(Val::text).collect();
         let says_nothing_alone = ["true", "false", name].iter().any(|t| texts.contains(*t));
         let text = if name.is_empty() || texts.len() <= 2 && !says_nothing_alone {
-            texts.into_iter().collect::<Vec<_>>().join(" or ")
+            match texts.len() {
+                1 => texts.into_iter().collect(),
+                _ => format!("({})", texts.into_iter().collect::<Vec<_>>().join(" or ")),
+            }
         } else {
             name.to_string()
         };
@@ -1507,6 +1513,7 @@ impl<'a> Machine<'_, 'a> {
             at: EnforcedAt::Handler,
             declared_on: None,
             enforcement: Enforcement::Always,
+            also_at: BTreeSet::new(),
         };
         Cond {
             yes: Some(Facts::from([(holds(text.clone()), info.clone())])),

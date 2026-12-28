@@ -259,6 +259,12 @@
         },
         "enforcement": {
           "$ref": "#/$defs/enforcement"
+        },
+        "also_at": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/span"
+          }
         }
       }
     },
@@ -358,6 +364,12 @@
               },
               "enforcement": {
                 "$ref": "#/$defs/enforcement"
+              },
+              "also_at": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/span"
+                }
               }
             }
           }

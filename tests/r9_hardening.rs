@@ -408,7 +408,7 @@ fn suspect_mcp_protocol_handles_init_ping_list_map_formats_and_errors() {
                 "arguments": {
                     "target": vyper_path.display().to_string(),
                     "framework": "vyper",
-                    "format": "sarif"
+                    "format": "full"
                 }
             }
         })
@@ -421,7 +421,7 @@ fn suspect_mcp_protocol_handles_init_ping_list_map_formats_and_errors() {
                 "name": "suspect_map",
                 "arguments": {
                     "target": vyper_path.display().to_string(),
-                    "format": "text"
+                    "format": "summary"
                 }
             }
         })
@@ -445,7 +445,7 @@ fn suspect_mcp_protocol_handles_init_ping_list_map_formats_and_errors() {
 
     assert_eq!(resps[0]["id"], 1);
     assert_eq!(resps[0]["result"]["serverInfo"]["name"], "suspect");
-    assert_eq!(resps[0]["result"]["protocolVersion"], "2024-11-05");
+    assert_eq!(resps[0]["result"]["protocolVersion"], "2025-11-25");
 
     assert_eq!(resps[1]["id"], 2);
     assert!(resps[1]["result"].is_object());
@@ -454,7 +454,7 @@ fn suspect_mcp_protocol_handles_init_ping_list_map_formats_and_errors() {
     let tools = resps[2]["result"]["tools"].as_array().expect("tools array");
     let tool_names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     assert!(tool_names.contains(&"suspect_map"));
-    assert!(tool_names.contains(&"suspect_scan"));
+    assert!(!tool_names.contains(&"suspect_scan"));
 
     assert_eq!(resps[3]["id"], 4);
     assert_ne!(resps[3]["result"]["isError"], true);
@@ -466,15 +466,10 @@ fn suspect_mcp_protocol_handles_init_ping_list_map_formats_and_errors() {
 
     assert_eq!(resps[4]["id"], 5);
     assert_ne!(resps[4]["result"]["isError"], true);
-    let vyper_sarif_text = resps[4]["result"]["content"][0]["text"]
+    let vyper_full = resps[4]["result"]["content"][0]["text"]
         .as_str()
-        .expect("vyper sarif text");
-    let vyper_sarif: Value = serde_json::from_str(vyper_sarif_text).expect("valid sarif json");
-    assert_eq!(vyper_sarif["version"], "2.1.0");
-    assert_eq!(
-        vyper_sarif["runs"][0]["invocations"][0]["properties"]["framework"],
-        "vyper"
-    );
+        .expect("vyper full text");
+    assert!(vyper_full.contains("cross-instruction disagreements"));
 
     assert_eq!(resps[5]["id"], 6);
     let vyper_text = resps[5]["result"]["content"][0]["text"]
@@ -483,7 +478,7 @@ fn suspect_mcp_protocol_handles_init_ping_list_map_formats_and_errors() {
     assert!(vyper_text.contains("framework: vyper"));
 
     assert_eq!(resps[6]["id"], 7);
-    assert_eq!(resps[6]["result"]["isError"], true);
+    assert_eq!(resps[6]["error"]["code"], -32602);
 
     assert_eq!(resps[7]["id"], 8);
     assert_eq!(resps[7]["error"]["code"], -32601);
@@ -496,12 +491,12 @@ fn server_json_and_skill_package_are_valid_and_in_sync() {
     let server_raw = fs::read_to_string(repo().join("server.json")).expect("read server.json");
     let server: Value = serde_json::from_str(&server_raw).expect("valid server.json");
     assert_eq!(server["version"], suspect::VERSION);
-    assert_eq!(server["name"], "io.github.khomdev/suspect");
+    assert_eq!(server["name"], "io.github.KhomDev/suspect");
     let pkg = &server["packages"][0];
     assert_eq!(pkg["registryType"], "cargo");
     assert_eq!(pkg["identifier"], "suspect");
     assert_eq!(pkg["version"], suspect::VERSION);
-    assert_eq!(pkg["runtimeHint"], "suspect-mcp");
+    assert!(pkg.get("runtimeHint").is_none());
     assert_eq!(pkg["transport"]["type"], "stdio");
 
     let skill_path = repo().join("skills/suspect/SKILL.md");
@@ -516,8 +511,22 @@ fn server_json_and_skill_package_are_valid_and_in_sync() {
     );
     assert!(skill.contains("name: suspect"));
     assert!(skill.contains("suspect-mcp"));
-    assert!(skill.contains("--frontend foundry"));
-    assert!(skill.contains("--frontend vyper"));
+    for tool in ["suspect_map", "suspect_diff", "suspect_coverage"] {
+        assert!(skill.contains(tool), "{tool}");
+    }
+    let settings: Vec<&str> = pkg["environmentVariables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v["name"].as_str().unwrap())
+        .collect();
+    for name in [
+        "SUSPECT_MCP_ROOT",
+        "SUSPECT_MCP_TIMEOUT_SECS",
+        "SUSPECT_BIN",
+    ] {
+        assert!(skill.contains(name) && settings.contains(&name), "{name}");
+    }
 }
 
 #[test]
@@ -725,7 +734,7 @@ def set_drain(authority: address, v: uint256):
 }
 
 #[test]
-fn evm_confirm_falsify_and_mcp_scan_confirm_kill_non_parser_paths() {
+fn evm_confirm_and_falsify_write_their_harness_and_name_a_missing_tool() {
     let foundry_dir = make_foundry_hyp_fixture();
     let vyper_dir = make_vyper_hyp_fixture();
 
@@ -861,51 +870,4 @@ fn evm_confirm_falsify_and_mcp_scan_confirm_kill_non_parser_paths() {
             "expected non-NotFound invoke failure note for {bin_name}, got: {perm_doc}"
         );
     }
-
-    let mcp_emit = tempdir().unwrap();
-    let reqs = [
-        json!({
-            "jsonrpc": "2.0",
-            "id": 10,
-            "method": "tools/call",
-            "params": {
-                "name": "suspect_scan",
-                "arguments": {
-                    "target": foundry_dir.path().display().to_string(),
-                    "framework": "foundry",
-                    "experimental": true,
-                    "format": "json"
-                }
-            }
-        })
-        .to_string(),
-        json!({
-            "jsonrpc": "2.0",
-            "id": 11,
-            "method": "tools/call",
-            "params": {
-                "name": "suspect_confirm",
-                "arguments": {
-                    "id": f_id,
-                    "program": foundry_dir.path().display().to_string(),
-                    "emit": mcp_emit.path().display().to_string(),
-                    "location": "local",
-                    "emit_only": true
-                }
-            }
-        })
-        .to_string(),
-    ];
-    let refs: Vec<&str> = reqs.iter().map(String::as_str).collect();
-    let resps = send_mcp(&refs);
-    assert_eq!(resps.len(), 2);
-    let scan_txt = resps[0]["result"]["content"][0]["text"].as_str().unwrap();
-    let scan_doc: Value = serde_json::from_str(scan_txt).expect("valid suspect_scan json");
-    assert_eq!(scan_doc["schema"], "suspect.run/v1");
-    assert!(!scan_doc["hypotheses"].as_array().unwrap().is_empty());
-
-    let conf_txt = resps[1]["result"]["content"][0]["text"].as_str().unwrap();
-    let conf_doc: Value = serde_json::from_str(conf_txt).expect("valid suspect_confirm json");
-    assert_eq!(conf_doc["schema"], "suspect.confirm/v1");
-    assert_eq!(conf_doc["status"], "unconfirmed");
 }

@@ -56,7 +56,7 @@ instruction skim [programs/vault/src/lib.rs:45-50]
   required signer: authority [programs/vault/src/lib.rs:66] at attribute
 
 cross-instruction disagreements
-  none: no relation is enforced by at least half of the comparable writers of a state type and left out by another
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
 
 bodies read: 5 of 5; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

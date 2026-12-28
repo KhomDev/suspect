@@ -46,6 +46,7 @@ pub(super) fn accounts(
                 span: g.span.clone(),
                 enforced_at: enforced_at(ep, &g.span),
                 enforcement: Enforcement::Always,
+                also_at: Vec::new(),
             })
             .collect();
         for relation in rel.iter().flat_map(|r| &r.relations) {
@@ -59,6 +60,7 @@ pub(super) fn accounts(
                     span: at.clone(),
                     enforced_at: EnforcedAt::CpiCallee,
                     enforcement: Enforcement::Always,
+                    also_at: Vec::new(),
                 });
             }
         }
@@ -127,6 +129,7 @@ pub(super) fn accounts(
                     via,
                     span: a.span.clone(),
                     enforcement: Enforcement::Always,
+                    also_at: Vec::new(),
                 })
                 .collect(),
             unbound,
@@ -887,6 +890,7 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
             span: Span::new("src/a.rs", 1, 1),
             enforced_at: EnforcedAt::Handler,
             enforcement: Enforcement::Always,
+            also_at: Vec::new(),
         };
         for (kind, detail, pinned) in [
             ("owner-eq", "vault . owner == program_id", true),

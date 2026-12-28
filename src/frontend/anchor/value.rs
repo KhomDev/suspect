@@ -6,7 +6,7 @@ use crate::span::Span;
 pub(super) type Names = BTreeSet<String>;
 pub(super) type Facts = BTreeMap<Fact, Info>;
 
-const MAX_TEXT: usize = 96;
+const MAX_TEXT: usize = 2000;
 const MAX_ALTERNATIVES: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,6 +44,22 @@ pub(super) struct Info {
     pub(super) at: EnforcedAt,
     pub(super) declared_on: Option<String>,
     pub(super) enforcement: Enforcement,
+    pub(super) also_at: BTreeSet<Span>,
+}
+
+impl Info {
+    fn places(&self) -> impl Iterator<Item = &Span> {
+        std::iter::once(&self.span).chain(&self.also_at)
+    }
+
+    fn found_also_in<'i>(mut self, others: impl IntoIterator<Item = &'i Info>) -> Info {
+        for place in others.into_iter().flat_map(Info::places) {
+            if *place != self.span {
+                self.also_at.insert(place.clone());
+            }
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -100,8 +116,10 @@ pub(super) fn clip(text: String) -> String {
     if text.chars().count() <= MAX_TEXT {
         return text;
     }
-    let head: String = text.chars().take(MAX_TEXT - 3).collect();
-    format!("{head}...")
+    let fingerprint = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("an expression too long to print, number {fingerprint:016x}")
 }
 
 const COMPARISONS: [(&str, &str); 6] = [
@@ -287,7 +305,30 @@ pub(super) fn add(facts: &mut Facts, fact: Fact, info: Info) {
         Some(known) if !known.enforcement.is_always() && info.enforcement.is_always() => {
             *known = info;
         }
-        Some(_) => {}
+        Some(known) => {
+            if let (
+                Enforcement::Sometimes { condition: one, .. },
+                Enforcement::Sometimes {
+                    condition: other, ..
+                },
+            ) = (&known.enforcement, &info.enforcement)
+                && one != other
+            {
+                if other == SELECTS_A_BRANCH {
+                    return;
+                }
+                if one == SELECTS_A_BRANCH {
+                    *known = info;
+                    return;
+                }
+                let condition = clip(any_of(&[one.clone(), other.clone()].into()));
+                let mut joined = known.clone().found_also_in([&info]);
+                if let Enforcement::Sometimes { condition: old, .. } = &mut joined.enforcement {
+                    *old = condition;
+                }
+                *known = joined;
+            }
+        }
         None => {
             facts.insert(fact, info);
         }
@@ -414,7 +455,7 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
     let same_everywhere =
         known.len() == ways.len() && known.iter().all(|i| i.enforcement == known[0].enforcement);
     if same_everywhere {
-        return known[0].clone();
+        return known[0].clone().found_also_in(known);
     }
     let undecided = known
         .iter()
@@ -458,6 +499,9 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         };
     }
     runs.retain(|way| !way.as_ref().is_some_and(|c| assumes(c, &own_text)));
+    let ways_that_skip = is_skipped.len();
+    is_skipped.retain(|way| !way.as_ref().is_some_and(|c| contradicts_itself(c)));
+    let one_place_always_runs = is_skipped.is_empty() && ways_that_skip > 0;
     let all_named = |conditions: Vec<Option<String>>| -> Option<String> {
         Some(any_of(&conditions.into_iter().collect::<Option<_>>()?))
     };
@@ -472,13 +516,30 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         .iter()
         .find(|info| !selects(&info.enforcement))
         .unwrap_or(&known[0]);
+    let condition = match ways.first().and_then(|(_, label)| label.as_ref()) {
+        Some(label) if one_place_always_runs => {
+            format!("`{}` decides which of these places runs it", label.text)
+        }
+        _ => condition,
+    };
+    let checking = known
+        .iter()
+        .copied()
+        .filter(|info| !selects(&info.enforcement));
     Info {
         enforcement: Enforcement::Sometimes {
             condition: clip(condition),
             span: place.unwrap_or_else(|| info.span.clone()),
         },
-        ..(*info).clone()
+        ..(*info).clone().found_also_in(checking)
     }
+}
+
+fn contradicts_itself(condition: &str) -> bool {
+    let terms = split_outside_brackets(condition, " && ");
+    terms
+        .iter()
+        .any(|term| terms.contains(&opposite(term).as_str()))
 }
 
 fn alternatives_across(ways: &[(Facts, Option<Label>)]) -> Vec<(Fact, Info)> {

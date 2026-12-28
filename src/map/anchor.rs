@@ -126,9 +126,10 @@ fn account_map(ep: &EntryPoint, report: &CheckReport, a: &AccountParam) -> Accou
             span: c.span.clone(),
             enforced_at: c.at,
             enforcement: enforcement_for(c, &a.name),
+            also_at: c.also_at.iter().cloned().collect(),
         })
         .collect();
-    let mut bound: BTreeMap<(String, String), Binding> = BTreeMap::new();
+    let mut bound: BTreeMap<(String, String), Vec<Binding>> = BTreeMap::new();
     for check in &about {
         for bond in &check.bonds {
             let other = match &bond.accounts {
@@ -141,18 +142,23 @@ fn account_map(ep: &EntryPoint, report: &CheckReport, a: &AccountParam) -> Accou
                 via: via_text(check, &bond.via, &a.name),
                 span: check.span.clone(),
                 enforcement: enforcement_for(check, &a.name),
+                also_at: check.also_at.iter().cloned().collect(),
             };
             let key = (binding.account.clone(), binding.via.clone());
-            match bound.get(&key) {
-                Some(known)
-                    if known.enforcement.is_always() || !binding.enforcement.is_always() => {}
-                _ => {
-                    bound.insert(key, binding);
+            let known = bound.entry(key).or_default();
+            if binding.enforcement.is_always() {
+                if !known.iter().any(|b| b.enforcement.is_always()) {
+                    *known = vec![binding];
                 }
+            } else if known.iter().all(|b| {
+                !b.enforcement.is_always()
+                    && (&b.span, &b.enforcement) != (&binding.span, &binding.enforcement)
+            }) {
+                known.push(binding);
             }
         }
     }
-    let bound_to: Vec<Binding> = bound.into_values().collect();
+    let bound_to: Vec<Binding> = bound.into_values().flatten().collect();
     let status = status(report, &a.name, &bound_to);
     let is_absence = matches!(status, AccountStatus::Unbound | AccountStatus::TypeOnly);
     AccountMap {

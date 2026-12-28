@@ -2,9 +2,11 @@ use super::{
     AccountMap, AccountStatus, Disagreement, EnforcedAt, Enforcement, Gap, InstructionMap, Map,
     Site,
 };
+use crate::span::Span;
 
 const ROWS_PER_SECTION: usize = 8;
 const NAMES_PER_ROW: usize = 6;
+const CHARACTERS_PER_CONDITION: usize = 240;
 
 pub fn json(map: &Map) -> anyhow::Result<String> {
     let mut s = serde_json::to_string_pretty(map)?;
@@ -45,6 +47,7 @@ pub fn summary(map: &Map) -> String {
                     .accounts
                     .iter()
                     .filter(|a| a.status == status)
+                    .filter(|a| a.checks_that_name_no_identity().is_empty())
                     .map(|a| a.name.as_str())
                     .collect();
                 (!names.is_empty())
@@ -52,6 +55,26 @@ pub fn summary(map: &Map) -> String {
             })
             .collect()
     };
+    let without_identity: Vec<String> = map
+        .instructions
+        .iter()
+        .flat_map(|ins| ins.accounts.iter().map(move |a| (ins, a)))
+        .filter_map(|(ins, a)| {
+            let checks = a.checks_that_name_no_identity();
+            let more = match checks.len() {
+                0 => return None,
+                1 => String::new(),
+                n => format!(" and {} more", n - 1),
+            };
+            Some(format!(
+                "{}: {} [{}] has only `{}`{more}",
+                ins.name,
+                a.name,
+                a.span.display(),
+                shown(checks[0])
+            ))
+        })
+        .collect();
     let no_signer = map
         .instructions
         .iter()
@@ -86,6 +109,10 @@ pub fn summary(map: &Map) -> String {
         (
             "no check found for these accounts",
             by_status(AccountStatus::Unbound),
+        ),
+        (
+            "a check was found, but none says which account this must be",
+            without_identity,
         ),
         (
             "only the type of these accounts is checked",
@@ -123,6 +150,22 @@ pub fn summary(map: &Map) -> String {
     s
 }
 
+fn shown(text: &str) -> String {
+    if text.chars().count() <= CHARACTERS_PER_CONDITION {
+        return text.to_string();
+    }
+    let head: String = text.chars().take(CHARACTERS_PER_CONDITION).collect();
+    format!("{head} ... (cut here; the JSON output has all of it)")
+}
+
+fn places(span: &Span, also_at: &[Span]) -> String {
+    std::iter::once(span)
+        .chain(also_at)
+        .map(Span::display)
+        .collect::<Vec<_>>()
+        .join(" and ")
+}
+
 fn some(names: &[&str]) -> String {
     let mut out = names
         .iter()
@@ -144,7 +187,7 @@ pub fn text(map: &Map) -> String {
     s.push_str("\ncross-instruction disagreements\n");
     if map.disagreements.is_empty() {
         s.push_str(
-            "  none: no relation is enforced by at least half of the comparable writers of a \
+            "  none: no relation is enforced by at least half of the comparable instructions of a \
              state type and left out by another\n",
         );
     }
@@ -153,7 +196,7 @@ pub fn text(map: &Map) -> String {
     }
     if !map.minority_relations.is_empty() {
         s.push_str(&format!(
-            "  {} more relation(s) are enforced by fewer than half of the comparable writers; \
+            "  {} more relation(s) are enforced by fewer than half of the comparable instructions; \
              they are in the JSON output under `minority_relations`\n",
             map.minority_relations.len()
         ));
@@ -319,7 +362,7 @@ fn when(enforcement: &Enforcement) -> String {
     match enforcement {
         Enforcement::Always => String::new(),
         Enforcement::Sometimes { condition, span } => {
-            format!("; sometimes: {condition} [{}]", span.display())
+            format!("; sometimes: {} [{}]", shown(condition), span.display())
         }
         Enforcement::Unknown { reason } => format!("; unknown: {reason}"),
     }
@@ -355,8 +398,8 @@ fn account(a: &AccountMap, s: &mut String) {
     for g in &a.guards {
         s.push_str(&format!(
             "      guard:      {:<40} [{}] at {}{}\n",
-            g.detail,
-            g.span.display(),
+            shown(&g.detail),
+            places(&g.span, &g.also_at),
             site(g.enforced_at),
             when(&g.enforcement)
         ));
@@ -372,7 +415,14 @@ fn account(a: &AccountMap, s: &mut String) {
         let list: Vec<String> = a
             .bound_to
             .iter()
-            .map(|b| format!("{} ({}){}", b.account, b.via, when(&b.enforcement)))
+            .map(|b| {
+                let at = if b.enforcement.is_always() && b.also_at.is_empty() {
+                    String::new()
+                } else {
+                    format!(" at {}", places(&b.span, &b.also_at))
+                };
+                format!("{} ({}){at}{}", b.account, b.via, when(&b.enforcement))
+            })
             .collect();
         s.push_str(&format!("      bound to:   {}\n", list.join("; ")));
     }
@@ -384,6 +434,9 @@ fn account(a: &AccountMap, s: &mut String) {
     };
     match a.status {
         AccountStatus::Unbound => {
+            s.push_str(&format!("      bound to:   nothing{}\n", passed_to()))
+        }
+        AccountStatus::TypeOnly if !a.checks_that_name_no_identity().is_empty() => {
             s.push_str(&format!("      bound to:   nothing{}\n", passed_to()))
         }
         AccountStatus::TypeOnly => s.push_str(&format!(
@@ -404,7 +457,7 @@ fn sites(label: &str, sites: &[Site], s: &mut String) {
         let condition = at
             .condition
             .as_ref()
-            .map(|c| format!("; {c}"))
+            .map(|c| format!("; {}", shown(c)))
             .unwrap_or_default();
         let partner = at
             .partner

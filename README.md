@@ -71,7 +71,7 @@ cross-instruction disagreements
   Vault: authority == authority.key()
     enforced in:  withdraw (vault) [src/lib.rs:29]
     missing in:   withdraw_fees (vault) [src/lib.rs:37]
-    at least half of the instructions that write this state type enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
+    at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
 
 bodies read: 2 of 2; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

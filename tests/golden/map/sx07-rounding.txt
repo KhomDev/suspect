@@ -28,7 +28,7 @@ instruction stake [programs/pool/src/lib.rs:36-43]
   not followed: the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
 
 cross-instruction disagreements
-  none: no relation is enforced by at least half of the comparable writers of a state type and left out by another
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
 
 bodies read: 2 of 2; places that could not be followed: 1
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

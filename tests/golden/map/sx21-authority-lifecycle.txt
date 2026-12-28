@@ -70,7 +70,7 @@ cross-instruction disagreements
     enforced in:  set_fee (pool) [programs/pool/src/lib.rs:66]
     enforced in:  migrate (pool) [programs/pool/src/lib.rs:73]
     missing in:   set_authority (pool) [programs/pool/src/lib.rs:59]
-    at least half of the instructions that write this state type enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
+    at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
 
 bodies read: 4 of 4; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

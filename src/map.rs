@@ -14,10 +14,10 @@ pub use render::{json, one_instruction, summary, text, unresolved};
 pub const SCHEMA: &str = "suspect.map/v2";
 const MAJORITY: usize = 2;
 
-pub const DISAGREEMENT_NOTE: &str = "at least half of the instructions that write this state type enforce this relation, and \
+pub const DISAGREEMENT_NOTE: &str = "at least half of the instructions that take this state type as writable enforce this relation, and \
      the ones under `missing in` do not. This is a question to answer, not a finding.";
 
-pub const MINORITY_NOTE: &str = "fewer than half of the instructions that write this state type enforce this relation, so \
+pub const MINORITY_NOTE: &str = "fewer than half of the instructions that take this state type as writable enforce this relation, so \
      it is more likely a rule of those instructions than a rule of the state.";
 
 pub const NO_SIGNER_MOVES: &str = "this instruction moves tokens or lamports, and no account is \
@@ -45,6 +45,8 @@ pub struct GuardFact {
     pub span: Span,
     pub enforced_at: EnforcedAt,
     pub enforcement: Enforcement,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_at: Vec<Span>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -53,6 +55,8 @@ pub struct Binding {
     pub via: String,
     pub span: Span,
     pub enforcement: Enforcement,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_at: Vec<Span>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -167,6 +171,25 @@ pub struct Disagreement {
     pub sometimes_in: Vec<Site>,
     pub unknown_in: Vec<Site>,
     pub note: String,
+}
+
+impl AccountMap {
+    pub(crate) fn checks_that_name_no_identity(&self) -> Vec<&str> {
+        if !matches!(
+            self.status,
+            AccountStatus::Unbound | AccountStatus::TypeOnly
+        ) {
+            return Vec::new();
+        }
+        let conditions = self
+            .constraints
+            .iter()
+            .filter(|c| matches!(c.kind.as_str(), "constraint" | "other"))
+            .map(|c| c.detail.as_str());
+        conditions
+            .chain(self.guards.iter().map(|g| g.detail.as_str()))
+            .collect()
+    }
 }
 
 impl Disagreement {

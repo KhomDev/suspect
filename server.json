@@ -1,7 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.khomdev/suspect",
-  "description": "Constraint map: Solana, Foundry (Solidity), Vyper, Move (Sui & Aptos), CosmWasm. Never a verdict.",
+  "name": "io.github.KhomDev/suspect",
+  "title": "suspect",
+  "description": "Lists the checks on each account of an Anchor program, and the checks a change removes.",
   "version": "0.4.0",
   "repository": {
     "url": "https://github.com/KhomDev/suspect",
@@ -12,10 +13,32 @@
       "registryType": "cargo",
       "identifier": "suspect",
       "version": "0.4.0",
-      "runtimeHint": "suspect-mcp",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "SUSPECT_MCP_ROOT",
+          "description": "Refuse any path that resolves outside this directory.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        },
+        {
+          "name": "SUSPECT_MCP_TIMEOUT_SECS",
+          "description": "Stop a run after this many seconds (1 to 3600, default 120).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "number"
+        },
+        {
+          "name": "SUSPECT_BIN",
+          "description": "The suspect program to run (default: next to suspect-mcp, then PATH).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
     }
   ]
 }

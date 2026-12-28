@@ -625,6 +625,9 @@ fn gap_about<'a>(after: &'a Instruction, accounts: &BTreeSet<String>) -> Option<
 
 fn unbound(after: &Instruction, account: &AccountMap, was: Option<String>) -> Change {
     let now = match account.status {
+        _ if !account.checks_that_name_no_identity().is_empty() => {
+            "none of its checks says which account it must be"
+        }
         AccountStatus::TypeOnly => "only its type is checked",
         _ => "no check was found for it",
     };
