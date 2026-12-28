@@ -386,6 +386,115 @@ fn has_project_file(target: &Path, name: &str) -> bool {
     target.is_dir() && target.join(name).is_file()
 }
 
+fn parse_remapping_entry(raw: &str) -> Option<(Option<String>, String, String)> {
+    let line = raw.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return None;
+    }
+    let (lhs, rhs) = line.split_once('=')?;
+    let target = rhs.trim().replace('\\', "/");
+    if target.is_empty() {
+        return None;
+    }
+    let lhs = lhs.trim();
+    if let Some((ctx, prefix)) = lhs.split_once(':') {
+        let p = prefix.trim().replace('\\', "/");
+        if p.is_empty() {
+            return None;
+        }
+        Some((Some(ctx.trim().replace('\\', "/")), p, target))
+    } else {
+        let p = lhs.replace('\\', "/");
+        if p.is_empty() {
+            return None;
+        }
+        Some((None, p, target))
+    }
+}
+
+fn load_foundry_remappings(target: &Path) -> Vec<(Option<String>, String, String)> {
+    let mut out = Vec::new();
+    if !target.is_dir() {
+        return out;
+    }
+    if let Ok(text) = std::fs::read_to_string(target.join("remappings.txt")) {
+        for line in text.lines() {
+            if let Some(entry) = parse_remapping_entry(line) {
+                out.push(entry);
+            }
+        }
+    }
+    if let Ok(text) = std::fs::read_to_string(target.join("foundry.toml")) {
+        let mut in_array = false;
+        let mut buf = String::new();
+        for line in text.lines() {
+            let trimmed = line.split('#').next().unwrap_or("").trim();
+            if !in_array {
+                if let Some(rest) = trimmed.strip_prefix("remappings") {
+                    let rest = rest.trim_start();
+                    if let Some(after_eq) = rest.strip_prefix('=') {
+                        buf.push_str(after_eq);
+                        if after_eq.contains(']') {
+                            in_array = false;
+                        } else if after_eq.contains('[') {
+                            in_array = true;
+                        }
+                    }
+                }
+            } else {
+                buf.push(' ');
+                buf.push_str(trimmed);
+                if trimmed.contains(']') {
+                    in_array = false;
+                }
+            }
+        }
+        if let (Some(start), Some(end)) = (buf.find('['), buf.rfind(']'))
+            && end > start
+        {
+            for part in buf[start + 1..end].split(',') {
+                let item = part.trim().trim_matches('"').trim_matches('\'');
+                if let Some(entry) = parse_remapping_entry(item) {
+                    out.push(entry);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn cosmwasm_crate_names(
+    manifests: &[(String, String)],
+) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for (rel_path, text) in manifests {
+        let norm = rel_path.replace('\\', "/");
+        let crate_root = norm
+            .strip_suffix("/Cargo.toml")
+            .unwrap_or(if norm == "Cargo.toml" { "" } else { &norm })
+            .to_string();
+        let mut in_pkg = false;
+        for line in text.lines() {
+            let t = line.trim();
+            if t.starts_with('[') {
+                in_pkg = t == "[package]";
+                continue;
+            }
+            if in_pkg
+                && let Some(rest) = t.strip_prefix("name")
+                && let Some(val) = rest.trim_start().strip_prefix('=')
+            {
+                let pkg = val.trim().trim_matches('"').trim_matches('\'').to_string();
+                if !pkg.is_empty() {
+                    out.insert(crate_root.clone(), pkg);
+                }
+                break;
+            }
+        }
+    }
+    out
+}
+
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
     let single_file_target = target.is_file();
     let (files, mut warnings) = collect(target)?;
@@ -503,7 +612,8 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             } else {
                 Some("solidity".to_string())
             };
-            foundry::parse_files(&sol, variant)
+            let remappings = load_foundry_remappings(target);
+            foundry::parse_files_with_remappings(&sol, variant, &remappings)
         }
         Framework::Vyper => {
             let vy = filter_evm_sources(&files, ".vy", single_file_target);
@@ -521,7 +631,8 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         }
         Framework::Cosmwasm => {
             let cw = filter_cosmwasm_sources(&files, single_file_target);
-            cosmwasm::parse_files(&cw, Some("cosmwasm".to_string()))
+            let crate_names = cosmwasm_crate_names(&manifests);
+            cosmwasm::parse_files_with_crates(&cw, Some("cosmwasm".to_string()), crate_names)
         }
     };
     program.unknowns.extend(

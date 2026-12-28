@@ -21,15 +21,30 @@ use crate::span::Span;
 struct CwStorageItem {
     const_name: String,
     value_ty: String,
+    file: String,
+    crate_root: String,
+    crate_name: String,
+    module_path: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+struct UseImport {
+    segments: Vec<String>,
+    alias: Option<String>,
+    is_glob: bool,
 }
 
 #[derive(Debug, Clone)]
 struct CwFnDef {
     name: String,
     file: String,
+    crate_root: String,
+    crate_name: String,
+    module_path: Vec<String>,
     span: Span,
     item: ItemFn,
     cw_std_imports: BTreeSet<String>,
+    imports: Vec<UseImport>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -44,26 +59,87 @@ struct CwAnalysis {
     checked_params: BTreeSet<String>,
     written_items: BTreeMap<String, Span>,
     read_items: BTreeMap<String, Span>,
-    called_helpers: BTreeSet<String>,
+    called_helpers: BTreeSet<Vec<String>>,
     unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
+    parse_files_with_crates(files, variant, BTreeMap::new())
+}
+
+pub fn parse_files_with_crates(
+    files: &[(String, String)],
+    variant: Option<String>,
+    crate_names: BTreeMap<String, String>,
+) -> Program {
     let normalized: Vec<(String, String)> = files
         .iter()
         .map(|(p, s)| (p.replace('\\', "/"), s.clone()))
         .collect();
     let owned = normalized.clone();
-    parse::on_big_stack(move || parse_on_this_stack(&owned, variant)).unwrap_or_else(|| {
-        parse::aborted_program(
-            Framework::Cosmwasm,
-            &normalized,
-            "parse aborted: the parse thread could not be started; no entry point was examined",
-        )
-    })
+    parse::on_big_stack(move || parse_on_this_stack(&owned, variant, &crate_names)).unwrap_or_else(
+        || {
+            parse::aborted_program(
+                Framework::Cosmwasm,
+                &normalized,
+                "parse aborted: the parse thread could not be started; no entry point was examined",
+            )
+        },
+    )
 }
 
-fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> Program {
+fn crate_root_from_path(path: &str) -> String {
+    let parts: Vec<&str> = path.split('/').collect();
+    if let Some(src_idx) = parts.iter().rposition(|p| *p == "src") {
+        if src_idx == 0 {
+            return String::new();
+        }
+        return parts[..src_idx].join("/");
+    }
+    if parts.len() >= 2 {
+        return parts[..parts.len() - 1].join("/");
+    }
+    String::new()
+}
+
+fn crate_name_for_root(crate_root: &str, crate_names: &BTreeMap<String, String>) -> String {
+    if let Some(pkg) = crate_names.get(crate_root) {
+        return pkg.replace('-', "_");
+    }
+    crate_root
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .replace('-', "_")
+}
+
+fn module_path_from_file(path: &str, crate_root: &str) -> Vec<String> {
+    let rel = if !crate_root.is_empty() {
+        path.strip_prefix(&format!("{crate_root}/")).unwrap_or(path)
+    } else {
+        path
+    };
+    let rel = rel.strip_prefix("src/").unwrap_or(rel);
+    let rel = rel.strip_suffix(".rs").unwrap_or(rel);
+    let mut segs: Vec<String> = rel
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .collect();
+    if matches!(
+        segs.last().map(|s| s.as_str()),
+        Some("lib" | "mod" | "main")
+    ) {
+        segs.pop();
+    }
+    segs
+}
+
+fn parse_on_this_stack(
+    files: &[(String, String)],
+    variant: Option<String>,
+    crate_names: &BTreeMap<String, String>,
+) -> Program {
     let mut program = Program::empty(Framework::Cosmwasm);
     program.framework_variant = variant;
 
@@ -88,19 +164,27 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
         }
     }
 
-    let mut storage_items: BTreeMap<String, CwStorageItem> = BTreeMap::new();
-    let mut fn_index: BTreeMap<String, CwFnDef> = BTreeMap::new();
+    let mut all_storage_items: Vec<CwStorageItem> = Vec::new();
+    let mut fn_defs: Vec<CwFnDef> = Vec::new();
     let mut entry_fns: Vec<CwFnDef> = Vec::new();
-    let mut seen_state_types = BTreeSet::new();
+    let mut seen_state_types: BTreeSet<(String, String)> = BTreeSet::new();
 
     for (path, ast) in &parsed_files {
+        let crate_root = crate_root_from_path(path);
+        let crate_name = crate_name_for_root(&crate_root, crate_names);
+        let module_path = module_path_from_file(path, &crate_root);
         let cw_std_imports = collect_cosmwasm_std_imports(&ast.items);
+        let imports = collect_use_imports(&ast.items);
         collect_items(
             path,
+            &crate_root,
+            &crate_name,
+            &module_path,
             &ast.items,
             &cw_std_imports,
-            &mut storage_items,
-            &mut fn_index,
+            &imports,
+            &mut all_storage_items,
+            &mut fn_defs,
             &mut entry_fns,
             &mut program.state_types,
             &mut seen_state_types,
@@ -128,14 +212,14 @@ fn parse_on_this_stack(files: &[(String, String)], variant: Option<String>) -> P
         if let Some(arms) = find_dispatch_match(&ef.item) {
             for arm in arms {
                 let ep =
-                    build_dispatch_arm_entry_point(&prefix, ef, &arm, &storage_items, &fn_index);
+                    build_dispatch_arm_entry_point(&prefix, ef, &arm, &all_storage_items, &fn_defs);
                 if chain_invoked {
                     program.chain_invoked.push(ep.name.clone());
                 }
                 program.entry_points.push(ep);
             }
         } else {
-            let ep = build_direct_entry_point(&prefix, ef, &storage_items, &fn_index);
+            let ep = build_direct_entry_point(&prefix, ef, &all_storage_items, &fn_defs);
             if chain_invoked {
                 program.chain_invoked.push(ep.name.clone());
             }
@@ -302,28 +386,95 @@ fn is_query_signature(f: &ItemFn) -> bool {
     has_deps_ro && !has_deps_mut
 }
 
+fn collect_use_imports(items: &[Item]) -> Vec<UseImport> {
+    fn walk_tree(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut Vec<UseImport>) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                walk_tree(&p.tree, prefix, out);
+                prefix.pop();
+            }
+            syn::UseTree::Name(n) => {
+                let mut segs = prefix.clone();
+                let name = n.ident.to_string();
+                if name != "self" {
+                    segs.push(name);
+                }
+                if !segs.is_empty() {
+                    out.push(UseImport {
+                        segments: segs,
+                        alias: None,
+                        is_glob: false,
+                    });
+                }
+            }
+            syn::UseTree::Rename(r) => {
+                let mut segs = prefix.clone();
+                let orig = r.ident.to_string();
+                if orig != "self" {
+                    segs.push(orig);
+                }
+                if !segs.is_empty() {
+                    out.push(UseImport {
+                        segments: segs,
+                        alias: Some(r.rename.to_string()),
+                        is_glob: false,
+                    });
+                }
+            }
+            syn::UseTree::Glob(_) => {
+                if !prefix.is_empty() {
+                    out.push(UseImport {
+                        segments: prefix.clone(),
+                        alias: None,
+                        is_glob: true,
+                    });
+                }
+            }
+            syn::UseTree::Group(g) => {
+                for sub in &g.items {
+                    walk_tree(sub, prefix, out);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for item in items {
+        if let Item::Use(u) = item {
+            let mut prefix = Vec::new();
+            walk_tree(&u.tree, &mut prefix, &mut out);
+        }
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 fn collect_items(
     file: &str,
+    crate_root: &str,
+    crate_name: &str,
+    module_path: &[String],
     items: &[Item],
     cw_std_imports: &BTreeSet<String>,
-    storage_items: &mut BTreeMap<String, CwStorageItem>,
-    fn_index: &mut BTreeMap<String, CwFnDef>,
+    imports: &[UseImport],
+    storage_items: &mut Vec<CwStorageItem>,
+    fn_defs: &mut Vec<CwFnDef>,
     entry_fns: &mut Vec<CwFnDef>,
     state_types: &mut Vec<StateType>,
-    seen_state_types: &mut BTreeSet<String>,
+    seen_state_types: &mut BTreeSet<(String, String)>,
 ) {
     for item in items {
         match item {
             Item::Const(c) => {
                 if !has_cfg_test(&c.attrs)
-                    && let Some(st) = parse_storage_const(file, c)
+                    && let Some(st) =
+                        parse_storage_const(file, crate_root, crate_name, module_path, c)
                 {
-                    storage_items.insert(st.const_name.clone(), st);
+                    storage_items.push(st);
                 }
             }
             Item::Struct(s) if !has_cfg_test(&s.attrs) => {
-                collect_struct_state_type(file, s, state_types, seen_state_types);
+                collect_struct_state_type(file, crate_root, s, state_types, seen_state_types);
             }
             Item::Fn(f) => {
                 if has_cfg_test(&f.attrs) {
@@ -332,28 +483,41 @@ fn collect_items(
                 let def = CwFnDef {
                     name: f.sig.ident.to_string(),
                     file: file.to_string(),
+                    crate_root: crate_root.to_string(),
+                    crate_name: crate_name.to_string(),
+                    module_path: module_path.to_vec(),
                     span: span_of(file, f.span()),
                     item: f.clone(),
                     cw_std_imports: cw_std_imports.clone(),
+                    imports: imports.to_vec(),
                 };
                 if has_entry_point_attr(&f.attrs) {
                     entry_fns.push(def.clone());
                 }
-                fn_index.entry(def.name.clone()).or_insert(def);
+                fn_defs.push(def);
             }
             Item::Mod(ItemMod {
                 attrs,
+                ident,
                 content: Some((_, inner)),
                 ..
             }) if !has_cfg_test(attrs) => {
-                let mut inner_imports = cw_std_imports.clone();
-                inner_imports.extend(collect_cosmwasm_std_imports(inner));
+                let mut inner_mod = module_path.to_vec();
+                inner_mod.push(ident.to_string());
+                let mut inner_std = cw_std_imports.clone();
+                inner_std.extend(collect_cosmwasm_std_imports(inner));
+                let mut inner_imports = imports.to_vec();
+                inner_imports.extend(collect_use_imports(inner));
                 collect_items(
                     file,
+                    crate_root,
+                    crate_name,
+                    &inner_mod,
                     inner,
+                    &inner_std,
                     &inner_imports,
                     storage_items,
-                    fn_index,
+                    fn_defs,
                     entry_fns,
                     state_types,
                     seen_state_types,
@@ -364,7 +528,13 @@ fn collect_items(
     }
 }
 
-fn parse_storage_const(file: &str, c: &ItemConst) -> Option<CwStorageItem> {
+fn parse_storage_const(
+    file: &str,
+    crate_root: &str,
+    crate_name: &str,
+    module_path: &[String],
+    c: &ItemConst,
+) -> Option<CwStorageItem> {
     let Type::Path(tp) = c.ty.as_ref() else {
         return None;
     };
@@ -401,21 +571,28 @@ fn parse_storage_const(file: &str, c: &ItemConst) -> Option<CwStorageItem> {
         c.ident.to_string()
     };
 
-    let _ = file;
     Some(CwStorageItem {
         const_name: c.ident.to_string(),
         value_ty,
+        file: file.to_string(),
+        crate_root: crate_root.to_string(),
+        crate_name: crate_name.to_string(),
+        module_path: module_path.to_vec(),
     })
 }
 
 fn collect_struct_state_type(
     file: &str,
+    crate_root: &str,
     s: &ItemStruct,
     state_types: &mut Vec<StateType>,
-    seen: &mut BTreeSet<String>,
+    seen: &mut BTreeSet<(String, String)>,
 ) {
     let name = s.ident.to_string();
-    if name.ends_with("Msg") || name.ends_with("Response") || !seen.insert(name.clone()) {
+    if name.ends_with("Msg")
+        || name.ends_with("Response")
+        || !seen.insert((crate_root.to_string(), name.clone()))
+    {
         return;
     }
     let mut fields = Vec::new();
@@ -440,7 +617,7 @@ fn collect_struct_state_type(
 struct DispatchArm {
     variant_name: String,
     bound_vars: Vec<String>,
-    callee: Option<String>,
+    callee: Option<Vec<String>>,
     body: Expr,
     span: Span,
 }
@@ -551,9 +728,9 @@ fn parse_arm_pat(pat: &Pat) -> Option<(String, Vec<String>)> {
     }
 }
 
-fn extract_arm_callee(expr: &Expr) -> Option<String> {
+fn extract_arm_callee(expr: &Expr) -> Option<Vec<String>> {
     match expr {
-        Expr::Call(c) => path_last_ident(c.func.as_ref()),
+        Expr::Call(c) => path_segments(c.func.as_ref()),
         Expr::Try(t) => extract_arm_callee(t.expr.as_ref()),
         Expr::Block(b) if b.block.stmts.len() == 1 => match &b.block.stmts[0] {
             Stmt::Expr(e, _) => extract_arm_callee(e),
@@ -563,9 +740,10 @@ fn extract_arm_callee(expr: &Expr) -> Option<String> {
     }
 }
 
-fn path_last_ident(expr: &Expr) -> Option<String> {
+fn path_segments(expr: &Expr) -> Option<Vec<String>> {
     if let Expr::Path(ExprPath { path, .. }) = expr {
-        path.segments.last().map(|s| s.ident.to_string())
+        let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+        if segs.is_empty() { None } else { Some(segs) }
     } else {
         None
     }
@@ -655,12 +833,280 @@ fn to_snake_case(s: &str) -> String {
     out
 }
 
+enum FnResolution {
+    One(usize),
+    Ambiguous(String),
+    Missing,
+}
+
+fn mod_path_ends_with(actual: &[String], suffix: &[String]) -> bool {
+    if suffix.is_empty() {
+        return true;
+    }
+    actual.len() >= suffix.len() && actual[actual.len() - suffix.len()..] == *suffix
+}
+
+fn pick_unique(candidates: &[usize], name: &str) -> FnResolution {
+    match candidates.len() {
+        0 => FnResolution::Missing,
+        1 => FnResolution::One(candidates[0]),
+        _ => FnResolution::Ambiguous(name.to_string()),
+    }
+}
+
+fn resolve_qualified_fn(fns: &[CwFnDef], caller: &CwFnDef, path: &[String]) -> FnResolution {
+    let Some(last) = path.last() else {
+        return FnResolution::Missing;
+    };
+    if path.len() == 1 {
+        return resolve_fn(fns, caller, path);
+    }
+    let head = &path[0];
+    let middle = &path[1..path.len() - 1];
+
+    if head == "crate" {
+        let cands: Vec<usize> = fns
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                f.crate_root == caller.crate_root
+                    && f.name == *last
+                    && (f.module_path == middle || mod_path_ends_with(&f.module_path, middle))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        return pick_unique(&cands, last);
+    }
+    if head == "self" {
+        let mut target = caller.module_path.clone();
+        target.extend(middle.iter().cloned());
+        let cands: Vec<usize> = fns
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                f.crate_root == caller.crate_root && f.name == *last && f.module_path == target
+            })
+            .map(|(i, _)| i)
+            .collect();
+        return pick_unique(&cands, last);
+    }
+    if head == "super" {
+        let supers = path.iter().take_while(|s| s.as_str() == "super").count();
+        let rest = &path[supers..path.len() - 1];
+        let mut target = caller.module_path.clone();
+        for _ in 0..supers {
+            target.pop();
+        }
+        target.extend(rest.iter().cloned());
+        let cands: Vec<usize> = fns
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                f.crate_root == caller.crate_root
+                    && f.name == *last
+                    && (f.module_path == target || mod_path_ends_with(&f.module_path, rest))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        return pick_unique(&cands, last);
+    }
+
+    // Expand an imported module/alias prefix if present
+    for imp in &caller.imports {
+        if imp.is_glob {
+            continue;
+        }
+        let local = imp
+            .alias
+            .as_deref()
+            .or_else(|| imp.segments.last().map(|s| s.as_str()));
+        if local == Some(head.as_str()) {
+            let mut expanded = imp.segments.clone();
+            expanded.extend(path[1..].iter().cloned());
+            if expanded != path {
+                let res = resolve_qualified_fn(fns, caller, &expanded);
+                if !matches!(res, FnResolution::Missing) {
+                    return res;
+                }
+            }
+        }
+    }
+
+    // Try same crate: path prefix is a submodule path within caller's crate
+    let mod_prefix = &path[..path.len() - 1];
+    let mut sub_target = caller.module_path.clone();
+    sub_target.extend(mod_prefix.iter().cloned());
+    let same_crate_exact: Vec<usize> = fns
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| {
+            f.crate_root == caller.crate_root
+                && f.name == *last
+                && (f.module_path == mod_prefix
+                    || f.module_path == sub_target
+                    || mod_path_ends_with(&f.module_path, mod_prefix))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if !same_crate_exact.is_empty() {
+        return pick_unique(&same_crate_exact, last);
+    }
+
+    // Try another crate whose crate_name matches head
+    let head_norm = head.replace('-', "_");
+    let cross_exact: Vec<usize> = fns
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| {
+            f.crate_name == head_norm
+                && f.name == *last
+                && (middle.is_empty() || mod_path_ends_with(&f.module_path, middle))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    pick_unique(&cross_exact, last)
+}
+
+fn resolve_fn(fns: &[CwFnDef], caller: &CwFnDef, call_path: &[String]) -> FnResolution {
+    let Some(name) = call_path.last() else {
+        return FnResolution::Missing;
+    };
+    if call_path.len() > 1 {
+        return resolve_qualified_fn(fns, caller, call_path);
+    }
+
+    // 1. Same file & same module
+    let same_mod: Vec<usize> = fns
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| {
+            f.file == caller.file && f.module_path == caller.module_path && f.name == *name
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if !same_mod.is_empty() {
+        return pick_unique(&same_mod, name);
+    }
+
+    // 2. Explicit (non-glob) use imports in caller's module
+    let mut explicit_matches = Vec::new();
+    for imp in &caller.imports {
+        if imp.is_glob {
+            continue;
+        }
+        let local = imp
+            .alias
+            .as_deref()
+            .or_else(|| imp.segments.last().map(|s| s.as_str()));
+        if local == Some(name.as_str()) {
+            match resolve_qualified_fn(fns, caller, &imp.segments) {
+                FnResolution::One(idx) => {
+                    if !explicit_matches.contains(&idx) {
+                        explicit_matches.push(idx);
+                    }
+                }
+                FnResolution::Ambiguous(n) => return FnResolution::Ambiguous(n),
+                FnResolution::Missing => {}
+            }
+        }
+    }
+    if !explicit_matches.is_empty() {
+        return pick_unique(&explicit_matches, name);
+    }
+
+    // 3. Same crate (any module in caller's crate)
+    let same_crate: Vec<usize> = fns
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.crate_root == caller.crate_root && f.name == *name)
+        .map(|(i, _)| i)
+        .collect();
+    if !same_crate.is_empty() {
+        return pick_unique(&same_crate, name);
+    }
+
+    // 4. Glob use imports (e.g. use shared_pkg::*; or use shared_pkg::helpers::*;)
+    let mut glob_matches = Vec::new();
+    for imp in &caller.imports {
+        if !imp.is_glob {
+            continue;
+        }
+        let mut full = imp.segments.clone();
+        full.push(name.clone());
+        match resolve_qualified_fn(fns, caller, &full) {
+            FnResolution::One(idx) => {
+                if !glob_matches.contains(&idx) {
+                    glob_matches.push(idx);
+                }
+            }
+            FnResolution::Ambiguous(n) => return FnResolution::Ambiguous(n),
+            FnResolution::Missing => {}
+        }
+    }
+    if !glob_matches.is_empty() {
+        return pick_unique(&glob_matches, name);
+    }
+
+    // 5. Never pick arbitrarily from unrelated crates; if multiple crates define it, mark Ambiguous
+    let external_count = fns
+        .iter()
+        .filter(|f| f.crate_root != caller.crate_root && f.name == *name)
+        .count();
+    if external_count > 1 {
+        FnResolution::Ambiguous(name.clone())
+    } else {
+        FnResolution::Missing
+    }
+}
+
+fn storage_items_for_ctx(
+    all_storage: &[CwStorageItem],
+    ctx: &CwFnDef,
+) -> BTreeMap<String, CwStorageItem> {
+    let mut out: BTreeMap<String, CwStorageItem> = BTreeMap::new();
+    // 1. Imported cross-crate storage items (lowest priority)
+    for imp in &ctx.imports {
+        let Some(head) = imp.segments.first() else {
+            continue;
+        };
+        if matches!(head.as_str(), "crate" | "self" | "super") {
+            continue;
+        }
+        let head_norm = head.replace('-', "_");
+        for st in all_storage {
+            if st.crate_name != head_norm {
+                continue;
+            }
+            if imp.is_glob {
+                out.entry(st.const_name.clone())
+                    .or_insert_with(|| st.clone());
+            } else if imp.segments.last().map(|s| s.as_str()) == Some(st.const_name.as_str()) {
+                let local = imp.alias.clone().unwrap_or_else(|| st.const_name.clone());
+                out.insert(local, st.clone());
+            }
+        }
+    }
+    // 2. Same crate storage items
+    for st in all_storage {
+        if st.crate_root == ctx.crate_root {
+            out.insert(st.const_name.clone(), st.clone());
+        }
+    }
+    // 3. Same file & same module storage items (highest priority)
+    for st in all_storage {
+        if st.file == ctx.file && st.module_path == ctx.module_path {
+            out.insert(st.const_name.clone(), st.clone());
+        }
+    }
+    out
+}
+
 fn build_dispatch_arm_entry_point(
     prefix: &str,
     entry_fn: &CwFnDef,
     arm: &DispatchArm,
-    storage_items: &BTreeMap<String, CwStorageItem>,
-    fn_index: &BTreeMap<String, CwFnDef>,
+    all_storage: &[CwStorageItem],
+    fn_defs: &[CwFnDef],
 ) -> EntryPoint {
     let ep_name = format!(
         "{prefix}{}::{}",
@@ -669,61 +1115,110 @@ fn build_dispatch_arm_entry_point(
     );
     let arm_span = Span::new(&entry_fn.file, arm.span.start, arm.span.end);
 
-    if let Some(callee_name) = &arm.callee {
-        if let Some(handler_fn) = fn_index.get(callee_name) {
-            let mut ep = analyze_fn_as_entry_point(
-                &ep_name,
-                handler_fn,
-                storage_items,
-                fn_index,
-                &arm.bound_vars,
-            );
-            ep.handler = format!("{}::{}", entry_fn.name, handler_fn.name);
-            return ep;
-        }
-        let mut ep = EntryPoint {
-            name: ep_name,
-            handler: format!("{}::{callee_name}", entry_fn.name),
-            body_resolved: false,
-            span: arm_span.clone(),
-            accounts_type: None,
-            params: Vec::new(),
-            accounts: Vec::new(),
-            writes: Vec::new(),
-            reads: Vec::new(),
-            sinks: Vec::new(),
-            arith: Vec::new(),
-            guards: Vec::new(),
-            uses_remaining_accounts: false,
-            handler_spans: Vec::new(),
-            unknowns: vec![Unknown {
-                reason: format!("unresolved CosmWasm handler '{callee_name}'"),
-                span: Some(arm_span),
-            }],
-        };
-        for v in &arm.bound_vars {
-            if is_address_like_param(v, "String") {
-                ep.accounts.push(AccountParam {
-                    name: v.clone(),
-                    kind: AccountKind::UncheckedAccount,
-                    writable: false,
-                    optional: false,
-                    constraints: Vec::new(),
-                    span: ep.span.clone(),
-                });
+    if let Some(callee_path) = &arm.callee {
+        let callee_display = callee_path.join("::");
+        match resolve_fn(fn_defs, entry_fn, callee_path) {
+            FnResolution::One(idx) => {
+                let handler_fn = &fn_defs[idx];
+                let mut ep = analyze_fn_as_entry_point(
+                    &ep_name,
+                    handler_fn,
+                    all_storage,
+                    fn_defs,
+                    &arm.bound_vars,
+                );
+                ep.handler = format!("{}::{}", entry_fn.name, handler_fn.name);
+                return ep;
+            }
+            FnResolution::Ambiguous(amb_name) => {
+                let mut ep = EntryPoint {
+                    name: ep_name,
+                    handler: format!("{}::{callee_display}", entry_fn.name),
+                    body_resolved: false,
+                    span: arm_span.clone(),
+                    accounts_type: None,
+                    params: Vec::new(),
+                    accounts: Vec::new(),
+                    writes: Vec::new(),
+                    reads: Vec::new(),
+                    sinks: Vec::new(),
+                    arith: Vec::new(),
+                    guards: Vec::new(),
+                    uses_remaining_accounts: false,
+                    handler_spans: Vec::new(),
+                    unknowns: vec![Unknown {
+                        reason: format!("ambiguous CosmWasm handler '{amb_name}'"),
+                        span: Some(arm_span),
+                    }],
+                };
+                for v in &arm.bound_vars {
+                    if is_address_like_param(v, "String") {
+                        ep.accounts.push(AccountParam {
+                            name: v.clone(),
+                            kind: AccountKind::UncheckedAccount,
+                            writable: false,
+                            optional: false,
+                            constraints: Vec::new(),
+                            span: ep.span.clone(),
+                        });
+                    }
+                }
+                return ep;
+            }
+            FnResolution::Missing => {
+                let mut ep = EntryPoint {
+                    name: ep_name,
+                    handler: format!("{}::{callee_display}", entry_fn.name),
+                    body_resolved: false,
+                    span: arm_span.clone(),
+                    accounts_type: None,
+                    params: Vec::new(),
+                    accounts: Vec::new(),
+                    writes: Vec::new(),
+                    reads: Vec::new(),
+                    sinks: Vec::new(),
+                    arith: Vec::new(),
+                    guards: Vec::new(),
+                    uses_remaining_accounts: false,
+                    handler_spans: Vec::new(),
+                    unknowns: vec![Unknown {
+                        reason: format!("unresolved CosmWasm handler '{callee_display}'"),
+                        span: Some(arm_span),
+                    }],
+                };
+                for v in &arm.bound_vars {
+                    if is_address_like_param(v, "String") {
+                        ep.accounts.push(AccountParam {
+                            name: v.clone(),
+                            kind: AccountKind::UncheckedAccount,
+                            writable: false,
+                            optional: false,
+                            constraints: Vec::new(),
+                            span: ep.span.clone(),
+                        });
+                    }
+                }
+                return ep;
             }
         }
-        return ep;
     }
 
+    let mut storage_items = storage_items_for_ctx(all_storage, entry_fn);
     let info_name = info_param_name(&entry_fn.item).unwrap_or_else(|| "info".to_string());
     let param_set: BTreeSet<String> = arm.bound_vars.iter().cloned().collect();
-    let mut visitor = CwBodyVisitor::new(&entry_fn.file, &info_name, storage_items, &param_set)
+    let mut visitor = CwBodyVisitor::new(&entry_fn.file, &info_name, &storage_items, &param_set)
         .with_cw_std_imports(&entry_fn.cw_std_imports);
     visitor.visit_expr(&arm.body);
     let mut analysis = visitor.finish();
     let mut handler_spans = Vec::new();
-    resolve_helpers(&mut analysis, &mut handler_spans, storage_items, fn_index);
+    resolve_helpers(
+        &mut analysis,
+        &mut handler_spans,
+        entry_fn,
+        all_storage,
+        &mut storage_items,
+        fn_defs,
+    );
 
     finalize_entry_point(
         &ep_name,
@@ -733,27 +1228,28 @@ fn build_dispatch_arm_entry_point(
         &arm.bound_vars,
         analysis,
         handler_spans,
-        storage_items,
+        &storage_items,
     )
 }
 
 fn build_direct_entry_point(
     prefix: &str,
     entry_fn: &CwFnDef,
-    storage_items: &BTreeMap<String, CwStorageItem>,
-    fn_index: &BTreeMap<String, CwFnDef>,
+    all_storage: &[CwStorageItem],
+    fn_defs: &[CwFnDef],
 ) -> EntryPoint {
     let ep_name = format!("{prefix}{}", entry_fn.name);
-    analyze_fn_as_entry_point(&ep_name, entry_fn, storage_items, fn_index, &[])
+    analyze_fn_as_entry_point(&ep_name, entry_fn, all_storage, fn_defs, &[])
 }
 
 fn analyze_fn_as_entry_point(
     ep_name: &str,
     target_fn: &CwFnDef,
-    storage_items: &BTreeMap<String, CwStorageItem>,
-    fn_index: &BTreeMap<String, CwFnDef>,
+    all_storage: &[CwStorageItem],
+    fn_defs: &[CwFnDef],
     extra_bound_vars: &[String],
 ) -> EntryPoint {
+    let mut storage_items = storage_items_for_ctx(all_storage, target_fn);
     let info_name = info_param_name(&target_fn.item).unwrap_or_else(|| "info".to_string());
     let mut fn_params: Vec<(String, String, Span)> = Vec::new();
     let mut param_set = BTreeSet::new();
@@ -779,12 +1275,19 @@ fn analyze_fn_as_entry_point(
         param_set.insert(v.clone());
     }
 
-    let mut visitor = CwBodyVisitor::new(&target_fn.file, &info_name, storage_items, &param_set)
+    let mut visitor = CwBodyVisitor::new(&target_fn.file, &info_name, &storage_items, &param_set)
         .with_cw_std_imports(&target_fn.cw_std_imports);
     visitor.visit_block(&target_fn.item.block);
     let mut analysis = visitor.finish();
     let mut handler_spans = Vec::new();
-    resolve_helpers(&mut analysis, &mut handler_spans, storage_items, fn_index);
+    resolve_helpers(
+        &mut analysis,
+        &mut handler_spans,
+        target_fn,
+        all_storage,
+        &mut storage_items,
+        fn_defs,
+    );
 
     finalize_entry_point(
         ep_name,
@@ -794,50 +1297,76 @@ fn analyze_fn_as_entry_point(
         extra_bound_vars,
         analysis,
         handler_spans,
-        storage_items,
+        &storage_items,
     )
 }
 
 fn resolve_helpers(
     analysis: &mut CwAnalysis,
     handler_spans: &mut Vec<Span>,
-    storage_items: &BTreeMap<String, CwStorageItem>,
-    fn_index: &BTreeMap<String, CwFnDef>,
+    root_caller: &CwFnDef,
+    all_storage: &[CwStorageItem],
+    merged_storage: &mut BTreeMap<String, CwStorageItem>,
+    fn_defs: &[CwFnDef],
 ) {
-    let mut visited = BTreeSet::new();
-    let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    let mut visited_fns: BTreeSet<usize> = BTreeSet::new();
+    let mut seen_unresolved: BTreeSet<Vec<String>> = BTreeSet::new();
+    let mut queue: Vec<(Vec<String>, Option<usize>)> = analysis
+        .called_helpers
+        .iter()
+        .cloned()
+        .map(|p| (p, None))
+        .collect();
     for _step in 0..64 {
-        let Some(hname) = queue.pop() else {
+        let Some((hpath, caller_idx)) = queue.pop() else {
             break;
         };
-        if !visited.insert(hname.clone()) {
-            continue;
-        }
-        if let Some(hf) = fn_index.get(&hname) {
-            handler_spans.push(hf.span.clone());
-            let info_name = info_param_name(&hf.item).unwrap_or_else(|| "info".to_string());
-            let mut pset = BTreeSet::new();
-            for arg in &hf.item.sig.inputs {
-                if let FnArg::Typed(pt) = arg
-                    && let Pat::Ident(pi) = pt.pat.as_ref()
-                {
-                    pset.insert(pi.ident.to_string());
+        let caller = caller_idx.map(|i| &fn_defs[i]).unwrap_or(root_caller);
+        let hdisplay = hpath.join("::");
+        match resolve_fn(fn_defs, caller, &hpath) {
+            FnResolution::One(idx) => {
+                if !visited_fns.insert(idx) {
+                    continue;
+                }
+                let hf = &fn_defs[idx];
+                handler_spans.push(hf.span.clone());
+                let hf_storage = storage_items_for_ctx(all_storage, hf);
+                for (k, v) in &hf_storage {
+                    merged_storage.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+                let info_name = info_param_name(&hf.item).unwrap_or_else(|| "info".to_string());
+                let mut pset = BTreeSet::new();
+                for arg in &hf.item.sig.inputs {
+                    if let FnArg::Typed(pt) = arg
+                        && let Pat::Ident(pi) = pt.pat.as_ref()
+                    {
+                        pset.insert(pi.ident.to_string());
+                    }
+                }
+                let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, &hf_storage, &pset)
+                    .with_cw_std_imports(&hf.cw_std_imports);
+                visitor.visit_block(&hf.item.block);
+                let h_res = visitor.finish();
+                for next in &h_res.called_helpers {
+                    queue.push((next.clone(), Some(idx)));
+                }
+                merge_cw_analysis(analysis, h_res);
+            }
+            FnResolution::Ambiguous(amb_name) => {
+                if seen_unresolved.insert(hpath) {
+                    let reason = format!("ambiguous helper call `{amb_name}`");
+                    if !analysis.unknowns.iter().any(|u| u.reason == reason) {
+                        analysis.unknowns.push(Unknown::new(reason));
+                    }
                 }
             }
-            let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, storage_items, &pset)
-                .with_cw_std_imports(&hf.cw_std_imports);
-            visitor.visit_block(&hf.item.block);
-            let h_res = visitor.finish();
-            for next in &h_res.called_helpers {
-                if !visited.contains(next) {
-                    queue.push(next.clone());
+            FnResolution::Missing => {
+                if seen_unresolved.insert(hpath) {
+                    let reason = format!("unresolved helper call `{hdisplay}`");
+                    if !analysis.unknowns.iter().any(|u| u.reason == reason) {
+                        analysis.unknowns.push(Unknown::new(reason));
+                    }
                 }
-            }
-            merge_cw_analysis(analysis, h_res);
-        } else {
-            let reason = format!("unresolved helper call `{hname}`");
-            if !analysis.unknowns.iter().any(|u| u.reason == reason) {
-                analysis.unknowns.push(Unknown::new(reason));
             }
         }
     }
@@ -1477,19 +2006,20 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                     self.out.unknowns.push(Unknown::at(reason, sp));
                 }
             }
-        } else if let Some(last) = path_last_ident(node.func.as_ref())
+        } else if let Some(segs) = path_segments(node.func.as_ref())
+            && let Some(last) = segs.last()
             && !matches!(
                 last.as_str(),
                 "Ok" | "Err" | "Some" | "None" | "vec" | "to_json_binary"
             )
-            && !is_known_cw_std_call(&compact, &last, &self.cw_std_imports)
+            && !is_known_cw_std_call(&compact, last, &self.cw_std_imports)
             && !last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
             && !compact
                 .rsplit("::")
                 .nth(1)
                 .is_some_and(|seg| seg.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         {
-            self.out.called_helpers.insert(last);
+            self.out.called_helpers.insert(segs);
         }
 
         visit::visit_expr_call(self, node);
@@ -2020,6 +2550,10 @@ pub fn migrate(deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, E
             CwStorageItem {
                 const_name: "CONFIG".to_string(),
                 value_ty: "Config".to_string(),
+                file: "c.rs".to_string(),
+                crate_root: String::new(),
+                crate_name: String::new(),
+                module_path: Vec::new(),
             },
         );
         assert_eq!(
@@ -2323,7 +2857,10 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, msg: ExecuteMsg) -> 
 
         // extract_arm_callee on Expr::Try and multi-stmt Block
         let try_expr: Expr = syn::parse_str("handle_foo(deps, info)?").unwrap();
-        assert_eq!(extract_arm_callee(&try_expr).as_deref(), Some("handle_foo"));
+        assert_eq!(
+            extract_arm_callee(&try_expr),
+            Some(vec!["handle_foo".to_string()])
+        );
         let two_stmt_block: Expr = syn::parse_str("{ helper_a(); helper_b() }").unwrap();
         assert_eq!(extract_arm_callee(&two_stmt_block), None);
 
