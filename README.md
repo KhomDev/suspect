@@ -9,7 +9,7 @@ It works offline and does not run the program.
 ## Install
 
 ```bash
-cargo install --git https://github.com/KhomDev/suspect --locked   # Rust 1.95 or newer (crates.io release pending)
+cargo install suspect --locked   # Rust 1.95 or newer (published on crates.io; or use --git https://github.com/KhomDev/suspect)
 suspect map path/to/program
 ```
 

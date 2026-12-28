@@ -1,4 +1,6 @@
 {
+  "status": "out_of_date",
+  "out_of_date_note": "OUT OF DATE — DO NOT LABEL. Superseded by 0.4.1 false-check fixes; committed counts do not match the merged R11 build and 31/156 packet cells are no longer printed. See eval/r11/README.md.",
   "schema": "suspect.eval.r11-map-packet/v1",
   "ecosystem": "cosmwasm",
   "binary": "/workspace/suspect-r11/r11-suspect",
