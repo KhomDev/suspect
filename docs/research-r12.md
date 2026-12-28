@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-28 (UTC+1)  
 **Repository:** `KhomDev/suspect` (`https://github.com/KhomDev/suspect`)  
-**Local Windows Checkout:** `C:\Users\Yura\Desktop\audit-runs\suspect` (clean tree on `audit/suspect-fixes` `228d977`, already merged into `origin/main` `6690365` via PR #40)  
+**Local Checkout:** clean desktop working tree on `audit/suspect-fixes` (`228d977`, already merged into `origin/main` `6690365` via PR #40)  
 **Engineering Branch (box):** `s/r12-guard-polarity` branched off `origin/s/r11-integration` (`7585875`, PR #38)  
 **Toolchain:** `rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0`, `clippy 0.1.101` on Linux x86_64
 
@@ -14,10 +14,10 @@
 
 `suspect` (v0.3.0, 39,738 lines of Rust across 42 source files on `s/r11-integration`) is an offline, deterministic static-analysis tool that produces account- and access-control constraint maps (`suspect map`), Solana hypothesis scans (`suspect scan`), SARIF 2.1.0 output, and an MCP stdio server (`suspect-mcp`).
 
-- **Frontends (5 ecosystems, 6 parsers):** Solana Anchor (`anchor.rs`, 7,001 LOC) & Native/Pinocchio (`native.rs`, 4,388 LOC), Foundry/Solidity (`foundry.rs`, 3,373 LOC), Move Sui & Aptos (`move_lang.rs`, 3,348 LOC), CosmWasm (`cosmwasm.rs`, 2,548 LOC), and Vyper/Moccasin (`vyper.rs`, 1,886 LOC).
+- **Frontends (5 ecosystems, 6 parsers):** Solana Anchor (`anchor.rs`, 7,001 LOC), Solana native (`native.rs`, 4,388 LOC), Foundry/Solidity (`foundry.rs`, 3,373 LOC), Move Sui & Aptos (`move_lang.rs`, 3,348 LOC), CosmWasm (`cosmwasm.rs`, 2,548 LOC), and Vyper/Moccasin (`vyper.rs`, 1,886 LOC).
 - **Shared Core:** Normalized IR (`ir.rs`), relation lattice (`relations.rs`), rejection-path analysis (`rejection.rs`), map & cross-instruction disagreement builder (`map.rs`), 7 Solana hypothesis generators (`sx01`–`sx22`), and JSON/text/SARIF renderers.
 - **GitHub vs. Local State:**
-  - Local `DESKTOP-2J7JKQ9` (`C:\Users\Yura\Desktop\audit-runs\suspect`) had a clean working tree on `audit/suspect-fixes` (`228d977`), with `main` 27 commits behind `origin/main` (`6690365`). No uncommitted local work was lost.
+  - The local desktop checkout had a clean working tree on `audit/suspect-fixes` (`228d977`), with `main` 27 commits behind `origin/main` (`6690365`). No uncommitted local work was lost.
   - On GitHub, `origin/main` is at `6690365` (v0.3.0 + PR #40), while open PR #38 (`s/r11-integration`, `7585875`) integrates PR #39 (`s/audit-remediation`) and R11 precision fixes with green CI.
 
 ---
