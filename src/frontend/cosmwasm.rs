@@ -47,6 +47,9 @@ struct CwFnDef {
     imports: Vec<UseImport>,
 }
 
+type LoadedSource = (String, Option<String>);
+type HelperLoadedArgs = BTreeMap<String, BTreeMap<usize, Option<LoadedSource>>>;
+
 #[derive(Debug, Clone, Default)]
 struct CwAnalysis {
     guards: Vec<Guard>,
@@ -60,6 +63,7 @@ struct CwAnalysis {
     written_items: BTreeMap<String, Span>,
     read_items: BTreeMap<String, Span>,
     called_helpers: BTreeSet<Vec<String>>,
+    helper_loaded_args: HelperLoadedArgs,
     unknowns: Vec<Unknown>,
 }
 
@@ -1468,6 +1472,19 @@ fn resolve_helpers(
                 }
                 let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, &hf_storage, &pset)
                     .with_cw_std_imports(&hf.cw_std_imports);
+                if let Some(arg_map) = analysis.helper_loaded_args.get(&hf.name) {
+                    for (arg_idx, arg) in hf.item.sig.inputs.iter().enumerate() {
+                        if let Some(Some((item_key, field_prefix))) = arg_map.get(&arg_idx)
+                            && let FnArg::Typed(pt) = arg
+                            && let Pat::Ident(pi) = pt.pat.as_ref()
+                        {
+                            visitor.loaded_vars.insert(
+                                pi.ident.to_string(),
+                                (item_key.clone(), field_prefix.clone()),
+                            );
+                        }
+                    }
+                }
                 visitor.visit_block(&hf.item.block);
                 let h_res = visitor.finish();
                 for next in &h_res.called_helpers {
@@ -1530,6 +1547,19 @@ fn merge_cw_analysis(dst: &mut CwAnalysis, src: CwAnalysis) {
     }
     for (k, v) in src.read_items {
         dst.read_items.entry(k).or_insert(v);
+    }
+    for (hname, arg_map) in src.helper_loaded_args {
+        let dst_map = dst.helper_loaded_args.entry(hname).or_default();
+        for (idx, val) in arg_map {
+            dst_map
+                .entry(idx)
+                .and_modify(|existing| {
+                    if *existing != val {
+                        *existing = None;
+                    }
+                })
+                .or_insert(val);
+        }
     }
 }
 
@@ -1704,6 +1734,8 @@ struct CwBodyVisitor<'a> {
     param_names: &'a BTreeSet<String>,
     cw_std_imports: BTreeSet<String>,
     sender_aliases: BTreeSet<String>,
+    sender_lookup_vars: BTreeSet<String>,
+    sender_wrapped_vars: BTreeSet<String>,
     loaded_vars: BTreeMap<String, (String, Option<String>)>,
     sink_lines: BTreeSet<u32>,
     out: CwAnalysis,
@@ -1723,6 +1755,8 @@ impl<'a> CwBodyVisitor<'a> {
             param_names,
             cw_std_imports: BTreeSet::new(),
             sender_aliases: BTreeSet::new(),
+            sender_lookup_vars: BTreeSet::new(),
+            sender_wrapped_vars: BTreeSet::new(),
             loaded_vars: BTreeMap::new(),
             sink_lines: BTreeSet::new(),
             out: CwAnalysis::default(),
@@ -1751,14 +1785,217 @@ impl<'a> CwBodyVisitor<'a> {
         self.sender_aliases.contains(stripped)
     }
 
-    fn find_storage_item_by_var(&self, var: &str) -> Option<String> {
-        if self.storage_items.contains_key(var) {
-            return Some(var.to_string());
+    fn unbind_name(&mut self, name: &str) {
+        self.loaded_vars.remove(name);
+        self.sender_aliases.remove(name);
+        self.sender_lookup_vars.remove(name);
+        self.sender_wrapped_vars.remove(name);
+    }
+
+    fn unbind_pat(&mut self, pat: &Pat) {
+        match pat {
+            Pat::Ident(pi) => {
+                self.unbind_name(&pi.ident.to_string());
+                if let Some((_, sub)) = &pi.subpat {
+                    self.unbind_pat(sub);
+                }
+            }
+            Pat::Reference(pr) => self.unbind_pat(&pr.pat),
+            Pat::Type(pt) => self.unbind_pat(&pt.pat),
+            Pat::Paren(pp) => self.unbind_pat(&pp.pat),
+            Pat::Tuple(pt) => {
+                for p in &pt.elems {
+                    self.unbind_pat(p);
+                }
+            }
+            Pat::TupleStruct(pts) => {
+                for p in &pts.elems {
+                    self.unbind_pat(p);
+                }
+            }
+            Pat::Struct(ps) => {
+                for fp in &ps.fields {
+                    self.unbind_pat(&fp.pat);
+                }
+            }
+            Pat::Slice(ps) => {
+                for p in &ps.elems {
+                    self.unbind_pat(p);
+                }
+            }
+            Pat::Or(po) => {
+                for p in &po.cases {
+                    self.unbind_pat(p);
+                }
+            }
+            _ => {}
         }
-        self.storage_items
-            .keys()
-            .find(|k| k.eq_ignore_ascii_case(var))
-            .cloned()
+    }
+
+    fn unbind_assign_lhs(&mut self, expr: &Expr) {
+        match expr {
+            Expr::Paren(p) => self.unbind_assign_lhs(&p.expr),
+            Expr::Path(ep) => {
+                if ep.qself.is_none()
+                    && let Some(ident) = ep.path.get_ident()
+                {
+                    self.unbind_name(&ident.to_string());
+                }
+            }
+            Expr::Field(ef) => {
+                if let Some(root) = expr_root_ident(&ef.base) {
+                    self.loaded_vars.remove(&root);
+                }
+            }
+            Expr::Tuple(et) => {
+                for elem in &et.elems {
+                    self.unbind_assign_lhs(elem);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn is_sender_lookup_expr(&self, expr: &Expr) -> bool {
+        let inner = peel_expr(expr);
+        match inner {
+            Expr::MethodCall(mc) => {
+                let method = mc.method.to_string();
+                if matches!(
+                    method.as_str(),
+                    "add_attribute"
+                        | "add_attributes"
+                        | "add_event"
+                        | "add_events"
+                        | "add_message"
+                        | "add_messages"
+                        | "add_submessage"
+                        | "add_submessages"
+                        | "to_string"
+                        | "to_owned"
+                        | "clone"
+                        | "into"
+                ) {
+                    return false;
+                }
+                self.expr_mentions_sender(inner)
+            }
+            Expr::Call(ec) => {
+                let is_ctor = path_segments(ec.func.as_ref())
+                    .and_then(|s| s.into_iter().last())
+                    .is_some_and(|s| s.chars().next().is_some_and(|c| c.is_ascii_uppercase()));
+                !is_ctor && self.expr_mentions_sender(inner)
+            }
+            _ => false,
+        }
+    }
+
+    fn is_sender_lookup_or_var(&self, expr: &Expr) -> bool {
+        let inner = peel_expr(expr);
+        if self.is_sender_lookup_expr(inner) {
+            return true;
+        }
+        if let Expr::Path(ep) = inner
+            && ep.qself.is_none()
+            && let Some(ident) = ep.path.get_ident()
+        {
+            return self.sender_lookup_vars.contains(&ident.to_string());
+        }
+        false
+    }
+
+    fn receiver_chains_sender_lookup(&self, expr: &Expr) -> bool {
+        let inner = peel_expr(expr);
+        if self.is_sender_lookup_or_var(inner) {
+            return true;
+        }
+        if let Expr::MethodCall(mc) = inner
+            && matches!(
+                mc.method.to_string().as_str(),
+                "map" | "and_then" | "filter" | "as_ref"
+            )
+        {
+            return self.receiver_chains_sender_lookup(&mc.receiver);
+        }
+        false
+    }
+
+    fn record_sender_lookup_guard(&mut self, expr: &Expr, span: Span) {
+        self.out.caller_authorized = true;
+        let detail = format_expr_text(&expr.to_token_stream().to_string());
+        self.out.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail,
+            span,
+        });
+    }
+
+    fn expr_mentions_wrapped_sender(&self, expr: &Expr) -> bool {
+        if self.expr_mentions_sender(expr) {
+            return true;
+        }
+        let s = expr.to_token_stream().to_string();
+        self.sender_wrapped_vars
+            .iter()
+            .any(|v| contains_word(&s, v))
+    }
+
+    fn is_wrapped_sender_expr(&self, expr: &Expr) -> bool {
+        let inner = peel_expr(expr);
+        match inner {
+            Expr::Struct(es) => {
+                let compact: String = es
+                    .path
+                    .to_token_stream()
+                    .to_string()
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if is_non_auth_wrapper_type(&compact) {
+                    return false;
+                }
+                self.expr_mentions_wrapped_sender(inner)
+            }
+            Expr::Call(ec) => {
+                let compact: String = ec
+                    .func
+                    .to_token_stream()
+                    .to_string()
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                let Some(last) = path_segments(ec.func.as_ref()).and_then(|s| s.into_iter().last())
+                else {
+                    return false;
+                };
+                if !last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                    || matches!(last.as_str(), "Ok" | "Err")
+                    || is_non_auth_wrapper_type(&compact)
+                {
+                    return false;
+                }
+                ec.args
+                    .iter()
+                    .any(|a| self.expr_mentions_wrapped_sender(a) || self.is_wrapped_sender_expr(a))
+            }
+            Expr::Tuple(et) => et
+                .elems
+                .iter()
+                .any(|e| self.expr_mentions_wrapped_sender(e) || self.is_wrapped_sender_expr(e)),
+            _ => false,
+        }
+    }
+
+    fn arg_carries_wrapped_sender(&self, arg: &Expr) -> bool {
+        let inner = peel_expr(arg);
+        if let Expr::Path(ep) = inner
+            && ep.qself.is_none()
+            && let Some(ident) = ep.path.get_ident()
+            && self.sender_wrapped_vars.contains(&ident.to_string())
+        {
+            return true;
+        }
+        self.is_wrapped_sender_expr(inner)
     }
 
     fn is_direct_addr_item(&self, item_key: &str) -> bool {
@@ -1910,16 +2147,6 @@ impl<'a> CwBodyVisitor<'a> {
                         .insert(full_field.clone());
                     detail = format!(
                         "{}.{full_field} == info_sender.key()",
-                        item_key.to_ascii_lowercase()
-                    );
-                } else if let Some(item_key) = self.find_storage_item_by_var(&var) {
-                    self.out
-                        .caller_auth_fields
-                        .entry(item_key.clone())
-                        .or_default()
-                        .insert(field.clone());
-                    detail = format!(
-                        "{}.{field} == info_sender.key()",
                         item_key.to_ascii_lowercase()
                     );
                 } else {
@@ -2173,17 +2400,97 @@ impl<'a> CwBodyVisitor<'a> {
 impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     fn visit_local(&mut self, node: &'ast syn::Local) {
         if let Some(init) = &node.init {
+            self.visit_expr(&init.expr);
+            let rhs_str = init.expr.to_token_stream().to_string();
+            let is_sender_alias = self.is_sender_expr(&rhs_str);
+            let loaded_src = self.resolve_loaded_source(&init.expr);
+            let is_lookup = self.is_sender_lookup_expr(&init.expr);
+            let is_wrapped = self.is_wrapped_sender_expr(&init.expr);
+            if let Some((_, diverge)) = &init.diverge
+                && expr_rejects(diverge)
+                && pat_expects_present(&node.pat)
+                && self.is_sender_lookup_or_var(&init.expr)
+            {
+                self.record_sender_lookup_guard(&init.expr, span_of(self.file, node.span()));
+            }
+            self.unbind_pat(&node.pat);
             if let Pat::Ident(pi) = &node.pat {
-                let rhs_str = init.expr.to_token_stream().to_string();
-                if self.is_sender_expr(&rhs_str) {
-                    self.sender_aliases.insert(pi.ident.to_string());
+                let name = pi.ident.to_string();
+                if is_sender_alias {
+                    self.sender_aliases.insert(name);
+                } else if is_lookup {
+                    self.sender_lookup_vars.insert(name);
+                } else if is_wrapped {
+                    self.sender_wrapped_vars.insert(name);
                 }
             }
-            if let Some((item_key, field_prefix)) = self.resolve_loaded_source(&init.expr) {
+            if let Some((item_key, field_prefix)) = loaded_src {
                 self.bind_pat_from_loaded(&node.pat, &item_key, field_prefix.as_deref());
             }
+            if let Some((_, diverge)) = &init.diverge {
+                self.visit_expr(diverge);
+            }
+        } else {
+            self.unbind_pat(&node.pat);
         }
-        visit::visit_local(self, node);
+    }
+
+    fn visit_expr_assign(&mut self, node: &'ast syn::ExprAssign) {
+        self.visit_expr(&node.right);
+        let rhs_str = node.right.to_token_stream().to_string();
+        let is_sender_alias = self.is_sender_expr(&rhs_str);
+        let loaded_src = self.resolve_loaded_source(&node.right);
+        let is_lookup = self.is_sender_lookup_expr(&node.right);
+        let is_wrapped = self.is_wrapped_sender_expr(&node.right);
+        self.unbind_assign_lhs(&node.left);
+        if let Expr::Path(ep) = peel_expr(&node.left)
+            && ep.qself.is_none()
+            && let Some(ident) = ep.path.get_ident()
+        {
+            let name = ident.to_string();
+            if let Some((item_key, field_prefix)) = loaded_src {
+                self.loaded_vars.insert(name, (item_key, field_prefix));
+            } else if is_sender_alias {
+                self.sender_aliases.insert(name);
+            } else if is_lookup {
+                self.sender_lookup_vars.insert(name);
+            } else if is_wrapped {
+                self.sender_wrapped_vars.insert(name);
+            }
+        }
+    }
+
+    fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
+        self.visit_expr(&node.expr);
+        if self.is_sender_lookup_or_var(&node.expr)
+            && node
+                .arms
+                .iter()
+                .any(|arm| pat_is_none_or_err(&arm.pat) && expr_rejects(&arm.body))
+        {
+            self.record_sender_lookup_guard(&node.expr, span_of(self.file, node.span()));
+        }
+        let scrutinee_loaded = self.resolve_loaded_source(&node.expr);
+        for arm in &node.arms {
+            let saved_loaded = self.loaded_vars.clone();
+            let saved_aliases = self.sender_aliases.clone();
+            let saved_lookups = self.sender_lookup_vars.clone();
+            let saved_wrapped = self.sender_wrapped_vars.clone();
+            self.unbind_pat(&arm.pat);
+            if let Some((ref item_key, ref prefix)) = scrutinee_loaded
+                && let Some(inner_pat) = unwrap_option_result_pat(&arm.pat)
+            {
+                self.bind_pat_from_loaded(inner_pat, item_key, prefix.as_deref());
+            }
+            if let Some((_, guard)) = &arm.guard {
+                self.visit_expr(guard);
+            }
+            self.visit_expr(&arm.body);
+            self.loaded_vars = saved_loaded;
+            self.sender_aliases = saved_aliases;
+            self.sender_lookup_vars = saved_lookups;
+            self.sender_wrapped_vars = saved_wrapped;
+        }
     }
 
     fn visit_stmt_macro(&mut self, node: &'ast syn::StmtMacro) {
@@ -2197,6 +2504,42 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     }
 
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
+        if let Expr::Let(el) = &*node.cond {
+            self.visit_expr(&el.expr);
+            let sp = span_of(self.file, node.span());
+            if self.is_sender_lookup_or_var(&el.expr) {
+                let else_rejects = node
+                    .else_branch
+                    .as_ref()
+                    .is_some_and(|(_, eb)| expr_rejects(eb));
+                let then_rejects = block_rejects(&node.then_branch);
+                if (pat_expects_present(&el.pat) && else_rejects)
+                    || (pat_is_none_or_err(&el.pat) && then_rejects)
+                {
+                    self.record_sender_lookup_guard(&el.expr, sp);
+                }
+            }
+            let let_loaded = self.resolve_loaded_source(&el.expr);
+            let saved_loaded = self.loaded_vars.clone();
+            let saved_aliases = self.sender_aliases.clone();
+            let saved_lookups = self.sender_lookup_vars.clone();
+            let saved_wrapped = self.sender_wrapped_vars.clone();
+            self.unbind_pat(&el.pat);
+            if let Some((ref item_key, ref prefix)) = let_loaded
+                && let Some(inner_pat) = unwrap_option_result_pat(&el.pat)
+            {
+                self.bind_pat_from_loaded(inner_pat, item_key, prefix.as_deref());
+            }
+            self.visit_block(&node.then_branch);
+            self.loaded_vars = saved_loaded;
+            self.sender_aliases = saved_aliases;
+            self.sender_lookup_vars = saved_lookups;
+            self.sender_wrapped_vars = saved_wrapped;
+            if let Some((_, eb)) = &node.else_branch {
+                self.visit_expr(eb);
+            }
+            return;
+        }
         let then_str = node.then_branch.to_token_stream().to_string();
         if then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!") {
             let sp = span_of(self.file, node.span());
@@ -2274,6 +2617,15 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
             "add_message" | "add_messages" | "add_submessage" | "add_submessages" => {
                 self.record_sink(SinkKind::Invoke, &format!("Response::{method}"), sp, &full);
             }
+            "ok_or" | "ok_or_else" if self.receiver_chains_sender_lookup(&node.receiver) => {
+                self.record_sender_lookup_guard(&node.receiver, sp);
+            }
+            "unwrap_or_else"
+                if node.args.iter().any(expr_rejects)
+                    && self.receiver_chains_sender_lookup(&node.receiver) =>
+            {
+                self.record_sender_lookup_guard(&node.receiver, sp);
+            }
             _ => {}
         }
 
@@ -2327,6 +2679,28 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 .nth(1)
                 .is_some_and(|seg| seg.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         {
+            if node.args.iter().any(|a| self.arg_carries_wrapped_sender(a)) {
+                self.push_unknown(
+                    format!("unresolved sender flow into helper `{last}` via wrapped value"),
+                    sp,
+                );
+            }
+            let resolved_args: Vec<_> = node
+                .args
+                .iter()
+                .map(|arg| self.resolve_loaded_source(arg))
+                .collect();
+            let arg_map = self.out.helper_loaded_args.entry(last.clone()).or_default();
+            for (idx, resolved) in resolved_args.into_iter().enumerate() {
+                arg_map
+                    .entry(idx)
+                    .and_modify(|existing| {
+                        if *existing != resolved {
+                            *existing = None;
+                        }
+                    })
+                    .or_insert(resolved);
+            }
             self.out.called_helpers.insert(segs);
         }
 
@@ -2372,6 +2746,99 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
         }
         visit::visit_expr_binary(self, node);
     }
+}
+
+fn peel_expr(mut expr: &Expr) -> &Expr {
+    loop {
+        match expr {
+            Expr::Paren(p) => expr = &p.expr,
+            Expr::Group(g) => expr = &g.expr,
+            Expr::Reference(r) => expr = &r.expr,
+            Expr::Try(t) => expr = &t.expr,
+            _ => return expr,
+        }
+    }
+}
+
+fn expr_root_ident(mut expr: &Expr) -> Option<String> {
+    loop {
+        match expr {
+            Expr::Paren(p) => expr = &p.expr,
+            Expr::Reference(r) => expr = &r.expr,
+            Expr::Field(ef) => expr = &ef.base,
+            Expr::Path(ep) if ep.qself.is_none() => {
+                return ep.path.get_ident().map(ToString::to_string);
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn text_rejects(text: &str) -> bool {
+    text.contains("Err(") || text.contains("Err (") || text.contains("bail!")
+}
+
+fn expr_rejects(expr: &Expr) -> bool {
+    text_rejects(&expr.to_token_stream().to_string())
+}
+
+fn block_rejects(block: &syn::Block) -> bool {
+    text_rejects(&block.to_token_stream().to_string())
+}
+
+fn pat_last_ident(pat: &Pat) -> Option<String> {
+    match pat {
+        Pat::Ident(pi) => Some(pi.ident.to_string()),
+        Pat::Path(pp) => pp.path.segments.last().map(|s| s.ident.to_string()),
+        Pat::TupleStruct(pts) => pts.path.segments.last().map(|s| s.ident.to_string()),
+        Pat::Struct(ps) => ps.path.segments.last().map(|s| s.ident.to_string()),
+        Pat::Reference(pr) => pat_last_ident(&pr.pat),
+        Pat::Paren(pp) => pat_last_ident(&pp.pat),
+        _ => None,
+    }
+}
+
+fn pat_expects_present(pat: &Pat) -> bool {
+    matches!(pat_last_ident(pat).as_deref(), Some("Some" | "Ok"))
+}
+
+fn pat_is_none_or_err(pat: &Pat) -> bool {
+    matches!(pat_last_ident(pat).as_deref(), Some("None" | "Err"))
+}
+
+fn unwrap_option_result_pat(pat: &Pat) -> Option<&Pat> {
+    match pat {
+        Pat::TupleStruct(pts)
+            if matches!(
+                pts.path
+                    .segments
+                    .last()
+                    .map(|s| s.ident.to_string())
+                    .as_deref(),
+                Some("Some" | "Ok")
+            ) && pts.elems.len() == 1 =>
+        {
+            pts.elems.first()
+        }
+        Pat::Reference(pr) => unwrap_option_result_pat(&pr.pat),
+        Pat::Paren(pp) => unwrap_option_result_pat(&pp.pat),
+        _ => None,
+    }
+}
+
+fn is_non_auth_wrapper_type(compact: &str) -> bool {
+    [
+        "BankMsg",
+        "WasmMsg",
+        "CosmosMsg",
+        "SubMsg",
+        "Event",
+        "Attribute",
+        "Coin",
+        "Response",
+    ]
+    .iter()
+    .any(|prefix| compact.contains(prefix))
 }
 
 fn extract_storage_load_item(
@@ -3518,6 +3985,310 @@ pub fn execute(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ExecuteMsg) 
     }
 
     #[test]
+    fn step5_mutant_kills_helpers_and_negative_branches() {
+        let e_paren: Expr = syn::parse_str("(foo)").unwrap();
+        assert_eq!(peel_expr(&e_paren).to_token_stream().to_string(), "foo");
+        let e_ref: Expr = syn::parse_str("&foo").unwrap();
+        assert_eq!(peel_expr(&e_ref).to_token_stream().to_string(), "foo");
+        let e_try: Expr = syn::parse_str("foo?").unwrap();
+        assert_eq!(peel_expr(&e_try).to_token_stream().to_string(), "foo");
+        let e_group = Expr::Group(syn::ExprGroup {
+            attrs: Vec::new(),
+            group_token: syn::token::Group::default(),
+            expr: Box::new(syn::parse_str("bar").unwrap()),
+        });
+        assert_eq!(peel_expr(&e_group).to_token_stream().to_string(), "bar");
+
+        let r_paren: Expr = syn::parse_str("(cfg)").unwrap();
+        assert_eq!(expr_root_ident(&r_paren).as_deref(), Some("cfg"));
+        let r_ref: Expr = syn::parse_str("&cfg").unwrap();
+        assert_eq!(expr_root_ident(&r_ref).as_deref(), Some("cfg"));
+        let r_field: Expr = syn::parse_str("cfg.a.b").unwrap();
+        assert_eq!(expr_root_ident(&r_field).as_deref(), Some("cfg"));
+        let r_qself: Expr = syn::parse_str("<T as Foo>::BAR").unwrap();
+        assert_eq!(expr_root_ident(&r_qself), None);
+
+        assert!(text_rejects("Err(e)"));
+        assert!(!text_rejects("Ok(1)"));
+        let ok_expr: Expr = syn::parse_str("Ok(1)").unwrap();
+        let err_expr: Expr = syn::parse_str("Err(e)").unwrap();
+        assert!(!expr_rejects(&ok_expr));
+        assert!(expr_rejects(&err_expr));
+        let ok_block: syn::Block = syn::parse_str("{ let x = 1; x }").unwrap();
+        let err_block: syn::Block = syn::parse_str("{ return Err(e); }").unwrap();
+        assert!(!block_rejects(&ok_block));
+        assert!(block_rejects(&err_block));
+
+        let parse_pat = |s: &str| -> Pat {
+            syn::parse::Parser::parse_str(Pat::parse_multi_with_leading_vert, s).unwrap()
+        };
+        let p_path = parse_pat("std::option::Option::None");
+        assert_eq!(pat_last_ident(&p_path).as_deref(), Some("None"));
+        assert!(pat_is_none_or_err(&p_path));
+        assert!(!pat_expects_present(&p_path));
+        let p_struct = parse_pat("Foo { a }");
+        assert_eq!(pat_last_ident(&p_struct).as_deref(), Some("Foo"));
+        assert!(!pat_is_none_or_err(&p_struct));
+        assert!(!pat_expects_present(&p_struct));
+        let p_ref = parse_pat("&Some(x)");
+        assert!(pat_expects_present(&p_ref));
+        assert!(unwrap_option_result_pat(&p_ref).is_some());
+        let p_paren = parse_pat("(Ok(x))");
+        assert!(pat_expects_present(&p_paren));
+        assert!(unwrap_option_result_pat(&p_paren).is_some());
+        let p_other_ts = parse_pat("Foo(x)");
+        assert!(unwrap_option_result_pat(&p_other_ts).is_none());
+        let p_two_ts = parse_pat("Some(x, y)");
+        assert!(unwrap_option_result_pat(&p_two_ts).is_none());
+
+        assert!(is_non_auth_wrapper_type("BankMsg::Send"));
+        assert!(!is_non_auth_wrapper_type("CallerCtx"));
+
+        let items = BTreeMap::new();
+        let params = BTreeSet::new();
+        let mut v = CwBodyVisitor::new("c.rs", "info", &items, &params);
+        for pat_src in ["&cfg", "(cfg)", "Foo { cfg }", "[cfg]", "Some(cfg) | None"] {
+            v.loaded_vars.insert("cfg".into(), ("CONFIG".into(), None));
+            let p = parse_pat(pat_src);
+            v.unbind_pat(&p);
+            assert!(
+                !v.loaded_vars.contains_key("cfg"),
+                "failed unbind_pat for {pat_src}"
+            );
+        }
+        v.loaded_vars.insert("cfg".into(), ("CONFIG".into(), None));
+        let stmt: syn::Stmt = syn::parse_str("let cfg: Config = x;").unwrap();
+        if let syn::Stmt::Local(loc) = stmt {
+            v.unbind_pat(&loc.pat);
+        }
+        assert!(
+            !v.loaded_vars.contains_key("cfg"),
+            "failed unbind_pat for Pat::Type"
+        );
+        for lhs_src in ["(cfg)", "(cfg, other)"] {
+            v.loaded_vars.insert("cfg".into(), ("CONFIG".into(), None));
+            let e: Expr = syn::parse_str(lhs_src).unwrap();
+            v.unbind_assign_lhs(&e);
+            assert!(
+                !v.loaded_vars.contains_key("cfg"),
+                "failed unbind_assign_lhs for {lhs_src}"
+            );
+        }
+
+        let call_sender: Expr = syn::parse_str("lookup_member(&deps, &info.sender)").unwrap();
+        let call_other: Expr = syn::parse_str("lookup_member(&deps, &other)").unwrap();
+        assert!(v.is_sender_lookup_expr(&call_sender));
+        assert!(!v.is_sender_lookup_expr(&call_other));
+        assert!(!v.is_sender_lookup_or_var(&call_other));
+        assert!(!v.receiver_chains_sender_lookup(&call_other));
+
+        let non_sender_wrap: Expr = syn::parse_str("Balance::Cw20(other)").unwrap();
+        let bank_msg_sender: Expr =
+            syn::parse_str("BankMsg::Send { to_address: info.sender, amount: vec![] }").unwrap();
+        let ok_sender: Expr = syn::parse_str("Ok(info.sender)").unwrap();
+        let lower_call: Expr = syn::parse_str("foo(info.sender)").unwrap();
+        let tuple_sender: Expr = syn::parse_str("(info.sender, 1)").unwrap();
+        let tuple_other: Expr = syn::parse_str("(a, b)").unwrap();
+        assert!(!v.expr_mentions_wrapped_sender(&non_sender_wrap));
+        assert!(!v.is_wrapped_sender_expr(&non_sender_wrap));
+        assert!(!v.is_wrapped_sender_expr(&bank_msg_sender));
+        assert!(!v.is_wrapped_sender_expr(&ok_sender));
+        assert!(!v.is_wrapped_sender_expr(&lower_call));
+        assert!(v.is_wrapped_sender_expr(&tuple_sender));
+        assert!(!v.is_wrapped_sender_expr(&tuple_other));
+        let wrapped_call_arg: Expr =
+            syn::parse_str("Outer(Balance::Cw20(Cw20Coin { address: info.sender }))").unwrap();
+        assert!(v.is_wrapped_sender_expr(&wrapped_call_arg));
+
+        let neg_and_pos_src = r#"
+use cosmwasm_std::{ensure, entry_point, Addr, BankMsg, DepsMut, Env, MessageInfo, Response};
+use cw_storage_plus::{Item, Map};
+
+pub struct Config { pub admin: Addr }
+pub const CONFIG: Item<Config> = Item::new("config");
+pub const MEMBERS: Map<&Addr, u64> = Map::new("members");
+
+pub enum ExecuteMsg {
+    OtherOkOr { to: String },
+    OtherUnwrapErr { to: String },
+    SenderUnwrapNoErr { to: String },
+    MatchOtherErr { to: String },
+    MatchSenderNoErr { to: String },
+    IfLetNoneErr { to: String },
+    IfLetNoneNoErr { to: String },
+    IfLetSomeOtherErr { to: String },
+    IfLetSomeSenderNoErr { to: String },
+    DoubleSameHelper { to: String },
+    MixedHelper { to: String, fake: Config },
+    TransitiveDouble { to: String },
+}
+
+#[entry_point]
+pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> Result<Response, ContractError> {
+    match msg {
+        ExecuteMsg::OtherOkOr { to } => ep_other_ok_or(deps, info, to),
+        ExecuteMsg::OtherUnwrapErr { to } => ep_other_unwrap_err(deps, info, to),
+        ExecuteMsg::SenderUnwrapNoErr { to } => ep_sender_unwrap_no_err(deps, info, to),
+        ExecuteMsg::MatchOtherErr { to } => ep_match_other_err(deps, info, to),
+        ExecuteMsg::MatchSenderNoErr { to } => ep_match_sender_no_err(deps, info, to),
+        ExecuteMsg::IfLetNoneErr { to } => ep_if_let_none_err(deps, info, to),
+        ExecuteMsg::IfLetNoneNoErr { to } => ep_if_let_none_no_err(deps, info, to),
+        ExecuteMsg::IfLetSomeOtherErr { to } => ep_if_let_some_other_err(deps, info, to),
+        ExecuteMsg::IfLetSomeSenderNoErr { to } => ep_if_let_some_sender_no_err(deps, info, to),
+        ExecuteMsg::DoubleSameHelper { to } => ep_double_same(deps, info, to),
+        ExecuteMsg::MixedHelper { to, fake } => ep_mixed_helper(deps, info, to, fake),
+        ExecuteMsg::TransitiveDouble { to } => ep_transitive_double(deps, env, info, to),
+    }
+}
+
+fn ep_other_ok_or(deps: DepsMut, _info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    let _x = MEMBERS.may_load(deps.storage, &to)?.ok_or(ContractError::Unauthorized {})?;
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_other_unwrap_err(deps: DepsMut, _info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    let _x = MEMBERS.may_load(deps.storage, &to)?.map(Ok).unwrap_or_else(|| Err(ContractError::Unauthorized {}))?;
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_sender_unwrap_no_err(deps: DepsMut, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    let _x = MEMBERS.may_load(deps.storage, &info.sender)?.unwrap_or_else(|| 0);
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_match_other_err(deps: DepsMut, _info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    let _x = match MEMBERS.may_load(deps.storage, &to)? {
+        Some(v) => v,
+        None => return Err(ContractError::Unauthorized {}),
+    };
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_match_sender_no_err(deps: DepsMut, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    let _x = match MEMBERS.may_load(deps.storage, &info.sender)? {
+        Some(v) => v,
+        None => 0,
+    };
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_if_let_none_err(deps: DepsMut, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    if let None = MEMBERS.may_load(deps.storage, &info.sender)? {
+        return Err(ContractError::Unauthorized {});
+    }
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_if_let_none_no_err(deps: DepsMut, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    if let None = MEMBERS.may_load(deps.storage, &info.sender)? {
+        let _ = 1;
+    }
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_if_let_some_other_err(deps: DepsMut, _info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    if let Some(_v) = MEMBERS.may_load(deps.storage, &to)? {
+        Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+    } else {
+        return Err(ContractError::Unauthorized {});
+    }
+}
+fn ep_if_let_some_sender_no_err(deps: DepsMut, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    if let Some(_v) = MEMBERS.may_load(deps.storage, &info.sender)? {
+        let _ = 1;
+    } else {
+        let _ = 2;
+    }
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn check_cfg(config: &Config, info: &MessageInfo) -> Result<(), ContractError> {
+    ensure!(info.sender == config.admin, ContractError::Unauthorized {});
+    Ok(())
+}
+fn ep_double_same(deps: DepsMut, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    check_cfg(&cfg, &info)?;
+    check_cfg(&cfg, &info)?;
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn ep_mixed_helper(deps: DepsMut, info: MessageInfo, to: String, fake: Config) -> Result<Response, ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    check_cfg(&cfg, &info)?;
+    check_cfg(&fake, &info)?;
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+fn hop_a(deps: &DepsMut, info: &MessageInfo) -> Result<(), ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    check_cfg(&cfg, info)
+}
+fn hop_b(deps: &DepsMut, info: &MessageInfo) -> Result<(), ContractError> {
+    let cfg = CONFIG.load(deps.storage)?;
+    check_cfg(&cfg, info)
+}
+fn ep_transitive_double(deps: DepsMut, _env: Env, info: MessageInfo, to: String) -> Result<Response, ContractError> {
+    hop_a(&deps, &info)?;
+    hop_b(&deps, &info)?;
+    Ok(Response::new().add_message(BankMsg::Send { to_address: to, amount: vec![] }))
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), neg_and_pos_src.into())], None);
+        let m = crate::map::build(&prog);
+        for suffix in [
+            "other_ok_or",
+            "other_unwrap_err",
+            "sender_unwrap_no_err",
+            "match_other_err",
+            "match_sender_no_err",
+            "if_let_none_no_err",
+            "if_let_some_other_err",
+            "if_let_some_sender_no_err",
+        ] {
+            let ix = m
+                .instructions
+                .iter()
+                .find(|i| i.name.ends_with(suffix))
+                .unwrap();
+            assert!(ix.no_signer.is_some(), "{suffix} must still flag no_signer");
+        }
+        let if_let_ok = m
+            .instructions
+            .iter()
+            .find(|i| i.name.ends_with("if_let_none_err"))
+            .unwrap();
+        assert!(if_let_ok.no_signer.is_none());
+
+        for suffix in ["double_same_helper", "transitive_double"] {
+            let ep = prog
+                .entry_points
+                .iter()
+                .find(|e| e.name.ends_with(suffix))
+                .unwrap();
+            assert!(
+                ep.guards
+                    .iter()
+                    .any(|g| g.detail == "config.admin == info_sender.key()"),
+                "{suffix} should bind config.admin: {:?}",
+                ep.guards
+            );
+            assert!(
+                ep.unknowns.is_empty(),
+                "{suffix} should have no unknowns: {:?}",
+                ep.unknowns
+            );
+        }
+        let mixed_ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("mixed_helper"))
+            .unwrap();
+        assert!(
+            !mixed_ep
+                .guards
+                .iter()
+                .any(|g| g.detail == "config.admin == info_sender.key()"),
+            "mixed_helper must NOT bind config.admin: {:?}",
+            mixed_ep.guards
+        );
+        assert!(
+            !mixed_ep.unknowns.is_empty(),
+            "mixed_helper must emit Unknown"
+        );
+    }
+
+    #[test]
     fn pr41_cosmwasm_path_and_crate_helpers() {
         assert_eq!(crate_root_from_path("src/contract.rs"), "");
         assert_eq!(
@@ -4241,5 +5012,52 @@ pub fn execute(deps: DepsMut, _env: Env, info: MessageInfo, _msg: ExecuteMsg) ->
             "non-Not unary op must not invert inner comparison into KeyNeq: {:?}",
             prog.entry_points[0].guards
         );
+    }
+    #[test]
+    fn step5_kill_remaining_four_survivors() {
+        let mut dst = CwAnalysis::default();
+        let mut dst_args = BTreeMap::new();
+        dst_args.insert(0, Some(("CONFIG".to_string(), None)));
+        dst.helper_loaded_args.insert("h".to_string(), dst_args);
+
+        let mut src_same = CwAnalysis::default();
+        let mut same_args = BTreeMap::new();
+        same_args.insert(0, Some(("CONFIG".to_string(), None)));
+        src_same
+            .helper_loaded_args
+            .insert("h".to_string(), same_args);
+        merge_cw_analysis(&mut dst, src_same);
+        assert_eq!(
+            dst.helper_loaded_args["h"][&0],
+            Some(("CONFIG".to_string(), None))
+        );
+
+        let mut src_diff = CwAnalysis::default();
+        let mut diff_args = BTreeMap::new();
+        diff_args.insert(0, Some(("OTHER".to_string(), None)));
+        src_diff
+            .helper_loaded_args
+            .insert("h".to_string(), diff_args);
+        merge_cw_analysis(&mut dst, src_diff);
+        assert_eq!(dst.helper_loaded_args["h"][&0], None);
+
+        let inner: Expr = syn::parse_str("foo").unwrap();
+        let grp = Expr::Group(syn::ExprGroup {
+            attrs: vec![],
+            group_token: syn::token::Group::default(),
+            expr: Box::new(inner),
+        });
+        assert!(matches!(peel_expr(&grp), Expr::Path(_)));
+
+        let qself_expr: Expr = syn::parse_str("<T as Trait>::x").unwrap();
+        assert_eq!(expr_root_ident(&qself_expr), None);
+
+        let storage = BTreeMap::new();
+        let params = BTreeSet::new();
+        let vis = CwBodyVisitor::new("src/contract.rs", "info", &storage, &params);
+        let lower_call: Expr = syn::parse_str("make_ctx(info.sender)").unwrap();
+        assert!(!vis.is_wrapped_sender_expr(&lower_call));
+        let ctor_call: Expr = syn::parse_str("AuthCtx(info.sender)").unwrap();
+        assert!(vis.is_wrapped_sender_expr(&ctor_call));
     }
 }
