@@ -475,7 +475,7 @@ fn cosmwasm_crate_names(
             .to_string();
         let mut in_pkg = false;
         for line in text.lines() {
-            let t = line.trim();
+            let t = line.split('#').next().unwrap_or("").trim();
             if t.starts_with('[') {
                 in_pkg = t == "[package]";
                 continue;
@@ -1524,5 +1524,124 @@ pub struct Vault { pub total: u64 }
             let found: Vec<String> = cargo_manifests(&root).into_iter().map(|m| m.0).collect();
             assert_eq!(found, ["Cargo.toml"]);
         }
+    }
+
+    #[test]
+    fn pr41_parse_remapping_entry_variants() {
+        assert_eq!(parse_remapping_entry(""), None);
+        assert_eq!(parse_remapping_entry("   "), None);
+        assert_eq!(parse_remapping_entry("# comment = foo"), None);
+        assert_eq!(parse_remapping_entry("no_equals_sign"), None);
+        assert_eq!(parse_remapping_entry("@oz/="), None);
+        assert_eq!(parse_remapping_entry("=lib/oz/"), None);
+        assert_eq!(parse_remapping_entry("ctx:=lib/oz/"), None);
+        assert_eq!(
+            parse_remapping_entry(" @oz/ = lib\\oz\\ "),
+            Some((None, "@oz/".to_string(), "lib/oz/".to_string()))
+        );
+        assert_eq!(
+            parse_remapping_entry("src/app: @oz/ = lib/oz/"),
+            Some((
+                Some("src/app".to_string()),
+                "@oz/".to_string(),
+                "lib/oz/".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn pr41_load_foundry_remappings_variants() {
+        let dir = tempdir().unwrap();
+        let file_path = dir.path().join("not_a_dir.sol");
+        fs::write(&file_path, "").unwrap();
+        assert!(load_foundry_remappings(&file_path).is_empty());
+
+        fs::write(
+            dir.path().join("remappings.txt"),
+            "# header\n\n@a/=lib/a/\nctx:@b/=lib/b/\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("foundry.toml"),
+            r#"
+[profile.default]
+# remappings = ["@commented/=lib/bad/"]
+remappings = [
+    "@single/=lib/single/", # inline comment
+    '@quoted/=lib/quoted/',
+    "app/:@ctx/=lib/ctx/"
+]
+"#,
+        )
+        .unwrap();
+        let got = load_foundry_remappings(dir.path());
+        assert_eq!(
+            got,
+            vec![
+                (None, "@a/".to_string(), "lib/a/".to_string()),
+                (
+                    Some("ctx".to_string()),
+                    "@b/".to_string(),
+                    "lib/b/".to_string()
+                ),
+                (None, "@single/".to_string(), "lib/single/".to_string()),
+                (None, "@quoted/".to_string(), "lib/quoted/".to_string()),
+                (
+                    Some("app/".to_string()),
+                    "@ctx/".to_string(),
+                    "lib/ctx/".to_string()
+                ),
+            ]
+        );
+
+        // Single-line remappings array and empty/inverted brackets
+        let dir2 = tempdir().unwrap();
+        fs::write(
+            dir2.path().join("foundry.toml"),
+            "remappings = ['@one/=src/one/'] # inline\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_foundry_remappings(dir2.path()),
+            vec![(None, "@one/".to_string(), "src/one/".to_string())]
+        );
+
+        let dir3 = tempdir().unwrap();
+        fs::write(dir3.path().join("foundry.toml"), "remappings = []\n").unwrap();
+        assert!(load_foundry_remappings(dir3.path()).is_empty());
+
+        let dir4 = tempdir().unwrap();
+        fs::write(dir4.path().join("foundry.toml"), "remappings = ][\n").unwrap();
+        assert!(load_foundry_remappings(dir4.path()).is_empty());
+    }
+
+    #[test]
+    fn pr41_cosmwasm_crate_names_variants() {
+        let manifests = vec![
+            (
+                "Cargo.toml".to_string(),
+                "[package] # comment\nname = 'root-pkg' # inline\n".to_string(),
+            ),
+            (
+                "contracts/alpha/Cargo.toml".to_string(),
+                "[dependencies]\nname = \"wrong\"\n[package]\n# name = \"commented\"\nname = \"alpha-crate\"\n".to_string(),
+            ),
+            (
+                "contracts/ws/Cargo.toml".to_string(),
+                "[package]\nname.workspace = true\n".to_string(),
+            ),
+            (
+                "contracts/empty/Cargo.toml".to_string(),
+                "[package]\nname = \"\"\n".to_string(),
+            ),
+        ];
+        let names = cosmwasm_crate_names(&manifests);
+        assert_eq!(names.get("").map(|s| s.as_str()), Some("root-pkg"));
+        assert_eq!(
+            names.get("contracts/alpha").map(|s| s.as_str()),
+            Some("alpha-crate")
+        );
+        assert!(!names.contains_key("contracts/ws"));
+        assert!(!names.contains_key("contracts/empty"));
     }
 }

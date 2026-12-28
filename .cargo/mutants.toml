@@ -347,5 +347,33 @@ exclude_re = [
     '^src/frontend/vyper\.rs:433:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:450:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:782:11: replace \+= with \*= in split_vy_top_level_kw$',
-]
 
+    # parse_imports: `i += 1` -> `i *= 1` loops forever whenever `i == 0`
+    # and the first token is not `import` (0 * 1 == 0 on every iteration).
+    '^src/frontend/foundry\.rs:285:15: replace \+= with \*= in parse_imports$',
+
+    # load_foundry_remappings: `start` is the byte index of `[` and `end` is
+    # the byte index of `]`. Two distinct ASCII bytes cannot share an index, so
+    # `end == start` is impossible and `end >= start` is identical to `end > start`.
+    '^src/scan\.rs:453:20: replace > with >= in load_foundry_remappings$',
+
+    # parse_imports: `close` is the index of `}`, which fails `is_ident_word`.
+    # At `j == close` (or `j + 2 == close`), the guard is always false and takes
+    # the non-ident branch without mutating `syms`, so `<=` is equivalent to `<`.
+    '^src/frontend/foundry\.rs:328:29: replace < with <= in parse_imports$',
+    '^src/frontend/foundry\.rs:331:38: replace < with <= in parse_imports$',
+
+    # parse_imports: `j += 1` -> `j *= 1` loops forever on any non-ident token
+    # inside `{ ... }` (such as a comma separator `,`).
+    '^src/frontend/foundry\.rs:342:31: replace \+= with \*= in parse_imports$',
+
+    # parse_imports: `end + 1` -> `end - 1` loops forever on `import;`
+    # (`end == 1`, `end - 1 == 0`, jumping back to `import`).
+    '^src/frontend/foundry\.rs:354:18: replace \+ with - in parse_imports$',
+
+    # parse_imports: `end + 1` -> `end * 1` is equivalent: if `;` was found,
+    # `tokens[end]` is `;` which is skipped on the next iteration to reach
+    # `end + 1`; if no `;` was found, `end == tokens.len()` and both clamp to
+    # `tokens.len()`.
+    '^src/frontend/foundry\.rs:354:18: replace \+ with \* in parse_imports$',
+]
