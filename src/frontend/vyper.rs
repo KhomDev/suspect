@@ -51,12 +51,30 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
     let mut program = Program::empty(Framework::Vyper);
     program.framework_variant = variant;
 
+    let mut scanned_modules: BTreeSet<String> = BTreeSet::new();
+    for (path, _) in files {
+        let norm = path.replace('\\', "/");
+        let no_ext = norm
+            .strip_suffix(".vy")
+            .or_else(|| norm.strip_suffix(".vyi"))
+            .unwrap_or(&norm);
+        if let Some(stem) = no_ext.rsplit('/').next()
+            && !stem.is_empty()
+        {
+            scanned_modules.insert(stem.to_string());
+        }
+        let dotted = no_ext.replace('/', ".");
+        if !dotted.is_empty() {
+            scanned_modules.insert(dotted);
+        }
+    }
+
     let mut contracts = Vec::new();
     for (path, src) in files {
         program.files.push(path.clone());
         program.loc += src.lines().count();
         program.sources.push((path.clone(), src.clone()));
-        let (contract, file_unknowns) = parse_vyper_file(path, src);
+        let (contract, file_unknowns) = parse_vyper_file(path, src, &scanned_modules);
         program.unknowns.extend(file_unknowns);
         contracts.push(contract);
     }
@@ -377,7 +395,62 @@ fn indent_of(line: &str) -> usize {
         .sum()
 }
 
-fn parse_vyper_file(file: &str, src: &str) -> (VyContract, Vec<Unknown>) {
+fn vy_import_resolved_in_scan(stmt: &str, scanned_modules: &BTreeSet<String>) -> bool {
+    if let Some(rest) = stmt.strip_prefix("uses:") {
+        let targets: Vec<&str> = rest
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !targets.is_empty() && targets.iter().all(|t| scanned_modules.contains(*t));
+    }
+    if let Some(rest) = stmt.strip_prefix("import ") {
+        let targets: Vec<&str> = rest
+            .split(',')
+            .map(|part| part.split(" as ").next().unwrap_or(part).trim())
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !targets.is_empty()
+            && targets.iter().all(|t| {
+                let clean = t.trim_start_matches('.');
+                let last = clean.rsplit('.').next().unwrap_or(clean);
+                scanned_modules.contains(clean) || scanned_modules.contains(last)
+            });
+    }
+    if let Some(rest) = stmt.strip_prefix("from ")
+        && let Some((pkg_raw, items_raw)) = rest.split_once(" import ")
+    {
+        let pkg = pkg_raw.trim().trim_start_matches('.');
+        if !pkg.is_empty() && scanned_modules.contains(pkg) {
+            return true;
+        }
+        let items: Vec<&str> = items_raw
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .split(',')
+            .map(|part| part.split(" as ").next().unwrap_or(part).trim())
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !items.is_empty()
+            && items.iter().all(|item| {
+                let qualified = if pkg.is_empty() {
+                    (*item).to_string()
+                } else {
+                    format!("{pkg}.{item}")
+                };
+                scanned_modules.contains(&qualified)
+                    || (pkg.is_empty() && scanned_modules.contains(*item))
+            });
+    }
+    false
+}
+
+fn parse_vyper_file(
+    file: &str,
+    src: &str,
+    scanned_modules: &BTreeSet<String>,
+) -> (VyContract, Vec<Unknown>) {
     let mut unknowns = Vec::new();
     let raw_lines: Vec<&str> = src.lines().collect();
     let total_lines = raw_lines.len().max(1) as u32;
@@ -426,10 +499,12 @@ fn parse_vyper_file(file: &str, src: &str) -> (VyContract, Vec<Unknown>) {
             || (trimmed.starts_with("from ") && trimmed.contains(" import "))
             || trimmed.starts_with("uses:")
         {
-            unknowns.push(Unknown::at(
-                format!("imported Vyper module not resolved: {trimmed}"),
-                Span::new(file, line_no, line_no),
-            ));
+            if !vy_import_resolved_in_scan(trimmed, scanned_modules) {
+                unknowns.push(Unknown::at(
+                    format!("imported Vyper module not resolved: {trimmed}"),
+                    Span::new(file, line_no, line_no),
+                ));
+            }
             i += 1;
             continue;
         }
@@ -654,6 +729,42 @@ fn split_top_level(s: &str, sep: char) -> Vec<&str> {
     out
 }
 
+fn parse_vy_local_assign(trimmed: &str) -> Option<(&str, &str, bool)> {
+    let bytes = trimmed.as_bytes();
+    let mut depth = 0usize;
+    let mut eq_idx = None;
+    let mut is_compound = false;
+    for (i, &b) in bytes.iter().enumerate() {
+        match b {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            b'=' if depth == 0 => {
+                let next_eq = bytes.get(i + 1) == Some(&b'=');
+                let prev = i.checked_sub(1).and_then(|p| bytes.get(p).copied());
+                let prev_cmp = matches!(prev, Some(b'!' | b'<' | b'>' | b'='));
+                if !next_eq && !prev_cmp {
+                    is_compound = matches!(
+                        prev,
+                        Some(b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^')
+                    );
+                    eq_idx = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let idx = eq_idx?;
+    let lhs_end = if is_compound { idx - 1 } else { idx };
+    let lhs_raw = trimmed[..lhs_end].trim();
+    let var = lhs_raw.split(':').next()?.trim();
+    if var.is_empty() || !var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return None;
+    }
+    let rhs = trimmed[idx + 1..].trim();
+    Some((var, rhs, is_compound))
+}
+
 fn analyze_lines(
     file: &str,
     lines: &[(u32, String)],
@@ -662,6 +773,13 @@ fn analyze_lines(
     param_names: &BTreeSet<String>,
 ) -> VyAnalysis {
     let mut res = VyAnalysis::default();
+    let base_indent = lines
+        .iter()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(_, l)| indent_of(l))
+        .min()
+        .unwrap_or(0);
+    let mut local_aliases: BTreeMap<String, String> = BTreeMap::new();
 
     for (idx, (line_no, raw)) in lines.iter().enumerate() {
         let trimmed = raw.trim();
@@ -681,6 +799,7 @@ fn analyze_lines(
                 state_names,
                 immutables,
                 param_names,
+                &local_aliases,
                 &mut res,
             );
         } else if let Some(rest) = trimmed.strip_prefix("if ") {
@@ -696,8 +815,24 @@ fn analyze_lines(
                     state_names,
                     immutables,
                     param_names,
+                    &local_aliases,
                     &mut res,
                 );
+            }
+        } else if let Some((var, rhs, is_compound)) = parse_vy_local_assign(trimmed) {
+            let rhs_clean = rhs.split('#').next().unwrap_or(rhs).trim();
+            if !is_compound && indent_of(raw) == base_indent {
+                if let Some(field) = rhs_clean.strip_prefix("self.")
+                    && state_names.contains(field)
+                {
+                    local_aliases.insert(var.to_string(), field.to_string());
+                } else if immutables.contains(rhs_clean) {
+                    local_aliases.insert(var.to_string(), rhs_clean.to_string());
+                } else {
+                    local_aliases.remove(var);
+                }
+            } else {
+                local_aliases.remove(var);
             }
         }
 
@@ -818,6 +953,7 @@ fn vy_direct_sender_field(
     clause: &str,
     state_names: &BTreeSet<String>,
     immutables: &BTreeSet<String>,
+    local_aliases: &BTreeMap<String, String>,
 ) -> Option<String> {
     if let Some((lhs, rhs)) = clause.split_once("==") {
         let l = lhs.trim();
@@ -837,6 +973,9 @@ fn vy_direct_sender_field(
             }
             if immutables.contains(target) {
                 return Some(target.to_string());
+            }
+            if let Some(aliased) = local_aliases.get(target) {
+                return Some(aliased.clone());
             }
         }
     }
@@ -915,12 +1054,14 @@ fn is_vy_direct_sender_neq(clause: &str) -> bool {
     false
 }
 
+#[allow(clippy::too_many_arguments)]
 fn record_vy_negated_guard(
     cond: &str,
     span: Span,
     state_names: &BTreeSet<String>,
     immutables: &BTreeSet<String>,
     param_names: &BTreeSet<String>,
+    local_aliases: &BTreeMap<String, String>,
     res: &mut VyAnalysis,
 ) {
     let cond = strip_vy_outer_parens(cond);
@@ -931,7 +1072,15 @@ fn record_vy_negated_guard(
     let or_clauses = split_vy_top_level_kw(cond, "or");
     if or_clauses.len() > 1 {
         for cl in or_clauses {
-            record_vy_negated_guard(cl, span.clone(), state_names, immutables, param_names, res);
+            record_vy_negated_guard(
+                cl,
+                span.clone(),
+                state_names,
+                immutables,
+                param_names,
+                local_aliases,
+                res,
+            );
         }
         return;
     }
@@ -954,12 +1103,28 @@ fn record_vy_negated_guard(
     }
 
     if let Some(rest) = strip_vy_not_prefix(cond) {
-        record_vy_guard(rest, span, state_names, immutables, param_names, res);
+        record_vy_guard(
+            rest,
+            span,
+            state_names,
+            immutables,
+            param_names,
+            local_aliases,
+            res,
+        );
         return;
     }
 
     if let Some(inverted) = invert_vy_top_level_cmp(cond) {
-        record_vy_guard(&inverted, span, state_names, immutables, param_names, res);
+        record_vy_guard(
+            &inverted,
+            span,
+            state_names,
+            immutables,
+            param_names,
+            local_aliases,
+            res,
+        );
         return;
     }
 
@@ -971,12 +1136,14 @@ fn record_vy_negated_guard(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn record_vy_guard(
     cond: &str,
     span: Span,
     state_names: &BTreeSet<String>,
     immutables: &BTreeSet<String>,
     param_names: &BTreeSet<String>,
+    local_aliases: &BTreeMap<String, String>,
     res: &mut VyAnalysis,
 ) {
     let cond = strip_vy_outer_parens(cond);
@@ -987,12 +1154,32 @@ fn record_vy_guard(
     let and_clauses = split_vy_top_level_kw(cond, "and");
     if and_clauses.len() > 1 {
         for cl in and_clauses {
-            record_vy_guard(cl, span.clone(), state_names, immutables, param_names, res);
+            record_vy_guard(
+                cl,
+                span.clone(),
+                state_names,
+                immutables,
+                param_names,
+                local_aliases,
+                res,
+            );
         }
         return;
     }
 
-    let normalized = cond.replace("msg.sender", "msg_sender");
+    if is_bare_vy_external_call(cond) {
+        let reason = format!(
+            "external call assertion `{}` not resolved",
+            redact_vy_external_call_args(cond)
+        );
+        if !res.unknowns.iter().any(|u| u.reason == reason) {
+            res.unknowns.push(Unknown::at(reason, span));
+        }
+        return;
+    }
+
+    let sanitized = redact_vy_external_call_args(cond);
+    let normalized = sanitized.replace("msg.sender", "msg_sender");
     let or_clauses = split_vy_top_level_kw(&normalized, "or");
     if or_clauses.len() > 1 {
         if or_clauses.iter().all(|cl| cl.contains("msg_sender")) {
@@ -1007,7 +1194,15 @@ fn record_vy_guard(
     }
 
     if let Some(rest) = strip_vy_not_prefix(cond) {
-        record_vy_negated_guard(rest, span, state_names, immutables, param_names, res);
+        record_vy_negated_guard(
+            rest,
+            span,
+            state_names,
+            immutables,
+            param_names,
+            local_aliases,
+            res,
+        );
         return;
     }
 
@@ -1021,7 +1216,9 @@ fn record_vy_guard(
         normalized.contains("msg_sender") && !is_vy_direct_sender_neq(&normalized);
     if caller_enforced {
         res.caller_authorized = true;
-        if let Some(field) = vy_direct_sender_field(&normalized, state_names, immutables) {
+        if let Some(field) =
+            vy_direct_sender_field(&normalized, state_names, immutables, local_aliases)
+        {
             res.caller_auth_fields.insert(field);
         }
         res.guards.push(Guard {
@@ -1043,6 +1240,137 @@ fn record_vy_guard(
             span,
         });
     }
+}
+
+fn has_top_level_vy_comparison(expr: &str) -> bool {
+    let bytes = expr.as_bytes();
+    let mut depth = 0i32;
+    let mut in_quote: Option<u8> = None;
+    let mut prev_escape = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = in_quote {
+            if prev_escape {
+                prev_escape = false;
+            } else if b == b'\\' {
+                prev_escape = true;
+            } else if b == q {
+                in_quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' | b'\'' => in_quote = Some(b),
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = (depth - 1).max(0),
+            b'=' if depth == 0 && bytes.get(i + 1) == Some(&b'=') => return true,
+            b'!' if depth == 0 && bytes.get(i + 1) == Some(&b'=') => return true,
+            b'<' | b'>' if depth == 0 => return true,
+            _ if depth == 0 && bytes[i..].starts_with(b"in") => {
+                let prev_ok =
+                    i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                let next_ok = i + 2 >= bytes.len()
+                    || !(bytes[i + 2].is_ascii_alphanumeric() || bytes[i + 2] == b'_');
+                if prev_ok && next_ok {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+fn is_bare_vy_external_call(cond: &str) -> bool {
+    let trimmed = cond.trim();
+    let body = trimmed
+        .strip_prefix("not ")
+        .map(str::trim_start)
+        .unwrap_or(trimmed);
+    let is_ext = body.starts_with("extcall ") || body.starts_with("staticcall ");
+    is_ext && !has_top_level_vy_comparison(body)
+}
+
+fn redact_vy_external_call_args(expr: &str) -> String {
+    if !expr.contains("extcall ") && !expr.contains("staticcall ") {
+        return expr.to_string();
+    }
+    let bytes = expr.as_bytes();
+    let mut out = String::with_capacity(expr.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+        let kw = if prev_ok && expr[i..].starts_with("extcall ") {
+            Some("extcall ")
+        } else if prev_ok && expr[i..].starts_with("staticcall ") {
+            Some("staticcall ")
+        } else {
+            None
+        };
+        if let Some(kw) = kw {
+            out.push_str(kw);
+            i += kw.len();
+            while i < bytes.len() {
+                let b = bytes[i];
+                if b == b'(' {
+                    let mut depth = 1i32;
+                    let mut in_quote: Option<u8> = None;
+                    let mut prev_escape = false;
+                    i += 1;
+                    while i < bytes.len() && depth > 0 {
+                        let cb = bytes[i];
+                        if let Some(q) = in_quote {
+                            if prev_escape {
+                                prev_escape = false;
+                            } else if cb == b'\\' {
+                                prev_escape = true;
+                            } else if cb == q {
+                                in_quote = None;
+                            }
+                        } else if cb == b'"' || cb == b'\'' {
+                            in_quote = Some(cb);
+                        } else if cb == b'(' {
+                            depth += 1;
+                        } else if cb == b')' {
+                            depth -= 1;
+                        }
+                        i += 1;
+                    }
+                    out.push_str("(...)");
+                } else if (b.is_ascii_alphanumeric() || b == b'_') || b == b'.' {
+                    let start = i;
+                    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_')
+                    {
+                        i += 1;
+                    }
+                    if i > start {
+                        let tok = &expr[start..i];
+                        if matches!(tok, "in" | "not" | "and" | "or") {
+                            i = start;
+                            break;
+                        }
+                        out.push_str(tok);
+                    } else {
+                        out.push('.');
+                        i += 1;
+                    }
+                } else if b == b' ' || b == b'\t' {
+                    out.push(b as char);
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+        } else {
+            let ch = expr[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
 }
 
 fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: &mut VyAnalysis) {
@@ -1705,7 +2033,7 @@ def (",
             "    z: uint256 = self.unknown_field + self.my_val\n",
             "    self.my_val = z\n",
         );
-        let (c, _) = parse_vyper_file("src/test.vy", src);
+        let (c, _) = parse_vyper_file("src/test.vy", src, &BTreeSet::new());
         let var_names: Vec<&str> = c.state_vars.iter().map(|(n, _, _)| n.as_str()).collect();
         assert_eq!(var_names, vec!["owner", "my_val"]);
         let act = c.functions.iter().find(|f| f.name == "act").unwrap();
@@ -1757,7 +2085,7 @@ def (",
         assert!(res_nonempty.writes.is_empty());
         let top_indent_src =
             "    top_indented: uint256\nreal_var: uint256\n@external\ndef empty_ep():\n";
-        let (c_ti, _) = parse_vyper_file("src/ti.vy", top_indent_src);
+        let (c_ti, _) = parse_vyper_file("src/ti.vy", top_indent_src, &BTreeSet::new());
         assert_eq!(c_ti.state_vars.len(), 1);
         assert_eq!(c_ti.state_vars[0].0, "real_var");
         let empty_ep = c_ti
@@ -1960,19 +2288,27 @@ def initialize(token: address, yield_recipient: address):
         states.insert("balances".to_string());
         let imm = BTreeSet::new();
         assert_eq!(
-            vy_direct_sender_field("msg_sender == self.owner", &states, &imm).as_deref(),
+            vy_direct_sender_field("msg_sender == self.owner", &states, &imm, &BTreeMap::new())
+                .as_deref(),
             Some("owner")
         );
         assert_eq!(
-            vy_direct_sender_field("self.owner == msg_sender", &states, &imm).as_deref(),
+            vy_direct_sender_field("self.owner == msg_sender", &states, &imm, &BTreeMap::new())
+                .as_deref(),
             Some("owner")
         );
         assert_eq!(
-            vy_direct_sender_field("self.owner == other", &states, &imm),
+            vy_direct_sender_field("self.owner == other", &states, &imm, &BTreeMap::new()),
             None
         );
         assert_eq!(
-            vy_direct_sender_field("x and self.balances[msg_sender] > 0", &states, &imm).as_deref(),
+            vy_direct_sender_field(
+                "x and self.balances[msg_sender] > 0",
+                &states,
+                &imm,
+                &BTreeMap::new()
+            )
+            .as_deref(),
             Some("balances")
         );
 
@@ -1985,6 +2321,7 @@ def initialize(token: address, yield_recipient: address):
             &states,
             &imm,
             &params,
+            &BTreeMap::new(),
             &mut r_and,
         );
         assert!(r_and.caller_authorized);
@@ -1998,6 +2335,7 @@ def initialize(token: address, yield_recipient: address):
             &states,
             &imm,
             &params,
+            &BTreeMap::new(),
             &mut r_or,
         );
         assert!(!r_or.caller_authorized);
@@ -2012,5 +2350,73 @@ def initialize(token: address, yield_recipient: address):
         r_sinks.unknowns.clear();
         detect_vy_sinks("x = unsafe_div(a, b)", sp, &params, &mut r_sinks);
         assert_eq!(r_sinks.unknowns.len(), 1);
+    }
+
+    #[test]
+    fn next_round_vyper_mutant_coverage() {
+        let mut mods = BTreeSet::new();
+        mods.insert("math".to_string());
+        mods.insert("contracts.math".to_string());
+
+        assert!(vy_import_resolved_in_scan("uses: math", &mods));
+        assert!(!vy_import_resolved_in_scan("uses: ", &mods));
+        assert!(!vy_import_resolved_in_scan("uses: math, missing", &mods));
+        assert!(vy_import_resolved_in_scan("import math as m", &mods));
+        assert!(vy_import_resolved_in_scan("import .math", &mods));
+        assert!(vy_import_resolved_in_scan("import contracts.math", &mods));
+        assert!(!vy_import_resolved_in_scan("import missing", &mods));
+        assert!(vy_import_resolved_in_scan(
+            "from math import add_one",
+            &mods
+        ));
+        assert!(vy_import_resolved_in_scan(
+            "from contracts import math",
+            &mods
+        ));
+        assert!(vy_import_resolved_in_scan("from . import math", &mods));
+        assert!(!vy_import_resolved_in_scan(
+            "from external.pkg import Missing",
+            &mods
+        ));
+        assert!(!vy_import_resolved_in_scan(
+            "from external.pkg import ",
+            &mods
+        ));
+
+        assert!(!has_top_level_vy_comparison("extcall foo(a == b)"));
+        assert!(!has_top_level_vy_comparison("extcall foo(\"a == b\")"));
+        assert!(!has_top_level_vy_comparison("extcall foo('a != b')"));
+        assert!(!has_top_level_vy_comparison("extcall foo(\"a\\\" == b\")"));
+        assert!(has_top_level_vy_comparison("staticcall foo() == 1"));
+        assert!(has_top_level_vy_comparison("staticcall foo() != 1"));
+        assert!(has_top_level_vy_comparison("staticcall foo() > 0"));
+        assert!(has_top_level_vy_comparison("staticcall foo() < 0"));
+        assert!(has_top_level_vy_comparison("staticcall foo() in [1, 2]"));
+        assert!(!has_top_level_vy_comparison("extcall foo_in()"));
+        assert!(!has_top_level_vy_comparison("extcall in_foo()"));
+
+        assert!(is_bare_vy_external_call("extcall foo(a)"));
+        assert!(is_bare_vy_external_call("staticcall foo(a)"));
+        assert!(is_bare_vy_external_call("not extcall foo(a)"));
+        assert!(!is_bare_vy_external_call("staticcall foo(a) == True"));
+        assert!(!is_bare_vy_external_call("a == b"));
+
+        assert_eq!(redact_vy_external_call_args("a == b"), "a == b");
+        assert_eq!(
+            redact_vy_external_call_args("my_extcall (a)"),
+            "my_extcall (a)"
+        );
+        assert_eq!(
+            redact_vy_external_call_args("staticcall IFoo(a).bar(b, c) == True"),
+            "staticcall IFoo(...).bar(...) == True"
+        );
+        assert_eq!(
+            redact_vy_external_call_args("extcall f(\"a(b)\", (c)) in xs"),
+            "extcall f(...) in xs"
+        );
+        assert_eq!(
+            redact_vy_external_call_args("staticcall f(a)\t== 1"),
+            "staticcall f(...)\t== 1"
+        );
     }
 }

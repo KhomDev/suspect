@@ -90,6 +90,20 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         program.unknowns.extend(unknowns);
     }
 
+    let scanned_libraries: BTreeSet<String> = contracts
+        .iter()
+        .filter(|c| c.kind == "library")
+        .map(|c| c.name.clone())
+        .collect();
+    program.unknowns.retain(|u| {
+        if let Some(rest) = u.reason.strip_prefix("library attachment `using ")
+            && let Some(lib_name) = rest.strip_suffix("` not resolved")
+        {
+            return !scanned_libraries.contains(lib_name);
+        }
+        true
+    });
+
     let mut contract_by_name: BTreeMap<String, usize> = BTreeMap::new();
     let mut name_counts: BTreeMap<String, usize> = BTreeMap::new();
     for (i, c) in contracts.iter().enumerate() {

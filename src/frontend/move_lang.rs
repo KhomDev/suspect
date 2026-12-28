@@ -37,6 +37,7 @@ struct MoveFunc {
 #[derive(Debug, Clone)]
 struct MoveModule {
     name: String,
+    full_name: String,
     file: String,
     imports: BTreeMap<String, String>,
     structs: Vec<MoveStruct>,
@@ -59,6 +60,7 @@ struct MoveAnalysis {
     global_signer_binds: BTreeMap<String, String>,
     called_helpers: BTreeSet<String>,
     assert_helper_calls: Vec<(String, String, Span)>,
+    cross_module_calls: Vec<(String, String, Span)>,
     unknowns: Vec<Unknown>,
 }
 
@@ -142,10 +144,33 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         }
     }
 
-    let mut all_helpers: BTreeMap<String, MoveFunc> = BTreeMap::new();
+    let scanned_modules: BTreeSet<String> = modules.iter().map(|m| m.name.clone()).collect();
+    let mut all_helpers: BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)> =
+        BTreeMap::new();
+    let mut all_helpers_short: BTreeMap<String, String> = BTreeMap::new();
+    let mut ambiguous_short: BTreeSet<String> = BTreeSet::new();
     for m in &modules {
         for f in &m.functions {
-            all_helpers.insert(format!("{}::{}", m.name, f.name), f.clone());
+            let full_key = format!("{}::{}", m.full_name, f.name);
+            all_helpers.insert(
+                full_key.clone(),
+                (m.full_name.clone(), f.clone(), m.imports.clone()),
+            );
+            let short_key = format!("{}::{}", m.name, f.name);
+            if ambiguous_short.contains(&short_key) {
+                continue;
+            }
+            match all_helpers_short.entry(short_key.clone()) {
+                std::collections::btree_map::Entry::Occupied(e) => {
+                    if e.get() != &full_key {
+                        e.remove();
+                        ambiguous_short.insert(short_key);
+                    }
+                }
+                std::collections::btree_map::Entry::Vacant(e) => {
+                    e.insert(full_key);
+                }
+            }
         }
     }
 
@@ -189,6 +214,8 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
                 f,
                 &helpers,
                 &all_helpers,
+                &all_helpers_short,
+                &scanned_modules,
                 multi_module,
                 &all_struct_modules,
             );
@@ -380,7 +407,7 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
             continue;
         }
 
-        if let Some(mod_name) = parse_module_header(trimmed) {
+        if let Some((mod_full_name, mod_name)) = parse_module_header(trimmed) {
             let is_test_mod = pending_attrs.iter().any(|a| is_test_attribute(a));
             pending_attrs.clear();
 
@@ -405,6 +432,7 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
             module_brace_depth = if o > 0 { Some(before_depth) } else { None };
             current_module = Some(MoveModule {
                 name: mod_name,
+                full_name: mod_full_name,
                 file: path.to_string(),
                 imports: BTreeMap::new(),
                 structs: Vec::new(),
@@ -482,17 +510,18 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
     modules
 }
 
-fn parse_module_header(line: &str) -> Option<String> {
+fn parse_module_header(line: &str) -> Option<(String, String)> {
     let rest = line.strip_prefix("module ")?.trim();
     let name_part = rest.split(['{', ';']).next().unwrap_or("").trim();
     if name_part.is_empty() {
         return None;
     }
-    let short = name_part.rsplit("::").next().unwrap_or(name_part).trim();
+    let full: String = name_part.chars().filter(|c| !c.is_whitespace()).collect();
+    let short = full.rsplit("::").next().unwrap_or(&full);
     if short.is_empty() {
         None
     } else {
-        Some(short.to_string())
+        Some((full.clone(), short.to_string()))
     }
 }
 
@@ -968,12 +997,83 @@ fn to_snake_case(s: &str) -> String {
     out
 }
 
+fn resolve_move_helper_key(
+    resolved_key: &str,
+    cur_full_mod: &str,
+    all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    all_helpers_short: &BTreeMap<String, String>,
+) -> Option<String> {
+    if all_helpers.contains_key(resolved_key) {
+        return Some(resolved_key.to_string());
+    }
+    if resolved_key.matches("::").count() == 1 {
+        if let Some((pkg, _)) = cur_full_mod.rsplit_once("::") {
+            let same_pkg = format!("{pkg}::{resolved_key}");
+            if all_helpers.contains_key(&same_pkg) {
+                return Some(same_pkg);
+            }
+        }
+        return all_helpers_short.get(resolved_key).cloned();
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn enqueue_assert_helper_calls(
+    assert_calls: Vec<(String, String, Span)>,
+    cur_full_mod: &str,
+    entry_full_mod: &str,
+    imports: &BTreeMap<String, String>,
+    helpers: &BTreeMap<String, MoveFunc>,
+    all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    all_helpers_short: &BTreeMap<String, String>,
+    visited: &BTreeSet<String>,
+    queue: &mut Vec<String>,
+    unknowns: &mut Vec<Unknown>,
+) {
+    for (full_name, short_name, span) in assert_calls {
+        let resolved_key = if full_name == short_name {
+            if cur_full_mod == entry_full_mod && helpers.contains_key(&short_name) {
+                Some(short_name)
+            } else {
+                let qual = format!("{cur_full_mod}::{short_name}");
+                all_helpers.contains_key(&qual).then_some(qual)
+            }
+        } else {
+            let mod_part = full_name.rsplit_once("::").map(|(m, _)| m).unwrap_or("");
+            let resolved_mod = if mod_part.contains("::") {
+                mod_part
+            } else {
+                imports
+                    .get(mod_part)
+                    .map(String::as_str)
+                    .unwrap_or(mod_part)
+            };
+            let qual = format!("{resolved_mod}::{short_name}");
+            resolve_move_helper_key(&qual, cur_full_mod, all_helpers, all_helpers_short)
+        };
+        if let Some(k) = resolved_key {
+            if !visited.contains(&k) {
+                queue.push(k);
+            }
+        } else if !unknowns.iter().any(|u| u.reason.contains(&full_name)) {
+            unknowns.push(Unknown::at(
+                format!("unresolved helper call `{full_name}`"),
+                span,
+            ));
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn build_entry_point(
     ep_name: &str,
     module: &MoveModule,
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
-    all_helpers: &BTreeMap<String, MoveFunc>,
+    all_helpers: &BTreeMap<String, (String, MoveFunc, BTreeMap<String, String>)>,
+    all_helpers_short: &BTreeMap<String, String>,
+    scanned_modules: &BTreeSet<String>,
     multi_module: bool,
     all_struct_modules: &BTreeMap<String, Vec<String>>,
 ) -> EntryPoint {
@@ -1006,26 +1106,39 @@ fn build_entry_point(
         &ctx_params,
         &account_names,
         &module.imports,
+        scanned_modules,
     );
 
     let mut handler_spans = Vec::new();
     let mut visited = BTreeSet::new();
     let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
     let assert_calls = std::mem::take(&mut analysis.assert_helper_calls);
-    for (full_name, short_name, span) in assert_calls {
-        if helpers.contains_key(&short_name) {
-            queue.push(short_name);
-        } else if all_helpers.contains_key(&full_name) {
-            queue.push(full_name);
-        } else if !analysis
-            .unknowns
-            .iter()
-            .any(|u| u.reason.contains(&full_name))
-        {
-            analysis.unknowns.push(Unknown::at(
-                format!("unresolved helper call `{full_name}`"),
-                span,
-            ));
+    enqueue_assert_helper_calls(
+        assert_calls,
+        &module.full_name,
+        &module.full_name,
+        &module.imports,
+        helpers,
+        all_helpers,
+        all_helpers_short,
+        &visited,
+        &mut queue,
+        &mut analysis.unknowns,
+    );
+    let initial_cross = std::mem::take(&mut analysis.cross_module_calls);
+    for (callee, resolved_key, span) in initial_cross {
+        if let Some(target_key) = resolve_move_helper_key(
+            &resolved_key,
+            &module.full_name,
+            all_helpers,
+            all_helpers_short,
+        ) {
+            queue.push(target_key);
+        } else {
+            let reason = format!("cross-module call `{callee}` not resolved");
+            if !analysis.unknowns.iter().any(|u| u.reason == reason) {
+                analysis.unknowns.push(Unknown::at(reason, span));
+            }
         }
     }
     for _step in 0..64 {
@@ -1035,7 +1148,15 @@ fn build_entry_point(
         if !visited.insert(hname.clone()) {
             continue;
         }
-        if let Some(hf) = helpers.get(&hname).or_else(|| all_helpers.get(&hname)) {
+        let resolved_hf: Option<(&str, &MoveFunc, &BTreeMap<String, String>)> = helpers
+            .get(&hname)
+            .map(|hf| (module.full_name.as_str(), hf, &module.imports))
+            .or_else(|| {
+                all_helpers
+                    .get(&hname)
+                    .map(|(hmod, hf, imps)| (hmod.as_str(), hf, imps))
+            });
+        if let Some((h_mod, hf, h_imports)) = resolved_hf {
             handler_spans.push(hf.span.clone());
             let mut h_signers = signer_params.clone();
             let mut h_ctx = ctx_params.clone();
@@ -1050,21 +1171,63 @@ fn build_entry_point(
                     h_accts.insert(p.name.clone());
                 }
             }
-            let h_res = analyze_move_body(
+            let mut h_res = analyze_move_body(
                 &hf.span.file,
                 &hf.body_lines,
                 &h_signers,
                 &h_ctx,
                 &h_accts,
-                &module.imports,
+                h_imports,
+                scanned_modules,
             );
             for next in &h_res.called_helpers {
-                if !visited.contains(next) {
-                    queue.push(next.clone());
+                let next_key = if h_mod == module.full_name {
+                    next.clone()
+                } else {
+                    format!("{h_mod}::{next}")
+                };
+                if !visited.contains(&next_key) {
+                    queue.push(next_key);
+                }
+            }
+            let nested_asserts = std::mem::take(&mut h_res.assert_helper_calls);
+            enqueue_assert_helper_calls(
+                nested_asserts,
+                h_mod,
+                &module.full_name,
+                h_imports,
+                helpers,
+                all_helpers,
+                all_helpers_short,
+                &visited,
+                &mut queue,
+                &mut h_res.unknowns,
+            );
+            let nested_cross = std::mem::take(&mut h_res.cross_module_calls);
+            for (callee, resolved_key, span) in nested_cross {
+                if let Some(target_key) =
+                    resolve_move_helper_key(&resolved_key, h_mod, all_helpers, all_helpers_short)
+                {
+                    if !visited.contains(&target_key) {
+                        queue.push(target_key);
+                    }
+                } else {
+                    let reason = format!("cross-module call `{callee}` not resolved");
+                    if !h_res.unknowns.iter().any(|u| u.reason == reason)
+                        && !analysis.unknowns.iter().any(|u| u.reason == reason)
+                    {
+                        h_res.unknowns.push(Unknown::at(reason, span));
+                    }
                 }
             }
             merge_move_analysis(&mut analysis, h_res);
         }
+    }
+    if !queue.is_empty() {
+        analysis.unknowns.push(Unknown::at(
+            "helper call traversal limit reached; remaining calls not resolved",
+            func.span.clone(),
+        ));
     }
 
     let cap_params: Vec<(String, String)> = func
@@ -1395,6 +1558,7 @@ fn collect_statements(body_lines: &[(u32, String)]) -> Vec<(u32, u32, String)> {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn analyze_move_body(
     file: &str,
     body_lines: &[(u32, String)],
@@ -1402,6 +1566,7 @@ fn analyze_move_body(
     ctx_params: &BTreeSet<String>,
     account_names: &BTreeSet<String>,
     imports: &BTreeMap<String, String>,
+    scanned_modules: &BTreeSet<String>,
 ) -> MoveAnalysis {
     let mut res = MoveAnalysis::default();
     let mut sender_aliases: BTreeSet<String> = BTreeSet::new();
@@ -1509,7 +1674,34 @@ fn analyze_move_body(
             }
         }
 
-        if let Some(cond) = extract_assert_condition(stmt) {
+        if stmt.contains("assert!(") && assert_inside_move_closure(stmt) {
+            if is_direct_closure_precheck(stmt)
+                && let Some(cond) = extract_assert_condition(stmt)
+                && !cond_mentions_signer_or_sender(
+                    &cond,
+                    signer_params,
+                    ctx_params,
+                    &sender_aliases,
+                    &signer_addr_aliases,
+                )
+            {
+                res.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail: cond,
+                    span: span.clone(),
+                });
+            } else {
+                res.unknowns.push(Unknown::at(
+                    "assert inside Move closure not analyzed as instruction guard",
+                    span.clone(),
+                ));
+            }
+        } else if stmt.contains("assert!(") && assert_is_post_state_in_branch(stmt) {
+            res.unknowns.push(Unknown::at(
+                "conditional post-state assert not analyzed as instruction guard",
+                span.clone(),
+            ));
+        } else if let Some(cond) = extract_assert_condition(stmt) {
             record_guard(
                 &cond,
                 false,
@@ -1567,45 +1759,33 @@ fn analyze_move_body(
         }
 
         collect_local_calls(stmt, &mut res.called_helpers);
-        collect_cross_module_unknowns(stmt, &span, imports, &mut res.unknowns);
+        collect_cross_module_calls(
+            stmt,
+            &span,
+            imports,
+            scanned_modules,
+            &mut res.cross_module_calls,
+        );
     }
 
     res
 }
 
-fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
-    let Some(rest) = line.strip_prefix("use ") else {
+fn parse_move_use_tree(prefix: &str, body: &str, imports: &mut BTreeMap<String, String>) {
+    let body = body.trim();
+    if body.is_empty() {
         return;
-    };
-    let body = rest.trim().trim_end_matches(';').trim();
-    if let Some((prefix, group)) = body.split_once("::{") {
-        let prefix = prefix.trim();
-        let inner = group.trim_end_matches('}').trim();
-        if prefix.contains("::") {
-            let mod_short = prefix.rsplit("::").next().unwrap_or(prefix).trim();
-            for item in inner.split(',') {
-                let item = item.trim();
-                if item == "Self" {
-                    imports.insert(mod_short.to_string(), prefix.to_string());
-                } else if let Some(alias) = item.strip_prefix("Self as ") {
-                    let alias = alias.trim();
-                    if is_valid_ident(alias) {
-                        imports.insert(alias.to_string(), prefix.to_string());
-                    }
-                }
-            }
+    }
+    if let Some((head, group)) = body.split_once("::{") {
+        let head = head.trim();
+        let next_prefix = if prefix.is_empty() {
+            head.to_string()
         } else {
-            for item in inner.split(',') {
-                let item = item.trim();
-                let (orig, alias) = if let Some((l, r)) = item.split_once(" as ") {
-                    (l.trim(), r.trim())
-                } else {
-                    (item, item)
-                };
-                if is_valid_ident(orig) && is_valid_ident(alias) {
-                    imports.insert(alias.to_string(), format!("{prefix}::{orig}"));
-                }
-            }
+            format!("{prefix}::{head}")
+        };
+        let inner = group.trim().strip_suffix('}').unwrap_or(group).trim();
+        for item in split_top_level(inner, ',') {
+            parse_move_use_tree(&next_prefix, &item, imports);
         }
         return;
     }
@@ -1615,13 +1795,36 @@ fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
     } else {
         (body, None)
     };
-    let segs: Vec<&str> = path.split("::").map(str::trim).collect();
-    if segs.len() == 2 {
+    if path == "Self" {
+        if prefix.contains("::") {
+            let mod_short = prefix.rsplit("::").next().unwrap_or(prefix).trim();
+            let local = alias.unwrap_or(mod_short);
+            if is_valid_ident(local) {
+                imports.insert(local.to_string(), prefix.to_string());
+            }
+        }
+        return;
+    }
+    let full = if prefix.is_empty() {
+        path.to_string()
+    } else {
+        format!("{prefix}::{path}")
+    };
+    let segs: Vec<&str> = full.split("::").map(str::trim).collect();
+    if segs.len() == 2 && is_valid_ident(segs[1]) {
         let local = alias.unwrap_or(segs[1]);
         if is_valid_ident(local) {
             imports.insert(local.to_string(), format!("{}::{}", segs[0], segs[1]));
         }
     }
+}
+
+fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
+    let Some(rest) = line.strip_prefix("use ") else {
+        return;
+    };
+    let body = rest.trim().trim_end_matches(';').trim();
+    parse_move_use_tree("", body, imports);
 }
 
 fn is_known_std_module(full_mod: &str) -> bool {
@@ -1641,14 +1844,26 @@ fn is_known_std_module(full_mod: &str) -> bool {
     STD_PREFIXES.iter().any(|p| full_mod.starts_with(p))
 }
 
-fn collect_cross_module_unknowns(
+fn implicit_move_std_module(short_mod: &str) -> Option<&'static str> {
+    match short_mod {
+        "vector" => Some("std::vector"),
+        "option" => Some("std::option"),
+        "object" => Some("sui::object"),
+        "tx_context" => Some("sui::tx_context"),
+        "transfer" => Some("sui::transfer"),
+        _ => None,
+    }
+}
+
+fn collect_cross_module_calls(
     stmt: &str,
     span: &Span,
     imports: &BTreeMap<String, String>,
-    unknowns: &mut Vec<Unknown>,
+    scanned_modules: &BTreeSet<String>,
+    calls: &mut Vec<(String, String, Span)>,
 ) {
     let bytes = stmt.as_bytes();
-    let mut i = 0usize;
+    let mut i = 0;
     while i + 2 < bytes.len() {
         if bytes[i] == b':' && bytes[i + 1] == b':' {
             let mut fend = i + 2;
@@ -1658,10 +1873,25 @@ fn collect_cross_module_unknowns(
             }
             let fn_name = &stmt[i + 2..fend];
             let mut after = fend;
+            if after < bytes.len() && bytes[after] == b'<' {
+                let mut depth = 0usize;
+                while after < bytes.len() {
+                    if bytes[after] == b'<' {
+                        depth += 1;
+                    } else if bytes[after] == b'>' {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            after += 1;
+                            break;
+                        }
+                    }
+                    after += 1;
+                }
+            }
             while after < bytes.len() && bytes[after].is_ascii_whitespace() {
                 after += 1;
             }
-            if !fn_name.is_empty() && matches!(bytes.get(after), Some(b'(') | Some(b'<')) {
+            if !fn_name.is_empty() && after < bytes.len() && bytes[after] == b'(' {
                 let mut mstart = i;
                 while mstart > 0
                     && (bytes[mstart - 1].is_ascii_alphanumeric()
@@ -1674,17 +1904,20 @@ fn collect_cross_module_unknowns(
                 if !full_mod.is_empty() {
                     let resolved = if full_mod.contains("::") {
                         full_mod
+                    } else if let Some(imp) = imports.get(full_mod) {
+                        imp.as_str()
+                    } else if !scanned_modules.contains(full_mod)
+                        && let Some(std_mod) = implicit_move_std_module(full_mod)
+                    {
+                        std_mod
                     } else {
-                        imports
-                            .get(full_mod)
-                            .map(String::as_str)
-                            .unwrap_or(full_mod)
+                        full_mod
                     };
                     if !is_known_std_module(resolved) {
                         let callee = format!("{full_mod}::{fn_name}");
-                        let reason = format!("cross-module call `{callee}` not resolved");
-                        if !unknowns.iter().any(|u| u.reason == reason) {
-                            unknowns.push(Unknown::at(reason, span.clone()));
+                        let resolved_key = format!("{resolved}::{fn_name}");
+                        if !calls.iter().any(|(c, _, _)| c == &callee) {
+                            calls.push((callee, resolved_key, span.clone()));
                         }
                     }
                 }
@@ -1693,6 +1926,24 @@ fn collect_cross_module_unknowns(
             continue;
         }
         i += 1;
+    }
+}
+
+#[cfg(test)]
+fn collect_cross_module_unknowns(
+    stmt: &str,
+    span: &Span,
+    imports: &BTreeMap<String, String>,
+    unknowns: &mut Vec<Unknown>,
+) {
+    let mut calls = Vec::new();
+    let empty_scanned = BTreeSet::new();
+    collect_cross_module_calls(stmt, span, imports, &empty_scanned, &mut calls);
+    for (callee, _, sp) in calls {
+        let reason = format!("cross-module call `{callee}` not resolved");
+        if !unknowns.iter().any(|u| u.reason == reason) {
+            unknowns.push(Unknown::at(reason, sp));
+        }
     }
 }
 
@@ -1735,10 +1986,11 @@ fn detect_assert_helper_calls(stmt: &str, span: &Span, res: &mut MoveAnalysis) {
             let mod_len = prefix
                 .bytes()
                 .rev()
-                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b':')
                 .count();
-            if mod_len > 0 {
-                format!("{}::{}", &prefix[prefix.len() - mod_len..], short_name)
+            let mod_str = prefix[prefix.len() - mod_len..].trim_start_matches(':');
+            if !mod_str.is_empty() {
+                format!("{mod_str}::{short_name}")
             } else {
                 short_name.clone()
             }
@@ -1873,6 +2125,61 @@ fn extract_move_from(stmt: &str) -> Option<(String, String)> {
     } else {
         None
     }
+}
+
+fn assert_inside_move_closure(stmt: &str) -> bool {
+    let Some(idx) = stmt.find("assert!(") else {
+        return false;
+    };
+    stmt[..idx].split("||").any(|seg| {
+        let Some((_, after)) = seg.split_once('|') else {
+            return false;
+        };
+        let Some((params, _)) = after.split_once('|') else {
+            return false;
+        };
+        !params.contains('{') && !params.contains(';')
+    })
+}
+
+fn is_direct_closure_precheck(stmt: &str) -> bool {
+    let Some(idx) = stmt.find("assert!(") else {
+        return false;
+    };
+    let Some(last_pipe) = stmt[..idx].rfind('|') else {
+        return false;
+    };
+    let between = stmt[last_pipe + 1..idx].trim();
+    between.is_empty() || between == "{"
+}
+
+fn cond_mentions_signer_or_sender(
+    cond: &str,
+    signer_params: &BTreeSet<String>,
+    ctx_params: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+    signer_addr_aliases: &BTreeMap<String, String>,
+) -> bool {
+    if is_tx_sender_expr(cond, ctx_params) || cond.contains("signer::address_of") {
+        return true;
+    }
+    signer_params.iter().any(|s| contains_ident(cond, s))
+        || sender_aliases.iter().any(|s| contains_ident(cond, s))
+        || signer_addr_aliases.keys().any(|s| contains_ident(cond, s))
+}
+
+fn assert_is_post_state_in_branch(stmt: &str) -> bool {
+    let trimmed = stmt.trim_start();
+    if !trimmed.starts_with("if ") && !trimmed.starts_with("if(") {
+        return false;
+    }
+    let Some(assert_idx) = trimmed.find("assert!(") else {
+        return false;
+    };
+    let Some(brace_idx) = trimmed[..assert_idx].find('{') else {
+        return false;
+    };
+    trimmed[brace_idx + 1..assert_idx].contains(';')
 }
 
 fn extract_assert_condition(stmt: &str) -> Option<String> {
@@ -3440,6 +3747,7 @@ module demo::deployer {
 
         let m = MoveModule {
             file: "sources/pool.move".into(),
+            full_name: "vault".into(),
             name: "pool".into(),
             structs: vec![MoveStruct {
                 name: "LocalPool".into(),
@@ -3517,5 +3825,149 @@ module demo::deployer {
         u.clear();
         collect_cross_module_unknowns("demo::math::weird   ", &sp, &imports, &mut u);
         assert!(u.is_empty());
+    }
+
+    #[test]
+    fn next_round_move_mutant_coverage() {
+        assert!(assert_inside_move_closure(
+            "vector::for_each(xs, |x| { assert!(x > 0, 1); });"
+        ));
+        assert!(!assert_inside_move_closure("assert!(a || b, 1);"));
+        assert!(!assert_inside_move_closure(
+            "if (a | b > 0) { x; } assert!(c, 1);"
+        ));
+        assert!(!assert_inside_move_closure(
+            "let x = a | b; let y = c | d; assert!(x == y, 1);"
+        ));
+        assert!(!assert_inside_move_closure("assert!(x > 0, 1);"));
+
+        assert!(assert_is_post_state_in_branch(
+            "if (!ok) { add(x); assert!(ok, 1); }"
+        ));
+        assert!(assert_is_post_state_in_branch(
+            "if(ok) { step(); assert!(ok, 1); }"
+        ));
+        assert!(!assert_is_post_state_in_branch(
+            "if (ok) { assert!(ok, 1); }"
+        ));
+        assert!(!assert_is_post_state_in_branch(
+            "let x = 1; assert!(x == 1, 1);"
+        ));
+
+        assert_eq!(
+            implicit_move_std_module("tx_context"),
+            Some("sui::tx_context")
+        );
+        assert_eq!(implicit_move_std_module("transfer"), Some("sui::transfer"));
+        assert_eq!(implicit_move_std_module("other"), None);
+
+        let mod_a = r#"
+module demo::a {
+    use demo::b;
+    public entry fun run() {
+        b::step();
+    }
+}
+"#;
+        let mod_b = r#"
+module demo::b {
+    use demo::a;
+    public fun step() {
+        ext::missing_fn();
+        ext::missing_fn();
+        a::run();
+    }
+}
+"#;
+        let p = parse_files(
+            &[
+                ("sources/a.move".into(), mod_a.into()),
+                ("sources/b.move".into(), mod_b.into()),
+            ],
+            Some("sui".into()),
+        );
+        let run_ep = p
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("run"))
+            .unwrap();
+        let ext_cnt = run_ep
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("ext::missing_fn"))
+            .count();
+        assert_eq!(ext_cnt, 1, "{:?}", run_ep.unknowns);
+    }
+
+    #[test]
+    fn next_round_review_move_mutant_kills() {
+        let src_a = r#"
+module demo::vault {
+    public entry fun run(x: u64) {
+        assert_local(x);
+        assert_missing(x);
+        assert_missing(x);
+        ext::unknown_fn(x);
+        call_helper(x);
+    }
+
+    fun assert_local(x: u64) {
+        assert!(x > 0, 1);
+    }
+
+    fun call_helper(x: u64) {
+        ext::unknown_fn(x);
+        ext::unknown_fn(x);
+        sub_local(x);
+    }
+
+    fun sub_local(x: u64) {
+        assert!(x < 100, 2);
+    }
+}
+"#;
+        let prog = parse_files(
+            &[("sources/vault.move".into(), src_a.into())],
+            Some("sui".into()),
+        );
+        let ep = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name.ends_with("run"))
+            .expect("run");
+        assert!(
+            ep.guards.iter().any(|g| g.detail.contains("x > 0")),
+            "{:?}",
+            ep.guards
+        );
+        assert!(
+            ep.guards.iter().any(|g| g.detail.contains("x < 100")),
+            "{:?}",
+            ep.guards
+        );
+        let missing_cnt = ep
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("assert_missing"))
+            .count();
+        assert_eq!(missing_cnt, 1, "{:?}", ep.unknowns);
+        let ext_cnt = ep
+            .unknowns
+            .iter()
+            .filter(|u| u.reason.contains("ext::unknown_fn"))
+            .count();
+        assert_eq!(ext_cnt, 1, "{:?}", ep.unknowns);
+
+        let all_helpers = BTreeMap::new();
+        let mut short_map = BTreeMap::new();
+        short_map.insert("m::f".to_string(), "pkg::m::f".to_string());
+        assert_eq!(
+            resolve_move_helper_key("m::f", "other::x", &all_helpers, &short_map),
+            Some("pkg::m::f".to_string())
+        );
+        assert_eq!(
+            resolve_move_helper_key("other_pkg::m::f", "other::x", &all_helpers, &short_map),
+            None
+        );
     }
 }

@@ -32,6 +32,32 @@ struct CwFnDef {
     cw_std_imports: BTreeSet<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum CwArgOrigin {
+    Storage { item: String, field: Option<String> },
+    Param(String),
+}
+
+impl CwArgOrigin {
+    fn canonical_expr(&self) -> String {
+        match self {
+            CwArgOrigin::Storage { item, field: None } => item.to_ascii_lowercase(),
+            CwArgOrigin::Storage {
+                item,
+                field: Some(f),
+            } => format!("{}.{f}", item.to_ascii_lowercase()),
+            CwArgOrigin::Param(p) => p.clone(),
+        }
+    }
+
+    fn account_name(&self) -> String {
+        match self {
+            CwArgOrigin::Storage { item, .. } => item.to_ascii_lowercase(),
+            CwArgOrigin::Param(p) => p.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct CwAnalysis {
     guards: Vec<Guard>,
@@ -45,6 +71,7 @@ struct CwAnalysis {
     written_items: BTreeMap<String, Span>,
     read_items: BTreeMap<String, Span>,
     called_helpers: BTreeSet<String>,
+    helper_calls: Vec<(String, Vec<Option<CwArgOrigin>>)>,
     unknowns: Vec<Unknown>,
 }
 
@@ -235,31 +262,86 @@ const KNOWN_COSMWASM_STD_FNS: &[&str] = &[
     "ed25519_verify",
 ];
 
+const KNOWN_CW2_FNS: &[&str] = &[
+    "set_contract_version",
+    "get_contract_version",
+    "assert_contract_version",
+    "ensure_from_older_version",
+];
+
+const KNOWN_CW_UTILS_FNS: &[&str] = &["nonpayable", "must_pay", "may_pay", "one_coin"];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KnownCwCrate {
+    None,
+    CosmwasmStd,
+    Cw2,
+    CwUtils,
+}
+
 fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
-    fn walk_tree(tree: &syn::UseTree, in_cw_std: bool, out: &mut BTreeSet<String>) {
+    fn walk_tree(tree: &syn::UseTree, krate: KnownCwCrate, out: &mut BTreeSet<String>) {
         match tree {
             syn::UseTree::Path(p) => {
-                let next_in = in_cw_std || p.ident == "cosmwasm_std";
-                walk_tree(&p.tree, next_in, out);
+                let next = if krate != KnownCwCrate::None {
+                    krate
+                } else if p.ident == "cosmwasm_std" {
+                    KnownCwCrate::CosmwasmStd
+                } else if p.ident == "cw2" {
+                    KnownCwCrate::Cw2
+                } else if p.ident == "cw_utils" {
+                    KnownCwCrate::CwUtils
+                } else {
+                    KnownCwCrate::None
+                };
+                walk_tree(&p.tree, next, out);
             }
             syn::UseTree::Name(n) => {
-                if in_cw_std {
-                    out.insert(n.ident.to_string());
+                let name = n.ident.to_string();
+                match krate {
+                    KnownCwCrate::CosmwasmStd => {
+                        out.insert(name);
+                    }
+                    KnownCwCrate::Cw2 if KNOWN_CW2_FNS.contains(&name.as_str()) => {
+                        out.insert(name);
+                    }
+                    KnownCwCrate::CwUtils if KNOWN_CW_UTILS_FNS.contains(&name.as_str()) => {
+                        out.insert(name);
+                    }
+                    _ => {}
                 }
             }
             syn::UseTree::Rename(r) => {
-                if in_cw_std {
-                    out.insert(r.rename.to_string());
+                let orig = r.ident.to_string();
+                let alias = r.rename.to_string();
+                match krate {
+                    KnownCwCrate::CosmwasmStd => {
+                        out.insert(alias);
+                    }
+                    KnownCwCrate::Cw2 if KNOWN_CW2_FNS.contains(&orig.as_str()) => {
+                        out.insert(alias);
+                    }
+                    KnownCwCrate::CwUtils if KNOWN_CW_UTILS_FNS.contains(&orig.as_str()) => {
+                        out.insert(alias);
+                    }
+                    _ => {}
                 }
             }
-            syn::UseTree::Glob(_) => {
-                if in_cw_std {
+            syn::UseTree::Glob(_) => match krate {
+                KnownCwCrate::CosmwasmStd => {
                     out.insert("*".to_string());
                 }
-            }
+                KnownCwCrate::Cw2 => {
+                    out.insert("cw2:*".to_string());
+                }
+                KnownCwCrate::CwUtils => {
+                    out.insert("cw_utils:*".to_string());
+                }
+                KnownCwCrate::None => {}
+            },
             syn::UseTree::Group(g) => {
                 for sub in &g.items {
-                    walk_tree(sub, in_cw_std, out);
+                    walk_tree(sub, krate, out);
                 }
             }
         }
@@ -267,7 +349,7 @@ fn collect_cosmwasm_std_imports(items: &[Item]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for item in items {
         if let Item::Use(u) = item {
-            walk_tree(&u.tree, false, &mut out);
+            walk_tree(&u.tree, KnownCwCrate::None, &mut out);
         }
     }
     out
@@ -277,10 +359,22 @@ fn is_known_cw_std_call(compact: &str, last: &str, cw_std_imports: &BTreeSet<Str
     if compact.starts_with("cosmwasm_std::") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
         return true;
     }
+    if compact.starts_with("cw2::") && KNOWN_CW2_FNS.contains(&last) {
+        return true;
+    }
+    if compact.starts_with("cw_utils::") && KNOWN_CW_UTILS_FNS.contains(&last) {
+        return true;
+    }
     if cw_std_imports.contains(last) {
         return true;
     }
-    cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last)
+    if cw_std_imports.contains("*") && KNOWN_COSMWASM_STD_FNS.contains(&last) {
+        return true;
+    }
+    if cw_std_imports.contains("cw2:*") && KNOWN_CW2_FNS.contains(&last) {
+        return true;
+    }
+    cw_std_imports.contains("cw_utils:*") && KNOWN_CW_UTILS_FNS.contains(&last)
 }
 
 fn is_query_signature(f: &ItemFn) -> bool {
@@ -804,38 +898,60 @@ fn resolve_helpers(
     storage_items: &BTreeMap<String, CwStorageItem>,
     fn_index: &BTreeMap<String, CwFnDef>,
 ) {
-    let mut visited = BTreeSet::new();
-    let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    let mut visited: BTreeSet<(String, Vec<Option<CwArgOrigin>>)> = BTreeSet::new();
+    let mut queue: Vec<(String, Vec<Option<CwArgOrigin>>)> = analysis.helper_calls.clone();
     for _step in 0..64 {
-        let Some(hname) = queue.pop() else {
+        let Some((hname, arg_origins)) = queue.pop() else {
             break;
         };
-        if !visited.insert(hname.clone()) {
+        if !visited.insert((hname.clone(), arg_origins.clone())) {
             continue;
         }
         if let Some(hf) = fn_index.get(&hname) {
-            handler_spans.push(hf.span.clone());
+            if !handler_spans.contains(&hf.span) {
+                handler_spans.push(hf.span.clone());
+            }
             let info_name = info_param_name(&hf.item).unwrap_or_else(|| "info".to_string());
             let mut pset = BTreeSet::new();
+            let mut seed_origins: BTreeMap<String, CwArgOrigin> = BTreeMap::new();
+            let mut arg_idx = 0usize;
             for arg in &hf.item.sig.inputs {
-                if let FnArg::Typed(pt) = arg
-                    && let Pat::Ident(pi) = pt.pat.as_ref()
-                {
-                    pset.insert(pi.ident.to_string());
+                if let FnArg::Typed(pt) = arg {
+                    if let Pat::Ident(pi) = pt.pat.as_ref() {
+                        let pname = pi.ident.to_string();
+                        if let Some(Some(origin)) = arg_origins.get(arg_idx) {
+                            seed_origins.insert(pname.clone(), origin.clone());
+                        } else {
+                            pset.insert(pname);
+                        }
+                    }
+                    arg_idx += 1;
                 }
             }
             let mut visitor = CwBodyVisitor::new(&hf.file, &info_name, storage_items, &pset)
-                .with_cw_std_imports(&hf.cw_std_imports);
+                .with_cw_std_imports(&hf.cw_std_imports)
+                .with_loaded_vars(seed_origins);
             visitor.visit_block(&hf.item.block);
             let h_res = visitor.finish();
-            for next in &h_res.called_helpers {
-                if !visited.contains(next) {
-                    queue.push(next.clone());
+            for next_call in &h_res.helper_calls {
+                if !visited.contains(next_call) {
+                    queue.push(next_call.clone());
                 }
             }
             merge_cw_analysis(analysis, h_res);
         } else {
-            let reason = format!("unresolved helper call `{hname}`");
+            let mut received: BTreeSet<String> = BTreeSet::new();
+            for origin in arg_origins.into_iter().flatten() {
+                received.insert(format!("`{}`", origin.account_name()));
+            }
+            let reason = if received.is_empty() {
+                format!("unresolved helper call `{hname}`")
+            } else {
+                format!(
+                    "unresolved helper call `{hname}` (receives {})",
+                    received.into_iter().collect::<Vec<_>>().join(", ")
+                )
+            };
             if !analysis.unknowns.iter().any(|u| u.reason == reason) {
                 analysis.unknowns.push(Unknown::new(reason));
             }
@@ -1034,7 +1150,7 @@ struct CwBodyVisitor<'a> {
     param_names: &'a BTreeSet<String>,
     cw_std_imports: BTreeSet<String>,
     sender_aliases: BTreeSet<String>,
-    loaded_vars: BTreeMap<String, (String, Option<String>)>,
+    loaded_vars: BTreeMap<String, CwArgOrigin>,
     sink_lines: BTreeSet<u32>,
     out: CwAnalysis,
 }
@@ -1062,6 +1178,78 @@ impl<'a> CwBodyVisitor<'a> {
     fn with_cw_std_imports(mut self, imports: &BTreeSet<String>) -> Self {
         self.cw_std_imports = imports.clone();
         self
+    }
+
+    fn with_loaded_vars(mut self, vars: BTreeMap<String, CwArgOrigin>) -> Self {
+        self.loaded_vars.extend(vars);
+        self
+    }
+
+    fn rewrite_with_origins(&mut self, expr: &str) -> String {
+        let mut out = expr.to_string();
+        let entries: Vec<(String, CwArgOrigin)> = self
+            .loaded_vars
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        for (var, origin) in entries {
+            if contains_word(&out, &var) {
+                let replacement = origin.canonical_expr();
+                if let CwArgOrigin::Param(p) = &origin {
+                    self.out.checked_params.insert(p.clone());
+                }
+                if replacement != var {
+                    out = replace_word(&out, &var, &replacement);
+                }
+            }
+        }
+        for key in self.storage_items.keys() {
+            if contains_word(&out, key) {
+                let lower = key.to_ascii_lowercase();
+                if lower != *key {
+                    out = replace_word(&out, key, &lower);
+                }
+            }
+        }
+        out
+    }
+
+    fn invert_cond_to_string(&mut self, expr: &syn::Expr) -> String {
+        match expr {
+            syn::Expr::Paren(p) => self.invert_cond_to_string(&p.expr),
+            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Not(_)) => {
+                let inner = clean_rust_expr(&u.expr);
+                self.rewrite_with_origins(&inner)
+            }
+            syn::Expr::Binary(bin) => {
+                let inv_op = match bin.op {
+                    syn::BinOp::Eq(_) => Some("!="),
+                    syn::BinOp::Ne(_) => Some("=="),
+                    syn::BinOp::Lt(_) => Some(">="),
+                    syn::BinOp::Le(_) => Some(">"),
+                    syn::BinOp::Gt(_) => Some("<="),
+                    syn::BinOp::Ge(_) => Some("<"),
+                    _ => None,
+                };
+                if let Some(op) = inv_op {
+                    let l =
+                        self.rewrite_with_origins(bin.left.to_token_stream().to_string().trim());
+                    let r =
+                        self.rewrite_with_origins(bin.right.to_token_stream().to_string().trim());
+                    return format!("{l} {op} {r}");
+                }
+                let raw = self.rewrite_with_origins(&clean_rust_expr(expr));
+                format!("!({raw})")
+            }
+            _ => {
+                let raw = self.rewrite_with_origins(&clean_rust_expr(expr));
+                if raw.contains(' ') {
+                    format!("!({raw})")
+                } else {
+                    format!("!{raw}")
+                }
+            }
+        }
     }
 
     fn finish(self) -> CwAnalysis {
@@ -1141,8 +1329,10 @@ impl<'a> CwBodyVisitor<'a> {
             Expr::Path(ep) => {
                 if ep.qself.is_none()
                     && let Some(ident) = ep.path.get_ident()
+                    && let Some(CwArgOrigin::Storage { item, field }) =
+                        self.loaded_vars.get(&ident.to_string())
                 {
-                    return self.loaded_vars.get(&ident.to_string()).cloned();
+                    return Some((item.clone(), field.clone()));
                 }
                 None
             }
@@ -1169,8 +1359,13 @@ impl<'a> CwBodyVisitor<'a> {
         match pat {
             Pat::Ident(pi) => {
                 let var = pi.ident.to_string();
-                self.loaded_vars
-                    .insert(var, (item_key.to_string(), prefix.map(str::to_string)));
+                self.loaded_vars.insert(
+                    var,
+                    CwArgOrigin::Storage {
+                        item: item_key.to_string(),
+                        field: prefix.map(str::to_string),
+                    },
+                );
                 if let Some((_, sub)) = &pi.subpat {
                     self.bind_pat_from_loaded(sub, item_key, prefix);
                 }
@@ -1228,64 +1423,95 @@ impl<'a> CwBodyVisitor<'a> {
             };
 
             if let Some((var, field)) = split_rust_field(clean_other) {
-                if let Some((item_key, base_field)) = self.loaded_vars.get(&var).cloned() {
-                    let full_field = match base_field {
-                        Some(base) => format!("{base}.{field}"),
-                        None => field,
-                    };
-                    self.out
-                        .caller_auth_fields
-                        .entry(item_key.clone())
-                        .or_default()
-                        .insert(full_field.clone());
-                    detail = format!(
-                        "{}.{full_field} == info_sender.key()",
-                        item_key.to_ascii_lowercase()
-                    );
-                } else if let Some(item_key) = self.find_storage_item_by_var(&var) {
-                    self.out
-                        .caller_auth_fields
-                        .entry(item_key.clone())
-                        .or_default()
-                        .insert(field.clone());
-                    detail = format!(
-                        "{}.{field} == info_sender.key()",
-                        item_key.to_ascii_lowercase()
-                    );
-                } else {
-                    detail = as_written();
-                    guard_kind = GuardKind::Require;
-                    self.push_unknown(
-                        format!("unresolved sender comparison `{detail}`"),
-                        span.clone(),
-                    );
+                match self.loaded_vars.get(&var).cloned() {
+                    Some(CwArgOrigin::Storage {
+                        item: item_key,
+                        field: base_field,
+                    }) => {
+                        let full_field = match base_field {
+                            Some(base) => format!("{base}.{field}"),
+                            None => field,
+                        };
+                        self.out
+                            .caller_auth_fields
+                            .entry(item_key.clone())
+                            .or_default()
+                            .insert(full_field.clone());
+                        detail = format!(
+                            "{}.{full_field} == info_sender.key()",
+                            item_key.to_ascii_lowercase()
+                        );
+                    }
+                    Some(CwArgOrigin::Param(p)) => {
+                        self.out
+                            .caller_auth_fields
+                            .entry(p.clone())
+                            .or_default()
+                            .insert(field.clone());
+                        detail = format!("{}.{field} == info_sender.key()", p.to_ascii_lowercase());
+                    }
+                    None => {
+                        if let Some(item_key) = self.find_storage_item_by_var(&var) {
+                            self.out
+                                .caller_auth_fields
+                                .entry(item_key.clone())
+                                .or_default()
+                                .insert(field.clone());
+                            detail = format!(
+                                "{}.{field} == info_sender.key()",
+                                item_key.to_ascii_lowercase()
+                            );
+                        } else {
+                            detail = as_written();
+                            guard_kind = GuardKind::Require;
+                            self.push_unknown(
+                                format!("unresolved sender comparison `{detail}`"),
+                                span.clone(),
+                            );
+                        }
+                    }
                 }
-            } else if let Some((item_key, field_opt)) = self.loaded_vars.get(lookup_ident).cloned()
-            {
-                if let Some(field) = field_opt {
-                    self.out
-                        .caller_auth_fields
-                        .entry(item_key.clone())
-                        .or_default()
-                        .insert(field.clone());
-                    detail = format!(
-                        "{}.{field} == info_sender.key()",
-                        item_key.to_ascii_lowercase()
-                    );
-                } else if self.is_direct_addr_item(&item_key) {
-                    self.out
-                        .caller_auth_fields
-                        .entry(item_key.clone())
-                        .or_default()
-                        .insert(String::new());
-                    detail = format!("{} == info_sender.key()", item_key.to_ascii_lowercase());
-                } else {
-                    detail = as_written();
-                    guard_kind = GuardKind::Require;
-                    self.push_unknown(
-                        format!("unresolved sender comparison `{detail}`"),
-                        span.clone(),
-                    );
+            } else if let Some(origin) = self.loaded_vars.get(lookup_ident).cloned() {
+                match origin {
+                    CwArgOrigin::Storage {
+                        item: item_key,
+                        field: Some(field),
+                    } => {
+                        self.out
+                            .caller_auth_fields
+                            .entry(item_key.clone())
+                            .or_default()
+                            .insert(field.clone());
+                        detail = format!(
+                            "{}.{field} == info_sender.key()",
+                            item_key.to_ascii_lowercase()
+                        );
+                    }
+                    CwArgOrigin::Storage {
+                        item: item_key,
+                        field: None,
+                    } => {
+                        if self.is_direct_addr_item(&item_key) {
+                            self.out
+                                .caller_auth_fields
+                                .entry(item_key.clone())
+                                .or_default()
+                                .insert(String::new());
+                            detail =
+                                format!("{} == info_sender.key()", item_key.to_ascii_lowercase());
+                        } else {
+                            detail = as_written();
+                            guard_kind = GuardKind::Require;
+                            self.push_unknown(
+                                format!("unresolved sender comparison `{detail}`"),
+                                span.clone(),
+                            );
+                        }
+                    }
+                    CwArgOrigin::Param(p) => {
+                        self.out.checked_params.insert(p.clone());
+                        detail = format!("{p} == info_sender.key()");
+                    }
                 }
             } else if self.param_names.contains(lookup_ident) {
                 self.out.checked_params.insert(lookup_ident.to_string());
@@ -1304,6 +1530,7 @@ impl<'a> CwBodyVisitor<'a> {
                     self.out.checked_params.insert(p.clone());
                 }
             }
+            detail = self.rewrite_with_origins(&detail);
         }
 
         self.out.guards.push(Guard {
@@ -1357,9 +1584,11 @@ impl<'a> CwBodyVisitor<'a> {
                         if leaves.iter().all(|l| self.expr_mentions_sender(l)) {
                             self.out.caller_authorized = true;
                         }
+                        let inv_l = self.invert_cond_to_string(&b.left);
+                        let inv_r = self.invert_cond_to_string(&b.right);
                         self.out.guards.push(Guard {
                             kind: GuardKind::Require,
-                            detail: format!("!({})", expr.to_token_stream()),
+                            detail: format!("{inv_l} || {inv_r}"),
                             span: sp,
                         });
                     }
@@ -1374,9 +1603,11 @@ impl<'a> CwBodyVisitor<'a> {
                         if leaves.iter().all(|l| self.expr_mentions_sender(l)) {
                             self.out.caller_authorized = true;
                         }
+                        let raw = clean_rust_expr(expr);
+                        let detail = self.rewrite_with_origins(&raw);
                         self.out.guards.push(Guard {
                             kind: GuardKind::Require,
-                            detail: expr.to_token_stream().to_string(),
+                            detail,
                             span: sp,
                         });
                     }
@@ -1391,6 +1622,29 @@ impl<'a> CwBodyVisitor<'a> {
                     let r = b.right.to_token_stream().to_string();
                     self.record_comparison_guard(l.trim(), r.trim(), inverted, sp);
                 }
+                BinOp::Lt(_) | BinOp::Le(_) | BinOp::Gt(_) | BinOp::Ge(_) if inverted => {
+                    let inv_op = match b.op {
+                        BinOp::Lt(_) => ">=",
+                        BinOp::Le(_) => ">",
+                        BinOp::Gt(_) => "<=",
+                        BinOp::Ge(_) => "<",
+                        _ => unreachable!(),
+                    };
+                    let l = b.left.to_token_stream().to_string();
+                    let r = b.right.to_token_stream().to_string();
+                    for p in self.param_names {
+                        if contains_word(&l, p) || contains_word(&r, p) {
+                            self.out.checked_params.insert(p.clone());
+                        }
+                    }
+                    let raw = format!("{} {inv_op} {}", l.trim(), r.trim());
+                    let detail = self.rewrite_with_origins(&raw);
+                    self.out.guards.push(Guard {
+                        kind: GuardKind::Require,
+                        detail,
+                        span: sp,
+                    });
+                }
                 _ => {
                     let cond_str = expr.to_token_stream().to_string();
                     for p in self.param_names {
@@ -1398,30 +1652,37 @@ impl<'a> CwBodyVisitor<'a> {
                             self.out.checked_params.insert(p.clone());
                         }
                     }
+                    let raw = if inverted {
+                        format!("!({cond_str})")
+                    } else {
+                        cond_str
+                    };
+                    let detail = self.rewrite_with_origins(&raw);
                     self.out.guards.push(Guard {
                         kind: GuardKind::Require,
-                        detail: if inverted {
-                            format!("!({cond_str})")
-                        } else {
-                            cond_str
-                        },
+                        detail,
                         span: sp,
                     });
                 }
             },
             _ => {
-                let cond_str = expr.to_token_stream().to_string();
+                let cond_str = clean_rust_expr(expr);
                 if !cond_str.is_empty() {
-                    if inverted
-                        && (self.is_sender_expr(&cond_str)
-                            || cond_str.contains("is_admin")
-                            || cond_str.contains("is_owner"))
+                    if self.is_sender_expr(&cond_str)
+                        || cond_str.contains("is_admin")
+                        || cond_str.contains("is_owner")
                     {
                         self.out.caller_authorized = true;
                     }
+                    let rewritten = self.rewrite_with_origins(&cond_str);
+                    let detail = if inverted {
+                        format!("!{rewritten}")
+                    } else {
+                        rewritten
+                    };
                     self.out.guards.push(Guard {
                         kind: GuardKind::Require,
-                        detail: cond_str,
+                        detail,
                         span: sp,
                     });
                 }
@@ -1448,9 +1709,10 @@ impl<'a> CwBodyVisitor<'a> {
                     if let Ok(expr) = syn::parse_str::<Expr>(&first_arg) {
                         self.record_expr_guard(&expr, false, sp);
                     } else {
+                        let detail = self.rewrite_with_origins(&first_arg);
                         self.out.guards.push(Guard {
                             kind: GuardKind::Require,
-                            detail: first_arg,
+                            detail,
                             span: sp,
                         });
                     }
@@ -1506,7 +1768,14 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
             if let Pat::Ident(pi) = &node.pat {
                 let rhs_str = init.expr.to_token_stream().to_string();
                 if self.is_sender_expr(&rhs_str) {
-                    self.sender_aliases.insert(pi.ident.to_string());
+                    let var = pi.ident.to_string();
+                    self.sender_aliases.insert(var);
+                }
+                let var = pi.ident.to_string();
+                if let Some(origin) =
+                    derive_origin_from_expr(&rhs_str, &self.loaded_vars, self.param_names)
+                {
+                    self.loaded_vars.insert(var, origin);
                 }
             }
             if let Some((item_key, field_prefix)) = self.resolve_loaded_source(&init.expr) {
@@ -1527,8 +1796,9 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
     }
 
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
-        let then_str = node.then_branch.to_token_stream().to_string();
-        if then_str.contains("Err(") || then_str.contains("Err (") || then_str.contains("bail!") {
+        if !matches!(&*node.cond, syn::Expr::Let(_))
+            && block_unconditionally_aborts(&node.then_branch)
+        {
             let sp = span_of(self.file, node.span());
             self.record_expr_guard(&node.cond, true, sp);
         }
@@ -1656,6 +1926,19 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
                 .nth(1)
                 .is_some_and(|seg| seg.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         {
+            let arg_origins: Vec<Option<CwArgOrigin>> = node
+                .args
+                .iter()
+                .map(|arg| {
+                    let arg_str = arg.to_token_stream().to_string();
+                    if let Some(item) = extract_storage_load_item(&arg_str, self.storage_items) {
+                        Some(CwArgOrigin::Storage { item, field: None })
+                    } else {
+                        derive_origin_from_expr(&arg_str, &self.loaded_vars, self.param_names)
+                    }
+                })
+                .collect();
+            self.out.helper_calls.push((last.clone(), arg_origins));
             self.out.called_helpers.insert(last);
         }
 
@@ -1701,6 +1984,143 @@ impl<'ast> Visit<'ast> for CwBodyVisitor<'_> {
         }
         visit::visit_expr_binary(self, node);
     }
+}
+
+fn clean_rust_expr(expr: &syn::Expr) -> String {
+    expr.to_token_stream()
+        .to_string()
+        .replace(" . ", ".")
+        .replace(" :: ", "::")
+        .replace(" (", "(")
+        .replace("( ", "(")
+        .replace(" )", ")")
+        .replace("& ", "&")
+        .trim()
+        .to_string()
+}
+
+fn expr_is_err_call(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::Paren(p) => expr_is_err_call(&p.expr),
+        syn::Expr::Call(c) => {
+            if let syn::Expr::Path(p) = &*c.func {
+                p.path.segments.last().is_some_and(|s| s.ident == "Err")
+            } else {
+                false
+            }
+        }
+        _ => false,
+    }
+}
+
+fn macro_is_abort(mac: &syn::Macro) -> bool {
+    mac.path.segments.last().is_some_and(|s| {
+        matches!(
+            s.ident.to_string().as_str(),
+            "bail" | "panic" | "unreachable"
+        )
+    })
+}
+
+fn block_unconditionally_aborts(block: &syn::Block) -> bool {
+    block.stmts.iter().any(|stmt| match stmt {
+        syn::Stmt::Expr(syn::Expr::Return(r), _) => r.expr.as_deref().is_some_and(expr_is_err_call),
+        syn::Stmt::Expr(syn::Expr::Macro(m), _) => macro_is_abort(&m.mac),
+        syn::Stmt::Expr(e, None) => expr_is_err_call(e),
+        syn::Stmt::Macro(m) => macro_is_abort(&m.mac),
+        _ => false,
+    })
+}
+
+fn is_rust_ident(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+fn derive_origin_from_expr(
+    rhs: &str,
+    loaded_vars: &BTreeMap<String, CwArgOrigin>,
+    param_names: &BTreeSet<String>,
+) -> Option<CwArgOrigin> {
+    let compact: String = rhs.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut clean = compact.as_str();
+    loop {
+        if clean.starts_with('(') && clean.ends_with(')') {
+            clean = &clean[1..clean.len() - 1];
+        } else if let Some(rest) = clean.strip_prefix("&mut") {
+            clean = rest;
+        } else if let Some(rest) = clean.strip_prefix('&') {
+            clean = rest;
+        } else if let Some(rest) = clean.strip_prefix('*') {
+            clean = rest;
+        } else {
+            break;
+        }
+    }
+    for suffix in [
+        ".clone()",
+        ".as_str()",
+        ".as_ref()",
+        ".to_string()",
+        ".to_owned()",
+        ".unwrap()",
+        ".unwrap_or_default()",
+    ] {
+        if let Some(stripped) = clean.strip_suffix(suffix) {
+            clean = stripped;
+            break;
+        }
+    }
+    if let Some((head, tail)) = clean.rsplit_once(".unwrap_or(")
+        && let Some(inner) = tail.strip_suffix(')')
+        && !inner.contains('(')
+    {
+        clean = head;
+    }
+    if is_rust_ident(clean) {
+        if let Some(origin) = loaded_vars.get(clean) {
+            return Some(origin.clone());
+        }
+        if param_names.contains(clean) {
+            return Some(CwArgOrigin::Param(clean.to_string()));
+        }
+        return None;
+    }
+    if let Some((base, field)) = clean.split_once('.')
+        && is_rust_ident(base)
+        && is_rust_ident(field)
+        && let Some(CwArgOrigin::Storage { item, field: None }) = loaded_vars.get(base)
+    {
+        return Some(CwArgOrigin::Storage {
+            item: item.clone(),
+            field: Some(field.to_string()),
+        });
+    }
+    None
+}
+
+fn replace_word(text: &str, from: &str, to: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let bytes = text.as_bytes();
+    let fbytes = from.as_bytes();
+    let mut skip_until = 0usize;
+    for (i, ch) in text.char_indices() {
+        if i < skip_until {
+            continue;
+        }
+        if bytes[i..].starts_with(fbytes) {
+            let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let end = i + fbytes.len();
+            let next_ok =
+                end >= bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
+            if prev_ok && next_ok {
+                out.push_str(to);
+                skip_until = end;
+                continue;
+            }
+        }
+        out.push(ch);
+    }
+    out
 }
 
 fn extract_storage_load_item(
@@ -2837,5 +3257,234 @@ pub fn execute(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ExecuteMsg) 
             .filter(|u| u.reason.contains("dynamic CosmWasm message"))
             .collect();
         assert_eq!(dyn_unknowns.len(), 1, "{dyn_unknowns:?}");
+    }
+
+    #[test]
+    fn next_round_cosmwasm_mutant_coverage() {
+        let src = r#"
+use cosmwasm_std::{from_json as fj, DepsMut, Env, MessageInfo, Response, StdResult, entry_point};
+use cw2::{set_contract_version as scv, unknown_cw2, unknown_cw2 as ucw2};
+use cw_utils::{nonpayable as np, unknown_cwu, unknown_cwu as ucwu};
+
+#[entry_point]
+pub fn instantiate(deps: DepsMut, _env: Env, info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    let _ = fj::<u64>(&[]);
+    scv(deps.storage, "a", "1")?;
+    np(&info)?;
+    unknown_cw2()?;
+    ucw2()?;
+    unknown_cwu()?;
+    ucwu()?;
+    cw_utils::unknown_cwu()?;
+    Ok(Response::new())
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), src.into())], None);
+        let reasons: Vec<&str> = prog.all_unknowns().map(|u| u.reason.as_str()).collect();
+        assert!(!reasons.iter().any(|r| r.contains("`fj`")), "{reasons:?}");
+        assert!(!reasons.iter().any(|r| r.contains("`scv`")), "{reasons:?}");
+        assert!(!reasons.iter().any(|r| r.contains("`np`")), "{reasons:?}");
+        assert!(
+            reasons.iter().any(|r| r.contains("`unknown_cw2`")),
+            "{reasons:?}"
+        );
+        assert!(reasons.iter().any(|r| r.contains("`ucw2`")), "{reasons:?}");
+        assert!(
+            reasons.iter().any(|r| r.contains("`unknown_cwu`")),
+            "{reasons:?}"
+        );
+        assert!(reasons.iter().any(|r| r.contains("`ucwu`")), "{reasons:?}");
+
+        let glob_src = r#"
+use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, StdResult, entry_point};
+use cw_utils::*;
+
+#[entry_point]
+pub fn instantiate(_deps: DepsMut, _env: Env, info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    nonpayable(&info)?;
+    not_a_cwu_fn()?;
+    Ok(Response::new())
+}
+"#;
+        let prog_glob = parse_files(&[("src/contract.rs".into(), glob_src.into())], None);
+        let greasons: Vec<&str> = prog_glob
+            .all_unknowns()
+            .map(|u| u.reason.as_str())
+            .collect();
+        assert!(
+            !greasons.iter().any(|r| r.contains("`nonpayable`")),
+            "{greasons:?}"
+        );
+        assert!(
+            greasons.iter().any(|r| r.contains("`not_a_cwu_fn`")),
+            "{greasons:?}"
+        );
+
+        let mut lv = BTreeMap::new();
+        lv.insert(
+            "cfg".to_string(),
+            CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: None,
+            },
+        );
+        let mut pnames = BTreeSet::new();
+        pnames.insert("recipient".to_string());
+        assert_eq!(
+            derive_origin_from_expr("cfg.clone()", &lv, &pnames),
+            Some(CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: None,
+            })
+        );
+        assert_eq!(
+            derive_origin_from_expr("recipient.as_str()", &lv, &pnames),
+            Some(CwArgOrigin::Param("recipient".into()))
+        );
+        assert_eq!(
+            derive_origin_from_expr("(recipient)", &lv, &pnames),
+            Some(CwArgOrigin::Param("recipient".into()))
+        );
+        assert_eq!(derive_origin_from_expr("recipient + 1", &lv, &pnames), None);
+
+        assert_eq!(
+            replace_word("xfoo + foo + foox + _foo + foo_1", "foo", "bar"),
+            "xfoo + bar + foox + _foo + foo_1"
+        );
+    }
+
+    #[test]
+    fn next_round_review_cosmwasm_mutant_kills() {
+        let src = r#"
+use cosmwasm_std::{from_json, DepsMut, Env, MessageInfo, Response, StdResult, entry_point};
+
+#[entry_point]
+pub fn instantiate(_deps: DepsMut, _env: Env, _info: MessageInfo, _msg: ()) -> StdResult<Response> {
+    let _ = from_json::<u64>(&[]);
+    cw2::unknown_cw2()?;
+    Ok(Response::new())
+}
+"#;
+        let prog = parse_files(&[("src/contract.rs".into(), src.into())], None);
+        let reasons: Vec<&str> = prog.all_unknowns().map(|u| u.reason.as_str()).collect();
+        assert!(
+            !reasons.iter().any(|r| r.contains("`from_json`")),
+            "{reasons:?}"
+        );
+        assert!(
+            reasons.iter().any(|r| r.contains("unknown_cw2")),
+            "{reasons:?}"
+        );
+
+        let items = BTreeMap::new();
+        let pset = BTreeSet::new();
+
+        let check_if = |code: &str| -> CwAnalysis {
+            let expr_if: syn::ExprIf = syn::parse_str(code).unwrap();
+            let mut vi = CwBodyVisitor::new("c.rs", "info", &items, &pset);
+            vi.visit_expr_if(&expr_if);
+            vi.finish()
+        };
+
+        let r_paren = check_if("if (a == b) { return (Err(e)); }");
+        assert!(
+            r_paren.guards.iter().any(|g| g.detail == "a != b"),
+            "{:?}",
+            r_paren.guards
+        );
+
+        let r_le_or = check_if("if a <= b || c >= d { Err(e) }");
+        assert!(
+            r_le_or.guards.iter().any(|g| g.detail == "a > b"),
+            "{:?}",
+            r_le_or.guards
+        );
+        assert!(
+            r_le_or.guards.iter().any(|g| g.detail == "c < d"),
+            "{:?}",
+            r_le_or.guards
+        );
+
+        let r_and1 = check_if(r#"if a == b && c != d { bail!("no"); }"#);
+        assert!(
+            r_and1.guards.iter().any(|g| g.detail == "a != b || c == d"),
+            "{:?}",
+            r_and1.guards
+        );
+
+        let r_and2 = check_if(r#"if (a < b) && c <= d { bail!("no") }"#);
+        assert!(
+            r_and2.guards.iter().any(|g| g.detail == "a >= b || c > d"),
+            "{:?}",
+            r_and2.guards
+        );
+
+        let r_and3 = check_if("if a > b && c >= d { return Err(e); }");
+        assert!(
+            r_and3.guards.iter().any(|g| g.detail == "a <= b || c < d"),
+            "{:?}",
+            r_and3.guards
+        );
+
+        let r_and4 = check_if("if !flag && !other { return Err(e); }");
+        assert!(
+            r_and4.guards.iter().any(|g| g.detail == "flag || other"),
+            "{:?}",
+            r_and4.guards
+        );
+
+        let r_non_abort_mac = check_if(r#"if flag { println!("ok"); }"#);
+        assert!(
+            r_non_abort_mac.guards.is_empty(),
+            "{:?}",
+            r_non_abort_mac.guards
+        );
+
+        for (cond, expect_auth) in [
+            ("!info.sender", true),
+            ("!is_admin(x)", true),
+            ("!is_owner(x)", true),
+            ("!other_flag", false),
+        ] {
+            let r = check_if(&format!("if {cond} {{ return Err(e); }}"));
+            assert_eq!(r.caller_authorized, expect_auth, "cond={cond}");
+        }
+
+        let mut lv = BTreeMap::new();
+        lv.insert(
+            "cfg".to_string(),
+            CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: None,
+            },
+        );
+        assert_eq!(
+            derive_origin_from_expr("cfg.min_after.unwrap_or(0)", &lv, &pset),
+            Some(CwArgOrigin::Storage {
+                item: "CONFIG".into(),
+                field: Some("min_after".into()),
+            })
+        );
+        assert_eq!(
+            derive_origin_from_expr("cfg.min_after.unwrap_or(foo(1))", &lv, &pset),
+            None
+        );
+        assert!(!is_known_cw_std_call(
+            "cw_utils::unknown_fn",
+            "unknown_fn",
+            &BTreeSet::new()
+        ));
+        let r_unary_neg = check_if("if -x && !y { return Err(e); }");
+        assert!(
+            r_unary_neg.guards.iter().any(|g| g.detail.starts_with('!')),
+            "{:?}",
+            r_unary_neg.guards
+        );
+        let mut pset_p = BTreeSet::new();
+        pset_p.insert("p".to_string());
+        let expr_lt: syn::ExprIf = syn::parse_str("if p < 10 { return Err(e); }").unwrap();
+        let mut vi_lt = CwBodyVisitor::new("c.rs", "info", &items, &pset_p);
+        vi_lt.visit_expr_if(&expr_lt);
+        assert!(vi_lt.finish().checked_params.contains("p"));
     }
 }
