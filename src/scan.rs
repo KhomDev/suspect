@@ -388,7 +388,7 @@ fn has_project_file(target: &Path, name: &str) -> bool {
 
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
     let single_file_target = target.is_file();
-    let (files, warnings) = collect(target)?;
+    let (files, mut warnings) = collect(target)?;
     let manifests = cargo_manifests(target);
     let move_manifests = named_manifests(target, "Move.toml");
     let has_move_toml = has_project_file(target, "Move.toml") || !move_manifests.is_empty();
@@ -529,6 +529,12 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             .iter()
             .map(|(path, why)| crate::ir::Unknown::new(format!("{path}: {why}"))),
     );
+    if program.entry_points.is_empty() && !program.files.is_empty() {
+        warnings.push((
+            rel(target, target),
+            "no entry points found in scanned source files".to_string(),
+        ));
+    }
     Ok((program, warnings))
 }
 

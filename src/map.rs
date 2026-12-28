@@ -65,6 +65,8 @@ pub struct InstructionMap {
     pub sinks: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_signer: Option<NoSigner>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub called_by_chain: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -263,7 +265,8 @@ pub fn build(program: &Program) -> Map {
             accounts: maps,
             unbound_accounts,
             sinks,
-            no_signer: no_signer(ep),
+            no_signer: no_signer(ep, program.chain_invoked.iter().any(|n| n == &ep.name)),
+            called_by_chain: program.chain_invoked.iter().any(|n| n == &ep.name),
         });
     }
 
@@ -324,7 +327,10 @@ pub fn build(program: &Program) -> Map {
     }
 }
 
-fn no_signer(ep: &EntryPoint) -> Option<NoSigner> {
+fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
+    if called_by_chain {
+        return None;
+    }
     let checked = ep.accounts.iter().any(|a| a.is_signer())
         || ep.guards.iter().any(|g| mention(&g.detail, "is_signer"));
     if checked || !ep.body_resolved {
@@ -636,19 +642,23 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
         for ar in &rels[i].accounts {
             let Some(ty) = &ar.state_type else { continue };
             for rel in &ar.relations {
+                let text = normalize_disagreement_for_roles(
+                    program.framework,
+                    ep,
+                    disagreement_relation_text(rel, &ar.relations),
+                );
                 enforced
-                    .entry((
-                        state_of(i, ty),
-                        disagreement_relation_text(rel, &ar.relations),
-                    ))
+                    .entry((state_of(i, ty), text))
                     .or_default()
                     .insert(i);
             }
             for rel in &ar.established {
+                let text =
+                    normalize_disagreement_for_roles(program.framework, ep, relation_text(rel));
                 establishes
                     .entry((i, state_of(i, ty)))
                     .or_default()
-                    .insert(relation_text(rel));
+                    .insert(text);
             }
         }
     }
@@ -689,6 +699,81 @@ fn disagreements(program: &Program, rels: &[relations::InstructionRelations]) ->
         });
     }
     out.sort_by(|a, b| (&a.state_type, &a.relation).cmp(&(&b.state_type, &b.relation)));
+    out
+}
+
+fn normalize_disagreement_for_roles(
+    framework: Framework,
+    ep: &EntryPoint,
+    mut text: String,
+) -> String {
+    if framework != Framework::Move {
+        return text;
+    }
+    let mut roles: Vec<(&str, String)> = Vec::new();
+    for a in &ep.accounts {
+        if a.kind == AccountKind::Signer && a.name != "tx_sender" {
+            let role = a
+                .constraints
+                .iter()
+                .find_map(|c| match c {
+                    Constraint::Other { name, value } if name == "capability" => {
+                        Some(camel_to_snake(value))
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| "signer".to_string());
+            if a.name != role {
+                roles.push((a.name.as_str(), role));
+            }
+        }
+    }
+    roles.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
+    for (param_name, role) in roles {
+        text = replace_ident_token(&text, param_name, &role);
+    }
+    text
+}
+
+fn camel_to_snake(s: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn replace_ident_token(text: &str, from: &str, to: &str) -> String {
+    if from.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut token_start: Option<usize> = None;
+    for (idx, ch) in text.char_indices() {
+        let is_id = ch.is_ascii_alphanumeric() || ch == '_';
+        if is_id {
+            if token_start.is_none() {
+                token_start = Some(idx);
+            }
+        } else {
+            if let Some(start) = token_start.take() {
+                let tok = &text[start..idx];
+                out.push_str(if tok == from { to } else { tok });
+            }
+            out.push(ch);
+        }
+    }
+    if let Some(start) = token_start {
+        let tok = &text[start..];
+        out.push_str(if tok == from { to } else { tok });
+    }
     out
 }
 
@@ -807,6 +892,9 @@ pub fn text(map: &Map) -> String {
                 "  accounts with no binding to anything: {}\n",
                 ins.unbound_accounts.join(", ")
             ));
+        }
+        if ins.called_by_chain {
+            s.push_str("  called by: the chain\n");
         }
         if let Some(n) = &ins.no_signer {
             s.push_str(&format!("  no signer: {} [{}]\n", n.note, n.span.display()));
@@ -1200,6 +1288,78 @@ pub fn process_instruction(program_id: &Pubkey, accounts: &[AccountInfo], _d: &[
         assert_eq!(
             disagreement_relation_text(&callee, &all),
             "spl_token::transfer binds it to miner_token_account (with miner.key() != miner_token_account.key(), miner_token_account.key() != zeta.key(), token_vault_key != miner_token_account.key())"
+        );
+    }
+
+    #[test]
+    fn role_normalization_helpers_kill_mutants() {
+        assert_eq!(camel_to_snake("OwnerCap"), "owner_cap");
+        assert_eq!(camel_to_snake("admin"), "admin");
+        assert_eq!(
+            replace_ident_token("payer.key()", "", "signer"),
+            "payer.key()"
+        );
+        assert_eq!(
+            replace_ident_token(
+                "payer.key() == owner && payer_2 == payer",
+                "payer",
+                "signer"
+            ),
+            "signer.key() == owner && payer_2 == signer"
+        );
+        assert_eq!(
+            replace_ident_token("my_payer", "payer", "signer"),
+            "my_payer"
+        );
+
+        let mut ep = entry_point();
+        ep.accounts = vec![
+            crate::ir::AccountParam {
+                name: "admin_cap".into(),
+                kind: crate::ir::AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![crate::ir::Constraint::Other {
+                    name: "capability".into(),
+                    value: "AdminCap".into(),
+                }],
+                span: Span::new("m.move", 1, 1),
+            },
+            crate::ir::AccountParam {
+                name: "creator".into(),
+                kind: crate::ir::AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![crate::ir::Constraint::Other {
+                    name: "other".into(),
+                    value: "Ignored".into(),
+                }],
+                span: Span::new("m.move", 1, 1),
+            },
+            crate::ir::AccountParam {
+                name: "tx_sender".into(),
+                kind: crate::ir::AccountKind::Signer,
+                writable: false,
+                optional: false,
+                constraints: vec![],
+                span: Span::new("m.move", 1, 1),
+            },
+        ];
+        assert_eq!(
+            normalize_disagreement_for_roles(
+                Framework::Anchor,
+                &ep,
+                "owner == creator.key()".into()
+            ),
+            "owner == creator.key()"
+        );
+        assert_eq!(
+            normalize_disagreement_for_roles(
+                Framework::Move,
+                &ep,
+                "owner == creator.key() && cap == admin_cap.key() && s == tx_sender.key()".into()
+            ),
+            "owner == signer.key() && cap == admin_cap.key() && s == tx_sender.key()"
         );
     }
 

@@ -1,0 +1,832 @@
+{
+  "schema": "suspect.eval.r11-runtime/v1",
+  "binary": "/workspace/suspect-r11/r11-suspect",
+  "binary_version": "suspect 0.3.0",
+  "command": "python3 eval/tools/r11_bench.py",
+  "map_command": "<binary> map --json <target>",
+  "runs": 3,
+  "warmup_runs": 1,
+  "timing": "wall clock inside a fresh Python child around subprocess.run of the binary, perf_counter; excludes Python child startup",
+  "rss": "resource.getrusage(RUSAGE_CHILDREN).ru_maxrss in KiB inside a dedicated child per run",
+  "host": {
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "python": "3.13.5"
+  },
+  "totals": {
+    "solana": {
+      "repos": 7,
+      "repos_map_ok": 7,
+      "source_loc_line_count": 65735,
+      "sum_median_wall_ms": 615.35,
+      "ms_per_kloc": 9.36,
+      "max_peak_rss_mb": 40.99
+    },
+    "foundry": {
+      "repos": 4,
+      "repos_map_ok": 4,
+      "source_loc_line_count": 224116,
+      "sum_median_wall_ms": 205.24,
+      "ms_per_kloc": 0.92,
+      "max_peak_rss_mb": 29.27
+    },
+    "vyper": {
+      "repos": 3,
+      "repos_map_ok": 3,
+      "source_loc_line_count": 28488,
+      "sum_median_wall_ms": 62.25,
+      "ms_per_kloc": 2.19,
+      "max_peak_rss_mb": 15.63
+    },
+    "move": {
+      "repos": 4,
+      "repos_map_ok": 4,
+      "source_loc_line_count": 337670,
+      "sum_median_wall_ms": 220.77,
+      "ms_per_kloc": 0.65,
+      "max_peak_rss_mb": 20.99
+    },
+    "cosmwasm": {
+      "repos": 4,
+      "repos_map_ok": 4,
+      "source_loc_line_count": 110385,
+      "sum_median_wall_ms": 623.22,
+      "ms_per_kloc": 5.65,
+      "max_peak_rss_mb": 65.02
+    }
+  },
+  "delta_vs_r10": {
+    "solana": {
+      "r10_sum_median_wall_ms": 1372.07,
+      "r11_sum_median_wall_ms": 615.35,
+      "wall_ms_delta": -756.72,
+      "wall_ms_pct": -55.15,
+      "r10_ms_per_kloc": 20.87,
+      "r11_ms_per_kloc": 9.36,
+      "r10_max_peak_rss_mb": 40.64,
+      "r11_max_peak_rss_mb": 40.99,
+      "peak_rss_mb_delta": 0.35
+    },
+    "foundry": {
+      "r10_sum_median_wall_ms": 341.99,
+      "r11_sum_median_wall_ms": 205.24,
+      "wall_ms_delta": -136.75,
+      "wall_ms_pct": -39.99,
+      "r10_ms_per_kloc": 1.53,
+      "r11_ms_per_kloc": 0.92,
+      "r10_max_peak_rss_mb": 29.36,
+      "r11_max_peak_rss_mb": 29.27,
+      "peak_rss_mb_delta": -0.09
+    },
+    "vyper": {
+      "r10_sum_median_wall_ms": 111.92,
+      "r11_sum_median_wall_ms": 62.25,
+      "wall_ms_delta": -49.67,
+      "wall_ms_pct": -44.38,
+      "r10_ms_per_kloc": 3.93,
+      "r11_ms_per_kloc": 2.19,
+      "r10_max_peak_rss_mb": 15.39,
+      "r11_max_peak_rss_mb": 15.63,
+      "peak_rss_mb_delta": 0.24
+    },
+    "move": {
+      "r10_sum_median_wall_ms": 475.09,
+      "r11_sum_median_wall_ms": 220.77,
+      "wall_ms_delta": -254.32,
+      "wall_ms_pct": -53.53,
+      "r10_ms_per_kloc": 1.41,
+      "r11_ms_per_kloc": 0.65,
+      "r10_max_peak_rss_mb": 20.5,
+      "r11_max_peak_rss_mb": 20.99,
+      "peak_rss_mb_delta": 0.49
+    },
+    "cosmwasm": {
+      "r10_sum_median_wall_ms": 1240.17,
+      "r11_sum_median_wall_ms": 623.22,
+      "wall_ms_delta": -616.95,
+      "wall_ms_pct": -49.75,
+      "r10_ms_per_kloc": 11.23,
+      "r11_ms_per_kloc": 5.65,
+      "r10_max_peak_rss_mb": 57.24,
+      "r11_max_peak_rss_mb": 65.02,
+      "peak_rss_mb_delta": 7.78
+    }
+  },
+  "ecosystems": {
+    "solana": [
+      {
+        "ecosystem": "solana",
+        "program": "light-protocol-v1",
+        "repo": "github.com/Lightprotocol/light-protocol-v1",
+        "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+        "source_files": 43,
+        "source_loc_line_count": 25675,
+        "map_ok": true,
+        "framework": "native",
+        "map_reported_loc": 25675,
+        "instructions": 2,
+        "accounts": 18,
+        "unsupported": false,
+        "runs_wall_ms": [
+          310.66,
+          312.91,
+          307.36
+        ],
+        "runs_peak_rss_kb": [
+          41976,
+          41824,
+          41740
+        ],
+        "median_wall_ms": 310.66,
+        "peak_rss_kb": 41976,
+        "peak_rss_mb": 40.99,
+        "ms_per_kloc": 12.1,
+        "mb_per_kloc": 1.6
+      },
+      {
+        "ecosystem": "solana",
+        "program": "squads-mpl",
+        "repo": "github.com/Squads-Protocol/squads-mpl",
+        "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+        "source_files": 17,
+        "source_loc_line_count": 3165,
+        "map_ok": true,
+        "framework": "anchor",
+        "map_reported_loc": 3165,
+        "instructions": 33,
+        "accounts": 150,
+        "unsupported": false,
+        "runs_wall_ms": [
+          21.43,
+          23.61,
+          21.45
+        ],
+        "runs_peak_rss_kb": [
+          11348,
+          11176,
+          11288
+        ],
+        "median_wall_ms": 21.45,
+        "peak_rss_kb": 11348,
+        "peak_rss_mb": 11.08,
+        "ms_per_kloc": 6.78,
+        "mb_per_kloc": 3.5
+      },
+      {
+        "ecosystem": "solana",
+        "program": "clockwork",
+        "repo": "github.com/open-clockwork/clockwork",
+        "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+        "source_files": 149,
+        "source_loc_line_count": 14420,
+        "map_ok": true,
+        "framework": "anchor",
+        "map_reported_loc": 14420,
+        "instructions": 49,
+        "accounts": 231,
+        "unsupported": false,
+        "runs_wall_ms": [
+          81.74,
+          99.02,
+          80.22
+        ],
+        "runs_peak_rss_kb": [
+          17636,
+          17832,
+          17688
+        ],
+        "median_wall_ms": 81.74,
+        "peak_rss_kb": 17832,
+        "peak_rss_mb": 17.41,
+        "ms_per_kloc": 5.67,
+        "mb_per_kloc": 1.21
+      },
+      {
+        "ecosystem": "solana",
+        "program": "token-vesting",
+        "repo": "github.com/Bonfida/token-vesting",
+        "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+        "source_files": 9,
+        "source_loc_line_count": 2477,
+        "map_ok": true,
+        "framework": "native",
+        "map_reported_loc": 2477,
+        "instructions": 4,
+        "accounts": 18,
+        "unsupported": false,
+        "runs_wall_ms": [
+          22.39,
+          23.29,
+          21.8
+        ],
+        "runs_peak_rss_kb": [
+          11356,
+          11224,
+          11224
+        ],
+        "median_wall_ms": 22.39,
+        "peak_rss_kb": 11356,
+        "peak_rss_mb": 11.09,
+        "ms_per_kloc": 9.04,
+        "mb_per_kloc": 4.48
+      },
+      {
+        "ecosystem": "solana",
+        "program": "perpetuals",
+        "repo": "github.com/solana-labs/perpetuals",
+        "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+        "source_files": 80,
+        "source_loc_line_count": 13370,
+        "map_ok": true,
+        "framework": "anchor",
+        "map_reported_loc": 13370,
+        "instructions": 34,
+        "accounts": 245,
+        "unsupported": false,
+        "runs_wall_ms": [
+          158.47,
+          110.83,
+          111.99
+        ],
+        "runs_peak_rss_kb": [
+          17560,
+          17624,
+          17568
+        ],
+        "median_wall_ms": 111.99,
+        "peak_rss_kb": 17624,
+        "peak_rss_mb": 17.21,
+        "ms_per_kloc": 8.38,
+        "mb_per_kloc": 1.29
+      },
+      {
+        "ecosystem": "solana",
+        "program": "multisig",
+        "repo": "github.com/coral-xyz/multisig",
+        "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+        "source_files": 1,
+        "source_loc_line_count": 337,
+        "map_ok": true,
+        "framework": "anchor",
+        "map_reported_loc": 337,
+        "instructions": 7,
+        "accounts": 16,
+        "unsupported": false,
+        "runs_wall_ms": [
+          4.73,
+          4.7,
+          5.34
+        ],
+        "runs_peak_rss_kb": [
+          11336,
+          11236,
+          11224
+        ],
+        "median_wall_ms": 4.73,
+        "peak_rss_kb": 11336,
+        "peak_rss_mb": 11.07,
+        "ms_per_kloc": 14.02,
+        "mb_per_kloc": 32.85
+      },
+      {
+        "ecosystem": "solana",
+        "program": "quarry",
+        "repo": "github.com/QuarryProtocol/quarry",
+        "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+        "source_files": 52,
+        "source_loc_line_count": 6291,
+        "map_ok": true,
+        "framework": "anchor",
+        "map_reported_loc": 6291,
+        "instructions": 58,
+        "accounts": 356,
+        "unsupported": false,
+        "runs_wall_ms": [
+          69.5,
+          62.39,
+          48.22
+        ],
+        "runs_peak_rss_kb": [
+          11584,
+          11604,
+          11528
+        ],
+        "median_wall_ms": 62.39,
+        "peak_rss_kb": 11604,
+        "peak_rss_mb": 11.33,
+        "ms_per_kloc": 9.92,
+        "mb_per_kloc": 1.8
+      }
+    ],
+    "foundry": [
+      {
+        "ecosystem": "foundry",
+        "program": "solady",
+        "repo": "https://github.com/Vectorized/solady",
+        "commit": "213c210e269b143b8e5728ac823aa71dbad2719d",
+        "source_files": 278,
+        "source_loc_line_count": 107470,
+        "source_nonblank_line_count": 95632,
+        "source_root": "src",
+        "source_root_files": 114,
+        "source_root_loc_line_count": 53292,
+        "map_ok": true,
+        "framework": "solidity",
+        "map_reported_loc": 54686,
+        "instructions": 185,
+        "accounts": 457,
+        "unsupported": false,
+        "runs_wall_ms": [
+          73.88,
+          75.76,
+          73.92
+        ],
+        "runs_peak_rss_kb": [
+          29920,
+          29972,
+          29916
+        ],
+        "median_wall_ms": 73.92,
+        "peak_rss_kb": 29972,
+        "peak_rss_mb": 29.27,
+        "ms_per_kloc": 0.69,
+        "mb_per_kloc": 0.27
+      },
+      {
+        "ecosystem": "foundry",
+        "program": "permit2",
+        "repo": "https://github.com/Uniswap/permit2",
+        "commit": "a9f1e5cd88aa4899b027861837498353857a1f50",
+        "source_files": 51,
+        "source_loc_line_count": 4282,
+        "source_nonblank_line_count": 3489,
+        "source_root": "src",
+        "source_root_files": 15,
+        "source_root_loc_line_count": 955,
+        "map_ok": true,
+        "framework": "solidity",
+        "map_reported_loc": 955,
+        "instructions": 12,
+        "accounts": 40,
+        "unsupported": false,
+        "runs_wall_ms": [
+          4.16,
+          3.97,
+          3.97
+        ],
+        "runs_peak_rss_kb": [
+          11224,
+          11224,
+          11348
+        ],
+        "median_wall_ms": 3.97,
+        "peak_rss_kb": 11348,
+        "peak_rss_mb": 11.08,
+        "ms_per_kloc": 0.93,
+        "mb_per_kloc": 2.59
+      },
+      {
+        "ecosystem": "foundry",
+        "program": "openzeppelin-contracts",
+        "repo": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+        "commit": "2b7bc6f0a0e919d94291716647d6df32204ed40e",
+        "source_files": 459,
+        "source_loc_line_count": 58734,
+        "source_nonblank_line_count": 51272,
+        "source_root": "contracts",
+        "source_root_files": 400,
+        "source_root_loc_line_count": 50805,
+        "map_ok": true,
+        "framework": "solidity",
+        "map_reported_loc": 51355,
+        "instructions": 475,
+        "accounts": 893,
+        "unsupported": false,
+        "runs_wall_ms": [
+          102.95,
+          101.09,
+          125.66
+        ],
+        "runs_peak_rss_kb": [
+          23248,
+          23528,
+          23600
+        ],
+        "median_wall_ms": 102.95,
+        "peak_rss_kb": 23600,
+        "peak_rss_mb": 23.05,
+        "ms_per_kloc": 1.75,
+        "mb_per_kloc": 0.39
+      },
+      {
+        "ecosystem": "foundry",
+        "program": "v4-periphery",
+        "repo": "https://github.com/Uniswap/v4-periphery",
+        "commit": "1e1d8e9a8cc18ff82c88754e02f7740e83f11b73",
+        "source_files": 259,
+        "source_loc_line_count": 53630,
+        "source_nonblank_line_count": 45734,
+        "source_root": "src",
+        "source_root_files": 96,
+        "source_root_loc_line_count": 11219,
+        "map_ok": true,
+        "framework": "solidity",
+        "map_reported_loc": 11219,
+        "instructions": 50,
+        "accounts": 125,
+        "unsupported": false,
+        "runs_wall_ms": [
+          27.72,
+          24.4,
+          23.18
+        ],
+        "runs_peak_rss_kb": [
+          11244,
+          11304,
+          11216
+        ],
+        "median_wall_ms": 24.4,
+        "peak_rss_kb": 11304,
+        "peak_rss_mb": 11.04,
+        "ms_per_kloc": 0.45,
+        "mb_per_kloc": 0.21
+      }
+    ],
+    "vyper": [
+      {
+        "ecosystem": "vyper",
+        "program": "curve-dao-contracts",
+        "repo": "https://github.com/curvefi/curve-dao-contracts",
+        "commit": "5ae86d1c65be511264da226cc458ed2e107319b0",
+        "source_files": 86,
+        "source_loc_line_count": 25271,
+        "source_nonblank_line_count": 20235,
+        "source_root": "contracts",
+        "source_root_files": 68,
+        "source_root_loc_line_count": 19366,
+        "map_ok": true,
+        "framework": "vyper",
+        "map_reported_loc": 25271,
+        "instructions": 634,
+        "accounts": 1610,
+        "unsupported": false,
+        "runs_wall_ms": [
+          72.53,
+          53.0,
+          53.99
+        ],
+        "runs_peak_rss_kb": [
+          15988,
+          16008,
+          15988
+        ],
+        "median_wall_ms": 53.99,
+        "peak_rss_kb": 16008,
+        "peak_rss_mb": 15.63,
+        "ms_per_kloc": 2.14,
+        "mb_per_kloc": 0.62
+      },
+      {
+        "ecosystem": "vyper",
+        "program": "vyper-agentic-payments",
+        "repo": "https://github.com/vyperlang/vyper-agentic-payments",
+        "commit": "c5f599d25aa8a2bb330682cd23e7dfd28a50d1e8",
+        "source_files": 9,
+        "source_loc_line_count": 1934,
+        "source_nonblank_line_count": 1546,
+        "source_root": "contracts",
+        "source_root_files": 9,
+        "source_root_loc_line_count": 1934,
+        "map_ok": true,
+        "framework": "vyper",
+        "map_reported_loc": 1934,
+        "instructions": 37,
+        "accounts": 74,
+        "unsupported": false,
+        "runs_wall_ms": [
+          5.0,
+          6.43,
+          4.71
+        ],
+        "runs_peak_rss_kb": [
+          11236,
+          11188,
+          11352
+        ],
+        "median_wall_ms": 5.0,
+        "peak_rss_kb": 11352,
+        "peak_rss_mb": 11.09,
+        "ms_per_kloc": 2.58,
+        "mb_per_kloc": 5.73
+      },
+      {
+        "ecosystem": "vyper",
+        "program": "yearn-vesting-escrow",
+        "repo": "https://github.com/yearn/yearn-vesting-escrow",
+        "commit": "3de94f0baa6ca127f7c4db6d638d54f1344762ac",
+        "source_files": 9,
+        "source_loc_line_count": 1283,
+        "source_nonblank_line_count": 998,
+        "source_root": "contracts",
+        "source_root_files": 9,
+        "source_root_loc_line_count": 1283,
+        "map_ok": true,
+        "framework": "vyper",
+        "map_reported_loc": 792,
+        "instructions": 13,
+        "accounts": 39,
+        "unsupported": false,
+        "runs_wall_ms": [
+          3.21,
+          3.46,
+          3.26
+        ],
+        "runs_peak_rss_kb": [
+          11352,
+          11240,
+          11188
+        ],
+        "median_wall_ms": 3.26,
+        "peak_rss_kb": 11352,
+        "peak_rss_mb": 11.09,
+        "ms_per_kloc": 2.54,
+        "mb_per_kloc": 8.64
+      }
+    ],
+    "move": [
+      {
+        "ecosystem": "move",
+        "dialect": "sui",
+        "program": "deepbookv3",
+        "repo": "https://github.com/MystenLabs/deepbookv3",
+        "commit": "93700b224fb3c2d6866fc2b9a3e62efb4925f454",
+        "scan_target": "packages",
+        "source_files": 281,
+        "source_loc_line_count": 170772,
+        "source_nonblank_line_count": 152586,
+        "source_root": "packages",
+        "source_root_files": 253,
+        "source_root_loc_line_count": 167124,
+        "map_ok": true,
+        "framework": "move",
+        "map_reported_loc": 43704,
+        "instructions": 1007,
+        "accounts": 2216,
+        "unsupported": false,
+        "runs_wall_ms": [
+          87.31,
+          89.43,
+          92.21
+        ],
+        "runs_peak_rss_kb": [
+          21416,
+          21496,
+          21424
+        ],
+        "median_wall_ms": 89.43,
+        "peak_rss_kb": 21496,
+        "peak_rss_mb": 20.99,
+        "ms_per_kloc": 0.52,
+        "mb_per_kloc": 0.12
+      },
+      {
+        "ecosystem": "move",
+        "dialect": "sui",
+        "program": "contracts-sui",
+        "repo": "https://github.com/OpenZeppelin/contracts-sui",
+        "commit": "57399c7c9bd51c0cf11d5ea8c5e31091198293c4",
+        "scan_target": ".",
+        "source_files": 213,
+        "source_loc_line_count": 69250,
+        "source_nonblank_line_count": 61215,
+        "source_root": "contracts",
+        "source_root_files": 79,
+        "source_root_loc_line_count": 36595,
+        "map_ok": true,
+        "framework": "move",
+        "map_reported_loc": 20407,
+        "instructions": 472,
+        "accounts": 585,
+        "unsupported": false,
+        "runs_wall_ms": [
+          41.92,
+          34.92,
+          41.96
+        ],
+        "runs_peak_rss_kb": [
+          11532,
+          11524,
+          11532
+        ],
+        "median_wall_ms": 41.92,
+        "peak_rss_kb": 11532,
+        "peak_rss_mb": 11.26,
+        "ms_per_kloc": 0.61,
+        "mb_per_kloc": 0.16
+      },
+      {
+        "ecosystem": "move",
+        "dialect": "aptos",
+        "program": "aptos-aave-v3",
+        "repo": "https://github.com/aave/aptos-aave-v3",
+        "commit": "919362ba93c6291b25a31282b25d3def6e6357b9",
+        "scan_target": ".",
+        "source_files": 113,
+        "source_loc_line_count": 73551,
+        "source_nonblank_line_count": 65820,
+        "source_root": "aave-core",
+        "source_root_files": 111,
+        "source_root_loc_line_count": 73264,
+        "map_ok": true,
+        "framework": "move",
+        "map_reported_loc": 24821,
+        "instructions": 579,
+        "accounts": 533,
+        "unsupported": false,
+        "runs_wall_ms": [
+          48.29,
+          44.48,
+          44.42
+        ],
+        "runs_peak_rss_kb": [
+          13676,
+          13596,
+          13432
+        ],
+        "median_wall_ms": 44.48,
+        "peak_rss_kb": 13676,
+        "peak_rss_mb": 13.36,
+        "ms_per_kloc": 0.6,
+        "mb_per_kloc": 0.18
+      },
+      {
+        "ecosystem": "move",
+        "dialect": "aptos",
+        "program": "aux-exchange",
+        "repo": "https://github.com/aux-exchange/aux-exchange",
+        "commit": "e5b7cec8bd96e5f170457b34db01f8e8eee8f491",
+        "scan_target": ".",
+        "source_files": 41,
+        "source_loc_line_count": 24097,
+        "source_nonblank_line_count": 21119,
+        "source_root": "aptos/contract",
+        "source_root_files": 37,
+        "source_root_loc_line_count": 23390,
+        "map_ok": true,
+        "framework": "move",
+        "map_reported_loc": 24097,
+        "instructions": 374,
+        "accounts": 567,
+        "unsupported": false,
+        "runs_wall_ms": [
+          39.75,
+          45.8,
+          44.94
+        ],
+        "runs_peak_rss_kb": [
+          11236,
+          11336,
+          11236
+        ],
+        "median_wall_ms": 44.94,
+        "peak_rss_kb": 11336,
+        "peak_rss_mb": 11.07,
+        "ms_per_kloc": 1.86,
+        "mb_per_kloc": 0.46
+      }
+    ],
+    "cosmwasm": [
+      {
+        "ecosystem": "cosmwasm",
+        "program": "cw-plus",
+        "repo": "https://github.com/CosmWasm/cw-plus",
+        "commit": "2be5732a555e98d4f7ba759d9f1cd5b8bf126972",
+        "source_files": 87,
+        "source_loc_line_count": 17672,
+        "source_nonblank_line_count": 15482,
+        "source_root": "contracts",
+        "source_root_files": 58,
+        "source_root_loc_line_count": 15527,
+        "map_ok": true,
+        "framework": "cosmwasm",
+        "map_reported_loc": 17672,
+        "instructions": 63,
+        "accounts": 145,
+        "unsupported": false,
+        "runs_wall_ms": [
+          122.25,
+          116.57,
+          111.84
+        ],
+        "runs_peak_rss_kb": [
+          32184,
+          32188,
+          32188
+        ],
+        "median_wall_ms": 116.57,
+        "peak_rss_kb": 32188,
+        "peak_rss_mb": 31.43,
+        "ms_per_kloc": 6.6,
+        "mb_per_kloc": 1.78
+      },
+      {
+        "ecosystem": "cosmwasm",
+        "program": "cw-nfts",
+        "repo": "https://github.com/public-awesome/cw-nfts",
+        "commit": "b11876a65890cf9ee2201f768e81b0a00ae395e9",
+        "source_files": 58,
+        "source_loc_line_count": 15820,
+        "source_nonblank_line_count": 14600,
+        "source_root": "contracts",
+        "source_root_files": 42,
+        "source_root_loc_line_count": 5489,
+        "map_ok": true,
+        "framework": "cosmwasm",
+        "map_reported_loc": 15449,
+        "instructions": 20,
+        "accounts": 6,
+        "unsupported": false,
+        "runs_wall_ms": [
+          90.41,
+          76.6,
+          73.73
+        ],
+        "runs_peak_rss_kb": [
+          26180,
+          26392,
+          26324
+        ],
+        "median_wall_ms": 76.6,
+        "peak_rss_kb": 26392,
+        "peak_rss_mb": 25.77,
+        "ms_per_kloc": 4.84,
+        "mb_per_kloc": 1.63
+      },
+      {
+        "ecosystem": "cosmwasm",
+        "program": "skip-go-cosmwasm-contracts",
+        "repo": "https://github.com/skip-mev/skip-go-cosmwasm-contracts",
+        "commit": "fa3bd852056c59c849248bd7dda59d38a2515b64",
+        "source_files": 174,
+        "source_loc_line_count": 32389,
+        "source_nonblank_line_count": 29407,
+        "source_root": "contracts",
+        "source_root_files": 161,
+        "source_root_loc_line_count": 30016,
+        "map_ok": true,
+        "framework": "cosmwasm",
+        "map_reported_loc": 14738,
+        "instructions": 98,
+        "accounts": 144,
+        "unsupported": false,
+        "runs_wall_ms": [
+          113.12,
+          106.46,
+          104.35
+        ],
+        "runs_peak_rss_kb": [
+          28548,
+          28364,
+          28656
+        ],
+        "median_wall_ms": 106.46,
+        "peak_rss_kb": 28656,
+        "peak_rss_mb": 27.98,
+        "ms_per_kloc": 3.29,
+        "mb_per_kloc": 0.86
+      },
+      {
+        "ecosystem": "cosmwasm",
+        "program": "launchpad",
+        "repo": "https://github.com/public-awesome/launchpad",
+        "commit": "d1388140e33d36402fe30bc90f748f3eca2d3511",
+        "source_files": 367,
+        "source_loc_line_count": 44504,
+        "source_nonblank_line_count": 39325,
+        "source_root": "contracts",
+        "source_root_files": 236,
+        "source_root_loc_line_count": 28894,
+        "map_ok": true,
+        "framework": "cosmwasm",
+        "map_reported_loc": 32485,
+        "instructions": 253,
+        "accounts": 821,
+        "unsupported": false,
+        "runs_wall_ms": [
+          315.28,
+          323.59,
+          362.85
+        ],
+        "runs_peak_rss_kb": [
+          66372,
+          66528,
+          66580
+        ],
+        "median_wall_ms": 323.59,
+        "peak_rss_kb": 66580,
+        "peak_rss_mb": 65.02,
+        "ms_per_kloc": 7.27,
+        "mb_per_kloc": 1.46
+      }
+    ]
+  }
+}

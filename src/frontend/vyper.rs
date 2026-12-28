@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
     GuardKind, Param, ParamKind, Program, Sink, SinkArg, SinkKind, StateField, StateRef, StateType,
+    Unknown,
 };
 use crate::span::Span;
 
@@ -43,6 +44,7 @@ struct VyAnalysis {
     caller_auth_fields: BTreeSet<String>,
     checked_params: BTreeSet<String>,
     called_helpers: BTreeSet<String>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Program {
@@ -54,7 +56,9 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         program.files.push(path.clone());
         program.loc += src.lines().count();
         program.sources.push((path.clone(), src.clone()));
-        contracts.push(parse_vyper_file(path, src));
+        let (contract, file_unknowns) = parse_vyper_file(path, src);
+        program.unknowns.extend(file_unknowns);
+        contracts.push(contract);
     }
 
     let multi_contract = contracts.len() > 1;
@@ -98,6 +102,12 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
         }
     }
 
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no Vyper entry points found in scanned source files",
+        ));
+    }
+
     program.entry_points.sort_by(|a, b| {
         (&a.span.file, a.span.start, &a.name).cmp(&(&b.span.file, b.span.start, &b.name))
     });
@@ -130,11 +140,18 @@ fn has_decorator(f: &VyFunc, name: &str) -> bool {
     })
 }
 
+fn is_ellipsis_stub(f: &VyFunc) -> bool {
+    f.body_lines.is_empty() || f.body_lines.iter().all(|(_, l)| l.trim() == "...")
+}
+
 fn is_entry_func(f: &VyFunc) -> bool {
     if f.name == "__init__" || has_decorator(f, "deploy") {
         return false;
     }
     if has_decorator(f, "view") || has_decorator(f, "pure") {
+        return false;
+    }
+    if is_ellipsis_stub(f) {
         return false;
     }
     has_decorator(f, "external") || f.name == "__default__"
@@ -192,6 +209,11 @@ fn build_entry_point(
                 }
             }
             merge_analysis(&mut analysis, h_res);
+        } else {
+            analysis.unknowns.push(Unknown::at(
+                format!("unresolved internal call `self.{hname}`"),
+                func.span.clone(),
+            ));
         }
     }
 
@@ -279,7 +301,7 @@ fn build_entry_point(
         guards: analysis.guards,
         uses_remaining_accounts: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
@@ -292,6 +314,7 @@ fn merge_analysis(dst: &mut VyAnalysis, src: VyAnalysis) {
     dst.caller_authorized |= src.caller_authorized;
     dst.caller_auth_fields.extend(src.caller_auth_fields);
     dst.checked_params.extend(src.checked_params);
+    dst.unknowns.extend(src.unknowns);
 }
 
 fn is_address_like_vy_type(ty: &str) -> bool {
@@ -354,7 +377,8 @@ fn indent_of(line: &str) -> usize {
         .sum()
 }
 
-fn parse_vyper_file(file: &str, src: &str) -> VyContract {
+fn parse_vyper_file(file: &str, src: &str) -> (VyContract, Vec<Unknown>) {
+    let mut unknowns = Vec::new();
     let raw_lines: Vec<&str> = src.lines().collect();
     let total_lines = raw_lines.len().max(1) as u32;
     let name = contract_name_from_path(file);
@@ -398,6 +422,18 @@ fn parse_vyper_file(file: &str, src: &str) -> VyContract {
             continue;
         }
 
+        if trimmed.starts_with("import ")
+            || (trimmed.starts_with("from ") && trimmed.contains(" import "))
+            || trimmed.starts_with("uses:")
+        {
+            unknowns.push(Unknown::at(
+                format!("imported Vyper module not resolved: {trimmed}"),
+                Span::new(file, line_no, line_no),
+            ));
+            i += 1;
+            continue;
+        }
+
         if let Some(dec) = trimmed.strip_prefix('@') {
             pending_decorators.push((dec.trim().to_string(), line_no));
             i += 1;
@@ -431,7 +467,10 @@ fn parse_vyper_file(file: &str, src: &str) -> VyContract {
             let start_line = decorators.first().map(|(_, l)| *l).unwrap_or(line_no);
             let mut sig = rest.to_string();
             let mut sig_end_idx = i;
-            while !sig.trim_end().ends_with(':') && sig_end_idx + 1 < raw_lines.len() {
+            while !sig.trim_end().ends_with(':')
+                && !sig.trim_end().ends_with(": ...")
+                && sig_end_idx + 1 < raw_lines.len()
+            {
                 sig_end_idx += 1;
                 sig.push(' ');
                 sig.push_str(strip_comment(raw_lines[sig_end_idx]).trim());
@@ -498,14 +537,17 @@ fn parse_vyper_file(file: &str, src: &str) -> VyContract {
         i += 1;
     }
 
-    VyContract {
-        name,
-        file: file.to_string(),
-        span: Span::new(file, 1, total_lines),
-        state_vars,
-        immutables,
-        functions,
-    }
+    (
+        VyContract {
+            name,
+            file: file.to_string(),
+            span: Span::new(file, 1, total_lines),
+            state_vars,
+            immutables,
+            functions,
+        },
+        unknowns,
+    )
 }
 
 fn starts_unclosed_triple_quote(s: &str) -> Option<&'static str> {
@@ -625,7 +667,9 @@ fn analyze_lines(
         let trimmed = raw.trim();
         let span = Span::new(file, *line_no, *line_no);
 
-        if let Some(rest) = trimmed.strip_prefix("assert ") {
+        if trimmed.starts_with("assert ") {
+            let (joined, end_line) = join_multiline_stmt(lines, idx);
+            let rest = joined.trim().strip_prefix("assert ").unwrap_or("");
             let cond = split_top_level(rest, ',')
                 .into_iter()
                 .next()
@@ -633,7 +677,7 @@ fn analyze_lines(
                 .trim();
             record_vy_guard(
                 cond,
-                span.clone(),
+                Span::new(file, *line_no, end_line),
                 state_names,
                 immutables,
                 param_names,
@@ -666,6 +710,147 @@ fn analyze_lines(
     res
 }
 
+fn bracket_balance(s: &str) -> i32 {
+    let mut depth = 0i32;
+    let mut in_quote: Option<char> = None;
+    let mut prev_escape = false;
+    for ch in s.chars() {
+        if let Some(q) = in_quote {
+            if prev_escape {
+                prev_escape = false;
+            } else if ch == '\\' {
+                prev_escape = true;
+            } else if ch == q {
+                in_quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => in_quote = Some(ch),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth
+}
+
+fn join_multiline_stmt(lines: &[(u32, String)], start_idx: usize) -> (String, u32) {
+    let (start_line, first) = &lines[start_idx];
+    let mut joined = first.trim().to_string();
+    let mut depth = bracket_balance(&joined);
+    let mut end_line = *start_line;
+    for (ln, next_raw) in lines.iter().skip(start_idx + 1) {
+        if depth <= 0 {
+            break;
+        }
+        let part = next_raw.trim();
+        if !part.is_empty() {
+            joined.push(' ');
+            joined.push_str(part);
+            depth += bracket_balance(part);
+            end_line = *ln;
+        }
+    }
+    (joined, end_line)
+}
+
+fn split_vy_top_level_kw<'a>(s: &'a str, kw: &str) -> Vec<&'a str> {
+    let mut parts = Vec::new();
+    let bytes = s.as_bytes();
+    let kw_bytes = kw.as_bytes();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ if depth == 0 && bytes[i..].starts_with(kw_bytes) => {
+                let left_ok = i > 0 && bytes[i - 1].is_ascii_whitespace();
+                let right_idx = i + kw_bytes.len();
+                let right_ok = right_idx < bytes.len() && bytes[right_idx].is_ascii_whitespace();
+                if left_ok && right_ok {
+                    parts.push(s[start..i].trim());
+                    start = right_idx;
+                    i = right_idx;
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    parts.push(s[start..].trim());
+    parts
+}
+
+fn strip_vy_outer_parens(mut s: &str) -> &str {
+    loop {
+        let t = s.trim();
+        if !(t.starts_with('(') && t.ends_with(')')) {
+            return t;
+        }
+        let mut depth = 0usize;
+        let mut wraps_all = true;
+        for (idx, b) in t.bytes().enumerate() {
+            match b {
+                b'(' => depth += 1,
+                b')' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && idx + 1 < t.len() {
+                        wraps_all = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if wraps_all {
+            s = &t[1..t.len() - 1];
+        } else {
+            return t;
+        }
+    }
+}
+
+fn vy_direct_sender_field(
+    clause: &str,
+    state_names: &BTreeSet<String>,
+    immutables: &BTreeSet<String>,
+) -> Option<String> {
+    if let Some((lhs, rhs)) = clause.split_once("==") {
+        let l = lhs.trim();
+        let r = rhs.trim();
+        let other = if l == "msg_sender" {
+            Some(r)
+        } else if r == "msg_sender" {
+            Some(l)
+        } else {
+            None
+        };
+        if let Some(target) = other {
+            if let Some(field) = target.strip_prefix("self.")
+                && state_names.contains(field)
+            {
+                return Some(field.to_string());
+            }
+            if immutables.contains(target) {
+                return Some(target.to_string());
+            }
+        }
+    }
+    for sv in state_names {
+        let prefix = format!("self.{sv}[");
+        if let Some(idx) = clause.find(&prefix)
+            && clause[idx + prefix.len()..].contains("msg_sender")
+        {
+            return Some(sv.clone());
+        }
+    }
+    None
+}
+
 fn record_vy_guard(
     cond: &str,
     span: Span,
@@ -674,10 +859,30 @@ fn record_vy_guard(
     param_names: &BTreeSet<String>,
     res: &mut VyAnalysis,
 ) {
+    let cond = strip_vy_outer_parens(cond);
     if cond.is_empty() {
         return;
     }
+
+    let and_clauses = split_vy_top_level_kw(cond, "and");
+    if and_clauses.len() > 1 {
+        for cl in and_clauses {
+            record_vy_guard(cl, span.clone(), state_names, immutables, param_names, res);
+        }
+        return;
+    }
+
     let normalized = cond.replace("msg.sender", "msg_sender");
+    let or_clauses = split_vy_top_level_kw(&normalized, "or");
+    if or_clauses.len() > 1 {
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: normalized,
+            span,
+        });
+        return;
+    }
+
     for p in param_names {
         if contains_ident(&normalized, p) {
             res.checked_params.insert(p.clone());
@@ -686,15 +891,8 @@ fn record_vy_guard(
 
     if normalized.contains("msg_sender") {
         res.caller_authorized = true;
-        for sv in state_names {
-            if contains_ident(&normalized, sv) {
-                res.caller_auth_fields.insert(sv.clone());
-            }
-        }
-        for imm in immutables {
-            if contains_ident(&normalized, imm) {
-                res.caller_auth_fields.insert(imm.clone());
-            }
+        if let Some(field) = vy_direct_sender_field(&normalized, state_names, immutables) {
+            res.caller_auth_fields.insert(field);
         }
         res.guards.push(Guard {
             kind: GuardKind::Signer,
@@ -718,7 +916,10 @@ fn record_vy_guard(
 }
 
 fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: &mut VyAnalysis) {
-    if line.contains("raw_call(") {
+    if line.contains("raw_call(")
+        && !line.contains("is_static_call=True")
+        && !line.contains("is_static_call = True")
+    {
         let kind =
             if line.contains("is_delegate_call=True") || line.contains("is_delegate_call = True") {
                 SinkKind::Other {
@@ -737,6 +938,28 @@ fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: 
             span: span.clone(),
             args: first_call_arg(line, "raw_call(", param_names),
         });
+        res.unknowns.push(Unknown::at(
+            "low-level `raw_call` target/effects not resolved",
+            span.clone(),
+        ));
+    }
+
+    if line.contains("extcall ") {
+        res.unknowns.push(Unknown::at(
+            "external interface call effects not resolved",
+            span.clone(),
+        ));
+    }
+
+    if line.contains("unsafe_add(")
+        || line.contains("unsafe_sub(")
+        || line.contains("unsafe_mul(")
+        || line.contains("unsafe_div(")
+    {
+        res.unknowns.push(Unknown::at(
+            "unchecked `unsafe_*` arithmetic not fully analyzed",
+            span.clone(),
+        ));
     }
 
     if contains_ident(line, "send") && line.contains("send(") {
@@ -797,13 +1020,9 @@ fn detect_vy_sinks(line: &str, span: Span, param_names: &BTreeSet<String>, res: 
             args: Vec::new(),
         });
     } else if line.contains("staticcall ") {
-        res.sinks.push(Sink {
-            kind: SinkKind::Invoke,
-            target: "staticcall".into(),
-            authority_signer: None,
-            uses_signer_seeds: false,
-            span: span.clone(),
-            args: Vec::new(),
+        res.unknowns.push(Unknown {
+            reason: format!("external staticcall not analyzed: {}", line.trim()),
+            span: Some(span.clone()),
         });
     } else if line.contains(".transfer(") || line.contains(".transferFrom(") {
         res.sinks.push(Sink {
@@ -1356,7 +1575,7 @@ def (",
             "    z: uint256 = self.unknown_field + self.my_val\n",
             "    self.my_val = z\n",
         );
-        let c = parse_vyper_file("src/test.vy", src);
+        let (c, _) = parse_vyper_file("src/test.vy", src);
         let var_names: Vec<&str> = c.state_vars.iter().map(|(n, _, _)| n.as_str()).collect();
         assert_eq!(var_names, vec!["owner", "my_val"]);
         let act = c.functions.iter().find(|f| f.name == "act").unwrap();
@@ -1408,7 +1627,7 @@ def (",
         assert!(res_nonempty.writes.is_empty());
         let top_indent_src =
             "    top_indented: uint256\nreal_var: uint256\n@external\ndef empty_ep():\n";
-        let c_ti = parse_vyper_file("src/ti.vy", top_indent_src);
+        let (c_ti, _) = parse_vyper_file("src/ti.vy", top_indent_src);
         assert_eq!(c_ti.state_vars.len(), 1);
         assert_eq!(c_ti.state_vars[0].0, "real_var");
         let empty_ep = c_ti
@@ -1472,5 +1691,196 @@ def (",
         assert!(contains_ident("x owner y", "owner"));
         assert!(!contains_ident("own", "owner"));
         assert!(!contains_ident("owner2", "owner"));
+    }
+
+    #[test]
+    fn r11_ellipsis_stubs_staticcall_and_multiline_assert() {
+        let iface = r#"
+@external
+def transferFrom(_from: address, _to: address, _tokenId: uint256):
+    ...
+
+@external
+def approve(approved: address, tokenId: uint256): ...
+"#;
+        let concrete = r#"
+vault: public(address)
+revoker: public(address)
+
+@external
+def initialize(token: address, yield_recipient: address):
+    bal: uint256 = staticcall IERC20(token).balanceOf(self)
+    raw_call(token, b"", is_static_call=True)
+    assert yield_recipient not in [
+        empty(address),
+        self,
+        self.vault,
+        self.revoker
+    ], "bad recipient"
+    self.vault = token
+"#;
+        let prog = parse_files(
+            &[
+                ("contracts/IERC721.vy".into(), iface.into()),
+                ("contracts/Escrow.vy".into(), concrete.into()),
+            ],
+            None,
+        );
+        let map = crate::map::build(&prog);
+        assert_eq!(map.instructions.len(), 1);
+        let init = &map.instructions[0];
+        assert_eq!(init.name, "Escrow::initialize");
+        assert!(
+            init.sinks.is_empty(),
+            "staticcall should not emit sink: {:?}",
+            init.sinks
+        );
+        assert!(init.no_signer.is_none());
+        let yr = init
+            .accounts
+            .iter()
+            .find(|a| a.name == "yield_recipient")
+            .unwrap();
+        assert!(
+            !init
+                .unbound_accounts
+                .contains(&"yield_recipient".to_string()),
+            "multiline assert should bind yield_recipient: {yr:?}"
+        );
+        assert!(prog.entry_points[0].guards.iter().any(|g| {
+            g.detail.contains("yield_recipient")
+                && g.detail.contains("self.vault")
+                && g.detail.contains("self.revoker")
+        }));
+        assert_eq!(bracket_balance(r#"assert x not in ["(", ']']"#), 0);
+    }
+
+    #[test]
+    fn vyper_multiline_and_bracket_balance_mutants() {
+        assert_eq!(bracket_balance("assert (a == \"(ok)\""), 1);
+        assert_eq!(bracket_balance("assert (a == '(ok)'"), 1);
+        assert_eq!(bracket_balance("assert [a, {b: 1}]"), 0);
+        assert_eq!(bracket_balance("a)"), -1);
+
+        let lines = vec![
+            (1, "x = 1".to_string()),
+            (2, "y = 2".to_string()),
+            (3, "assert (".to_string()),
+            (4, "    ".to_string()),
+            (5, "    a == (1 + 2)".to_string()),
+            (6, "    and b == 3".to_string()),
+            (7, ")".to_string()),
+            (8, "z = 4".to_string()),
+        ];
+        let (joined, end_ln) = join_multiline_stmt(&lines, 2);
+        assert_eq!(joined, "assert ( a == (1 + 2) and b == 3 )");
+        assert_eq!(end_ln, 7);
+        let (single, single_ln) = join_multiline_stmt(&lines, 0);
+        assert_eq!(single, "x = 1");
+        assert_eq!(single_ln, 1);
+        assert_eq!(bracket_balance(r#"assert x > 0, "unbalanced (""#), 0);
+        assert_eq!(bracket_balance("assert x > 0, 'unbalanced ('"), 0);
+    }
+
+    #[test]
+    fn pr39_mutant_coverage() {
+        let empty_prog = parse_files(&[], None);
+        assert!(empty_prog.entry_points.is_empty());
+        assert!(empty_prog.unknowns.is_empty());
+
+        let non_import_src = "from_addr: public(address)\nnote: constant(String[32]) = \" import \"\n@external\ndef ping():\n    \"\"\"\n    multi-line\n    docstring\n    \"\"\"\n    pass\n";
+        let p = parse_files(&[("v.vy".into(), non_import_src.into())], None);
+        assert!(
+            !p.unknowns
+                .iter()
+                .any(|u| u.reason.contains("imported Vyper module")),
+            "{:?}",
+            p.unknowns
+        );
+
+        assert_eq!(split_vy_top_level_kw("a and b", "and"), vec!["a", "b"]);
+        assert_eq!(
+            split_vy_top_level_kw("(a and b) or c", "and"),
+            vec!["(a and b) or c"]
+        );
+        assert_eq!(
+            split_vy_top_level_kw("x[a or b] or c", "or"),
+            vec!["x[a or b]", "c"]
+        );
+        assert_eq!(
+            split_vy_top_level_kw("((a) and b) and c", "and"),
+            vec!["((a) and b)", "c"]
+        );
+        assert_eq!(
+            split_vy_top_level_kw("android and band", "and"),
+            vec!["android", "band"]
+        );
+        assert_eq!(split_vy_top_level_kw("and b", "and"), vec!["and b"]);
+        assert_eq!(split_vy_top_level_kw("a and", "and"), vec!["a and"]);
+        assert_eq!(split_vy_top_level_kw("", "and"), vec![""]);
+
+        assert_eq!(strip_vy_outer_parens("(a == b)"), "a == b");
+        assert_eq!(strip_vy_outer_parens("((a == b))"), "a == b");
+        assert_eq!(strip_vy_outer_parens("(a) and (b)"), "(a) and (b)");
+        assert_eq!(strip_vy_outer_parens("((a) and (b))"), "(a) and (b)");
+        assert_eq!(strip_vy_outer_parens("a == b"), "a == b");
+
+        let mut states = BTreeSet::new();
+        states.insert("owner".to_string());
+        states.insert("balances".to_string());
+        let imm = BTreeSet::new();
+        assert_eq!(
+            vy_direct_sender_field("msg_sender == self.owner", &states, &imm).as_deref(),
+            Some("owner")
+        );
+        assert_eq!(
+            vy_direct_sender_field("self.owner == msg_sender", &states, &imm).as_deref(),
+            Some("owner")
+        );
+        assert_eq!(
+            vy_direct_sender_field("self.owner == other", &states, &imm),
+            None
+        );
+        assert_eq!(
+            vy_direct_sender_field("x and self.balances[msg_sender] > 0", &states, &imm).as_deref(),
+            Some("balances")
+        );
+
+        let params = BTreeSet::new();
+        let sp = Span::new("v.vy", 1, 1);
+        let mut r_and = VyAnalysis::default();
+        record_vy_guard(
+            "a == b and msg.sender == self.owner",
+            sp.clone(),
+            &states,
+            &imm,
+            &params,
+            &mut r_and,
+        );
+        assert!(r_and.caller_authorized);
+        assert!(r_and.caller_auth_fields.contains("owner"));
+        assert_eq!(r_and.guards.len(), 2);
+
+        let mut r_or = VyAnalysis::default();
+        record_vy_guard(
+            "msg.sender == self.owner or self.paused",
+            sp.clone(),
+            &states,
+            &imm,
+            &params,
+            &mut r_or,
+        );
+        assert!(!r_or.caller_authorized);
+        assert!(r_or.caller_auth_fields.is_empty());
+
+        let mut r_sinks = VyAnalysis::default();
+        detect_vy_sinks("staticcall ext.foo()", sp.clone(), &params, &mut r_sinks);
+        assert_eq!(r_sinks.unknowns.len(), 1);
+        r_sinks.unknowns.clear();
+        detect_vy_sinks("x = unsafe_mul(a, b)", sp.clone(), &params, &mut r_sinks);
+        assert_eq!(r_sinks.unknowns.len(), 1);
+        r_sinks.unknowns.clear();
+        detect_vy_sinks("x = unsafe_div(a, b)", sp, &params, &mut r_sinks);
+        assert_eq!(r_sinks.unknowns.len(), 1);
     }
 }

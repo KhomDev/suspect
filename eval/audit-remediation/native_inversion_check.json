@@ -1,0 +1,329 @@
+{
+  "schema": "suspect.audit-remediation.native-inversion-check/v1",
+  "binary": "audit-suspect",
+  "summary": {
+    "r8_native_cells_scored_correct_with_neq": 12,
+    "r8_native_cells_fixed_no_longer_neq": 12,
+    "r8_native_population_rows_with_neq": 21,
+    "r8_native_population_rows_fixed_no_longer_neq": 21
+  },
+  "adjudicated_cells_before_after": [
+    {
+      "packet": "r7_fresh_40",
+      "cell_id": "60904e4627d3a82e",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Ok",
+      "account": "merkle_tree_pda",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "merkle_tree_pda AccountInfo read-only [program/src/processor.rs:40]\nconstraint: address = * merkle_tree_pda . key != solana_program :: pubkey :: Pubkey :: new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > > :: try_from… [program/src/processor.rs:82-89] at helper\nconstraint: owner = * merkle_tree_pda . owner != * program_id [program/src/processor.rs:104] at helper\nguard: *merkle_tree_pda.key != solana_program::pubkey::Pubkey::new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > >::try_from… [program/src/processor.rs:82-89] at helper\nguard: *merkle_tree_pda.owner != *program_id [program/src/processor.rs:104] at helper\nguard: *merkle_tree_pda.key != solana_program::pubkey::Pubkey::new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > >::try_from… [program/src/poseidon_merkle_tree/state_roots.rs:88-93] at helper\nguard: *merkle_tree_pda.owner != *program_id [program/src/poseidon_merkle_tree/state_roots.rs:99] at helper\nbound to: nothing",
+      "after_audit_claim_text": "merkle_tree_pda AccountInfo read-only [program/src/processor.rs:40]\nconstraint: address = * merkle_tree_pda . key == solana_program :: pubkey :: Pubkey :: new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > > :: try_from… [program/src/processor.rs:82-103] at helper\nconstraint: owner = * merkle_tree_pda . owner == * program_id [program/src/processor.rs:104-107] at helper\nguard: *merkle_tree_pda.key == solana_program::pubkey::Pubkey::new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > >::try_from… [program/src/processor.rs:82-103] at helper\nguard: *merkle_tree_pda.owner == *program_id [program/src/processor.rs:104-107] at helper\nguard: *merkle_tree_pda.key == solana_program::pubkey::Pubkey::new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > >::try_from… [program/src/poseidon_merkle_tree/state_roots.rs:88-97] at helper\nguard: *merkle_tree_pda.owner == *program_id [program/src/poseidon_merkle_tree/state_roots.rs:99-102] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_fresh_40",
+      "cell_id": "f29bab5f2817ee1f",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Ok",
+      "account": "merkle_tree_pda_token",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "merkle_tree_pda_token AccountInfo writable [program/src/processor.rs:61]\nconstraint: address = * merkle_tree_pda_token . key != solana_program :: pubkey :: Pubkey :: new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > > :: tr… [program/src/processor.rs:109-116] at helper\nconstraint: mut [program/src/instructions.rs:242] at helper\nguard: *merkle_tree_pda_token.key != solana_program::pubkey::Pubkey::new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > >::tr… [program/src/processor.rs:109-116] at helper\nguard: merkle_tree_pda_token.writable [program/src/instructions.rs:0] at handler\nguard: merkle_tree_pda_token.writable [program/src/instructions.rs:0] at handler\nguard: merkle_tree_pda_token.writable [program/src/instructions.rs:0] at handler\nbound to: nothing",
+      "after_audit_claim_text": "merkle_tree_pda_token AccountInfo writable [program/src/processor.rs:61]\nconstraint: address = * merkle_tree_pda_token . key == solana_program :: pubkey :: Pubkey :: new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > > :: tr… [program/src/processor.rs:109-128] at helper\nconstraint: mut [program/src/instructions.rs:242] at helper\nguard: *merkle_tree_pda_token.key == solana_program::pubkey::Pubkey::new (& MERKLE_TREE_ACC_BYTES_ARRAY [< usize as TryFrom < u8 > >::tr… [program/src/processor.rs:109-128] at helper\nguard: merkle_tree_pda_token.writable [program/src/instructions.rs:242] at helper\nguard: merkle_tree_pda_token.writable [program/src/instructions.rs:257] at helper\nguard: merkle_tree_pda_token.writable [program/src/instructions.rs:257] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_fresh_40",
+      "cell_id": "c329d48b56d97014",
+      "program": "token-vesting",
+      "framework": "native",
+      "instruction": "Unlock",
+      "account": "destination_token_account",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "destination_token_account AccountInfo read-only [program/src/processor.rs:196]\nconstraint: address = header_state . destination_address != * destination_token_account . key [program/src/processor.rs:213] at helper\nguard: header_state.destination_address != *destination_token_account.key [program/src/processor.rs:213] at helper\nbound to: nothing",
+      "after_audit_claim_text": "destination_token_account AccountInfo read-only [program/src/processor.rs:196]\nconstraint: address = header_state . destination_address == * destination_token_account . key [program/src/processor.rs:213-216] at helper\nguard: header_state.destination_address == *destination_token_account.key [program/src/processor.rs:213-216] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_fresh_40",
+      "cell_id": "2315feeed32de959",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Ok",
+      "account": "two_leaves_pda",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "two_leaves_pda AccountInfo read-only [program/src/processor.rs:57]\nconstraint: address = derived_pubkey . 0 != * two_leaves_pda . key [program/src/instructions.rs:283] at helper\nconstraint: seeds = [_instruction_data, domain_separation_seed], bump = canonical [program/src/processor.rs:57] at helper\nguard: derived_pubkey.0 != *two_leaves_pda.key [program/src/instructions.rs:283] at helper\nbound to: nothing",
+      "after_audit_claim_text": "two_leaves_pda AccountInfo read-only [program/src/processor.rs:57]\nconstraint: address = derived_pubkey . 0 == * two_leaves_pda . key [program/src/instructions.rs:283-289] at helper\nconstraint: seeds = [_instruction_data, domain_separation_seed], bump = canonical [program/src/processor.rs:57] at helper\nguard: derived_pubkey.0 == *two_leaves_pda.key [program/src/instructions.rs:283-289] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "0f76d3d13f5fc5b4",
+      "program": "token-vesting",
+      "framework": "native",
+      "instruction": "ChangeDestination",
+      "account": "destination_token_account",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "destination_token_account AccountInfo read-only [program/src/processor.rs:278]\nconstraint: address = state . destination_address != * destination_token_account . key [program/src/processor.rs:295] at helper\nguard: state.destination_address != *destination_token_account.key [program/src/processor.rs:295] at helper\nguard: destination_token_account.owner != *destination_token_account_owner.key [program/src/processor.rs:307] at helper\nguard: destination_token_account.owner != *destination_token_account_owner.key [program/src/processor.rs:307] at helper\nbound to: destination_token_account_owner (guard `key-eq`); destination_token_account_owner (guard `owner-eq`)",
+      "after_audit_claim_text": "destination_token_account AccountInfo read-only [program/src/processor.rs:278]\nconstraint: address = state . destination_address == * destination_token_account . key [program/src/processor.rs:295-298] at helper\nconstraint: owner = destination_token_account . owner == * destination_token_account_owner . key [program/src/processor.rs:307-310] at helper\nguard: state.destination_address == *destination_token_account.key [program/src/processor.rs:295-298] at helper\nguard: destination_token_account.owner == *destination_token_account_owner.key [program/src/processor.rs:307-310] at helper\nbound to: undefined (guard `owner-eq`)"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "663bb5cd7e74cf08",
+      "program": "token-vesting",
+      "framework": "native",
+      "instruction": "Create",
+      "account": "vesting_token_account",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "vesting_token_account AccountInfo read-only [program/src/processor.rs:84]\nconstraint: owner = vesting_token_account . owner != vesting_account_key [program/src/processor.rs:115] at helper\nguard: vesting_token_account.owner != vesting_account_key [program/src/processor.rs:115] at helper\nbound to: nothing",
+      "after_audit_claim_text": "vesting_token_account AccountInfo read-only [program/src/processor.rs:84]\nconstraint: owner = vesting_token_account . owner == vesting_account_key [program/src/processor.rs:115-118] at helper\nguard: vesting_token_account.owner == vesting_account_key [program/src/processor.rs:115-118] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "873d8fddec8b5497",
+      "program": "token-vesting",
+      "framework": "native",
+      "instruction": "Unlock",
+      "account": "vesting_token_account",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "vesting_token_account AccountInfo read-only [program/src/processor.rs:195]\nconstraint: owner = vesting_token_account . owner != vesting_account_key [program/src/processor.rs:220] at helper\nguard: vesting_token_account.owner != vesting_account_key [program/src/processor.rs:220] at helper\nbound to: nothing",
+      "after_audit_claim_text": "vesting_token_account AccountInfo read-only [program/src/processor.rs:195]\nconstraint: owner = vesting_token_account . owner == vesting_account_key [program/src/processor.rs:220-223] at helper\nguard: vesting_token_account.owner == vesting_account_key [program/src/processor.rs:220-223] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "a54d9a0babd7334f",
+      "program": "token-vesting",
+      "framework": "native",
+      "instruction": "ChangeDestination",
+      "account": "destination_token_account_owner",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "destination_token_account_owner AccountInfo read-only, signer [program/src/processor.rs:279]\nconstraint: signer [program/src/processor.rs:300-303] at helper\nconstraint: owner = destination_token_account . owner != * destination_token_account_owner . key [program/src/processor.rs:307] at helper\nconstraint: address = destination_token_account . owner != * destination_token_account_owner . key [program/src/processor.rs:307] at helper\nguard: destination_token_account_owner.is_signer [program/src/processor.rs:300-303] at helper\nguard: destination_token_account.owner != *destination_token_account_owner.key [program/src/processor.rs:307] at helper\nguard: destination_token_account.owner != *destination_token_account_owner.key [program/src/processor.rs:307] at helper\nbound to: destination_token_account (guard `key-eq`); destination_token_account (guard `owner-eq`); destination_token_account (key equality)",
+      "after_audit_claim_text": "destination_token_account_owner AccountInfo read-only, signer [program/src/processor.rs:279]\nconstraint: signer [program/src/processor.rs:300-303] at helper\nguard: destination_token_account_owner.is_signer [program/src/processor.rs:300-303] at helper\nguard: destination_token_account.owner == *destination_token_account_owner.key [program/src/processor.rs:307-310] at helper\nbound to: undefined (guard `owner-eq`)"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "69cae7211c021745",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Err",
+      "account": "account_main",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "account_main AccountInfo read-only [program/src/instructions.rs:151]\nconstraint: address = derived_pubkey . 0 != * account_main . key [program/src/instructions.rs:283] at helper\nconstraint: seeds = [_instruction_data, domain_separation_seed], bump = canonical [program/src/instructions.rs:151] at helper\nguard: derived_pubkey.0 != *account_main.key [program/src/instructions.rs:283] at helper\nbound to: nothing",
+      "after_audit_claim_text": "account_main AccountInfo writable [program/src/instructions.rs:151]\nconstraint: address = derived_pubkey . 0 == * account_main . key [program/src/instructions.rs:283-289] at helper\nconstraint: mut [program/src/instructions.rs:429] at helper\nconstraint: seeds = [_instruction_data, domain_separation_seed], bump = canonical [program/src/instructions.rs:151] at helper\nguard: derived_pubkey.0 == *account_main.key [program/src/instructions.rs:283-289] at helper\nguard: account_main.writable [program/src/instructions.rs:429] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "e0c01a81eaae308d",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Ok",
+      "account": "signer_account",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "signer_account AccountInfo writable, signer [program/src/processor.rs:32]\nconstraint: mut [program/src/instructions.rs:242] at helper\nconstraint: signer [program/src/lib.rs:54-57] at handler\nguard: Pubkey::new (& tmp_storage_pda_data.signing_address) != *signer_account.key [program/src/processor.rs:226] at helper\nguard: signer_account.writable [program/src/instructions.rs:0] at handler\nguard: signer_account.is_signer [program/src/lib.rs:54-57] at handler\nbound to: nothing",
+      "after_audit_claim_text": "signer_account AccountInfo writable, signer [program/src/processor.rs:32]\nconstraint: address = Pubkey :: new (& tmp_storage_pda_data . signing_address) == * signer_account . key [program/src/processor.rs:226-229] at helper\nconstraint: mut [program/src/instructions.rs:242] at helper\nconstraint: signer [program/src/lib.rs:54-57] at handler\nguard: Pubkey::new (& tmp_storage_pda_data.signing_address) == *signer_account.key [program/src/processor.rs:226-229] at helper\nguard: signer_account.writable [program/src/instructions.rs:242] at helper\nguard: signer_account.is_signer [program/src/lib.rs:54-57] at handler\nbound to: nothing"
+    },
+    {
+      "packet": "r7_orig_62",
+      "cell_id": "fd751d1c21fbe02d",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Ok",
+      "account": "authority",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "authority AccountInfo read-only [program/src/processor.rs:67]\nconstraint: address = expected_authority_pubkey != * authority . key [program/src/processor.rs:72] at helper\nconstraint: seeds = [& authority_seed], bump = canonical [program/src/processor.rs:67] at helper\nguard: expected_authority_pubkey != *authority.key [program/src/processor.rs:72] at helper\nbound to: nothing",
+      "after_audit_claim_text": "authority AccountInfo read-only [program/src/processor.rs:67]\nconstraint: address = expected_authority_pubkey == * authority . key [program/src/processor.rs:72-75] at helper\nconstraint: seeds = [& authority_seed], bump = canonical [program/src/processor.rs:67] at helper\nguard: expected_authority_pubkey == *authority.key [program/src/processor.rs:72-75] at helper\nbound to: nothing"
+    },
+    {
+      "packet": "r8_unseen",
+      "cell_id": "5b0252d44c0a7d4b",
+      "program": "light-protocol-v1",
+      "framework": "native",
+      "instruction": "Ok",
+      "account": "nullifier1_pda",
+      "r8_verdict_previously_scored": "correct",
+      "before_had_rejection_neq": true,
+      "after_has_rejection_neq": false,
+      "fixed": true,
+      "before_r8_claim_text": "nullifier1_pda AccountInfo read-only [program/src/processor.rs:59]\nconstraint: address = derived_pubkey . 0 != * nullifier1_pda . key [program/src/instructions.rs:283] at helper\nconstraint: seeds = [_instruction_data, domain_separation_seed], bump = canonical [program/src/processor.rs:59] at helper\nguard: derived_pubkey.0 != *nullifier1_pda.key [program/src/instructions.rs:283] at helper\nbound to: nothing",
+      "after_audit_claim_text": "nullifier1_pda AccountInfo writable [program/src/processor.rs:59]\nconstraint: mut [program/src/instructions.rs:230] at helper\nconstraint: address = derived_pubkey . 0 == * nullifier1_pda . key [program/src/instructions.rs:283-289] at helper\nconstraint: seeds = [_instruction_data, domain_separation_seed], bump = canonical [program/src/processor.rs:59] at helper\nguard: nullifier1_pda.writable [program/src/instructions.rs:230] at helper\nguard: derived_pubkey.0 == *nullifier1_pda.key [program/src/instructions.rs:283-289] at helper\nbound to: nothing"
+    }
+  ],
+  "all_native_population_neq_check": [
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Err",
+      "account": "account_main",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "signer_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "tmp_storage_pda",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "merkle_tree_pda",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "two_leaves_pda",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "nullifier0_pda",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "nullifier1_pda",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "merkle_tree_pda_token",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "authority",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "user_pda_token",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "light-protocol-v1",
+      "instruction": "Ok",
+      "account": "recipient_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Init",
+      "account": "vesting_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Unlock",
+      "account": "spl_token_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Unlock",
+      "account": "vesting_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Unlock",
+      "account": "vesting_token_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Unlock",
+      "account": "destination_token_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "ChangeDestination",
+      "account": "vesting_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "ChangeDestination",
+      "account": "destination_token_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "ChangeDestination",
+      "account": "destination_token_account_owner",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Create",
+      "account": "vesting_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    },
+    {
+      "program": "token-vesting",
+      "instruction": "Create",
+      "account": "vesting_token_account",
+      "before_has_neq": true,
+      "after_has_neq": false
+    }
+  ]
+}

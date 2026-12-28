@@ -31,6 +31,8 @@ pub struct Program {
     pub accounts_structs: Vec<AccountsStruct>,
     pub state_types: Vec<StateType>,
     pub unknowns: Vec<Unknown>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain_invoked: Vec<String>,
 }
 
 impl Program {
@@ -47,6 +49,7 @@ impl Program {
             accounts_structs: Vec::new(),
             state_types: Vec::new(),
             unknowns: Vec::new(),
+            chain_invoked: Vec::new(),
         }
     }
 

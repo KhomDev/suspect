@@ -1,7 +1,7 @@
 # R8 Research Report: Unseen MAP-PUBLIC Audit, Native PDA & Stdlib Hardening, Live Linux A10 Polarity Fix, and R9 Release-Readiness Plan
 
 - **Baseline commit (R7 post-fix):** `55c4695d259bbe31f9695b6396b9a6a4377aad34` (`/workspace/suspect-r8/baseline-r7-suspect`)
-- **R8 merged commit:** `3556fc13245050b33e7951110b4c14563d86b25b` (`/workspace/suspect-r8/r8-suspect`)
+- **R8 merged commit:** `3556fc16ac5dd5db2d448d78c68d0a6f6ab27eae` (`/workspace/suspect-r8/r8-suspect`)
 - **Track commits:** Engineering `93ae2fd`, Research Pass 1 `dd713b8`, Testing/CI `1f40430`
 - **Date:** 2026-12-26
 - **Sealed splits opened:** None (DEV, V1, V2, and FINAL labels remained untouched)
@@ -100,8 +100,8 @@ Track 1 (`93ae2fd`) landed four scoped engineering changes, verified with **183/
 
 | Packet | SHA-256 (prefix) | R7 (`55c4695`) Strict | R8 (`3556fc1`) Strict | R8 Wilson 95% CI | R8 Lenient | R8 Incorrect | Amendment 11 Strict Gate |
 |---|---|---:|---:|---:|---:|---:|---|
-| **R7 Original 62-cell** (`eval/r7/map_packet.jsonl`) | `21e0425f...` | 56/62 (90.32%) | **58/62 (93.55%)** | [84.55%, 97.46%] | **100.00%** | **0** (down from 2) | **PASS** |
-| **R7 Fresh 40-cell** (`eval/r7/map_packet_fresh.jsonl`) | `99c28104...` | 34/40 (85.00%) | **38/40 (95.00%)** | [83.50%, 98.62%] | **100.00%** | **0** (down from 4) | **PASS** |
+| **R7 Original 62-cell** (`eval/r7/map_packet.jsonl`) | `92729fd9...` | 56/62 (90.32%) | **58/62 (93.55%)** | [84.55%, 97.46%] | **100.00%** | **0** (down from 2) | **PASS** |
+| **R7 Fresh 40-cell** (`eval/r7/map_packet_fresh.jsonl`) | `51a2e068...` | 34/40 (85.00%) | **38/40 (95.00%)** | [83.50%, 98.62%] | **100.00%** | **0** (down from 4) | **PASS** |
 | **R8 Unseen 60-cell** (`eval/r8/map_packet_unseen.jsonl`) | `fa0202bc...` | 51/60 (85.00%) | **52/60 (86.67%)** | [75.83%, 93.09%] | **91.67%** | **5** (down from 6) | FAIL (passes lenient) |
 | **Combined 162 disjoint cells** | 3 disjoint packets | 141/162 (87.04%) | **148/162 (91.36%)** | **[86.02%, 94.78%]** | **96.91%** | **5** (down from 12) | **PASS** |
 

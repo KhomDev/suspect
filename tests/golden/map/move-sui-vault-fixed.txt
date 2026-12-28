@@ -4,7 +4,7 @@ framework: move; 4 instructions; 13 accounts; 0 unbound; 82 LOC
 instruction deposit
   vault                    Account<Vault>               writable  [sources/vault.move:41]
       constraint: mut                                      [sources/vault.move:41] at attribute
-  payment                  Coin                         writable  [sources/vault.move:41]
+  payment                  Coin                         read-only  [sources/vault.move:41]
 
 instruction set_fee_recipient
   _cap                     Signer                       read-only, signer  [sources/vault.move:47]
@@ -72,7 +72,7 @@ cross-instruction disagreements
     enforced in: set_fee_bps, set_fee_recipient, withdraw
     missing in:  deposit
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
-  Vault: capability == _cap.key()
+  Vault: capability == admin_cap.key()
     enforced in: set_fee_bps, set_fee_recipient, withdraw
     missing in:  deposit
     your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.

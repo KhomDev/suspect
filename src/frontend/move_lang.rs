@@ -12,7 +12,6 @@ use crate::span::Span;
 struct MoveParam {
     name: String,
     ty: String,
-    is_ref: bool,
     is_mut_ref: bool,
     line: u32,
 }
@@ -29,6 +28,7 @@ struct MoveFunc {
     name: String,
     is_entry_candidate: bool,
     is_helper: bool,
+    type_params: BTreeSet<String>,
     params: Vec<MoveParam>,
     span: Span,
     body_lines: Vec<(u32, String)>,
@@ -38,6 +38,7 @@ struct MoveFunc {
 struct MoveModule {
     name: String,
     file: String,
+    imports: BTreeMap<String, String>,
     structs: Vec<MoveStruct>,
     functions: Vec<MoveFunc>,
 }
@@ -57,6 +58,8 @@ struct MoveAnalysis {
     global_read_types: BTreeMap<String, u32>,
     global_signer_binds: BTreeMap<String, String>,
     called_helpers: BTreeSet<String>,
+    assert_helper_calls: Vec<(String, String, Span)>,
+    unknowns: Vec<Unknown>,
 }
 
 pub fn detect_dialect(
@@ -129,13 +132,35 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
     }
 
     let multi_module = modules.len() > 1;
+    let mut all_struct_modules: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for m in &modules {
+        for s in &m.structs {
+            all_struct_modules
+                .entry(s.name.clone())
+                .or_default()
+                .push(m.name.clone());
+        }
+    }
+
+    let mut all_helpers: BTreeMap<String, MoveFunc> = BTreeMap::new();
+    for m in &modules {
+        for f in &m.functions {
+            all_helpers.insert(format!("{}::{}", m.name, f.name), f.clone());
+        }
+    }
+
     let mut seen_state_types = BTreeSet::new();
 
     for m in &modules {
         for s in &m.structs {
-            if seen_state_types.insert(s.name.clone()) {
+            let st_name = if multi_module {
+                format!("{}::{}", m.name, s.name)
+            } else {
+                s.name.clone()
+            };
+            if seen_state_types.insert(st_name.clone()) {
                 program.state_types.push(StateType {
-                    name: s.name.clone(),
+                    name: st_name,
                     span: s.span.clone(),
                     fields: s.fields.clone(),
                 });
@@ -158,9 +183,23 @@ pub fn parse_files(files: &[(String, String)], variant: Option<String>) -> Progr
             } else {
                 f.name.clone()
             };
-            let ep = build_entry_point(&ep_name, m, f, &helpers);
+            let ep = build_entry_point(
+                &ep_name,
+                m,
+                f,
+                &helpers,
+                &all_helpers,
+                multi_module,
+                &all_struct_modules,
+            );
             program.entry_points.push(ep);
         }
+    }
+
+    if program.entry_points.is_empty() && !files.is_empty() && program.unknowns.is_empty() {
+        program.unknowns.push(Unknown::new(
+            "no Move entry points found in scanned source files",
+        ));
     }
 
     program.entry_points.sort_by(|a, b| {
@@ -367,6 +406,7 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
             current_module = Some(MoveModule {
                 name: mod_name,
                 file: path.to_string(),
+                imports: BTreeMap::new(),
                 structs: Vec::new(),
                 functions: Vec::new(),
             });
@@ -378,6 +418,14 @@ fn parse_move_file(path: &str, src: &str) -> Vec<MoveModule> {
             Some(d) => brace_depth == d + 1,
             None => brace_depth == 0,
         };
+
+        if at_module_level && trimmed.starts_with("use ") {
+            if let Some(m) = current_module.as_mut() {
+                parse_move_use_line(trimmed, &mut m.imports);
+            }
+            line_idx += 1;
+            continue;
+        }
 
         if at_module_level && looks_like_struct_start(trimmed) {
             let is_test_item = pending_attrs.iter().any(|a| is_test_attribute(a));
@@ -604,6 +652,7 @@ fn collect_function(
         !is_view && !is_public_friend && name != "init" && (is_entry || is_public);
     let is_helper = !is_entry_candidate;
 
+    let type_params = parse_move_type_params(&sig_buf, &name);
     let params = parse_move_params(&sig_buf, &sig_lines, (start_idx + 1) as u32);
     let span = Span::new(path, (start_idx + 1) as u32, (end_idx + 1) as u32);
 
@@ -612,6 +661,7 @@ fn collect_function(
             name,
             is_entry_candidate,
             is_helper,
+            type_params,
             params,
             span,
             body_lines,
@@ -646,6 +696,82 @@ fn is_valid_ident(s: &str) -> bool {
     };
     (first.is_ascii_alphabetic() || first == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn parse_move_type_params(sig: &str, fn_name: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let needle = format!("fun {fn_name}");
+    let Some(pos) = sig.find(&needle) else {
+        return out;
+    };
+    let after = sig[pos + needle.len()..].trim_start();
+    if !after.starts_with('<') {
+        return out;
+    }
+    let mut depth = 0usize;
+    let mut close = None;
+    for (idx, ch) in after.char_indices() {
+        match ch {
+            '<' => depth += 1,
+            '>' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close = Some(idx);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(end) = close else {
+        return out;
+    };
+    for part in split_top_level(&after[1..end], ',') {
+        let trimmed = part.trim();
+        let trimmed = trimmed.strip_prefix("phantom ").unwrap_or(trimmed).trim();
+        let ident = trimmed
+            .split(|c: char| c == ':' || c.is_whitespace())
+            .next()
+            .unwrap_or("")
+            .trim();
+        if is_valid_ident(ident) {
+            out.insert(ident.to_string());
+        }
+    }
+    out
+}
+
+fn qualify_move_type(
+    raw_ty: &str,
+    base: &str,
+    module: &MoveModule,
+    multi_module: bool,
+    all_struct_modules: &BTreeMap<String, Vec<String>>,
+) -> String {
+    if !multi_module {
+        return base.to_string();
+    }
+    let cleaned = raw_ty
+        .trim()
+        .trim_start_matches("&mut ")
+        .trim_start_matches('&')
+        .trim();
+    let no_gen = cleaned.split('<').next().unwrap_or(cleaned).trim();
+    if let Some((prefix, ty_name)) = no_gen.rsplit_once("::") {
+        let mod_seg = prefix.rsplit("::").next().unwrap_or(prefix).trim();
+        if is_valid_ident(mod_seg) && is_valid_ident(ty_name.trim()) {
+            return format!("{mod_seg}::{}", ty_name.trim());
+        }
+    }
+    if module.structs.iter().any(|s| s.name == base) {
+        return format!("{}::{base}", module.name);
+    }
+    if let Some(mods) = all_struct_modules.get(base)
+        && mods.len() == 1
+    {
+        return format!("{}::{base}", mods[0]);
+    }
+    format!("{}::{base}", module.name)
 }
 
 fn parse_move_params(
@@ -694,7 +820,6 @@ fn parse_move_params(
         }
         let ty_raw = rhs.trim();
         let is_mut_ref = ty_raw.starts_with("&mut ");
-        let is_ref = is_mut_ref || ty_raw.starts_with('&');
         let line = sig_lines
             .iter()
             .find(|(_, l)| l.contains(raw_name) && l.contains(':'))
@@ -703,7 +828,6 @@ fn parse_move_params(
         params.push(MoveParam {
             name: raw_name.to_string(),
             ty: ty_raw.to_string(),
-            is_ref,
             is_mut_ref,
             line,
         });
@@ -849,6 +973,9 @@ fn build_entry_point(
     module: &MoveModule,
     func: &MoveFunc,
     helpers: &BTreeMap<String, MoveFunc>,
+    all_helpers: &BTreeMap<String, MoveFunc>,
+    multi_module: bool,
+    all_struct_modules: &BTreeMap<String, Vec<String>>,
 ) -> EntryPoint {
     let signer_params: BTreeSet<String> = func
         .params
@@ -878,11 +1005,29 @@ fn build_entry_point(
         &signer_params,
         &ctx_params,
         &account_names,
+        &module.imports,
     );
 
     let mut handler_spans = Vec::new();
     let mut visited = BTreeSet::new();
     let mut queue: Vec<String> = analysis.called_helpers.iter().cloned().collect();
+    let assert_calls = std::mem::take(&mut analysis.assert_helper_calls);
+    for (full_name, short_name, span) in assert_calls {
+        if helpers.contains_key(&short_name) {
+            queue.push(short_name);
+        } else if all_helpers.contains_key(&full_name) {
+            queue.push(full_name);
+        } else if !analysis
+            .unknowns
+            .iter()
+            .any(|u| u.reason.contains(&full_name))
+        {
+            analysis.unknowns.push(Unknown::at(
+                format!("unresolved helper call `{full_name}`"),
+                span,
+            ));
+        }
+    }
     for _step in 0..64 {
         let Some(hname) = queue.pop() else {
             break;
@@ -890,7 +1035,7 @@ fn build_entry_point(
         if !visited.insert(hname.clone()) {
             continue;
         }
-        if let Some(hf) = helpers.get(&hname) {
+        if let Some(hf) = helpers.get(&hname).or_else(|| all_helpers.get(&hname)) {
             handler_spans.push(hf.span.clone());
             let mut h_signers = signer_params.clone();
             let mut h_ctx = ctx_params.clone();
@@ -905,8 +1050,14 @@ fn build_entry_point(
                     h_accts.insert(p.name.clone());
                 }
             }
-            let h_res =
-                analyze_move_body(&hf.span.file, &hf.body_lines, &h_signers, &h_ctx, &h_accts);
+            let h_res = analyze_move_body(
+                &hf.span.file,
+                &hf.body_lines,
+                &h_signers,
+                &h_ctx,
+                &h_accts,
+                &module.imports,
+            );
             for next in &h_res.called_helpers {
                 if !visited.contains(next) {
                     queue.push(next.clone());
@@ -921,7 +1072,7 @@ fn build_entry_point(
         .iter()
         .filter_map(|p| {
             let b = base_move_type(&p.ty);
-            if is_capability_type(&b) {
+            if !func.type_params.contains(&b) && is_capability_type(&b) {
                 Some((p.name.clone(), b))
             } else {
                 None
@@ -941,31 +1092,43 @@ fn build_entry_point(
             continue;
         }
         if base == "signer" {
-            accounts.push(AccountParam {
+            if !accounts.iter().any(|a: &AccountParam| a.name == p.name) {
+                accounts.push(AccountParam {
+                    name: p.name.clone(),
+                    kind: AccountKind::Signer,
+                    writable: false,
+                    optional: false,
+                    constraints: vec![Constraint::Signer],
+                    span: p_span,
+                });
+            }
+            continue;
+        }
+        if func.type_params.contains(&base) {
+            params.push(Param {
                 name: p.name.clone(),
-                kind: AccountKind::Signer,
-                writable: false,
-                optional: false,
-                constraints: vec![Constraint::Signer],
-                span: p_span,
+                ty: p.ty.clone(),
+                kind: ParamKind::Other,
             });
             continue;
         }
         if is_capability_type(&base) {
-            accounts.push(AccountParam {
-                name: p.name.clone(),
-                kind: AccountKind::Signer,
-                writable: p.is_mut_ref,
-                optional: false,
-                constraints: vec![
-                    Constraint::Signer,
-                    Constraint::Other {
-                        name: "capability".into(),
-                        value: base,
-                    },
-                ],
-                span: p_span,
-            });
+            if !accounts.iter().any(|a: &AccountParam| a.name == p.name) {
+                accounts.push(AccountParam {
+                    name: p.name.clone(),
+                    kind: AccountKind::Signer,
+                    writable: p.is_mut_ref,
+                    optional: false,
+                    constraints: vec![
+                        Constraint::Signer,
+                        Constraint::Other {
+                            name: "capability".into(),
+                            value: base,
+                        },
+                    ],
+                    span: p_span,
+                });
+            }
             continue;
         }
         if is_sysvar_move_type(&base) {
@@ -996,7 +1159,7 @@ fn build_entry_point(
                     owners: Vec::new(),
                     interface: false,
                 },
-                writable: p.is_mut_ref || !p.is_ref,
+                writable: p.is_mut_ref,
                 optional: false,
                 constraints,
                 span: p_span,
@@ -1029,9 +1192,11 @@ fn build_entry_point(
             continue;
         }
 
-        let writable = p.is_mut_ref || !p.is_ref;
+        let writable = p.is_mut_ref;
+        let qualified_ty =
+            qualify_move_type(&p.ty, &base, module, multi_module, all_struct_modules);
         if primary_state_type.is_none() {
-            primary_state_type = Some(base.clone());
+            primary_state_type = Some(qualified_ty.clone());
         }
         let mut constraints = Vec::new();
         if writable {
@@ -1046,24 +1211,32 @@ fn build_entry_point(
         }
         if let Some(pairs) = analysis.signer_auth_fields.get(&p.name) {
             for (field, signer_name) in pairs {
-                constraints.push(Constraint::Constraint {
-                    expr: format!("{}.{field} == {signer_name}.key()", p.name),
-                });
+                let expr = format!("{}.{field} == {signer_name}.key()", p.name);
+                if !constraints
+                    .iter()
+                    .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+                {
+                    constraints.push(Constraint::Constraint { expr });
+                }
             }
         }
-        for (cap_name, cap_ty) in &cap_params {
-            constraints.push(Constraint::Constraint {
-                expr: format!("{}.capability == {cap_name}.key()", p.name),
-            });
+        for (cap_role, cap_ty) in &cap_params {
+            let expr = format!("{}.capability == {cap_role}.key()", p.name);
+            if !constraints
+                .iter()
+                .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+            {
+                constraints.push(Constraint::Constraint { expr });
+            }
             analysis.guards.push(Guard {
                 kind: GuardKind::KeyEq,
-                detail: format!("{cap_name} ({cap_ty}) authorizes {}", p.name),
+                detail: format!("{cap_role} ({cap_ty}) authorizes {}", p.name),
                 span: p_span.clone(),
             });
         }
         accounts.push(AccountParam {
             name: p.name.clone(),
-            kind: AccountKind::Typed { ty: base },
+            kind: AccountKind::Typed { ty: qualified_ty },
             writable,
             optional: false,
             constraints,
@@ -1079,12 +1252,16 @@ fn build_entry_point(
         all_global_types.insert(ty.clone(), (*line, true));
     }
     for (ty, (line, writable)) in all_global_types {
+        if func.type_params.contains(&ty) {
+            continue;
+        }
         let acct_name = to_snake_case(&ty);
         if accounts.iter().any(|a| a.name == acct_name) {
             continue;
         }
+        let qualified_ty = qualify_move_type(&ty, &ty, module, multi_module, all_struct_modules);
         if primary_state_type.is_none() {
-            primary_state_type = Some(ty.clone());
+            primary_state_type = Some(qualified_ty.clone());
         }
         let mut constraints = Vec::new();
         if writable {
@@ -1099,9 +1276,13 @@ fn build_entry_point(
         }
         if let Some(pairs) = analysis.signer_auth_fields.get(&acct_name) {
             for (field, signer_name) in pairs {
-                constraints.push(Constraint::Constraint {
-                    expr: format!("{acct_name}.{field} == {signer_name}.key()"),
-                });
+                let expr = format!("{acct_name}.{field} == {signer_name}.key()");
+                if !constraints
+                    .iter()
+                    .any(|c| matches!(c, Constraint::Constraint { expr: e } if e == &expr))
+                {
+                    constraints.push(Constraint::Constraint { expr });
+                }
             }
         }
         if let Some(signer_name) = analysis.global_signer_binds.get(&ty) {
@@ -1111,7 +1292,7 @@ fn build_entry_point(
         }
         accounts.push(AccountParam {
             name: acct_name,
-            kind: AccountKind::Typed { ty },
+            kind: AccountKind::Typed { ty: qualified_ty },
             writable,
             optional: false,
             constraints,
@@ -1145,11 +1326,12 @@ fn build_entry_point(
         guards: analysis.guards,
         uses_remaining_accounts: false,
         handler_spans,
-        unknowns: Vec::new(),
+        unknowns: analysis.unknowns,
     }
 }
 
 fn merge_move_analysis(dst: &mut MoveAnalysis, src: MoveAnalysis) {
+    dst.unknowns.extend(src.unknowns);
     dst.guards.extend(src.guards);
     dst.writes.extend(src.writes);
     dst.reads.extend(src.reads);
@@ -1219,11 +1401,13 @@ fn analyze_move_body(
     signer_params: &BTreeSet<String>,
     ctx_params: &BTreeSet<String>,
     account_names: &BTreeSet<String>,
+    imports: &BTreeMap<String, String>,
 ) -> MoveAnalysis {
     let mut res = MoveAnalysis::default();
     let mut sender_aliases: BTreeSet<String> = BTreeSet::new();
     let mut signer_addr_aliases: BTreeMap<String, String> = BTreeMap::new();
     let mut global_var_aliases: BTreeMap<String, String> = BTreeMap::new();
+    let mut shadowed_addr_params: BTreeMap<String, String> = BTreeMap::new();
 
     let stmts = collect_statements(body_lines);
     for (start_line, end_line, stmt) in &stmts {
@@ -1238,6 +1422,14 @@ fn analyze_move_body(
             if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(rhs) {
                 let acct = to_snake_case(&ty);
                 global_var_aliases.insert(var_name.clone(), acct.clone());
+                let addr_clean = addr_arg
+                    .trim()
+                    .trim_start_matches('&')
+                    .trim_start_matches('*')
+                    .trim();
+                if account_names.contains(addr_clean) {
+                    shadowed_addr_params.insert(var_name.clone(), addr_clean.to_string());
+                }
                 if is_mut {
                     res.global_mut_types
                         .entry(ty.clone())
@@ -1328,6 +1520,7 @@ fn analyze_move_body(
                 &sender_aliases,
                 &signer_addr_aliases,
                 &global_var_aliases,
+                &shadowed_addr_params,
                 &mut res,
             );
         } else if let Some(cond) = extract_if_abort_condition(stmt) {
@@ -1341,9 +1534,12 @@ fn analyze_move_body(
                 &sender_aliases,
                 &signer_addr_aliases,
                 &global_var_aliases,
+                &shadowed_addr_params,
                 &mut res,
             );
         }
+
+        detect_assert_helper_calls(stmt, &span, &mut res);
 
         if let Some((obj, field)) = extract_field_write(stmt) {
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
@@ -1371,9 +1567,133 @@ fn analyze_move_body(
         }
 
         collect_local_calls(stmt, &mut res.called_helpers);
+        collect_cross_module_unknowns(stmt, &span, imports, &mut res.unknowns);
     }
 
     res
+}
+
+fn parse_move_use_line(line: &str, imports: &mut BTreeMap<String, String>) {
+    let Some(rest) = line.strip_prefix("use ") else {
+        return;
+    };
+    let body = rest.trim().trim_end_matches(';').trim();
+    if let Some((prefix, group)) = body.split_once("::{") {
+        let prefix = prefix.trim();
+        let inner = group.trim_end_matches('}').trim();
+        if prefix.contains("::") {
+            let mod_short = prefix.rsplit("::").next().unwrap_or(prefix).trim();
+            for item in inner.split(',') {
+                let item = item.trim();
+                if item == "Self" {
+                    imports.insert(mod_short.to_string(), prefix.to_string());
+                } else if let Some(alias) = item.strip_prefix("Self as ") {
+                    let alias = alias.trim();
+                    if is_valid_ident(alias) {
+                        imports.insert(alias.to_string(), prefix.to_string());
+                    }
+                }
+            }
+        } else {
+            for item in inner.split(',') {
+                let item = item.trim();
+                let (orig, alias) = if let Some((l, r)) = item.split_once(" as ") {
+                    (l.trim(), r.trim())
+                } else {
+                    (item, item)
+                };
+                if is_valid_ident(orig) && is_valid_ident(alias) {
+                    imports.insert(alias.to_string(), format!("{prefix}::{orig}"));
+                }
+            }
+        }
+        return;
+    }
+
+    let (path, alias) = if let Some((l, r)) = body.split_once(" as ") {
+        (l.trim(), Some(r.trim()))
+    } else {
+        (body, None)
+    };
+    let segs: Vec<&str> = path.split("::").map(str::trim).collect();
+    if segs.len() == 2 {
+        let local = alias.unwrap_or(segs[1]);
+        if is_valid_ident(local) {
+            imports.insert(local.to_string(), format!("{}::{}", segs[0], segs[1]));
+        }
+    }
+}
+
+fn is_known_std_module(full_mod: &str) -> bool {
+    const STD_PREFIXES: &[&str] = &[
+        "std::",
+        "0x1::",
+        "sui::",
+        "0x2::",
+        "aptos_std::",
+        "aptos_framework::",
+        "0x3::",
+        "0x4::",
+        "move_stdlib::",
+        "aptos_token::",
+        "aptos_token_objects::",
+    ];
+    STD_PREFIXES.iter().any(|p| full_mod.starts_with(p))
+}
+
+fn collect_cross_module_unknowns(
+    stmt: &str,
+    span: &Span,
+    imports: &BTreeMap<String, String>,
+    unknowns: &mut Vec<Unknown>,
+) {
+    let bytes = stmt.as_bytes();
+    let mut i = 0usize;
+    while i + 2 < bytes.len() {
+        if bytes[i] == b':' && bytes[i + 1] == b':' {
+            let mut fend = i + 2;
+            while fend < bytes.len() && (bytes[fend].is_ascii_alphanumeric() || bytes[fend] == b'_')
+            {
+                fend += 1;
+            }
+            let fn_name = &stmt[i + 2..fend];
+            let mut after = fend;
+            while after < bytes.len() && bytes[after].is_ascii_whitespace() {
+                after += 1;
+            }
+            if !fn_name.is_empty() && matches!(bytes.get(after), Some(b'(') | Some(b'<')) {
+                let mut mstart = i;
+                while mstart > 0
+                    && (bytes[mstart - 1].is_ascii_alphanumeric()
+                        || bytes[mstart - 1] == b'_'
+                        || bytes[mstart - 1] == b':')
+                {
+                    mstart -= 1;
+                }
+                let full_mod = stmt[mstart..i].trim_start_matches(':');
+                if !full_mod.is_empty() {
+                    let resolved = if full_mod.contains("::") {
+                        full_mod
+                    } else {
+                        imports
+                            .get(full_mod)
+                            .map(String::as_str)
+                            .unwrap_or(full_mod)
+                    };
+                    if !is_known_std_module(resolved) {
+                        let callee = format!("{full_mod}::{fn_name}");
+                        let reason = format!("cross-module call `{callee}` not resolved");
+                        if !unknowns.iter().any(|u| u.reason == reason) {
+                            unknowns.push(Unknown::at(reason, span.clone()));
+                        }
+                    }
+                }
+            }
+            i = fend;
+            continue;
+        }
+        i += 1;
+    }
 }
 
 fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {
@@ -1388,6 +1708,45 @@ fn parse_let_binding(stmt: &str) -> Option<(String, &str)> {
         Some((var.to_string(), rhs.trim().trim_end_matches(';').trim()))
     } else {
         None
+    }
+}
+
+fn detect_assert_helper_calls(stmt: &str, span: &Span, res: &mut MoveAnalysis) {
+    for (start, _) in stmt.match_indices("assert_") {
+        let before = &stmt[..start];
+        if before
+            .as_bytes()
+            .last()
+            .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        {
+            continue;
+        }
+        let tail = &stmt[start..];
+        let ident_len = tail
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+            .count();
+        let after_ident = tail[ident_len..].trim_start();
+        if !after_ident.starts_with('(') {
+            continue;
+        }
+        let short_name = tail[..ident_len].to_string();
+        let full_name = if let Some(prefix) = before.strip_suffix("::") {
+            let mod_len = prefix
+                .bytes()
+                .rev()
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .count();
+            if mod_len > 0 {
+                format!("{}::{}", &prefix[prefix.len() - mod_len..], short_name)
+            } else {
+                short_name.clone()
+            }
+        } else {
+            short_name.clone()
+        };
+        res.assert_helper_calls
+            .push((full_name, short_name, span.clone()));
     }
 }
 
@@ -1585,6 +1944,7 @@ fn record_guard(
     sender_aliases: &BTreeSet<String>,
     signer_addr_aliases: &BTreeMap<String, String>,
     global_var_aliases: &BTreeMap<String, String>,
+    shadowed_addr_params: &BTreeMap<String, String>,
     res: &mut MoveAnalysis,
 ) {
     let (lhs_raw, rhs_raw, is_eq) = if let Some((l, r)) = cond.split_once("==") {
@@ -1602,6 +1962,11 @@ fn record_guard(
                 res.checked_accounts.insert(name.clone());
             }
         }
+        for (var, orig) in shadowed_addr_params {
+            if contains_ident(cond, var) {
+                res.checked_accounts.insert(orig.clone());
+            }
+        }
         return;
     };
 
@@ -1616,6 +1981,9 @@ fn record_guard(
         res.sender_authorized = true;
         let other = if lhs_is_sender { rhs_raw } else { lhs_raw };
         if let Some((obj, field)) = split_field_access(other) {
+            if let Some(orig) = shadowed_addr_params.get(&obj) {
+                res.checked_accounts.insert(orig.clone());
+            }
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
             res.sender_auth_fields
                 .entry(resolved_obj.clone())
@@ -1633,6 +2001,9 @@ fn record_guard(
             (rhs_signer.unwrap(), lhs_raw)
         };
         if let Some((obj, field)) = split_field_access(other) {
+            if let Some(orig) = shadowed_addr_params.get(&obj) {
+                res.checked_accounts.insert(orig.clone());
+            }
             let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
             res.signer_auth_fields
                 .entry(resolved_obj.clone())
@@ -1647,6 +2018,11 @@ fn record_guard(
         for name in account_names {
             if contains_ident(lhs_raw, name) || contains_ident(rhs_raw, name) {
                 res.checked_accounts.insert(name.clone());
+            }
+        }
+        for (var, orig) in shadowed_addr_params {
+            if contains_ident(lhs_raw, var) || contains_ident(rhs_raw, var) {
+                res.checked_accounts.insert(orig.clone());
             }
         }
     }
@@ -1724,8 +2100,6 @@ fn detect_move_sinks(
         ("fungible_asset::mint(", SinkKind::TokenTransfer),
         ("fungible_asset::burn(", SinkKind::TokenTransfer),
         ("fungible_asset::withdraw(", SinkKind::TokenTransfer),
-        ("transfer::share_object(", SinkKind::Invoke),
-        ("transfer::public_share_object(", SinkKind::Invoke),
         ("transfer::freeze_object(", SinkKind::Invoke),
         ("transfer::public_freeze_object(", SinkKind::Invoke),
     ];
@@ -2023,7 +2397,7 @@ module demo::aptos_vault {
         assert!(vault_acct.writable);
         assert!(
             vault_acct.bound_to.iter().any(|b| b.account == "account"),
-            "expected vault bound to signer account, got {:?}",
+            "expected vault bound to account signer, got {:?}",
             vault_acct.bound_to
         );
 
@@ -2122,7 +2496,7 @@ module demo::helpers {
         assert_eq!(ep.name, "configure");
         assert_eq!(ep.handler_spans.len(), 1);
         assert_eq!(ep.arith.len(), 1);
-        assert_eq!(ep.sinks.len(), 1);
+        assert_eq!(ep.sinks.len(), 0);
 
         let m = map::build(&program);
         let ins = &m.instructions[0];
@@ -2329,9 +2703,9 @@ module demo::beta {
         let sig = "public fun f(a: (u64, u64), b: &Vault, c: &mut Vault)";
         let params = parse_move_params(sig, &[(10, sig.to_string())], 1);
         assert_eq!(params.len(), 3);
-        assert!(!params[0].is_ref && !params[0].is_mut_ref);
-        assert!(params[1].is_ref && !params[1].is_mut_ref);
-        assert!(params[2].is_ref && params[2].is_mut_ref);
+        assert!(!params[0].is_mut_ref);
+        assert!(!params[1].is_mut_ref);
+        assert!(params[2].is_mut_ref);
 
         let body = vec![
             (1, "foo(".to_string()),
@@ -2478,9 +2852,13 @@ public entry fun m24(v: &mut Multi) {
         assert!(
             prog.state_types
                 .iter()
-                .any(|s| s.name == "Empty" && s.span.start > 0)
+                .any(|s| s.name == "real::Empty" && s.span.start > 0)
         );
-        let multi = prog.state_types.iter().find(|s| s.name == "Multi").unwrap();
+        let multi = prog
+            .state_types
+            .iter()
+            .find(|s| s.name == "real::Multi")
+            .unwrap();
         assert_eq!(multi.fields.len(), 1);
         assert_eq!(multi.fields[0].name, "bal");
         assert!(multi.span.end > multi.span.start);
@@ -2494,7 +2872,7 @@ public entry fun m24(v: &mut Multi) {
             ep_owned
                 .accounts
                 .iter()
-                .any(|a| a.name == "v" && a.writable)
+                .any(|a| a.name == "v" && !a.writable)
         );
         assert!(
             ep_owned
@@ -2680,5 +3058,291 @@ module demo::edge {
         let single_line_test = "#[test_only]\nmodule a::t { public entry fun x() {} }\nmodule a::skip {}\nmodule a::third {\n    public entry fun z() {}\n}\n";
         let prog2 = parse_files(&[("sources/sl.move".into(), single_line_test.into())], None);
         assert!(prog2.entry_points.is_empty());
+    }
+
+    #[test]
+    fn r11_move_precision_fixes() {
+        let sui_src = r#"
+module demo::sale {
+    public struct Sale has key { id: UID, owner: address }
+    public struct UD30x9 has copy, drop { v: u64 }
+    public struct AdminCap has key { id: UID }
+
+    public entry fun share_new(ctx: &mut TxContext) {
+        let s = Sale { id: object::new(ctx), owner: tx_context::sender(ctx) };
+        transfer::share_object(s);
+        transfer::public_share_object(s);
+    }
+
+    public fun log10(x: UD30x9): u64 {
+        x.v
+    }
+
+    public entry fun swap_to_sender(sale: &Sale, coin: Coin<SUI>, ctx: &mut TxContext) {
+        let me = tx_context::sender(ctx);
+        transfer::public_transfer(coin, me);
+    }
+
+    public entry fun admin_a(_cap: &AdminCap, sale: &mut Sale) {
+        sale.owner = @0x1;
+    }
+
+    public entry fun admin_b(_admin_cap: &AdminCap, sale: &mut Sale) {
+        sale.owner = @0x2;
+    }
+
+    public entry fun cancel_with_helper(delegator: address, ctx: &mut TxContext) {
+        let sender = tx_context::sender(ctx);
+        vault::assert_trader_is_authorized_for_account(sender, delegator);
+    }
+}
+module demo::timelock {
+    public struct Params has store { delay: u64 }
+    public fun schedule_with<Params: store + drop>(p: Params) {
+        let _ = p;
+    }
+}
+module demo::vesting {
+    public struct Params has store { start: u64 }
+    public fun update(p: &mut Params, ctx: &mut TxContext) {
+        assert!(tx_context::sender(ctx) == @0x1, 1);
+        p.start = 1;
+    }
+}
+"#;
+        let prog = parse_files(&[("sources/sale.move".into(), sui_src.into())], None);
+        let map = crate::map::build(&prog);
+
+        // Fix 4: share_object / public_share_object not invoke sinks
+        let share = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::share_new")
+            .unwrap();
+        assert!(
+            share.sinks.is_empty(),
+            "share_object should not be a sink: {:?}",
+            share.sinks
+        );
+
+        // Fix 7: by-value struct UD30x9 not writable / not Constraint::Mut
+        let log10 = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::log10")
+            .unwrap();
+        let x = log10.accounts.iter().find(|a| a.name == "x").unwrap();
+        assert!(!x.writable, "by-value struct must not be writable");
+
+        // 38.10: tx_context::sender(ctx) used only as transfer recipient must NOT suppress no_signer
+        let swap = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::swap_to_sender")
+            .unwrap();
+        assert!(
+            swap.no_signer.is_some(),
+            "tx_context::sender(ctx) outside an aborting check must flag no_signer"
+        );
+
+        // Fix 5: _cap vs _admin_cap normalized to admin_cap -> no false disagreement
+        assert!(
+            !map.disagreements
+                .iter()
+                .any(|d| d.state_type == "sale::Sale"),
+            "identical AdminCap checks should not disagree: {:?}",
+            map.disagreements
+        );
+
+        // Fix 8: generic type param Params skipped & state types qualified by module::Type
+        assert!(
+            !map.disagreements
+                .iter()
+                .any(|d| d.state_type.contains("Params")),
+            "generic Params must not collide with vesting::Params: {:?}",
+            map.disagreements
+        );
+        let sched = prog
+            .entry_points
+            .iter()
+            .find(|e| e.name == "timelock::schedule_with")
+            .unwrap();
+        assert!(sched.accounts.is_empty());
+
+        // 38.11: unresolved cross-module assert_* helper must NOT bind delegator and must emit Unknown
+        let cancel = map
+            .instructions
+            .iter()
+            .find(|i| i.name == "sale::cancel_with_helper")
+            .unwrap();
+        assert!(
+            cancel.unbound_accounts.contains(&"delegator".to_string()),
+            "unresolved assert_* helper must NOT bind delegator: {:?}",
+            cancel.unbound_accounts
+        );
+        assert!(
+            prog.all_unknowns().any(|u| u.reason.contains("assert_")),
+            "unresolved assert_* helper must emit Unknown"
+        );
+
+        // Fix 5 (signer role) & Fix 9a (borrow_global shadowing) on Aptos Move
+        let aptos_src = r#"
+module demo::deployer {
+    struct CodeRepo has key { owner: address }
+    struct ResourceAccountAuthority has key { owner_address: address }
+
+    public entry fun update_a(creator: &signer) acquires CodeRepo {
+        let r = borrow_global_mut<CodeRepo>(signer::address_of(creator));
+        r.owner = signer::address_of(creator);
+    }
+
+    public entry fun update_b(code_owner: &signer) acquires CodeRepo {
+        let r = borrow_global_mut<CodeRepo>(signer::address_of(code_owner));
+        r.owner = signer::address_of(code_owner);
+    }
+
+    public entry fun publish_to_resource_account(creator: &signer, resource_account: address) acquires ResourceAccountAuthority {
+        let resource_account = borrow_global<ResourceAccountAuthority>(resource_account);
+        assert!(resource_account.owner_address == signer::address_of(creator), 1);
+    }
+}
+"#;
+        let ap = parse_files(&[("sources/deployer.move".into(), aptos_src.into())], None);
+        let am = crate::map::build(&ap);
+        assert!(
+            am.disagreements.is_empty(),
+            "creator vs code_owner must normalize to signer: {:?}",
+            am.disagreements
+        );
+        let pub_fn = am
+            .instructions
+            .iter()
+            .find(|i| i.name == "publish_to_resource_account")
+            .unwrap();
+        assert!(
+            !pub_fn
+                .unbound_accounts
+                .contains(&"resource_account".to_string()),
+            "shadowed borrow_global param must be bound: {:?}",
+            pub_fn.unbound_accounts
+        );
+    }
+
+    #[test]
+    fn move_r11_helper_mutants() {
+        let span = Span::new("t.move", 1, 1);
+        let mut res = MoveAnalysis::default();
+        detect_assert_helper_calls(
+            "foo_assert_skip(); debug::assert_logged (a); assert_owner(b); ::assert_bare(c); assert_not_call;",
+            &span,
+            &mut res,
+        );
+        let got: Vec<(String, String)> = res
+            .assert_helper_calls
+            .iter()
+            .map(|(f, s, _)| (f.clone(), s.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "debug::assert_logged".to_string(),
+                    "assert_logged".to_string()
+                ),
+                ("assert_owner".to_string(), "assert_owner".to_string()),
+                ("assert_bare".to_string(), "assert_bare".to_string()),
+            ]
+        );
+        let tparams = parse_move_type_params(
+            "public fun swap<CoinA: store, phantom CoinB>(x: CoinA)",
+            "swap",
+        );
+        assert!(tparams.contains("CoinA"));
+        assert!(tparams.contains("CoinB"));
+        assert!(parse_move_type_params("public fun swap(x: u64)", "swap").is_empty());
+        let nested_tparams =
+            parse_move_type_params("public fun swap<CoinA: Box<u64>, CoinB>(x: CoinA)", "swap");
+        assert!(nested_tparams.contains("CoinA"));
+        assert!(nested_tparams.contains("CoinB"));
+
+        let m = MoveModule {
+            file: "sources/pool.move".into(),
+            name: "pool".into(),
+            structs: vec![MoveStruct {
+                name: "LocalPool".into(),
+                fields: vec![],
+                span: Span::new("sources/pool.move", 1, 1),
+            }],
+            functions: vec![],
+            imports: BTreeMap::new(),
+        };
+        let mut all_s: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        all_s.insert("OtherVault".into(), vec!["vault".into()]);
+        all_s.insert("Dup".into(), vec!["a".into(), "b".into()]);
+        assert_eq!(
+            qualify_move_type("&mut LocalPool", "LocalPool", &m, false, &all_s),
+            "LocalPool"
+        );
+        assert_eq!(
+            qualify_move_type("&mut LocalPool", "LocalPool", &m, true, &all_s),
+            "pool::LocalPool"
+        );
+        assert_eq!(
+            qualify_move_type("&mut ext::Pool<SUI>", "Pool", &m, true, &all_s),
+            "ext::Pool"
+        );
+        assert_eq!(
+            qualify_move_type("&OtherVault", "OtherVault", &m, true, &all_s),
+            "vault::OtherVault"
+        );
+        assert_eq!(
+            qualify_move_type("&Dup", "Dup", &m, true, &all_s),
+            "pool::Dup"
+        );
+        assert_eq!(
+            qualify_move_type("&mut 0x1::OtherVault", "OtherVault", &m, true, &all_s),
+            "vault::OtherVault"
+        );
+    }
+
+    #[test]
+    fn pr39_mutant_coverage() {
+        let mut imports = BTreeMap::new();
+        parse_move_use_line("use 0x1::coin::{Self, Coin};", &mut imports);
+        assert_eq!(imports.get("coin").map(String::as_str), Some("0x1::coin"));
+        assert!(!imports.contains_key("Coin"));
+
+        parse_move_use_line("use demo::math::{Self as m, helper};", &mut imports);
+        assert_eq!(imports.get("m").map(String::as_str), Some("demo::math"));
+        assert!(!imports.contains_key("helper"));
+
+        parse_move_use_line(
+            "use 0x1::{table as t, 123bad as bad1, okmod as 123bad};",
+            &mut imports,
+        );
+        assert_eq!(imports.get("t").map(String::as_str), Some("0x1::table"));
+        assert!(!imports.contains_key("bad1"));
+        assert!(!imports.contains_key("123bad"));
+
+        let sp = Span::new("sources/m.move", 1, 1);
+        let mut u = Vec::new();
+        collect_cross_module_unknowns("foo::", &sp, &imports, &mut u);
+        assert!(u.is_empty());
+
+        collect_cross_module_unknowns("a::f()", &sp, &imports, &mut u);
+        assert_eq!(u.len(), 1);
+        assert!(u[0].reason.contains("a::f"), "{u:?}");
+
+        u.clear();
+        collect_cross_module_unknowns("a::f", &sp, &imports, &mut u);
+        assert!(u.is_empty());
+
+        collect_cross_module_unknowns("demo::math::weird  (1)", &sp, &imports, &mut u);
+        assert_eq!(u.len(), 1);
+        assert!(u[0].reason.contains("demo::math::weird"), "{u:?}");
+
+        u.clear();
+        collect_cross_module_unknowns("demo::math::weird   ", &sp, &imports, &mut u);
+        assert!(u.is_empty());
     }
 }
