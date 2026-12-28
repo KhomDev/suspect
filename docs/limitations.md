@@ -4,11 +4,14 @@ Honest scope of this build (0.4.0).
 
 ## What it examines
 
-- Anchor programs (SX-A1) and native Solana programs (`src/frontend/native.rs`).
-  Pinocchio is resolved on fixtures only: no real Pinocchio program with an
-  entry point was available to test it. Solidity is not implemented; a scan of
-  such a tree reports the framework as unsupported and marks every cell "not
-  examined".
+- `suspect map` examines Solana (Anchor, native `src/frontend/native.rs`, and
+  Pinocchio on fixtures only — no real Pinocchio program with an entry point was
+  available to test it), Foundry (Solidity), Vyper (Moccasin/Titanoboa), Move
+  (Sui and Aptos), and CosmWasm.
+- `suspect scan` (hypothesis generators SX01–SX22) is Solana-only (Anchor and
+  native Solana). Solidity, Vyper, Move, and CosmWasm are not implemented for
+  `suspect scan`; running `suspect scan` on such a tree reports the framework as
+  unsupported and marks every cell "not examined".
 - The intra-crate call graph: free handlers (`instructions::deposit::handler`),
   associated functions on an `Accounts` struct (`ProgramConfigInit::init`) and
   `impl` methods on `Accounts` structs and `#[account]` state types, including
@@ -160,3 +163,16 @@ experimental and narrow:
   AccountLoader<'info, Pool>;`) is classified by the aliased type instead of
   `Other<..>`.
 - `suspect map --sarif` prints the same facts as SARIF 2.1.0, `note` level only.
+
+## Known 0.4.0 map limitations tracked for 0.4.1+
+
+- **Cross-contract resolution (Bug 1, PR #41):** In multi-contract workspaces,
+  0.4.0 can resolve helper functions or imports from the wrong contract or fall
+  back to local contracts when an external import is missing.
+- **Guard polarity and conditional checks (Bug 3, PR #43):** 0.4.0 still uses
+  per-frontend ad-hoc guard parsers rather than a single shared boolean
+  evaluator and can print checks enforced only on one branch or inside a
+  conditional block.
+- **Check enforcement state (`always` / `sometimes` / `Unknown`):** Printing
+  an explicit enforcement state for every check changes the output format and is
+  not yet implemented pending owner design approval.

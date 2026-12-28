@@ -1338,3 +1338,84 @@ module demo::registry {
         ep.unknowns
     );
 }
+
+#[test]
+fn move_conditional_cross_module_call_does_not_promote_helper_assert() {
+    let fee_mod = r#"
+module demo::fee {
+    use std::signer;
+
+    struct Fee has key {
+        owner: address,
+    }
+
+    public fun fee_exists(addr: address): bool {
+        exists<Fee>(addr)
+    }
+
+    public fun initialize_fee_default(sender: &signer) {
+        assert!(signer::address_of(sender) == @demo, 1);
+    }
+
+    public fun check_admin(sender: &signer) {
+        assert!(signer::address_of(sender) == @demo, 2);
+    }
+}
+"#;
+    let router_mod = r#"
+module demo::router {
+    use std::signer;
+    use demo::fee;
+
+    struct Pool has key {
+        value: u64,
+    }
+
+    public entry fun swap_with_conditional_init(
+        sender: &signer,
+        pool: &mut Pool,
+    ) {
+        let sender_addr = signer::address_of(sender);
+        if (!fee::fee_exists(sender_addr)) {
+            fee::initialize_fee_default(sender);
+        };
+        pool.value = pool.value + 1;
+    }
+
+    public entry fun swap_with_unconditional_check(
+        sender: &signer,
+        pool: &mut Pool,
+    ) {
+        fee::check_admin(sender);
+        pool.value = pool.value + 1;
+    }
+}
+"#;
+    let prog = suspect::frontend::move_lang::parse_files(
+        &[
+            ("sources/fee.move".into(), fee_mod.into()),
+            ("sources/router.move".into(), router_mod.into()),
+        ],
+        None,
+    );
+    let cond_ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.contains("swap_with_conditional_init"))
+        .expect("swap_with_conditional_init entry point");
+    assert!(
+        cond_ep.guards.is_empty(),
+        "conditional cross-module helper call must NOT promote helper assert to unconditional guard; got {:?}",
+        cond_ep.guards
+    );
+    let uncond_ep = prog
+        .entry_points
+        .iter()
+        .find(|e| e.name.contains("swap_with_unconditional_check"))
+        .expect("swap_with_unconditional_check entry point");
+    assert!(
+        !uncond_ep.guards.is_empty(),
+        "unconditional cross-module helper call must still promote helper assert; got {:?}",
+        uncond_ep.guards
+    );
+}

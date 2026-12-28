@@ -338,7 +338,11 @@ fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
     }
     let checked = ep.accounts.iter().any(|a| a.is_signer())
         || ep.guards.iter().any(|g| mention(&g.detail, "is_signer"));
-    if checked || !ep.body_resolved {
+    let sender_unknown = ep
+        .unknowns
+        .iter()
+        .any(|u| u.reason.starts_with("unresolved sender flow"));
+    if checked || !ep.body_resolved || sender_unknown {
         return None;
     }
     let (sink, note) = match ep.sinks.iter().find(|s| moves_value(s)) {

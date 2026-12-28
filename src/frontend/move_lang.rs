@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::guard_eval::{self, BoolExpr, GuardEvalResult, RequiredAtom, SyntaxStyle};
 use crate::frontend::parse;
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
@@ -1519,6 +1520,7 @@ fn merge_move_analysis(dst: &mut MoveAnalysis, src: MoveAnalysis) {
     }
 }
 
+#[cfg(test)]
 fn collect_statements(body_lines: &[(u32, String)]) -> Vec<(u32, u32, String)> {
     let mut out = Vec::new();
     let mut buf = String::new();
@@ -1558,6 +1560,810 @@ fn collect_statements(body_lines: &[(u32, String)]) -> Vec<(u32, u32, String)> {
     out
 }
 
+#[derive(Debug)]
+enum MoveStmt {
+    If {
+        cond: String,
+        then_stmts: Vec<MoveStmt>,
+        else_stmts: Vec<MoveStmt>,
+        start_line: u32,
+        end_line: u32,
+    },
+    Loop {
+        body_stmts: Vec<MoveStmt>,
+    },
+    Plain {
+        text: String,
+        start_line: u32,
+        end_line: u32,
+    },
+}
+
+fn is_move_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn skip_move_ws_and_comments(src: &str, mut i: usize, end: usize) -> usize {
+    let bytes = src.as_bytes();
+    while i < end {
+        let b = bytes[i];
+        if b.is_ascii_whitespace() {
+            i += 1;
+        } else if i + 1 < end && b == b'/' && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < end && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if i + 1 < end && b == b'/' && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < end && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(end);
+        } else {
+            break;
+        }
+    }
+    i
+}
+
+fn starts_with_move_kw(src: &str, pos: usize, end: usize, kw: &str) -> bool {
+    let bytes = src.as_bytes();
+    let kw_b = kw.as_bytes();
+    if pos + kw_b.len() > end || &bytes[pos..pos + kw_b.len()] != kw_b {
+        return false;
+    }
+    let after = pos + kw_b.len();
+    after == end || !is_move_ident_byte(bytes[after])
+}
+
+fn find_move_matching(
+    src: &str,
+    open_pos: usize,
+    end: usize,
+    open: u8,
+    close: u8,
+) -> Option<usize> {
+    let bytes = src.as_bytes();
+    if open_pos >= end || bytes[open_pos] != open {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut i = open_pos;
+    let mut in_str = false;
+    while i < end {
+        let b = bytes[i];
+        if in_str {
+            if b == b'\\' && i + 1 < end {
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+            i += 1;
+            continue;
+        }
+        if i + 1 < end && b == b'/' && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < end && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if i + 1 < end && b == b'/' && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < end && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(end);
+            continue;
+        }
+        if b == open {
+            depth += 1;
+        } else if b == close {
+            depth -= 1;
+            if depth == 0 {
+                return Some(i);
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn scan_move_single_stmt(src: &str, start: usize, end: usize, stop_at_else: bool) -> usize {
+    let bytes = src.as_bytes();
+    let mut i = start;
+    let mut depth = 0usize;
+    let mut in_str = false;
+    while i < end {
+        let b = bytes[i];
+        if in_str {
+            if b == b'\\' && i + 1 < end {
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+            i += 1;
+            continue;
+        }
+        if i + 1 < end && b == b'/' && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < end && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if i + 1 < end && b == b'/' && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < end && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(end);
+            continue;
+        }
+        match b {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' => depth = depth.saturating_sub(1),
+            b'}' => {
+                if depth == 0 {
+                    return i;
+                }
+                depth -= 1;
+            }
+            b';' if depth == 0 => return i + 1,
+            _ if depth == 0 && stop_at_else && starts_with_move_kw(src, i, end, "else") => {
+                return i;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    end
+}
+
+fn line_at_byte(line_map: &[u32], idx: usize) -> u32 {
+    if line_map.is_empty() {
+        1
+    } else {
+        line_map[idx.min(line_map.len() - 1)]
+    }
+}
+
+fn parse_move_if(
+    src: &str,
+    line_map: &[u32],
+    start: usize,
+    end: usize,
+) -> Option<(MoveStmt, usize)> {
+    let bytes = src.as_bytes();
+    let start_line = line_at_byte(line_map, start);
+    let lparen = skip_move_ws_and_comments(src, start + 2, end);
+    if lparen >= end || bytes[lparen] != b'(' {
+        return None;
+    }
+    let rparen = find_move_matching(src, lparen, end, b'(', b')')?;
+    let cond = src[lparen + 1..rparen].trim().to_string();
+    let then_start = skip_move_ws_and_comments(src, rparen + 1, end);
+    let (then_stmts, mut cur) = if then_start < end && bytes[then_start] == b'{' {
+        let rbrace = find_move_matching(src, then_start, end, b'{', b'}')?;
+        let stmts = parse_move_stmts(src, line_map, then_start + 1, rbrace);
+        (stmts, rbrace + 1)
+    } else {
+        let stmt_end = scan_move_single_stmt(src, then_start, end, true);
+        let text = src[then_start..stmt_end].trim().to_string();
+        let stmts = if text.is_empty() {
+            Vec::new()
+        } else {
+            vec![MoveStmt::Plain {
+                text,
+                start_line: line_at_byte(line_map, then_start),
+                end_line: line_at_byte(line_map, stmt_end.saturating_sub(1)),
+            }]
+        };
+        (stmts, stmt_end)
+    };
+
+    let after_then = skip_move_ws_and_comments(src, cur, end);
+    let else_stmts = if starts_with_move_kw(src, after_then, end, "else") {
+        let else_start = skip_move_ws_and_comments(src, after_then + 4, end);
+        if starts_with_move_kw(src, else_start, end, "if") {
+            if let Some((nested, next_pos)) = parse_move_if(src, line_map, else_start, end) {
+                cur = next_pos;
+                vec![nested]
+            } else {
+                Vec::new()
+            }
+        } else if else_start < end && bytes[else_start] == b'{' {
+            let rbrace = find_move_matching(src, else_start, end, b'{', b'}')?;
+            cur = rbrace + 1;
+            parse_move_stmts(src, line_map, else_start + 1, rbrace)
+        } else {
+            let stmt_end = scan_move_single_stmt(src, else_start, end, false);
+            cur = stmt_end;
+            let text = src[else_start..stmt_end].trim().to_string();
+            if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![MoveStmt::Plain {
+                    text,
+                    start_line: line_at_byte(line_map, else_start),
+                    end_line: line_at_byte(line_map, stmt_end.saturating_sub(1)),
+                }]
+            }
+        }
+    } else {
+        Vec::new()
+    };
+
+    let next_non_ws = skip_move_ws_and_comments(src, cur, end);
+    if next_non_ws < end && bytes[next_non_ws] == b';' {
+        cur = next_non_ws + 1;
+    }
+    let end_line = line_at_byte(line_map, cur.saturating_sub(1));
+    Some((
+        MoveStmt::If {
+            cond,
+            then_stmts,
+            else_stmts,
+            start_line,
+            end_line,
+        },
+        cur,
+    ))
+}
+
+fn parse_move_stmts(src: &str, line_map: &[u32], start: usize, end: usize) -> Vec<MoveStmt> {
+    let bytes = src.as_bytes();
+    let mut out = Vec::new();
+    let mut i = start;
+    while i < end {
+        i = skip_move_ws_and_comments(src, i, end);
+        if i >= end {
+            break;
+        }
+        if bytes[i] == b';' {
+            i += 1;
+            continue;
+        }
+        if starts_with_move_kw(src, i, end, "if")
+            && let Some((stmt, next)) = parse_move_if(src, line_map, i, end)
+        {
+            out.push(stmt);
+            i = next;
+            continue;
+        }
+        if starts_with_move_kw(src, i, end, "while") {
+            let lparen = skip_move_ws_and_comments(src, i + 5, end);
+            if lparen < end
+                && bytes[lparen] == b'('
+                && let Some(rparen) = find_move_matching(src, lparen, end, b'(', b')')
+            {
+                let body_start = skip_move_ws_and_comments(src, rparen + 1, end);
+                if body_start < end
+                    && bytes[body_start] == b'{'
+                    && let Some(rbrace) = find_move_matching(src, body_start, end, b'{', b'}')
+                {
+                    let body_stmts = parse_move_stmts(src, line_map, body_start + 1, rbrace);
+                    let mut cur = rbrace + 1;
+                    let nw = skip_move_ws_and_comments(src, cur, end);
+                    if nw < end && bytes[nw] == b';' {
+                        cur = nw + 1;
+                    }
+                    out.push(MoveStmt::Loop { body_stmts });
+                    i = cur;
+                    continue;
+                }
+            }
+        }
+        if starts_with_move_kw(src, i, end, "loop") {
+            let body_start = skip_move_ws_and_comments(src, i + 4, end);
+            if body_start < end
+                && bytes[body_start] == b'{'
+                && let Some(rbrace) = find_move_matching(src, body_start, end, b'{', b'}')
+            {
+                let body_stmts = parse_move_stmts(src, line_map, body_start + 1, rbrace);
+                let mut cur = rbrace + 1;
+                let nw = skip_move_ws_and_comments(src, cur, end);
+                if nw < end && bytes[nw] == b';' {
+                    cur = nw + 1;
+                }
+                out.push(MoveStmt::Loop { body_stmts });
+                i = cur;
+                continue;
+            }
+        }
+        let stmt_end = scan_move_single_stmt(src, i, end, false);
+        let text = src[i..stmt_end].trim().to_string();
+        if !text.is_empty() && text != "{" && text != "}" {
+            out.push(MoveStmt::Plain {
+                text,
+                start_line: line_at_byte(line_map, i),
+                end_line: line_at_byte(line_map, stmt_end.saturating_sub(1)),
+            });
+        }
+        i = stmt_end.max(i + 1);
+    }
+    out
+}
+
+fn parse_move_body_stmts(body_lines: &[(u32, String)]) -> Vec<MoveStmt> {
+    let mut joined = String::new();
+    let mut line_map: Vec<u32> = Vec::new();
+    for (line_no, raw) in body_lines {
+        for _ in 0..raw.len() {
+            line_map.push(*line_no);
+        }
+        joined.push_str(raw);
+        line_map.push(*line_no);
+        joined.push('\n');
+    }
+    parse_move_stmts(&joined, &line_map, 0, joined.len())
+}
+
+fn is_abort_stmt(text: &str) -> bool {
+    let t = text.trim().trim_end_matches(';').trim();
+    t == "abort" || t.starts_with("abort ") || t.starts_with("abort(") || t.starts_with("abort\t")
+}
+
+fn extract_move_branch_expr(stmts: &[MoveStmt]) -> (BoolExpr, bool, String) {
+    let mut exprs = Vec::new();
+    let mut parts = Vec::new();
+    let mut has_guard = false;
+    for stmt in stmts {
+        match stmt {
+            MoveStmt::Plain { text, .. } => {
+                if is_abort_stmt(text) {
+                    return (BoolExpr::False, true, "abort".to_string());
+                }
+                if let Some(cond) = extract_assert_condition(text)
+                    && !cond.is_empty()
+                    && !guard_eval::has_conditional_expr(&cond, SyntaxStyle::CStyle)
+                {
+                    exprs.push(guard_eval::parse_bool_expr(&cond, SyntaxStyle::CStyle));
+                    parts.push(cond);
+                    has_guard = true;
+                }
+            }
+            MoveStmt::If {
+                cond,
+                then_stmts,
+                else_stmts,
+                ..
+            } => {
+                let (nested_expr, nested_has, nested_sum) =
+                    extract_move_if_expr(cond, then_stmts, else_stmts);
+                if nested_has {
+                    exprs.push(nested_expr);
+                    parts.push(nested_sum);
+                    has_guard = true;
+                }
+            }
+            MoveStmt::Loop { .. } => {}
+        }
+    }
+    (
+        guard_eval::combine_and(exprs),
+        has_guard,
+        parts.join(" && "),
+    )
+}
+
+fn extract_move_if_expr(
+    cond: &str,
+    then_stmts: &[MoveStmt],
+    else_stmts: &[MoveStmt],
+) -> (BoolExpr, bool, String) {
+    if cond.is_empty() || guard_eval::has_conditional_expr(cond, SyntaxStyle::CStyle) {
+        return (BoolExpr::True, false, String::new());
+    }
+    let cond_expr = guard_eval::parse_bool_expr(cond, SyntaxStyle::CStyle);
+    let (then_expr, then_has, then_sum) = extract_move_branch_expr(then_stmts);
+    let (else_expr, else_has, else_sum) = if else_stmts.is_empty() {
+        (BoolExpr::True, false, String::new())
+    } else {
+        extract_move_branch_expr(else_stmts)
+    };
+    let has_any = then_has || else_has;
+    let combined = guard_eval::branch_combine(cond_expr, then_expr, else_expr);
+    let summary = if else_sum.is_empty() {
+        if then_sum.is_empty() {
+            format!("if ({cond})")
+        } else {
+            format!("if ({cond}) {{ {then_sum} }}")
+        }
+    } else {
+        format!("if ({cond}) {{ {then_sum} }} else {{ {else_sum} }}")
+    };
+    (combined, has_any, summary)
+}
+
+fn parse_local_reassignment(stmt: &str) -> Option<(String, &str)> {
+    let t = stmt.trim().trim_end_matches(';').trim();
+    if t.starts_with("let ") || t.starts_with("if ") || t.starts_with("if(") {
+        return None;
+    }
+    let (lhs, rhs) = t.split_once('=')?;
+    if rhs.starts_with('=')
+        || lhs.ends_with('!')
+        || lhs.ends_with('<')
+        || lhs.ends_with('>')
+        || lhs.ends_with('+')
+        || lhs.ends_with('-')
+        || lhs.ends_with('*')
+        || lhs.ends_with('/')
+    {
+        return None;
+    }
+    let var = lhs.trim();
+    if is_valid_ident(var) {
+        Some((var.to_string(), rhs.trim()))
+    } else {
+        None
+    }
+}
+
+struct MoveWalkCtx<'a> {
+    file: &'a str,
+    signer_params: &'a BTreeSet<String>,
+    ctx_params: &'a BTreeSet<String>,
+    account_names: &'a BTreeSet<String>,
+    imports: &'a BTreeMap<String, String>,
+    scanned_modules: &'a BTreeSet<String>,
+    sender_aliases: BTreeSet<String>,
+    signer_addr_aliases: BTreeMap<String, String>,
+    global_var_aliases: BTreeMap<String, String>,
+    shadowed_addr_params: BTreeMap<String, String>,
+    local_var_aliases: BTreeMap<String, String>,
+    seen_early_return: bool,
+    res: MoveAnalysis,
+}
+
+impl MoveWalkCtx<'_> {
+    fn walk_stmts(&mut self, stmts: &[MoveStmt], in_cond: bool, suppress_guards: bool) {
+        for stmt in stmts {
+            let eff_in_cond = in_cond || self.seen_early_return;
+            match stmt {
+                MoveStmt::If {
+                    cond,
+                    then_stmts,
+                    else_stmts,
+                    start_line,
+                    end_line,
+                } => {
+                    let span = Span::new(self.file, *start_line, *end_line);
+                    let mut child_suppress = suppress_guards;
+                    if !eff_in_cond && !suppress_guards {
+                        let (combined, has_guard, summary) =
+                            extract_move_if_expr(cond, then_stmts, else_stmts);
+                        if has_guard {
+                            let eval = guard_eval::evaluate_bool_expr(
+                                &combined,
+                                true,
+                                &|s| {
+                                    let clean = guard_eval::strip_outer_parens(s).trim();
+                                    is_tx_sender_expr(clean, self.ctx_params)
+                                        || self.sender_aliases.contains(clean)
+                                },
+                                &|s| {
+                                    move_clause_has_sender(s, self.ctx_params, &self.sender_aliases)
+                                },
+                                &|s| {
+                                    move_canon_term(
+                                        s,
+                                        self.ctx_params,
+                                        &self.sender_aliases,
+                                        &self.local_var_aliases,
+                                    )
+                                },
+                            );
+                            apply_move_guard_eval(
+                                &eval,
+                                None,
+                                Some(&summary),
+                                &span,
+                                self.signer_params,
+                                self.ctx_params,
+                                self.account_names,
+                                &self.sender_aliases,
+                                &self.signer_addr_aliases,
+                                &self.global_var_aliases,
+                                &self.shadowed_addr_params,
+                                &mut self.res,
+                            );
+                            child_suppress = true;
+                        }
+                    }
+                    self.walk_stmts(then_stmts, true, child_suppress);
+                    self.walk_stmts(else_stmts, true, child_suppress);
+                }
+                MoveStmt::Loop { body_stmts } => {
+                    self.walk_stmts(body_stmts, true, suppress_guards);
+                }
+                MoveStmt::Plain {
+                    text: stmt,
+                    start_line,
+                    end_line,
+                } => {
+                    let span = Span::new(self.file, *start_line, *end_line);
+                    if eff_in_cond
+                        && contains_ident(stmt, "return")
+                        && !contains_ident(stmt, "abort")
+                    {
+                        self.seen_early_return = true;
+                    }
+                    if let Some((var_name, rhs)) = parse_let_binding(stmt) {
+                        if is_tx_sender_expr(rhs, self.ctx_params) {
+                            self.sender_aliases.insert(var_name.clone());
+                            self.local_var_aliases.remove(&var_name);
+                        } else {
+                            self.sender_aliases.remove(&var_name);
+                            self.local_var_aliases
+                                .insert(var_name.clone(), rhs.trim().to_string());
+                        }
+                        if let Some(signer_name) =
+                            extract_signer_address_of(rhs, self.signer_params)
+                        {
+                            self.signer_addr_aliases
+                                .insert(var_name.clone(), signer_name);
+                        }
+                        if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(rhs) {
+                            let acct = to_snake_case(&ty);
+                            self.global_var_aliases
+                                .insert(var_name.clone(), acct.clone());
+                            let addr_clean = addr_arg
+                                .trim()
+                                .trim_start_matches('&')
+                                .trim_start_matches('*')
+                                .trim();
+                            if self.account_names.contains(addr_clean) {
+                                self.shadowed_addr_params
+                                    .insert(var_name.clone(), addr_clean.to_string());
+                            }
+                            if is_mut {
+                                self.res
+                                    .global_mut_types
+                                    .entry(ty.clone())
+                                    .or_insert(*start_line);
+                                self.res.writes.push(StateRef {
+                                    account: acct.clone(),
+                                    field: "storage".into(),
+                                    span: span.clone(),
+                                });
+                            } else {
+                                self.res
+                                    .global_read_types
+                                    .entry(ty.clone())
+                                    .or_insert(*start_line);
+                                self.res.reads.push(StateRef {
+                                    account: acct.clone(),
+                                    field: "storage".into(),
+                                    span: span.clone(),
+                                });
+                            }
+                            if let Some(s) = resolve_signer_arg(
+                                &addr_arg,
+                                self.signer_params,
+                                &self.signer_addr_aliases,
+                            ) {
+                                self.res.global_signer_binds.insert(ty, s);
+                            }
+                        }
+                    } else if let Some((var_name, rhs)) = parse_local_reassignment(stmt) {
+                        if is_tx_sender_expr(rhs, self.ctx_params) {
+                            self.sender_aliases.insert(var_name.clone());
+                            self.local_var_aliases.remove(&var_name);
+                        } else {
+                            self.sender_aliases.remove(&var_name);
+                            self.signer_addr_aliases.remove(&var_name);
+                            self.local_var_aliases
+                                .insert(var_name, rhs.trim().to_string());
+                        }
+                    } else if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(stmt) {
+                        let acct = to_snake_case(&ty);
+                        if is_mut {
+                            self.res
+                                .global_mut_types
+                                .entry(ty.clone())
+                                .or_insert(*start_line);
+                            self.res.writes.push(StateRef {
+                                account: acct,
+                                field: "storage".into(),
+                                span: span.clone(),
+                            });
+                        } else {
+                            self.res
+                                .global_read_types
+                                .entry(ty.clone())
+                                .or_insert(*start_line);
+                            self.res.reads.push(StateRef {
+                                account: acct,
+                                field: "storage".into(),
+                                span: span.clone(),
+                            });
+                        }
+                        if let Some(s) = resolve_signer_arg(
+                            &addr_arg,
+                            self.signer_params,
+                            &self.signer_addr_aliases,
+                        ) {
+                            self.res.global_signer_binds.insert(ty, s);
+                        }
+                    }
+
+                    if let Some((ty, signer_opt)) = extract_move_to(stmt, self.signer_params) {
+                        let acct = to_snake_case(&ty);
+                        self.res
+                            .global_mut_types
+                            .entry(ty.clone())
+                            .or_insert(*start_line);
+                        self.res.writes.push(StateRef {
+                            account: acct,
+                            field: "move_to".into(),
+                            span: span.clone(),
+                        });
+                        if let Some(s) = signer_opt {
+                            self.res.global_signer_binds.insert(ty, s);
+                        }
+                    }
+                    if let Some((ty, addr_arg)) = extract_move_from(stmt) {
+                        let acct = to_snake_case(&ty);
+                        self.res
+                            .global_mut_types
+                            .entry(ty.clone())
+                            .or_insert(*start_line);
+                        self.res.writes.push(StateRef {
+                            account: acct,
+                            field: "move_from".into(),
+                            span: span.clone(),
+                        });
+                        if let Some(s) = resolve_signer_arg(
+                            &addr_arg,
+                            self.signer_params,
+                            &self.signer_addr_aliases,
+                        ) {
+                            self.res.global_signer_binds.insert(ty, s);
+                        }
+                    }
+
+                    if !suppress_guards {
+                        if stmt.contains("assert!(") && assert_inside_move_closure(stmt) {
+                            if !eff_in_cond
+                                && is_direct_closure_precheck(stmt)
+                                && let Some(cond) = extract_assert_condition(stmt)
+                                && !cond_mentions_signer_or_sender(
+                                    &cond,
+                                    self.signer_params,
+                                    self.ctx_params,
+                                    &self.sender_aliases,
+                                    &self.signer_addr_aliases,
+                                )
+                            {
+                                self.res.guards.push(Guard {
+                                    kind: GuardKind::Require,
+                                    detail: cond,
+                                    span: span.clone(),
+                                });
+                            } else {
+                                self.res.unknowns.push(Unknown::at(
+                                    "assert inside Move closure not analyzed as instruction guard",
+                                    span.clone(),
+                                ));
+                            }
+                        } else if stmt.contains("assert!(") && assert_is_post_state_in_branch(stmt)
+                        {
+                            self.res.unknowns.push(Unknown::at(
+                                "conditional post-state assert not analyzed as instruction guard",
+                                span.clone(),
+                            ));
+                        } else if let Some(cond) = extract_assert_condition(stmt) {
+                            if eff_in_cond
+                                || guard_eval::has_conditional_expr(&cond, SyntaxStyle::CStyle)
+                            {
+                                self.res.unknowns.push(Unknown::at(
+                                    format!("conditional check: {cond}"),
+                                    span.clone(),
+                                ));
+                            } else {
+                                record_guard(
+                                    &cond,
+                                    false,
+                                    &span,
+                                    self.signer_params,
+                                    self.ctx_params,
+                                    self.account_names,
+                                    &self.sender_aliases,
+                                    &self.signer_addr_aliases,
+                                    &self.global_var_aliases,
+                                    &self.shadowed_addr_params,
+                                    &self.local_var_aliases,
+                                    &mut self.res,
+                                );
+                            }
+                        } else if let Some(cond) = extract_if_abort_condition(stmt) {
+                            if eff_in_cond
+                                || guard_eval::has_conditional_expr(&cond, SyntaxStyle::CStyle)
+                            {
+                                self.res.unknowns.push(Unknown::at(
+                                    format!("conditional check: if ({cond}) abort"),
+                                    span.clone(),
+                                ));
+                            } else {
+                                record_guard(
+                                    &cond,
+                                    true,
+                                    &span,
+                                    self.signer_params,
+                                    self.ctx_params,
+                                    self.account_names,
+                                    &self.sender_aliases,
+                                    &self.signer_addr_aliases,
+                                    &self.global_var_aliases,
+                                    &self.shadowed_addr_params,
+                                    &self.local_var_aliases,
+                                    &mut self.res,
+                                );
+                            }
+                        }
+                    }
+
+                    detect_assert_helper_calls(stmt, &span, &mut self.res);
+
+                    if let Some((obj, field)) = extract_field_write(stmt) {
+                        let resolved_obj =
+                            self.global_var_aliases.get(&obj).cloned().unwrap_or(obj);
+                        if self.account_names.contains(&resolved_obj)
+                            || self.global_var_aliases.values().any(|v| v == &resolved_obj)
+                        {
+                            self.res.writes.push(StateRef {
+                                account: resolved_obj,
+                                field,
+                                span: span.clone(),
+                            });
+                        }
+                    }
+
+                    detect_move_sinks(stmt, &span, self.account_names, &mut self.res.sinks);
+
+                    if stmt.contains(" / ") && !stmt.contains("//") {
+                        self.res.arith.push(ArithSite {
+                            kind: ArithKind::Div,
+                            expr: stmt.clone(),
+                            lhs: None,
+                            operands: Vec::new(),
+                            span: span.clone(),
+                        });
+                    }
+
+                    if !eff_in_cond {
+                        collect_local_calls(stmt, &mut self.res.called_helpers);
+                        collect_cross_module_calls(
+                            stmt,
+                            &span,
+                            self.imports,
+                            self.scanned_modules,
+                            &mut self.res.cross_module_calls,
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn analyze_move_body(
     file: &str,
@@ -1568,207 +2374,24 @@ fn analyze_move_body(
     imports: &BTreeMap<String, String>,
     scanned_modules: &BTreeSet<String>,
 ) -> MoveAnalysis {
-    let mut res = MoveAnalysis::default();
-    let mut sender_aliases: BTreeSet<String> = BTreeSet::new();
-    let mut signer_addr_aliases: BTreeMap<String, String> = BTreeMap::new();
-    let mut global_var_aliases: BTreeMap<String, String> = BTreeMap::new();
-    let mut shadowed_addr_params: BTreeMap<String, String> = BTreeMap::new();
-
-    let stmts = collect_statements(body_lines);
-    for (start_line, end_line, stmt) in &stmts {
-        let span = Span::new(file, *start_line, *end_line);
-
-        if let Some((var_name, rhs)) = parse_let_binding(stmt) {
-            if is_tx_sender_expr(rhs, ctx_params) {
-                sender_aliases.insert(var_name.clone());
-            } else if let Some(signer_name) = extract_signer_address_of(rhs, signer_params) {
-                signer_addr_aliases.insert(var_name.clone(), signer_name);
-            }
-            if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(rhs) {
-                let acct = to_snake_case(&ty);
-                global_var_aliases.insert(var_name.clone(), acct.clone());
-                let addr_clean = addr_arg
-                    .trim()
-                    .trim_start_matches('&')
-                    .trim_start_matches('*')
-                    .trim();
-                if account_names.contains(addr_clean) {
-                    shadowed_addr_params.insert(var_name.clone(), addr_clean.to_string());
-                }
-                if is_mut {
-                    res.global_mut_types
-                        .entry(ty.clone())
-                        .or_insert(*start_line);
-                    res.writes.push(StateRef {
-                        account: acct.clone(),
-                        field: "storage".into(),
-                        span: span.clone(),
-                    });
-                } else {
-                    res.global_read_types
-                        .entry(ty.clone())
-                        .or_insert(*start_line);
-                    res.reads.push(StateRef {
-                        account: acct.clone(),
-                        field: "storage".into(),
-                        span: span.clone(),
-                    });
-                }
-                if let Some(s) = resolve_signer_arg(&addr_arg, signer_params, &signer_addr_aliases)
-                {
-                    res.global_signer_binds.insert(ty, s);
-                }
-            }
-        } else if let Some((ty, is_mut, addr_arg)) = extract_borrow_global(stmt) {
-            let acct = to_snake_case(&ty);
-            if is_mut {
-                res.global_mut_types
-                    .entry(ty.clone())
-                    .or_insert(*start_line);
-                res.writes.push(StateRef {
-                    account: acct,
-                    field: "storage".into(),
-                    span: span.clone(),
-                });
-            } else {
-                res.global_read_types
-                    .entry(ty.clone())
-                    .or_insert(*start_line);
-                res.reads.push(StateRef {
-                    account: acct,
-                    field: "storage".into(),
-                    span: span.clone(),
-                });
-            }
-            if let Some(s) = resolve_signer_arg(&addr_arg, signer_params, &signer_addr_aliases) {
-                res.global_signer_binds.insert(ty, s);
-            }
-        }
-
-        if let Some((ty, signer_opt)) = extract_move_to(stmt, signer_params) {
-            let acct = to_snake_case(&ty);
-            res.global_mut_types
-                .entry(ty.clone())
-                .or_insert(*start_line);
-            res.writes.push(StateRef {
-                account: acct,
-                field: "move_to".into(),
-                span: span.clone(),
-            });
-            if let Some(s) = signer_opt {
-                res.global_signer_binds.insert(ty, s);
-            }
-        }
-        if let Some((ty, addr_arg)) = extract_move_from(stmt) {
-            let acct = to_snake_case(&ty);
-            res.global_mut_types
-                .entry(ty.clone())
-                .or_insert(*start_line);
-            res.writes.push(StateRef {
-                account: acct,
-                field: "move_from".into(),
-                span: span.clone(),
-            });
-            if let Some(s) = resolve_signer_arg(&addr_arg, signer_params, &signer_addr_aliases) {
-                res.global_signer_binds.insert(ty, s);
-            }
-        }
-
-        if stmt.contains("assert!(") && assert_inside_move_closure(stmt) {
-            if is_direct_closure_precheck(stmt)
-                && let Some(cond) = extract_assert_condition(stmt)
-                && !cond_mentions_signer_or_sender(
-                    &cond,
-                    signer_params,
-                    ctx_params,
-                    &sender_aliases,
-                    &signer_addr_aliases,
-                )
-            {
-                res.guards.push(Guard {
-                    kind: GuardKind::Require,
-                    detail: cond,
-                    span: span.clone(),
-                });
-            } else {
-                res.unknowns.push(Unknown::at(
-                    "assert inside Move closure not analyzed as instruction guard",
-                    span.clone(),
-                ));
-            }
-        } else if stmt.contains("assert!(") && assert_is_post_state_in_branch(stmt) {
-            res.unknowns.push(Unknown::at(
-                "conditional post-state assert not analyzed as instruction guard",
-                span.clone(),
-            ));
-        } else if let Some(cond) = extract_assert_condition(stmt) {
-            record_guard(
-                &cond,
-                false,
-                &span,
-                signer_params,
-                ctx_params,
-                account_names,
-                &sender_aliases,
-                &signer_addr_aliases,
-                &global_var_aliases,
-                &shadowed_addr_params,
-                &mut res,
-            );
-        } else if let Some(cond) = extract_if_abort_condition(stmt) {
-            record_guard(
-                &cond,
-                true,
-                &span,
-                signer_params,
-                ctx_params,
-                account_names,
-                &sender_aliases,
-                &signer_addr_aliases,
-                &global_var_aliases,
-                &shadowed_addr_params,
-                &mut res,
-            );
-        }
-
-        detect_assert_helper_calls(stmt, &span, &mut res);
-
-        if let Some((obj, field)) = extract_field_write(stmt) {
-            let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
-            if account_names.contains(&resolved_obj)
-                || global_var_aliases.values().any(|v| v == &resolved_obj)
-            {
-                res.writes.push(StateRef {
-                    account: resolved_obj,
-                    field,
-                    span: span.clone(),
-                });
-            }
-        }
-
-        detect_move_sinks(stmt, &span, account_names, &mut res.sinks);
-
-        if stmt.contains(" / ") && !stmt.contains("//") {
-            res.arith.push(ArithSite {
-                kind: ArithKind::Div,
-                expr: stmt.clone(),
-                lhs: None,
-                operands: Vec::new(),
-                span: span.clone(),
-            });
-        }
-
-        collect_local_calls(stmt, &mut res.called_helpers);
-        collect_cross_module_calls(
-            stmt,
-            &span,
-            imports,
-            scanned_modules,
-            &mut res.cross_module_calls,
-        );
-    }
-
-    res
+    let stmts = parse_move_body_stmts(body_lines);
+    let mut ctx = MoveWalkCtx {
+        file,
+        signer_params,
+        ctx_params,
+        account_names,
+        imports,
+        scanned_modules,
+        sender_aliases: BTreeSet::new(),
+        signer_addr_aliases: BTreeMap::new(),
+        global_var_aliases: BTreeMap::new(),
+        shadowed_addr_params: BTreeMap::new(),
+        local_var_aliases: BTreeMap::new(),
+        seen_early_return: false,
+        res: MoveAnalysis::default(),
+    };
+    ctx.walk_stmts(&stmts, false, false);
+    ctx.res
 }
 
 fn parse_move_use_tree(prefix: &str, body: &str, imports: &mut BTreeMap<String, String>) {
@@ -2240,85 +2863,6 @@ fn extract_if_abort_condition(stmt: &str) -> Option<String> {
     }
 }
 
-fn strip_move_outer_parens(mut s: &str) -> &str {
-    loop {
-        let t = s.trim();
-        if !(t.starts_with('(') && t.ends_with(')')) {
-            return t;
-        }
-        let mut depth = 0usize;
-        let mut wraps_all = true;
-        for (idx, b) in t.bytes().enumerate() {
-            match b {
-                b'(' => depth += 1,
-                b')' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 && idx + 1 < t.len() {
-                        wraps_all = false;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if wraps_all {
-            s = &t[1..t.len() - 1];
-        } else {
-            return t;
-        }
-    }
-}
-
-fn split_move_top_level_op<'a>(s: &'a str, op: &str) -> Vec<&'a str> {
-    let mut parts = Vec::new();
-    let bytes = s.as_bytes();
-    let op_bytes = op.as_bytes();
-    let mut depth = 0usize;
-    let mut start = 0usize;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            _ if depth == 0 && bytes[i..].starts_with(op_bytes) => {
-                parts.push(s[start..i].trim());
-                start = i + op_bytes.len();
-                i = start;
-                continue;
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    parts.push(s[start..].trim());
-    parts
-}
-
-fn has_move_top_level_cmp(s: &str) -> bool {
-    let bytes = s.as_bytes();
-    let mut depth = 0usize;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            _ if depth == 0
-                && (bytes[i..].starts_with(b"==")
-                    || bytes[i..].starts_with(b"!=")
-                    || bytes[i..].starts_with(b"<=")
-                    || bytes[i..].starts_with(b">=")
-                    || bytes[i] == b'<'
-                    || bytes[i] == b'>') =>
-            {
-                return true;
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    false
-}
-
 fn move_clause_has_sender(
     clause: &str,
     ctx_params: &BTreeSet<String>,
@@ -2336,6 +2880,31 @@ fn move_clause_has_sender(
     sender_aliases.iter().any(|a| contains_ident(clause, a))
 }
 
+fn move_canon_term(
+    expr: &str,
+    ctx_params: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+    local_var_aliases: &BTreeMap<String, String>,
+) -> String {
+    let s = guard_eval::strip_outer_parens(expr);
+    let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    if is_tx_sender_expr(&compact, ctx_params) || sender_aliases.contains(&compact) {
+        "__sender__".to_string()
+    } else if let Some(aliased) = local_var_aliases.get(&compact) {
+        let ac: String = guard_eval::strip_outer_parens(aliased)
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        if is_tx_sender_expr(&ac, ctx_params) || sender_aliases.contains(&ac) {
+            "__sender__".to_string()
+        } else {
+            ac
+        }
+    } else {
+        compact
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn record_guard(
     cond: &str,
@@ -2348,174 +2917,191 @@ fn record_guard(
     signer_addr_aliases: &BTreeMap<String, String>,
     global_var_aliases: &BTreeMap<String, String>,
     shadowed_addr_params: &BTreeMap<String, String>,
+    local_var_aliases: &BTreeMap<String, String>,
     res: &mut MoveAnalysis,
 ) {
-    let cond = strip_move_outer_parens(cond);
+    let cond = guard_eval::strip_outer_parens(cond);
     if cond.is_empty() {
         return;
     }
 
-    let conj_op = if inverted { "||" } else { "&&" };
-    let conj_parts = split_move_top_level_op(cond, conj_op);
-    if conj_parts.len() > 1 {
-        for part in conj_parts {
-            record_guard(
-                part,
-                inverted,
-                span,
-                signer_params,
-                ctx_params,
-                account_names,
-                sender_aliases,
-                signer_addr_aliases,
-                global_var_aliases,
-                shadowed_addr_params,
-                res,
-            );
-        }
-        return;
-    }
-
-    let disj_op = if inverted { "&&" } else { "||" };
-    let disj_parts = split_move_top_level_op(cond, disj_op);
-    if disj_parts.len() > 1 {
-        if disj_parts
-            .iter()
-            .all(|p| move_clause_has_sender(p, ctx_params, sender_aliases))
-        {
-            res.sender_authorized = true;
-        }
-        let detail = if inverted {
-            format!("!({cond})")
-        } else {
-            cond.to_string()
-        };
-        res.guards.push(Guard {
-            kind: GuardKind::Require,
-            detail,
-            span: span.clone(),
-        });
-        return;
-    }
-
-    if let Some(rest) = cond.strip_prefix('!') {
-        let rest = rest.trim();
-        if !rest.is_empty() && !has_move_top_level_cmp(rest) {
-            record_guard(
-                rest,
-                !inverted,
-                span,
-                signer_params,
-                ctx_params,
-                account_names,
-                sender_aliases,
-                signer_addr_aliases,
-                global_var_aliases,
-                shadowed_addr_params,
-                res,
-            );
-            return;
-        }
-    }
-
-    let (lhs_raw, rhs_raw, is_eq) = if let Some((l, r)) = cond.split_once("==") {
-        (l.trim(), r.trim(), !inverted)
-    } else if let Some((l, r)) = cond.split_once("!=") {
-        (l.trim(), r.trim(), inverted)
-    } else {
-        let detail = if inverted {
-            format!("!{cond}")
-        } else {
-            cond.to_string()
-        };
-        res.guards.push(Guard {
-            kind: GuardKind::Require,
-            detail,
-            span: span.clone(),
-        });
-        for name in account_names {
-            if contains_ident(cond, name) {
-                res.checked_accounts.insert(name.clone());
-            }
-        }
-        for (var, orig) in shadowed_addr_params {
-            if contains_ident(cond, var) {
-                res.checked_accounts.insert(orig.clone());
-            }
-        }
-        return;
-    };
-
-    let lhs_is_sender = is_tx_sender_expr(lhs_raw, ctx_params) || sender_aliases.contains(lhs_raw);
-    let rhs_is_sender = is_tx_sender_expr(rhs_raw, ctx_params) || sender_aliases.contains(rhs_raw);
-    let lhs_signer = resolve_signer_arg(lhs_raw, signer_params, signer_addr_aliases);
-    let rhs_signer = resolve_signer_arg(rhs_raw, signer_params, signer_addr_aliases);
-
-    let mut normalized_detail = if is_eq {
-        format!("{lhs_raw} == {rhs_raw}")
-    } else {
-        format!("{lhs_raw} != {rhs_raw}")
-    };
-
-    if is_eq && (lhs_is_sender || rhs_is_sender) {
-        res.sender_authorized = true;
-        let other = if lhs_is_sender { rhs_raw } else { lhs_raw };
-        if let Some((obj, field)) = split_field_access(other) {
-            if let Some(orig) = shadowed_addr_params.get(&obj) {
-                res.checked_accounts.insert(orig.clone());
-            }
-            let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
-            res.sender_auth_fields
-                .entry(resolved_obj.clone())
-                .or_default()
-                .insert(field.clone());
-            normalized_detail = format!("{resolved_obj}.{field} == tx_sender.key()");
-        } else if account_names.contains(other) {
-            res.checked_accounts.insert(other.to_string());
-            normalized_detail = format!("{other} == tx_sender.key()");
-        }
-    } else if is_eq && (lhs_signer.is_some() || rhs_signer.is_some()) {
-        let (signer_name, other) = if let Some(s) = lhs_signer {
-            (s, rhs_raw)
-        } else {
-            (rhs_signer.unwrap(), lhs_raw)
-        };
-        if let Some((obj, field)) = split_field_access(other) {
-            if let Some(orig) = shadowed_addr_params.get(&obj) {
-                res.checked_accounts.insert(orig.clone());
-            }
-            let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
-            res.signer_auth_fields
-                .entry(resolved_obj.clone())
-                .or_default()
-                .push((field.clone(), signer_name.clone()));
-            normalized_detail = format!("{resolved_obj}.{field} == {signer_name}.key()");
-        } else if account_names.contains(other) {
-            res.checked_accounts.insert(other.to_string());
-            normalized_detail = format!("{other} == {signer_name}.key()");
-        }
-    } else {
-        for name in account_names {
-            if contains_ident(lhs_raw, name) || contains_ident(rhs_raw, name) {
-                res.checked_accounts.insert(name.clone());
-            }
-        }
-        for (var, orig) in shadowed_addr_params {
-            if contains_ident(lhs_raw, var) || contains_ident(rhs_raw, var) {
-                res.checked_accounts.insert(orig.clone());
-            }
-        }
-    }
-
-    res.guards.push(Guard {
-        kind: if is_eq {
-            GuardKind::KeyEq
-        } else {
-            GuardKind::KeyNeq
+    let eval = guard_eval::evaluate_guard(
+        cond,
+        SyntaxStyle::CStyle,
+        !inverted,
+        &|s| {
+            let clean = guard_eval::strip_outer_parens(s).trim();
+            is_tx_sender_expr(clean, ctx_params) || sender_aliases.contains(clean)
         },
-        detail: normalized_detail,
-        span: span.clone(),
-    });
+        &|s| move_clause_has_sender(s, ctx_params, sender_aliases),
+        &|s| move_canon_term(s, ctx_params, sender_aliases, local_var_aliases),
+    );
+    let fallback_guard = if inverted {
+        format!("!({cond})")
+    } else {
+        cond.to_string()
+    };
+    apply_move_guard_eval(
+        &eval,
+        Some(&fallback_guard),
+        None,
+        span,
+        signer_params,
+        ctx_params,
+        account_names,
+        sender_aliases,
+        signer_addr_aliases,
+        global_var_aliases,
+        shadowed_addr_params,
+        res,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_move_guard_eval(
+    eval: &GuardEvalResult,
+    fallback_guard: Option<&str>,
+    fallback_unknown: Option<&str>,
+    span: &Span,
+    signer_params: &BTreeSet<String>,
+    ctx_params: &BTreeSet<String>,
+    account_names: &BTreeSet<String>,
+    sender_aliases: &BTreeSet<String>,
+    signer_addr_aliases: &BTreeMap<String, String>,
+    global_var_aliases: &BTreeMap<String, String>,
+    shadowed_addr_params: &BTreeMap<String, String>,
+    res: &mut MoveAnalysis,
+) {
+    if eval.authorizes_caller {
+        res.sender_authorized = true;
+    }
+
+    let mut emitted_any = false;
+    for atom in &eval.required {
+        match atom {
+            RequiredAtom::Cmp { lhs, rhs, eq } => {
+                let lhs_raw = lhs.trim();
+                let rhs_raw = rhs.trim();
+                let is_eq = *eq;
+                let lhs_is_sender =
+                    is_tx_sender_expr(lhs_raw, ctx_params) || sender_aliases.contains(lhs_raw);
+                let rhs_is_sender =
+                    is_tx_sender_expr(rhs_raw, ctx_params) || sender_aliases.contains(rhs_raw);
+                let lhs_signer = resolve_signer_arg(lhs_raw, signer_params, signer_addr_aliases);
+                let rhs_signer = resolve_signer_arg(rhs_raw, signer_params, signer_addr_aliases);
+
+                let mut normalized_detail = if is_eq {
+                    format!("{lhs_raw} == {rhs_raw}")
+                } else {
+                    format!("{lhs_raw} != {rhs_raw}")
+                };
+
+                if is_eq && (lhs_is_sender || rhs_is_sender) {
+                    let other = if lhs_is_sender { rhs_raw } else { lhs_raw };
+                    if let Some((obj, field)) = split_field_access(other) {
+                        if let Some(orig) = shadowed_addr_params.get(&obj) {
+                            res.checked_accounts.insert(orig.clone());
+                        }
+                        let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
+                        res.sender_auth_fields
+                            .entry(resolved_obj.clone())
+                            .or_default()
+                            .insert(field.clone());
+                        normalized_detail = format!("{resolved_obj}.{field} == tx_sender.key()");
+                    } else if account_names.contains(other) {
+                        res.checked_accounts.insert(other.to_string());
+                        normalized_detail = format!("{other} == tx_sender.key()");
+                    }
+                } else if is_eq && (lhs_signer.is_some() || rhs_signer.is_some()) {
+                    let (signer_name, other) = if let Some(s) = lhs_signer {
+                        (s, rhs_raw)
+                    } else {
+                        (rhs_signer.unwrap(), lhs_raw)
+                    };
+                    if let Some((obj, field)) = split_field_access(other) {
+                        if let Some(orig) = shadowed_addr_params.get(&obj) {
+                            res.checked_accounts.insert(orig.clone());
+                        }
+                        let resolved_obj = global_var_aliases.get(&obj).cloned().unwrap_or(obj);
+                        res.signer_auth_fields
+                            .entry(resolved_obj.clone())
+                            .or_default()
+                            .push((field.clone(), signer_name.clone()));
+                        normalized_detail =
+                            format!("{resolved_obj}.{field} == {signer_name}.key()");
+                    } else if account_names.contains(other) {
+                        res.checked_accounts.insert(other.to_string());
+                        normalized_detail = format!("{other} == {signer_name}.key()");
+                    }
+                } else {
+                    for name in account_names {
+                        if contains_ident(lhs_raw, name) || contains_ident(rhs_raw, name) {
+                            res.checked_accounts.insert(name.clone());
+                        }
+                    }
+                    for (var, orig) in shadowed_addr_params {
+                        if contains_ident(lhs_raw, var) || contains_ident(rhs_raw, var) {
+                            res.checked_accounts.insert(orig.clone());
+                        }
+                    }
+                }
+
+                res.guards.push(Guard {
+                    kind: if is_eq {
+                        GuardKind::KeyEq
+                    } else {
+                        GuardKind::KeyNeq
+                    },
+                    detail: normalized_detail,
+                    span: span.clone(),
+                });
+                emitted_any = true;
+            }
+            RequiredAtom::Atom(s) => {
+                for name in account_names {
+                    if contains_ident(s, name) {
+                        res.checked_accounts.insert(name.clone());
+                    }
+                }
+                for (var, orig) in shadowed_addr_params {
+                    if contains_ident(s, var) {
+                        res.checked_accounts.insert(orig.clone());
+                    }
+                }
+                res.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail: s.clone(),
+                    span: span.clone(),
+                });
+                emitted_any = true;
+            }
+            RequiredAtom::NotAtom(s) => {
+                res.guards.push(Guard {
+                    kind: GuardKind::Require,
+                    detail: format!("!{s}"),
+                    span: span.clone(),
+                });
+                emitted_any = true;
+            }
+        }
+    }
+
+    if let Some(unknown_sum) = fallback_unknown {
+        if !emitted_any {
+            res.unknowns.push(Unknown::at(
+                format!("conditional check: {unknown_sum}"),
+                span.clone(),
+            ));
+        }
+    } else if (eval.has_leftover || !emitted_any)
+        && let Some(detail) = fallback_guard
+    {
+        res.guards.push(Guard {
+            kind: GuardKind::Require,
+            detail: detail.to_string(),
+            span: span.clone(),
+        });
+    }
 }
 
 fn split_field_access(expr: &str) -> Option<(String, String)> {

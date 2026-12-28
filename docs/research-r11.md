@@ -1,3 +1,16 @@
+> **OUT OF DATE — DO NOT LABEL.** The committed R11 populations and 40-cell packets under `eval/r11/` are out of date and superseded by the `0.4.1` false-check fixes.
+>
+> The counts reported in this document do not all match the committed `eval/r11/` files, and neither matches the merged R11 build:
+>
+> | Ecosystem | This doc | Committed `eval/r11/` file | Merged R11 build |
+> |---|---:|---:|---:|
+> | Foundry | 1,355 | 1,242 | 2,074 |
+> | Vyper | 1,932 | 1,962 | 2,206 |
+> | Move | 1,867 | 1,846 | 4,069 |
+> | CosmWasm | 1,064 | 1,064 | 1,530 |
+>
+> In addition, 31 of the 156 cells waiting for labels are no longer printed. Do **not** label the `eval/r11/` packets; a fresh sample on unseen repositories (R14) will be drawn after the `0.4.1` fixes land.
+
 # R11 Research Report: Multi-Ecosystem Precision Fixes, Matched Replay Audit, and Label Provenance Corrections
 
 - **Base commit (R10 merged / `suspect 0.3.0`):** `c9c4bb8`

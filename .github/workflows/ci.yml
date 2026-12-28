@@ -137,36 +137,54 @@ jobs:
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-mutants
-      - name: Mutate a slice of the changed files
+      - name: Mutate a slice of the changed lines
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/scripts/memlimit-test-runner.sh
         run: |
-          # Pull request or push to main: diff mode (only files changed against origin/main).
-          # Manual dispatch with mutants_mode=full: every tracked src file, so a
-          # run on main (where the diff is empty) gives a complete verdict.
+          # Pull request: diff against origin/main.
+          # Push to main: diff against the commit before the push.
+          # Manual dispatch with mutants_mode=full: every tracked src file.
           MODE="${{ github.event.inputs.mutants_mode || 'diff' }}"
-          echo "mutants mode: $MODE"
+          SHARD="${{ matrix.shard }}/${{ strategy.job-total }}"
+          echo "mutants mode: $MODE (shard $SHARD)"
           if [ "$MODE" = "full" ]; then
-            git ls-files 'src/*.rs' > /tmp/changed.txt
-          else
-            git fetch origin main
-            git diff --name-only origin/main...HEAD -- 'src/*.rs' 'src/**/*.rs' \
-              > /tmp/changed.txt || true
+            cargo mutants --shard "$SHARD" --timeout 60 --jobs 2
+            exit 0
           fi
-          : > /tmp/files.txt
-          while IFS= read -r f; do
-            if [ -n "$f" ]; then
-              echo "-f $f" >> /tmp/files.txt
+
+          DIFF_FILE="/tmp/mutants.diff"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin main
+            git diff origin/main...HEAD -- src > "$DIFF_FILE"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              BEFORE="HEAD~1"
             fi
-          done < /tmp/changed.txt
-          if [ -s /tmp/files.txt ]; then
-            # `--shard` deals the mutants of all changed files round-robin, so
-            # every job gets the same amount of work (a per-file split left one
-            # job with 985 of 2,100 mutants and timed out). A per-mutant
-            # timeout turns the known relations::base_account hang into a
-            # caught TIMEOUT.
-            xargs cargo mutants --shard "${{ matrix.shard }}/12" --timeout 60 --jobs 2 < /tmp/files.txt
+            git diff "${BEFORE}..${{ github.sha }}" -- src > "$DIFF_FILE"
           else
-            echo "no changed src files; nothing to mutate"
+            git fetch --no-tags origin main
+            git diff origin/main...HEAD -- src > "$DIFF_FILE"
           fi
+
+          if [ ! -s "$DIFF_FILE" ]; then
+            MSG="### Mutation shard ${SHARD}: Skipped (0 mutants in diff — nothing tested)"
+            echo "$MSG"
+            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          TOTAL_MUTANTS=$(cargo mutants --in-diff "$DIFF_FILE" --list 2>/dev/null | grep -c '^src/' || true)
+          SHARD_MUTANTS=$(cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --list 2>/dev/null | grep -c '^src/' || true)
+          if [ "$TOTAL_MUTANTS" -eq 0 ] || [ "$SHARD_MUTANTS" -eq 0 ]; then
+            MSG="### Mutation shard ${SHARD}: Skipped (0 mutants in diff for this shard; ${TOTAL_MUTANTS} total in diff — nothing tested)"
+            echo "$MSG"
+            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "### Mutation shard ${SHARD}: Testing ${SHARD_MUTANTS} of ${TOTAL_MUTANTS} mutants in diff" >> "$GITHUB_STEP_SUMMARY"
+          cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --timeout 60 --jobs 2
 
   panel:
     name: real-code panel
