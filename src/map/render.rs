@@ -171,6 +171,86 @@ pub fn text(map: &Map) -> String {
     s
 }
 
+pub fn one_instruction(map: &Map, name: &str) -> anyhow::Result<String> {
+    let is_named = |full: &str| full == name || full.rsplit("::").next() == Some(name);
+    let found: Vec<&InstructionMap> = map
+        .instructions
+        .iter()
+        .filter(|ins| is_named(&ins.name))
+        .collect();
+    if found.is_empty() {
+        let names: Vec<&str> = map.instructions.iter().map(|i| i.name.as_str()).collect();
+        anyhow::bail!(
+            "no instruction named {name:?}; this program has: {}",
+            names.join(", ")
+        );
+    }
+    let mut s = heading(map);
+    for ins in found {
+        instruction(ins, &mut s);
+    }
+    let mut about: Vec<&Disagreement> = map
+        .disagreements
+        .iter()
+        .chain(&map.minority_relations)
+        .collect();
+    about.retain(|d| {
+        [
+            &d.enforced_in,
+            &d.missing_in,
+            &d.sometimes_in,
+            &d.unknown_in,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|site| is_named(&site.instruction))
+    });
+    if !about.is_empty() {
+        s.push_str("\ndisagreements that name this instruction\n");
+    }
+    for d in about {
+        disagreement(d, &mut s);
+    }
+    Ok(s)
+}
+
+pub fn unresolved(map: &Map) -> String {
+    let mut s = heading(map);
+    s.push_str(&format!(
+        "bodies read: {} of {}; places that could not be followed: {}\n",
+        map.summary.bodies_read, map.summary.instructions, map.summary.unresolved
+    ));
+    for ins in &map.instructions {
+        if ins.body_resolved && ins.unresolved.is_empty() {
+            continue;
+        }
+        s.push_str(&format!("\n{} [{}]\n", ins.name, ins.span.display()));
+        if !ins.body_resolved {
+            s.push_str("  the body of this instruction was not read\n");
+        }
+        for gap in &ins.unresolved {
+            let about = if gap.accounts.is_empty() {
+                String::new()
+            } else {
+                format!("; may concern: {}", gap.accounts.join(", "))
+            };
+            s.push_str(&format!(
+                "  {} [{}]{about}\n",
+                gap.reason,
+                gap.span.display()
+            ));
+        }
+    }
+    s.push('\n');
+    for file in &map.not_read {
+        s.push_str(&format!("not read: {file}\n"));
+    }
+    for spot in &map.blind_spots {
+        s.push_str(&format!("blind spot: {spot}\n"));
+    }
+    s
+}
+
 pub(crate) fn instruction(ins: &InstructionMap, s: &mut String) {
     s.push_str(&format!(
         "\ninstruction {} [{}]\n",

@@ -123,6 +123,19 @@ pub struct MapArgs {
     #[arg(
         long,
         group = "format",
+        value_name = "NAME",
+        help = "Print one instruction in full, with the disagreements that name it"
+    )]
+    pub instruction: Option<String>,
+    #[arg(
+        long,
+        group = "format",
+        help = "Print only what could not be read or followed, instruction by instruction"
+    )]
+    pub unresolved: bool,
+    #[arg(
+        long,
+        group = "format",
         help = "Emit the whole map as JSON (suspect.map/v2)"
     )]
     pub json: bool,
@@ -336,6 +349,10 @@ fn cmd_map(args: MapArgs) -> Result<()> {
         print!("{}", render::sarif::map_sarif(&map)?);
     } else if args.full {
         print!("{}", crate::map::text(&map));
+    } else if let Some(name) = &args.instruction {
+        print!("{}", crate::map::one_instruction(&map, name)?);
+    } else if args.unresolved {
+        print!("{}", crate::map::unresolved(&map));
     } else {
         print!("{}", crate::map::summary(&map));
     }

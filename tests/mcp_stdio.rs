@@ -1,0 +1,516 @@
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use serde_json::{Value, json};
+
+const STATELESS: &str = "2026-07-28";
+
+struct Client {
+    server: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+
+impl Client {
+    fn start(settings: &[(&str, &str)]) -> Client {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_suspect-mcp"));
+        for name in [
+            "SUSPECT_BIN",
+            "SUSPECT_MCP_ROOT",
+            "SUSPECT_MCP_TIMEOUT_SECS",
+        ] {
+            command.env_remove(name);
+        }
+        let mut server = command
+            .env("SUSPECT_BIN", env!("CARGO_BIN_EXE_suspect"))
+            .envs(settings.iter().copied())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        Client {
+            input: server.stdin.take().unwrap(),
+            output: BufReader::new(server.stdout.take().unwrap()),
+            server,
+        }
+    }
+
+    fn send(&mut self, bytes: &[u8]) {
+        self.input.write_all(bytes).unwrap();
+        self.input.write_all(b"\n").unwrap();
+        self.input.flush().unwrap();
+    }
+
+    fn receive(&mut self) -> Value {
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line:?}"))
+    }
+
+    fn ask(&mut self, message: &Value) -> Value {
+        self.send(message.to_string().as_bytes());
+        self.receive()
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.ask(&json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }))
+    }
+
+    fn call(&mut self, tool: &str, arguments: Value) -> Value {
+        let answer = self.request(
+            "tools/call",
+            json!({ "name": tool, "arguments": arguments }),
+        );
+        assert_eq!(answer["id"], 7);
+        answer["result"].clone()
+    }
+
+    fn text_of(&mut self, tool: &str, arguments: Value) -> String {
+        let result = self.call(tool, arguments);
+        assert_eq!(result["isError"], false, "{result}");
+        result["content"][0]["text"].as_str().unwrap().to_string()
+    }
+
+    fn refusal_of(&mut self, tool: &str, arguments: Value) -> String {
+        let result = self.call(tool, arguments);
+        assert_eq!(result["isError"], true, "{result}");
+        result["content"][0]["text"].as_str().unwrap().to_string()
+    }
+
+    fn finish(mut self) {
+        drop(self.input);
+        assert!(self.server.wait().unwrap().success());
+    }
+}
+
+fn example(name: &str) -> String {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("examples")
+        .join(name)
+        .display()
+        .to_string()
+}
+
+fn command_line(arguments: &[&str]) -> String {
+    let run = Command::new(env!("CARGO_BIN_EXE_suspect"))
+        .args(arguments)
+        .output()
+        .unwrap();
+    assert!(run.status.success());
+    String::from_utf8(run.stdout).unwrap()
+}
+
+fn git(repository: &Path, arguments: &[&str]) {
+    let run = Command::new("git")
+        .arg("-C")
+        .arg(repository)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(arguments)
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+fn program(check: &str) -> String {
+    format!(
+        "use anchor_lang::prelude::*;
+#[program]
+pub mod shop {{
+    use super::*;
+    pub fn close(ctx: Context<Close>) -> Result<()> {{
+        ctx.accounts.shop.open = false;
+        Ok(())
+    }}
+}}
+#[derive(Accounts)]
+pub struct Close<'info> {{
+    #[account(mut{check})]
+    pub shop: Account<'info, Shop>,
+    pub owner: Signer<'info>,
+}}
+#[account]
+pub struct Shop {{
+    pub owner: Pubkey,
+    pub open: bool,
+}}
+"
+    )
+}
+
+fn repository_that_drops_has_one(at: &Path) {
+    std::fs::create_dir_all(at.join("src")).unwrap();
+    git(at, &["init", "-q", "-b", "main"]);
+    for check in [", has_one = owner", ""] {
+        std::fs::write(at.join("src/lib.rs"), program(check)).unwrap();
+        git(at, &["add", "."]);
+        git(at, &["commit", "-q", "-m", "version"]);
+    }
+}
+
+fn large_program(instructions: usize) -> String {
+    let mut handlers = String::new();
+    let mut accounts = String::new();
+    for n in 0..instructions {
+        handlers.push_str(&format!(
+            "    pub fn step_{n}(ctx: Context<Step{n}>, amount: u64) -> Result<()> {{\n"
+        ));
+        for line in 0..30 {
+            handlers.push_str(&format!(
+                "        require!(amount != {line} || ctx.accounts.shop.total > {line}, Failure::Bad);\n"
+            ));
+        }
+        handlers.push_str("        ctx.accounts.shop.total = amount;\n        Ok(())\n    }\n");
+        accounts.push_str(&format!(
+            "#[derive(Accounts)]\npub struct Step{n}<'info> {{\n    #[account(mut)]\n    pub shop: Account<'info, Shop>,\n    pub owner: Signer<'info>,\n}}\n"
+        ));
+    }
+    format!(
+        "use anchor_lang::prelude::*;\n#[program]\npub mod shop {{\n    use super::*;\n{handlers}}}\n{accounts}#[account]\npub struct Shop {{\n    pub total: u64,\n}}\n"
+    )
+}
+
+#[test]
+fn a_handshake_gets_the_version_it_asked_for_or_the_newest_one() {
+    let mut client = Client::start(&[]);
+    for version in ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
+        let answer = client.request("initialize", json!({ "protocolVersion": version }));
+        assert_eq!(answer["result"]["protocolVersion"], version);
+        assert_eq!(answer["result"]["serverInfo"]["name"], "suspect");
+        assert!(answer["result"]["capabilities"]["tools"].is_object());
+    }
+    for params in [json!({ "protocolVersion": "1999-01-01" }), json!({})] {
+        let answer = client.request("initialize", params);
+        assert_eq!(answer["result"]["protocolVersion"], "2025-11-25");
+    }
+    client.send(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+    assert_eq!(client.request("ping", json!({}))["result"], json!({}));
+    client.finish();
+}
+
+#[test]
+fn a_client_without_a_handshake_is_answered_per_request() {
+    let mut client = Client::start(&[]);
+    let meta = |version: &str| {
+        json!({ "_meta": {
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientCapabilities": {}
+        }})
+    };
+    let found = client.request("server/discover", meta(STATELESS));
+    assert_eq!(found["result"]["supportedVersions"], json!([STATELESS]));
+    assert_eq!(found["result"]["resultType"], "complete");
+
+    let list = client.request("tools/list", meta(STATELESS));
+    assert_eq!(list["result"]["resultType"], "complete");
+    assert!(list["result"]["ttlMs"].is_u64());
+    assert_eq!(list["result"]["cacheScope"], "public");
+
+    let mut params = meta(STATELESS);
+    params["name"] = json!("suspect_map");
+    params["arguments"] = json!({ "target": example("two-withdraws") });
+    let called = client.request("tools/call", params);
+    assert_eq!(called["result"]["resultType"], "complete");
+    assert_eq!(called["result"]["isError"], false);
+
+    let refused = client.request("tools/list", meta("2031-01-01"));
+    assert_eq!(refused["error"]["code"], -32022);
+    assert_eq!(
+        refused["error"]["data"],
+        json!({ "supported": [STATELESS], "requested": "2031-01-01" })
+    );
+    let bare = client.request("server/discover", json!({}));
+    assert_eq!(bare["error"]["code"], -32602);
+    let without_capabilities = client.request(
+        "tools/list",
+        json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": STATELESS } }),
+    );
+    assert_eq!(without_capabilities["error"]["code"], -32602);
+    client.finish();
+}
+
+#[test]
+fn malformed_messages_are_answered_and_the_server_keeps_serving() {
+    let mut client = Client::start(&[]);
+    client.send(b"{not json");
+    assert_eq!(client.receive()["error"]["code"], -32700);
+    client.send(b"\xff\xfe");
+    assert_eq!(client.receive()["error"]["code"], -32700);
+    client.send(&vec![b'a'; 5 * 1024 * 1024]);
+    assert_eq!(client.receive()["error"]["code"], -32700);
+    client.send(b"");
+    client
+        .send(br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#);
+    for (message, code) in [
+        (json!(3), -32600),
+        (json!([]), -32600),
+        (json!({ "jsonrpc": "2.0", "id": 1 }), -32600),
+        (
+            json!({ "jsonrpc": "2.0", "id": null, "method": "ping" }),
+            -32600,
+        ),
+        (
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "nothing/here" }),
+            -32601,
+        ),
+        (
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call" }),
+            -32602,
+        ),
+        (
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "suspect_map", "arguments": [] } }),
+            -32602,
+        ),
+    ] {
+        assert_eq!(client.ask(&message)["error"]["code"], code, "{message}");
+    }
+    let batch = client.ask(&json!([
+        { "jsonrpc": "2.0", "id": "a", "method": "ping" },
+        { "jsonrpc": "2.0", "method": "notifications/initialized" }
+    ]));
+    assert_eq!(
+        batch,
+        json!([{ "jsonrpc": "2.0", "id": "a", "result": {} }])
+    );
+    client.finish();
+}
+
+#[test]
+fn only_reading_tools_are_offered() {
+    let mut client = Client::start(&[]);
+    let list = client.request("tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["suspect_map", "suspect_diff", "suspect_coverage"]);
+    for tool in tools {
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+    for removed in ["suspect_scan", "suspect_confirm"] {
+        let answer = client.request("tools/call", json!({ "name": removed, "arguments": {} }));
+        assert_eq!(answer["error"]["code"], -32602, "{answer}");
+    }
+    client.finish();
+}
+
+#[test]
+fn a_map_is_a_summary_until_more_is_asked_for() {
+    let mut client = Client::start(&[]);
+    let target = example("two-withdraws");
+    let summary = client.text_of("suspect_map", json!({ "target": target }));
+    assert_eq!(summary, command_line(&["map", &target]));
+    let one = client.text_of(
+        "suspect_map",
+        json!({ "target": target, "instruction": "withdraw_fees" }),
+    );
+    assert_eq!(
+        one,
+        command_line(&["map", "--instruction", "withdraw_fees", &target])
+    );
+    assert!(one.contains("instruction withdraw_fees ["), "{one}");
+    assert!(!one.contains("instruction withdraw ["), "{one}");
+    assert!(
+        one.contains("disagreements that name this instruction"),
+        "{one}"
+    );
+    let whole = client.text_of("suspect_map", json!({ "target": target, "format": "json" }));
+    let whole: Value = serde_json::from_str(&whole).unwrap();
+    assert_eq!(whole["schema"], "suspect.map/v2");
+    let missing = client.refusal_of(
+        "suspect_map",
+        json!({ "target": target, "instruction": "nope" }),
+    );
+    assert!(missing.contains("withdraw, withdraw_fees"), "{missing}");
+    client.finish();
+}
+
+#[test]
+fn coverage_names_what_was_not_followed() {
+    let place = tempfile::tempdir().unwrap();
+    let source = program("").replace(
+        "ctx.accounts.shop.open = false;",
+        "outside::guard(&ctx.accounts.shop)?;",
+    );
+    std::fs::write(place.path().join("lib.rs"), source).unwrap();
+    let mut client = Client::start(&[]);
+    let text = client.text_of("suspect_coverage", json!({ "target": place.path() }));
+    assert!(text.contains("bodies read: 1 of 1"), "{text}");
+    assert!(text.contains("close [") && text.contains("guard"), "{text}");
+    client.finish();
+}
+
+#[test]
+fn a_diff_reads_two_paths_or_two_revisions() {
+    let place = tempfile::tempdir().unwrap();
+    let (old, new) = (place.path().join("old.rs"), place.path().join("new.rs"));
+    std::fs::write(&old, program(", has_one = owner")).unwrap();
+    std::fs::write(&new, program("")).unwrap();
+    let repository = place.path().join("repository");
+    repository_that_drops_has_one(&repository);
+
+    let mut client = Client::start(&[]);
+    let paths = client.text_of("suspect_diff", json!({ "old": old, "new": new }));
+    let revisions = client.text_of(
+        "suspect_diff",
+        json!({ "repository": repository, "revisions": "HEAD~1..HEAD" }),
+    );
+    for text in [&paths, &revisions] {
+        assert!(text.contains("close"), "{text}");
+        assert!(text.contains("removed"), "{text}");
+    }
+    let same = client.text_of("suspect_diff", json!({ "old": new, "new": new }));
+    assert!(!same.contains("removed:"), "{same}");
+    for incomplete in [
+        json!({}),
+        json!({ "old": old }),
+        json!({ "repository": repository }),
+        json!({ "old": old, "new": new, "revisions": "a..b" }),
+    ] {
+        let why = client.refusal_of("suspect_diff", incomplete);
+        assert!(why.starts_with("give `old` and `new`"), "{why}");
+    }
+    client.finish();
+}
+
+#[test]
+fn a_wrong_argument_is_refused_by_name() {
+    let mut client = Client::start(&[]);
+    let target = example("two-withdraws");
+    for (arguments, part) in [
+        (json!({}), "missing argument `target`"),
+        (json!({ "target": 4 }), "`target` must be a string"),
+        (json!({ "target": "" }), "`target` must hold"),
+        (json!({ "target": "a".repeat(5000) }), "`target` must hold"),
+        (json!({ "target": "--sarif" }), "`target` must not start"),
+        (json!({ "target": "a\nb" }), "`target` must not start"),
+        (
+            json!({ "target": "no/such/place" }),
+            "`target`: cannot open",
+        ),
+        (
+            json!({ "target": target, "emit": "x" }),
+            "unknown argument `emit`",
+        ),
+        (
+            json!({ "target": target, "framework": "cobol" }),
+            "`framework` must be one of",
+        ),
+        (
+            json!({ "target": target, "instruction": "withdraw", "format": "json" }),
+            "give `instruction` or `format`",
+        ),
+    ] {
+        let why = client.refusal_of("suspect_map", arguments);
+        assert!(why.starts_with(part), "{part}: {why}");
+    }
+    client.finish();
+}
+
+#[test]
+fn a_root_admits_what_is_inside_and_refuses_the_rest() {
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path().join("root");
+    let outside = place.path().join("outside");
+    for dir in [&root, &outside] {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("lib.rs"), program("")).unwrap();
+    }
+    let mut client = Client::start(&[("SUSPECT_MCP_ROOT", root.to_str().unwrap())]);
+    for inside in [root.clone(), PathBuf::from("lib.rs"), PathBuf::from(".")] {
+        let text = client.text_of("suspect_map", json!({ "target": inside }));
+        assert!(text.contains("close"), "{text}");
+    }
+    for refused in [
+        outside.clone(),
+        PathBuf::from("../outside/lib.rs"),
+        root.join("..").join("outside"),
+    ] {
+        for (tool, arguments) in [
+            ("suspect_map", json!({ "target": refused })),
+            ("suspect_coverage", json!({ "target": refused })),
+            ("suspect_diff", json!({ "old": root, "new": refused })),
+        ] {
+            let why = client.refusal_of(tool, arguments);
+            assert!(why.contains("is outside SUSPECT_MCP_ROOT"), "{why}");
+        }
+    }
+    client.finish();
+}
+
+#[test]
+fn a_root_also_holds_for_the_git_data_of_a_repository() {
+    let place = tempfile::tempdir().unwrap();
+    let parent = place.path().join("parent");
+    repository_that_drops_has_one(&parent);
+    let root = parent.join("root");
+    let (own, linked) = (root.join("own"), root.join("linked"));
+    repository_that_drops_has_one(&own);
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(
+        linked.join(".git"),
+        format!("gitdir: {}\n", parent.join(".git").display()),
+    )
+    .unwrap();
+
+    let mut client = Client::start(&[("SUSPECT_MCP_ROOT", root.to_str().unwrap())]);
+    let ask = |repository: &Path| json!({ "repository": repository, "revisions": "HEAD~1..HEAD" });
+    let text = client.text_of("suspect_diff", ask(&own));
+    assert!(text.contains("removed"), "{text}");
+    let above = client.refusal_of("suspect_diff", ask(&root));
+    assert!(above.contains("is not a git repository"), "{above}");
+    let pointer = client.refusal_of("suspect_diff", ask(&linked));
+    assert!(
+        pointer.contains("git data is outside SUSPECT_MCP_ROOT"),
+        "{pointer}"
+    );
+    client.finish();
+}
+
+#[test]
+fn a_very_large_program_gets_a_short_answer_or_a_time_limit() {
+    let place = tempfile::tempdir().unwrap();
+    std::fs::write(place.path().join("lib.rs"), large_program(600)).unwrap();
+    let ask = json!({ "target": place.path() });
+
+    let mut patient = Client::start(&[("SUSPECT_MCP_TIMEOUT_SECS", "600")]);
+    let summary = patient.text_of("suspect_map", ask.clone());
+    assert!(summary.contains("600 instructions"), "{summary}");
+    assert!(summary.len() < 20_000, "{} bytes", summary.len());
+    let whole = patient.refusal_of(
+        "suspect_map",
+        json!({ "target": place.path(), "format": "json" }),
+    );
+    assert!(whole.contains("one `instruction`"), "{whole}");
+    patient.finish();
+
+    let mut hasty = Client::start(&[("SUSPECT_MCP_TIMEOUT_SECS", "1")]);
+    let why = hasty.refusal_of("suspect_map", ask);
+    assert!(why.contains("SUSPECT_MCP_TIMEOUT_SECS"), "{why}");
+    assert_eq!(hasty.request("ping", json!({}))["result"], json!({}));
+    hasty.finish();
+}
+
+#[test]
+fn a_wrong_setting_stops_the_server_and_names_it() {
+    for (name, value) in [
+        ("SUSPECT_MCP_ROOT", "no/such/place"),
+        ("SUSPECT_MCP_TIMEOUT_SECS", "0"),
+        ("SUSPECT_MCP_TIMEOUT_SECS", "soon"),
+    ] {
+        let run = Command::new(env!("CARGO_BIN_EXE_suspect-mcp"))
+            .env(name, value)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(run.status.code(), Some(2), "{name}={value}");
+        let why = String::from_utf8_lossy(&run.stderr).into_owned();
+        assert!(why.contains(name), "{why}");
+        assert!(run.stdout.is_empty());
+    }
+}

@@ -9,7 +9,7 @@ use crate::ir::{AccountKind, Constraint, EntryPoint, Framework, Program};
 use crate::relations;
 use crate::run::{Input, Tool};
 use crate::span::Span;
-pub use render::{json, summary, text};
+pub use render::{json, one_instruction, summary, text, unresolved};
 
 pub const SCHEMA: &str = "suspect.map/v2";
 const MAJORITY: usize = 2;
