@@ -224,3 +224,23 @@ fn the_mutation_job_does_not_hide_an_error_of_its_tool() {
         .collect();
     assert!(hiding.is_empty(), "{hiding:?}");
 }
+
+#[test]
+fn every_mutant_exclusion_is_one_complete_pattern() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".cargo/mutants.toml");
+    let text = std::fs::read_to_string(path).expect("read .cargo/mutants.toml");
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    assert_eq!(lines.next(), Some("exclude_re = ["));
+    let mut entries: Vec<&str> = lines.collect();
+    assert_eq!(entries.pop(), Some("]"));
+    assert!(!entries.is_empty());
+    for entry in entries {
+        let is_complete = [("'^src/", "$',"), ("\"^src/", "$\",")]
+            .iter()
+            .any(|(start, end)| entry.starts_with(start) && entry.ends_with(end));
+        assert!(is_complete, "{entry}");
+    }
+}
