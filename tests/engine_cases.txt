@@ -3267,3 +3267,24 @@ if @vault.keys.first().is_none_or(|k| *k == key) { require!(@who.is_signer, E); 
 -- facts
 Handler Signer: who.is_signer | is who | signs who | if vault.keys[..].is_none_or(vault.keys[..] == key)
 Helper KeyEq: vault.keys[..] == key | is vault | if it only picks a branch; it rejects nothing by itself
+
+## lamports sent by the system program need the signature of the payer
+system_program::transfer(CpiContext::new(@system.to_account_info(), system_program::Transfer {
+    from: @who.to_account_info(), to: @other.to_account_info() }), n)?;
+-- accounts
+pub who: UncheckedAccount<'info>,
+pub other: UncheckedAccount<'info>,
+pub system: Program<'info, System>,
+-- facts
+Attribute Address: address is the `System` program, and it is executable @system | is system
+CpiCallee CpiCallee: system::transfer: from must have signed | signs who
+
+## lamports sent by the system program under a program signature need no signer here
+system_program::transfer(CpiContext::new_with_signer(@system.to_account_info(), system_program::Transfer {
+    from: @who.to_account_info(), to: @other.to_account_info() }, &[&[b"x"]]), n)?;
+-- accounts
+pub who: UncheckedAccount<'info>,
+pub other: UncheckedAccount<'info>,
+pub system: Program<'info, System>,
+-- facts
+Attribute Address: address is the `System` program, and it is executable @system | is system

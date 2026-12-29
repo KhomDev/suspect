@@ -9,7 +9,6 @@ pub(super) type Facts = BTreeMap<Fact, Info>;
 const MAX_TEXT: usize = 2000;
 pub(super) const CREATED: &str = "created by this instruction";
 pub(super) const CREATED_IF_NEEDED: &str = "created by this instruction if it does not exist yet";
-const MAX_ALTERNATIVES: usize = 64;
 const MAX_VALUES_SHOWN: usize = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -456,7 +455,6 @@ pub(super) fn either(a: Facts, b: Facts) -> Facts {
         }
     }
     alternatives.sort();
-    alternatives.truncate(MAX_ALTERNATIVES);
     out.insert(Fact::AnyOf(alternatives), info);
     out
 }
@@ -729,7 +727,6 @@ fn alternatives_across(ways: &[(Facts, Option<Label>)]) -> Vec<(Fact, Info)> {
         alternatives.sort();
         if !already_tied
             && every_way_adds_one
-            && alternatives.len() <= MAX_ALTERNATIVES
             && let Some(info) = first
         {
             out.push((Fact::AnyOf(alternatives), info));
@@ -756,9 +753,6 @@ fn signer_of_each_way(ways: &[(Facts, Option<Label>)], merged: &Facts) -> Option
                 alternatives.insert(vec![other.clone()]);
             }
         }
-    }
-    if alternatives.len() > MAX_ALTERNATIVES {
-        return None;
     }
     Some((Fact::AnyOf(alternatives.into_iter().collect()), first?))
 }
@@ -1262,6 +1256,7 @@ mod tests {
             ("f(a == b)", "!(f(a == b))"),
             ("f(a && b) == c", "f(a && b) != c"),
             ("a == (b == c)", "a != (b == c)"),
+            ("!a is `b`", "!(!a is `b`)"),
         ] {
             assert_eq!(opposite(text), expected, "{text}");
         }
@@ -1276,6 +1271,13 @@ mod tests {
             ("c == '\\'' && b", "c != '\\'' || !b"),
             ("name == \"\\\" && \" || b", "name != \"\\\" && \" && !b"),
             ("a::<'info>(x) && b", "!a::<'info>(x) || !b"),
+            ("f::<'a>(x) && g::<'a>(y)", "!f::<'a>(x) || !g::<'a>(y)"),
+            ("c == '\\u{28}' && b", "c != '\\u{28}' || !b"),
+            (
+                "a == \"\" && b == \"x || y\"",
+                "a != \"\" || b != \"x || y\"",
+            ),
+            ("a == \"(\" && b == \")\"", "a != \"(\" || b != \")\""),
             (
                 "name == \"\u{e9} && \" && \u{e9}",
                 "name != \"\u{e9} && \" || !\u{e9}",
@@ -1283,6 +1285,27 @@ mod tests {
         ] {
             assert_eq!(opposite(text), expected, "{text}");
         }
+    }
+
+    #[test]
+    fn an_alternative_that_needs_more_than_another_adds_nothing() {
+        for (alternatives, expected) in [
+            (["a", "a && b"], "a"),
+            (["a && b", "a"], "a"),
+            (["a && b", "b && c"], "a && b || b && c"),
+            (["a", "a"], "a"),
+        ] {
+            assert_eq!(one_of(alternatives.map(str::to_string)), expected);
+        }
+    }
+
+    #[test]
+    fn a_long_text_is_replaced_by_its_fnv_1a_hash() {
+        assert_eq!(clip("a".repeat(MAX_TEXT)), "a".repeat(MAX_TEXT));
+        assert_eq!(
+            clip("a".repeat(2001)),
+            "an expression too long to print, number 26bf4b6d7b46bd3c"
+        );
     }
 
     fn is_true(expr: &syn::Expr, values: usize) -> bool {
