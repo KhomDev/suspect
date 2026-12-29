@@ -110,7 +110,35 @@ it on every pull request.
 
 ## Measured accuracy
 
-@@RESULTS@@
+The rules and thresholds were written down before the first run
+([eval/v1/PROTOCOL.md](https://github.com/KhomDev/suspect/blob/main/eval/v1/PROTOCOL.md)). The thresholds are engineering
+judgement, not an industry standard. The labels come from AI readers who quote the deciding line of source.
+
+**Is what the map says true?** Every round used 12 public Anchor repositories that had not been used before. After a failed round
+the causes were fixed and a new round was drawn. To pass, 90% of the claims must be correct, the lower end of the 95% interval
+must reach 80%, and each kind of claim 85%.
+
+| Round | Claims | Correct | 95% interval from | Result |
+|---|---|---|---|---|
+| 1 | 85 | 74 (87.1%) | 78.3% | failed |
+| 2 | 81 | 74 (91.4%) | 83.2% | failed: 15 of 20 "could not be followed" claims |
+| 3 | 83 | 80 (96.4%) | 89.9% | failed: 2 of 3 "no signer" claims |
+| 4 | 76 | 75 (98.7%) | 92.9% | passed |
+
+The sample takes up to 20 claims of each kind, so the share is not that of all lines the tool prints. "No signer" claims are rare:
+round 4 had two. Both readers agreed on every claim, but they are the same model, so that does not show they are right. A check by
+a person (30 claims of round 4) is **not done yet**. The one wrong claim of round 4 was fixed after the round.
+
+**Does the diff show a removed or added check?** In 13 of 16 public commits that add a missing check (81%, bar 70%), the diff named the
+right account in the right instruction. A reader called 7 of the 16 weak examples; they are counted.
+
+**Is the diff quiet otherwise?** For 50 of 50 commits that change no access check, from 14 repositories, it printed no change
+(bar 90%).
+
+**Does it hold up?** No crash or hang on 89 public programs, the same bytes on two runs, and 0.26 s for 25,000 lines.
+
+What was not measured: how many checks the tool fails to follow and lists as undecided, and anything about frameworks other than
+Anchor. Results, samples and pinned commits are in [eval/v1](https://github.com/KhomDev/suspect/tree/main/eval/v1).
 
 ## Commands
 
