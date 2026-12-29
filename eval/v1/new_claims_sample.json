@@ -1,0 +1,763 @@
+{
+ "suspect_commit": "d25aadffac412e636cf3c20634e0dc660a71dd46",
+ "new_distinct": {
+  "binding": 74,
+  "disagreement": 4,
+  "unknown": 310,
+  "condition": 419
+ },
+ "claims": [
+  {
+   "id": "n-001",
+   "type": "condition",
+   "claim": "In instruction `set_collateral_allocations` (src/lib.rs:93-100), the check `bucket.collateral[..].mint == allocations[..].mint` at src/util.rs:34 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/util.rs:34"
+   ],
+   "repo": "bucket-dao/bucket-program",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "id": "n-002",
+   "type": "binding",
+   "claim": "In instruction `place_order` (src/lib.rs:32-35), account `token_program` is tied to account `token_vault` by PDA seeds, at src/instructions/place_order.rs:70. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/place_order.rs:336",
+    "src/instructions/place_order.rs:70"
+   ],
+   "repo": "VK-RED/clobby",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "id": "n-003",
+   "type": "condition",
+   "claim": "In instruction `view_user_position_data` (src/lib.rs:63-65), the check `z >= NAD * 2` at src/state/rate_model.rs:261 is made only sometimes: current_slot > pair.last_update && time_elapsed > 0 && (util0 < rate_model.target_util_start && r1_unclamped < rate_model.min_rate && inside a loop that may not run || util0 > rate_model.target_util_end && rate_model.max_rate > 0 && curr_unclamped > rate_model.max_rate && inside a loop that may not run || util1 < rate_model.target_util_start && r1_unclamped < rate_model.min_rate && inside a loop that may not run || util1 > rate_model.target_util_end && rate_model.max_rate > 0 && curr_unclamped > rate_model.max_rate && inside a loop that may not run).",
+   "places": [
+    "src/state/rate_model.rs:261",
+    "src/state/pair.rs:341"
+   ],
+   "repo": "omnipair/omnipair-rs",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "id": "n-004",
+   "type": "condition",
+   "claim": "In instruction `recover_tickets` (src/lib.rs:65-69), the check `marinade_state.data.len() >= MARINADE_STATE_DISCRIMINATOR.len()` at src/utils/marinade.rs:70 is made only sometimes: claimed_lamports >= epoch_report_account.total_ordered_lamports.saturating_sub(RECOVERED_MARGIN).",
+   "places": [
+    "src/utils/marinade.rs:70",
+    "src/instructions/recover_tickets.rs:178-183"
+   ],
+   "repo": "sunrise-stake/app",
+   "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
+   "root": "programs/sunrise-stake"
+  },
+  {
+   "id": "n-005",
+   "type": "unknown",
+   "claim": "In instruction `swap` (src/lib.rs:131-136), the tool could not follow this place, which may hold a check on `pair`, `user_token_in_account`: checked in a form this tool does not follow: `pair.cash_reserve1 >= amount_out` (src/instructions/spot/swap.rs:209).",
+   "places": [
+    "src/instructions/spot/swap.rs:209"
+   ],
+   "repo": "omnipair/omnipair-rs",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "id": "n-006",
+   "type": "unknown",
+   "claim": "In instruction `withdraw` (src/lib.rs:118-120), the tool could not follow this place, which may hold a check on the instruction: checked in a form this tool does not follow: `shares <= max_shares_in` (src/instructions/withdraw.rs:123).",
+   "places": [
+    "src/instructions/withdraw.rs:123"
+   ],
+   "repo": "solanabr/solana-vault-standard",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "id": "n-007",
+   "type": "unknown",
+   "claim": "In instruction `approve_request` (src/lib.rs:71-76), the tool could not follow this place, which may hold a check on `vault`: checked in a form this tool does not follow: `bytemuck::bytes_of(queue).len() <= data_len` (src/extensions/tlv.rs:111).",
+   "places": [
+    "src/extensions/tlv.rs:111"
+   ],
+   "repo": "solana-foundation/vault",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "id": "n-008",
+   "type": "condition",
+   "claim": "In instruction `deposit` (src/lib.rs:74-81), the check `stake_pool.reward_pools[..].last_amount != remaining_accounts[..].amount` at src/state.rs:230 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/state.rs:230",
+    "src/state.rs:193"
+   ],
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "f86382d587a7b5baeae48e6215dac89e70d4767e",
+   "root": "programs/spl-token-staking"
+  },
+  {
+   "id": "n-009",
+   "type": "unknown",
+   "claim": "In instruction `adapter_execute_across_v5` (src/lib.rs:206-213), the tool could not follow this place, which may hold a check on the instruction: checked in a form this tool does not follow: `amount >= deposit.deposit_params.input_amount` (src/v5/codec.rs:133).",
+   "places": [
+    "src/v5/codec.rs:133"
+   ],
+   "repo": "across-protocol/contracts",
+   "commit": "1cf673d8df1b8c5d46a15953e598010987028b54",
+   "root": "programs/svm-spoke"
+  },
+  {
+   "id": "n-010",
+   "type": "binding",
+   "claim": "In instruction `return_ingredient_spl` (src/lib.rs:2029-2031), account `item_mint` is tied to account `build` by field equality, at src/state/accounts.rs:135 and src/state/accounts.rs:193. Enforced only sometimes: build.status is `BuildStatus::ItemReceived` || inside a loop that may not run.",
+   "places": [
+    "src/instructions/return_ingredient_spl.rs:17",
+    "src/state/accounts.rs:135",
+    "src/state/accounts.rs:193"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-011",
+   "type": "condition",
+   "claim": "In instruction `bid` (src/lib.rs:330-344), the check `auction.buy_mint == folio_basket.basket.token_amounts[..].mint` at src/utils/accounts/folio_basket.rs:79 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/utils/accounts/folio_basket.rs:79"
+   ],
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "id": "n-012",
+   "type": "binding",
+   "claim": "In instruction `withdraw_tokens` (src/lib.rs:421-516), account `custody_authority` is tied to account `stake_account_custody` by cpi-callee spl_token::transfer, at src/lib.rs:438-445. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:604",
+    "src/lib.rs:438-445"
+   ],
+   "repo": "wormhole-foundation/multigov",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "id": "n-013",
+   "type": "condition",
+   "claim": "In instruction `end_turn` (src/lib.rs:116-118), the check `player_account.units[..].is_alive` at src/instructions/game.rs:236 is made only sometimes: closest_target is `Some ((target_x, target_y))` && dist == 1 && any(player_account.cities[..].x == closest_target.0 && player_account.cities[..].y == closest_target.1 && player_account.cities[..].health > 0 && player_account.cities[..].wall_health > 0) && any(player_account.units[..].x == closest_target.0 && player_account.units[..].y == closest_target.1).",
+   "places": [
+    "src/instructions/game.rs:236",
+    "src/instructions/game.rs:327"
+   ],
+   "repo": "proxycapital/solana-civ",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "root": "programs/solciv"
+  },
+  {
+   "id": "n-014",
+   "type": "disagreement",
+   "claim": "State type `UserPayment`, relation `owner == owner.key()`. Always enforced in `create_payment_policy` (account `user_payment` with `user`, src/instructions/payment/create_payment_policy.rs:13); `delete_payment_policy` (account `user_payment`, src/instructions/payment/delete_payment_policy.rs:20); `delete_user_payment` (account `user_payment`, src/instructions/user/delete_user_payment.rs:19); `create_composable_policy` (account `user_payment` with `user`, src/instructions/composable/create_composable_policy.rs:41); `delete_composable_policy` (account `user_payment`, src/instructions/composable/delete_composable_policy.rs:19); `change_composable_status` (account `user_payment`, src/instructions/composable/change_composable_status.rs:14). Instruction `execute_composable` also takes this state type as writable (account `user_payment`, src/shared/schedule.rs:392) and enforces it only sometimes: !(matches!(composable_policy.policy_type, PolicyType::PayAsYouGo { .. })) && forward_amount is `None` && composable_policy.policy_type is `PolicyType::Milestone { milestone_amounts, milestone_timestamps, current_milestone, release_condition, total_milestones, .. }` && composable_policy.policy_type.release_condition & RELEASE_GATEWAY == 0 && composable_policy.policy_type.release_condition & RELEASE_OWNER != 0 || matches!(composable_policy.policy_type, PolicyType::PayAsYouGo { .. }) && composable_policy.policy_type is `PolicyType::Milestone { milestone_amounts, milestone_timestamps, current_milestone, release_condition, total_milestones, .. }` && composable_policy.policy_type.release_condition & RELEASE_GATEWAY == 0 && composable_policy.policy_type.release_condition & RELEASE_OWNER != 0.",
+   "places": [
+    "src/shared/schedule.rs:392",
+    "src/instructions/payment/create_payment_policy.rs:13",
+    "src/instructions/payment/delete_payment_policy.rs:20",
+    "src/instructions/user/delete_user_payment.rs:19"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-015",
+   "type": "condition",
+   "claim": "In instruction `transact` (src/lib.rs:296-509), the check `authority.key() != remaining_accounts[..][0].key` at src/quorum.rs:67 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/quorum.rs:67"
+   ],
+   "repo": "paraloom-labs/paraloom-core",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "id": "n-016",
+   "type": "binding",
+   "claim": "In instruction `execute_split` (src/lib.rs:72-76), account `vault` is tied to account `split_config` by cpi-callee spl_token::transfer, at src/instructions/execute_split.rs:322-326 and src/instructions/execute_split.rs:253 and src/utils.rs:89. Enforced only sometimes: (split_config.protocol_unclaimed or split_config.protocol_unclaimed.checked_add(protocol_fee)) <= 0 && (protocol_fee > 0 || available_to_split > 0 && !remaining_accounts[i].data_is_empty() && AccountState::Frozen != acc.state or false) && (protocol_fee <= 0 || !remaining_accounts[..].data_is_empty() && AccountState::Frozen != acc.state or false || available_to_split > 0 && !remaining_accounts[i].data_is_empty() && AccountState::Frozen != acc.state or false) || (split_config.protocol_unclaimed or split_config.protocol_unclaimed.checked_add(protocol_fee)) > 0 && ((split_config.protocol_unclaimed or split_config.protocol_unclaimed.checked_add(protocol_fee)) > 0 && !remaining_accounts[..].data_is_empty() && AccountState::Frozen != acc.state or false && an expression too long to print, number b7c7b8074c7290bd || (split_config.protocol_unclaimed or split_config.protocol_unclaimed.checked_add(protocol_fee)) > 0 && (remaining_accounts[..].data_is_empty() || AccountState::Frozen == acc.state or false) && (protocol_fee > 0 || available_to_split > 0 && !remaining_accounts[i].data_is_empty() && AccountState::Frozen != acc.state or false) && (protocol_fee <= 0 || !remaining_accounts[..].data_is_empty() && AccountState::Frozen != acc.state or false || available_to_split > 0 && !remaining_accounts[i].data_is_empty() && AccountState::Frozen != acc.state or false)).",
+   "places": [
+    "src/instructions/execute_split.rs:29",
+    "src/instructions/execute_split.rs:322-326",
+    "src/instructions/execute_split.rs:253",
+    "src/utils.rs:89"
+   ],
+   "repo": "cascade-protocol/splits",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "id": "n-017",
+   "type": "binding",
+   "claim": "In instruction `claim_protocol_fees` (src/lib.rs:87-89), account `reserve1_vault` is tied to account `pair` by cpi-callee spl_token::transfer, at src/utils/token.rs:106-119 and src/utils/token.rs:121-134. Enforced only sometimes: team_amount1 <= 0 && (buybacks_amount1 <= 0 && futarchy_amount1 > 0 && futarchy_amount1 != 0 || buybacks_amount1 > 0 && (buybacks_amount1 != 0 || futarchy_amount1 > 0 && futarchy_amount1 != 0)) || team_amount1 > 0 && (buybacks_amount1 <= 0 && futarchy_amount1 > 0 && futarchy_amount1 != 0 || buybacks_amount1 > 0 && (buybacks_amount1 != 0 || futarchy_amount1 > 0 && futarchy_amount1 != 0) || team_amount1 != 0).",
+   "places": [
+    "src/instructions/futarchy/claim_protocol_fees.rs:62",
+    "src/utils/token.rs:106-119",
+    "src/utils/token.rs:121-134"
+   ],
+   "repo": "omnipair/omnipair-rs",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "id": "n-018",
+   "type": "condition",
+   "claim": "In instruction `update_referral` (src/lib.rs:62-64), the check `program that owns new_msol_token_partner_account == new_partner_account.key()` at src/instructions/admin.rs:162 is made only sometimes: referral_state.msol_token_partner_account != new_msol_token_partner_account.key() || referral_state.partner_account != new_partner_account.key().",
+   "places": [
+    "src/instructions/admin.rs:162",
+    "src/instructions/admin.rs:236-238"
+   ],
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "id": "n-019",
+   "type": "unknown",
+   "claim": "In instruction `add_craft_item_to_escrow` (src/lib.rs:768-929), the tool could not follow this place, which may hold a check on `craft_item_token_mint`, `item_class`: checked in a form this tool does not follow: `chosen_component.class_index == args.craft_item_class_index` (src/lib.rs:861).",
+   "places": [
+    "src/lib.rs:861"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-020",
+   "type": "condition",
+   "claim": "In instruction `cast_vote` (src/lib.rs:518-701), the check `config.max_checkpoints_account_limit != checkpoint_index + 1 || reading_from_next_account` at src/lib.rs:564 is made only sometimes: !(result is `Some ((window_start_checkpoint_index, window_start_checkpoint))`) || reading_from_next_account || config.max_checkpoints_account_limit != checkpoint_index + 1 || checkpoint_index < voter_checkpoints.next_index.",
+   "places": [
+    "src/lib.rs:564",
+    "src/lib.rs:569"
+   ],
+   "repo": "wormhole-foundation/multigov",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "id": "n-021",
+   "type": "unknown",
+   "claim": "In instruction `transact` (src/lib.rs:296-509), the tool could not follow this place, which may hold a check on the instruction: checked in a form this tool does not follow: `counted_stake >= threshold` (src/quorum.rs:104).",
+   "places": [
+    "src/quorum.rs:104"
+   ],
+   "repo": "paraloom-labs/paraloom-core",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "id": "n-022",
+   "type": "disagreement",
+   "claim": "State type `Release`, relation `royalty_recipients[..].recipient_authority == authority.key()`. Always enforced in `release_revenue_share_collect` (account `release`, src/state/release.rs:423); `release_revenue_share_collect_via_hub` (account `release` with `hub_signer`, src/state/release.rs:423); `release_revenue_share_transfer` (account `release`, src/state/release.rs:423). Instruction `release_open_to_limited_edition` also takes this state type as writable (account `release`, src/instructions/release_open_to_limited_edition.rs:14) and does not enforce it.",
+   "places": [
+    "src/instructions/release_open_to_limited_edition.rs:14",
+    "src/state/release.rs:423"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-023",
+   "type": "unknown",
+   "claim": "In instruction `place_order` (src/lib.rs:32-35), the tool could not follow this place, which may hold a check on `asks`, `bids`, `market`, `token_to_trade`: checked in a form this tool does not follow: `!args.ioc || remaining_order_amount <= 0` (src/instructions/place_order.rs:128).",
+   "places": [
+    "src/instructions/place_order.rs:128"
+   ],
+   "repo": "VK-RED/clobby",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "id": "n-024",
+   "type": "binding",
+   "claim": "In instruction `resolve_kick` (src/lib.rs:346-348), account `bond_escrow` is tied to account `vault_collateral_escrow` by cpi-callee spl_token::transfer, at src/instructions/vault_management.rs:109-122. Enforced only sometimes: auction.bond > 0 && auction.bond != 0.",
+   "places": [
+    "src/instructions/auction.rs:1069",
+    "src/instructions/vault_management.rs:109-122"
+   ],
+   "repo": "madschristensen99/wrapsynth",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "id": "n-025",
+   "type": "unknown",
+   "claim": "In instruction `swap` (src/lib.rs:485-632), the tool could not follow this place, which may hold a check on `assets_list`: checked in a form this tool does not follow: `assets[synthetics[s_in].asset_index].last_update >= slot.checked_sub(state.max_delay)` (src/utils.rs:19).",
+   "places": [
+    "src/utils.rs:19"
+   ],
+   "repo": "Synthetify/synthetify-protocol",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "id": "n-026",
+   "type": "binding",
+   "claim": "In instruction `create` (src/lib.rs:172-194), account `creator_governance_ata` is tied to account `governance_token_mint` by cpi-callee spl_token::mint_to, at src/instructions/create.rs:254. Enforced only sometimes: cancel_authority is `Authority::Neither` || on some paths only.",
+   "places": [
+    "src/instructions/create.rs:79",
+    "src/instructions/create.rs:254"
+   ],
+   "repo": "restacked-dev/valhalla",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "id": "n-027",
+   "type": "condition",
+   "claim": "In instruction `migrate_v1` (src/lib.rs:1213-1459), the check `pool.key() == legacy.pool` at src/lib.rs:1295-1299 is made only sometimes: remaining_accounts[..].len() is `LEGACY_ROOT_LEN`.",
+   "places": [
+    "src/lib.rs:1295-1299"
+   ],
+   "repo": "Phat1911/Tributary",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "id": "n-028",
+   "type": "condition",
+   "claim": "In instruction `buy` (src/lib.rs:180-301), the check `comptoir.key() == remaining_accounts[index].comptoir` at src/lib.rs:221 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/lib.rs:221"
+   ],
+   "repo": "Aurory-Game/comptoir",
+   "commit": "0e7229a20e106e33d90531f38c5ed7df80673b9e",
+   "root": "programs/comptoir"
+  },
+  {
+   "id": "n-029",
+   "type": "binding",
+   "claim": "In instruction `create` (src/lib.rs:172-194), account `governance_token_mint` is tied to account `creator_governance_ata` by cpi-callee spl_token::mint_to, at src/instructions/create.rs:254. Enforced only sometimes: cancel_authority is `Authority::Neither` || on some paths only.",
+   "places": [
+    "src/instructions/create.rs:90",
+    "src/instructions/create.rs:254"
+   ],
+   "repo": "restacked-dev/valhalla",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "id": "n-030",
+   "type": "condition",
+   "claim": "In instruction `create` (src/lib.rs:172-194), the check `spl_token::mint_to: destination.mint == mint.key` at src/instructions/create.rs:254 is made only sometimes: cancel_authority is `Authority::Neither` || on some paths only.",
+   "places": [
+    "src/instructions/create.rs:254",
+    "src/instructions/create.rs:178"
+   ],
+   "repo": "restacked-dev/valhalla",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "id": "n-031",
+   "type": "condition",
+   "claim": "In instruction `unwind_co_lp` (src/lib.rs:442-444), the check `ts < Clock::get().unix_timestamp` at src/utils/market.rs:169 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/utils/market.rs:169",
+    "src/utils/market.rs:141"
+   ],
+   "repo": "madschristensen99/wrapsynth",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "id": "n-032",
+   "type": "unknown",
+   "claim": "In instruction `deposit_spl_stake_to_liquid` (src/lib.rs:127-132), the tool could not follow this place, which may hold a check on `stake_account`: checked in a form this tool does not follow: `stake_account.delegation.deactivation_epoch < clock.epoch` (src/instructions/deposit_spl_stake_to_liquid.rs:106).",
+   "places": [
+    "src/instructions/deposit_spl_stake_to_liquid.rs:106"
+   ],
+   "repo": "sunrise-stake/app",
+   "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
+   "root": "programs/sunrise-stake"
+  },
+  {
+   "id": "n-033",
+   "type": "binding",
+   "claim": "In instruction `update_referral` (src/lib.rs:62-64), account `global_state` is tied to account `new_msol_token_partner_account` by field equality, at src/instructions/admin.rs:170. Enforced only sometimes: referral_state.msol_token_partner_account != new_msol_token_partner_account.key() || referral_state.partner_account != new_partner_account.key().",
+   "places": [
+    "src/instructions/admin.rs:213",
+    "src/instructions/admin.rs:170"
+   ],
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "id": "n-034",
+   "type": "unknown",
+   "claim": "In instruction `close_admin_registry` (src/lib.rs:134-138), the tool could not follow this place, which may hold a check on the instruction: the files read hold 20 bodies named `handler`, and which one runs here is not known (src/lib.rs:137).",
+   "places": [
+    "src/lib.rs:137"
+   ],
+   "repo": "SRWA-Cypherpunk/SRWA",
+   "commit": "fab67ef08b3fbd49518f1bcb32ab15efe58173f8",
+   "root": "programs/srwa_factory"
+  },
+  {
+   "id": "n-035",
+   "type": "binding",
+   "claim": "In instruction `release_init_via_hub_v0` (src/lib.rs:36-43), account `release_signer` is tied to account `royalty_token_account` by cpi-callee spl_token::transfer, at src/state/release.rs:182. Enforced only sometimes: release.royalty_recipients[..].is_some() && release.royalty_recipients[..].owed > 0.",
+   "places": [
+    "src/instructions/release_init_via_hub_v0.rs:24",
+    "src/state/release.rs:182"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-036",
+   "type": "unknown",
+   "claim": "In instruction `delete_composable_policy` (src/lib.rs:189-194), the tool could not follow this place, which may hold a check on `owner`, `rent_payer`: checked in a form this tool does not follow: `remaining_accounts[(0 or 0 + 1)].key != destination.key` (src/shared/account_close.rs:28).",
+   "places": [
+    "src/shared/account_close.rs:28"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-037",
+   "type": "unknown",
+   "claim": "In instruction `commit_mint` (src/lib.rs:317-376), the tool could not follow this place, which may hold a check on `canvas_model`, `metadata_account`: checked in a form this tool does not follow: `metadata.collection.key == canvas_model.collection_mint` (src/lib.rs:331).",
+   "places": [
+    "src/lib.rs:331"
+   ],
+   "repo": "plutoniansgame/canvas",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "root": "programs/canvas"
+  },
+  {
+   "id": "n-038",
+   "type": "condition",
+   "claim": "In instruction `deposit` (src/lib.rs:50-52), the check `v <= i128::MAX` at src/engine/wide_math.rs:785 is made only sometimes: delta_p != 0 && (delta_p != 0 && market.oi_eff_short_q != 0 && (delta_p != 0 && market.oi_eff_long_q != 0 && market.long_a != 0 || delta_p != 0 && market.short_a != 0) || delta_p != 0 && market.oi_eff_short_q == 0 && market.oi_eff_long_q != 0 && market.long_a != 0).",
+   "places": [
+    "src/engine/wide_math.rs:785",
+    "src/engine/risk.rs:661"
+   ],
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "id": "n-039",
+   "type": "binding",
+   "claim": "In instruction `place_order` (src/lib.rs:32-35), account `token_vault` is tied to account `token_program` by PDA seeds, at src/instructions/place_order.rs:70. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/place_order.rs:328",
+    "src/instructions/place_order.rs:70"
+   ],
+   "repo": "VK-RED/clobby",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "id": "n-040",
+   "type": "unknown",
+   "claim": "In instruction `refresh_price_list` (src/lib.rs:54-59), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `TrancheLpSupplies::from_account_data` (src/oracles/exponent_tranching.rs:56).",
+   "places": [
+    "src/oracles/exponent_tranching.rs:56"
+   ],
+   "repo": "Kamino-Finance/scope",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "id": "n-041",
+   "type": "condition",
+   "claim": "In instruction `log_voter_info` (src/lib.rs:128-134), the check `voter.deposits[..].is_used` at src/instructions/log_voter_info.rs:37 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/instructions/log_voter_info.rs:37"
+   ],
+   "repo": "metaplex-foundation/aura-staking",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "id": "n-042",
+   "type": "condition",
+   "claim": "In instruction `approve_request` (src/lib.rs:71-76), the check `value_end <= request.data.len()` at src/extensions/tlv.rs:19 is made only sometimes: !(matches!(ctx.accounts.request.request_type, RequestType::Deposit)) && request.data.len() > REQUEST_TLV_START || matches!(ctx.accounts.request.request_type, RequestType::Deposit) && request.data.len() > REQUEST_TLV_START.",
+   "places": [
+    "src/extensions/tlv.rs:19",
+    "src/instructions/approve_request.rs:184"
+   ],
+   "repo": "solana-foundation/vault",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "id": "n-043",
+   "type": "unknown",
+   "claim": "In instruction `release_init_via_hub` (src/lib.rs:26-34), the tool could not follow this place, which may hold a check on `authority`, `authority_token_account`: checked in a form this tool does not follow: `release.royalty_recipients[..].recipient_authority == authority.key()` (src/state/release.rs:423).",
+   "places": [
+    "src/state/release.rs:423"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-044",
+   "type": "binding",
+   "claim": "In instruction `mint_folio_token` (src/lib.rs:213-219), account `user_pending_basket` is tied to account `folio_basket` by field equality, at src/utils/accounts/user_pending_basket.rs:274. Enforced only sometimes: user_pending_basket.basket.token_amounts[..].mint != Pubkey::default().",
+   "places": [
+    "src/instructions/user/mint_folio/mint_folio_token.rs:70",
+    "src/utils/accounts/user_pending_basket.rs:274"
+   ],
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "id": "n-045",
+   "type": "unknown",
+   "claim": "In instruction `update_voter_weight` (src/lib.rs:504-609), the tool could not follow this place, which may hold a check on `config`: the files read hold no body of `get_proposal_data` (src/lib.rs:550).",
+   "places": [
+    "src/lib.rs:550"
+   ],
+   "repo": "pyth-network/governance",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "id": "n-046",
+   "type": "condition",
+   "claim": "In instruction `refresh_price_list` (src/lib.rs:54-59), the check `absolute_diff * FULL_BPS <= ref_price_decimal * max_ref_ratio_tolerance_bps` at src/utils/price_impl.rs:46 is made only sometimes: oracle_mappings.ref_price[tokens[..]] != u16::MAX.",
+   "places": [
+    "src/utils/price_impl.rs:46"
+   ],
+   "repo": "Kamino-Finance/scope",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "id": "n-047",
+   "type": "binding",
+   "claim": "In instruction `verify_ingredient` (src/lib.rs:1996-2001), account `ingredient_item_class` is tied to account `build` by field equality, at src/instructions/verify_ingredient.rs:73-75. Enforced only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/instructions/verify_ingredient.rs:20",
+    "src/instructions/verify_ingredient.rs:73-75"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-048",
+   "type": "unknown",
+   "claim": "In instruction `modify_royalties` (src/lib.rs:70-75), the tool could not follow this place, which may hold a check on `mint`: the files read hold no body of method `starts_with` (src/instructions/mint/royalties/modify.rs:114).",
+   "places": [
+    "src/instructions/mint/royalties/modify.rs:114"
+   ],
+   "repo": "wen-community/wen-program-library",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "id": "n-049",
+   "type": "binding",
+   "claim": "In instruction `withdraw_tokens` (src/lib.rs:421-516), account `stake_account_custody` is tied to account `custody_authority` by cpi-callee spl_token::transfer, at src/lib.rs:438-445. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:598",
+    "src/lib.rs:438-445"
+   ],
+   "repo": "wormhole-foundation/multigov",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "id": "n-050",
+   "type": "binding",
+   "claim": "In instruction `claim_protocol_fees` (src/lib.rs:87-89), account `pair` is tied to account `reserve0_vault` by cpi-callee spl_token::transfer, at src/utils/token.rs:106-119 and src/utils/token.rs:121-134. Enforced only sometimes: team_amount0 <= 0 && (buybacks_amount0 <= 0 && futarchy_amount0 > 0 && futarchy_amount0 != 0 || buybacks_amount0 > 0 && (buybacks_amount0 != 0 || futarchy_amount0 > 0 && futarchy_amount0 != 0)) || team_amount0 > 0 && (buybacks_amount0 <= 0 && futarchy_amount0 > 0 && futarchy_amount0 != 0 || buybacks_amount0 > 0 && (buybacks_amount0 != 0 || futarchy_amount0 > 0 && futarchy_amount0 != 0) || team_amount0 != 0).",
+   "places": [
+    "src/instructions/futarchy/claim_protocol_fees.rs:31",
+    "src/utils/token.rs:106-119",
+    "src/utils/token.rs:121-134"
+   ],
+   "repo": "omnipair/omnipair-rs",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "id": "n-051",
+   "type": "disagreement",
+   "claim": "State type `Release`, relation `royalty_recipients[..].recipient_authority == authority.key()`. Always enforced in `release_revenue_share_collect` (account `release`, src/state/release.rs:423); `release_revenue_share_collect_via_hub` (account `release` with `hub_signer`, src/state/release.rs:423); `release_revenue_share_transfer` (account `release`, src/state/release.rs:423). Instruction `release_claim` also takes this state type as writable (account `release`, src/instructions/release_claim.rs:17) and does not enforce it.",
+   "places": [
+    "src/instructions/release_claim.rs:17",
+    "src/state/release.rs:423"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-052",
+   "type": "condition",
+   "claim": "In instruction `deposit` (src/lib.rs:27-29), the check `remaining_accounts[..][3].len() >= 64 + 8` at src/utils.rs:288 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/utils.rs:288"
+   ],
+   "repo": "solanabr/solana-vault-standard",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "id": "n-053",
+   "type": "binding",
+   "claim": "In instruction `release_revenue_share_collect_via_hub` (src/lib.rs:66-71), account `release` is tied to account `hub_signer` by field equality, at src/state/release.rs:423. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/release_revenue_share_collect_via_hub.rs:23",
+    "src/state/release.rs:423"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-054",
+   "type": "unknown",
+   "claim": "In instruction `quote` (src/lib.rs:154-159), the tool could not follow this place, which may hold a check on `send_library_config`, `send_library_info`, `send_library_program`: checked in a form this tool does not follow: `send_library == PDA of seeds [MESSAGE_LIB_SEED, [send_library_info.message_lib_bump]] of program send_library_program.key()` (src/instructions/oapp/send.rs:140-145).",
+   "places": [
+    "src/instructions/oapp/send.rs:140-145"
+   ],
+   "repo": "LayerZero-Labs/monorepo-external",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "id": "n-055",
+   "type": "unknown",
+   "claim": "In instruction `extend_stake` (src/lib.rs:150-164), the tool could not follow this place, which may hold a check on `voter`: checked in a form this tool does not follow: `source_available_tokens >= additional_amount` (src/instructions/extend_stake.rs:45-49).",
+   "places": [
+    "src/instructions/extend_stake.rs:45-49"
+   ],
+   "repo": "metaplex-foundation/aura-staking",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "id": "n-056",
+   "type": "condition",
+   "claim": "In instruction `release_revenue_share_transfer` (src/lib.rs:73-78), the check `release.royalty_recipients[..].recipient_authority == new_royalty_recipient.key()` at src/state/release.rs:423 is made only sometimes: u64::from(release.head).checked_add(1) > 10.",
+   "places": [
+    "src/state/release.rs:423",
+    "src/state/release.rs:160"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-057",
+   "type": "binding",
+   "claim": "In instruction `execute_composable` (src/lib.rs:181-187), account `intermediate_input_token_account` is tied to account `composable_policy` by cpi-callee spl_token::transfer, at src/instructions/composable/execute_composable.rs:533 and src/instructions/composable/execute_composable.rs:480 and src/instructions/composable/execute_composable.rs:495-499 and src/instructions/composable/execute_composable.rs:515 and src/instructions/composable/execute_composable.rs:625 and src/instructions/composable/execute_composable.rs:655. Enforced only sometimes: (composable_policy.forward_config.instruction_constraint.program_id == Pubkey::default() || composable_policy.forward_config.output_mint == Pubkey::default() || composable_policy.forward_config.input_mint == composable_policy.forward_config.output_mint) && (composable_policy.forward_config.instruction_constraint.program_id != Pubkey::default() && composable_policy.forward_config.output_mint != Pubkey::default() && composable_policy.forward_config.input_mint != composable_policy.forward_config.output_mint || composable_policy.forward_config.instruction_constraint.program_id != Pubkey::default() && composable_policy.forward_config.output_mint == Pubkey::default() || (!(remaining_accounts[last] is `None`) || remaining_accounts[last] is `None` && gateway_fee > 0) && (!(remaining_accounts[last] is `Some (ata)`) || gateway_residual > 0 || remaining_accounts[last] is `Some (ata)` && scheduler_cut > 0) || amount > 0 || protocol_cut > 0) && (composable_policy.forward_config.instruction_constraint.program_id == Pubkey::default() || composable_policy.forward_config.output_mint != Pubkey::default() || (!(remaining_accounts[last] is `None`) || remaining_accounts[last] is `None` && gateway_fee > 0) && (!(remaining_accounts[last] is `Some (ata)`) || gateway_residual > 0 || remaining_accounts[last] is `Some (ata)` && scheduler_cut > 0) || protocol_cut > 0 || residue > 0) || composable_policy.forward_config.instruction_constraint.program_id != Pubkey::default() && composable_policy.forward_config.output_mint != Pubkey::default() && composable_policy.forward_config.input_mint != composable_policy.forward_config.output_mint && ((!(remaining_accounts[last] is `None`) || remaining_accounts[last] is `None` && gateway_fee > 0) && (!(remaining_accounts[last] is `Some (ata)`) || gateway_residual > 0 || remaining_accounts[last] is `Some (ata)` && scheduler_cut > 0) || protocol_cut > 0 || residue > 0).",
+   "places": [
+    "src/instructions/composable/execute_composable.rs:790",
+    "src/instructions/composable/execute_composable.rs:533",
+    "src/instructions/composable/execute_composable.rs:480",
+    "src/instructions/composable/execute_composable.rs:495-499",
+    "src/instructions/composable/execute_composable.rs:515",
+    "src/instructions/composable/execute_composable.rs:625",
+    "src/instructions/composable/execute_composable.rs:655"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-058",
+   "type": "disagreement",
+   "claim": "State type `Release`, relation `royalty_recipients[..].recipient_authority == authority.key()`. Always enforced in `release_revenue_share_collect` (account `release`, src/state/release.rs:423); `release_revenue_share_collect_via_hub` (account `release` with `hub_signer`, src/state/release.rs:423); `release_revenue_share_transfer` (account `release`, src/state/release.rs:423). Instruction `release_close_edition` also takes this state type as writable (account `release`, src/instructions/release_close_edition.rs:14) and does not enforce it.",
+   "places": [
+    "src/instructions/release_close_edition.rs:14",
+    "src/state/release.rs:423"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-059",
+   "type": "binding",
+   "claim": "In instruction `execute_composable` (src/lib.rs:181-187), account `fee_payer` is tied to account `user_payment` by field equality, at src/shared/schedule.rs:392. Enforced only sometimes: !(matches!(composable_policy.policy_type, PolicyType::PayAsYouGo { .. })) && forward_amount is `None` && composable_policy.policy_type is `PolicyType::Milestone { milestone_amounts, milestone_timestamps, current_milestone, release_condition, total_milestones, .. }` && composable_policy.policy_type.release_condition & RELEASE_GATEWAY == 0 && composable_policy.policy_type.release_condition & RELEASE_OWNER != 0 || matches!(composable_policy.policy_type, PolicyType::PayAsYouGo { .. }) && composable_policy.policy_type is `PolicyType::Milestone { milestone_amounts, milestone_timestamps, current_milestone, release_condition, total_milestones, .. }` && composable_policy.policy_type.release_condition & RELEASE_GATEWAY == 0 && composable_policy.policy_type.release_condition & RELEASE_OWNER != 0.",
+   "places": [
+    "src/instructions/composable/execute_composable.rs:662",
+    "src/shared/schedule.rs:392"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-060",
+   "type": "unknown",
+   "claim": "In instruction `claim_fees` (src/lib.rs:117-119), the tool could not follow this place, which may hold a check on `claimer`, `market`, `protocol`: checked in a form this tool does not follow: `market.vault_balance.checked_sub(actual_claim) >= senior` (src/engine/risk.rs:1646).",
+   "places": [
+    "src/engine/risk.rs:1646"
+   ],
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "id": "n-061",
+   "type": "condition",
+   "claim": "In instruction `execute_payment` (src/lib.rs:79-84), the check `gateway.key() == remaining_accounts[..].gateway` at src/shared/referral.rs:395 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/shared/referral.rs:395",
+    "src/shared/referral.rs:155"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-062",
+   "type": "unknown",
+   "claim": "In instruction `reconcile_global_debt` (src/lib.rs:472-474), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `Vault::try_deserialize` (src/instructions/reconciliation.rs:44).",
+   "places": [
+    "src/instructions/reconciliation.rs:44"
+   ],
+   "repo": "madschristensen99/wrapsynth",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "id": "n-063",
+   "type": "binding",
+   "claim": "In instruction `mint_folio_token` (src/lib.rs:213-219), account `folio_basket` is tied to account `user_pending_basket` by field equality, at src/utils/accounts/user_pending_basket.rs:274. Enforced only sometimes: user_pending_basket.basket.token_amounts[..].mint != Pubkey::default().",
+   "places": [
+    "src/instructions/user/mint_folio/mint_folio_token.rs:64",
+    "src/utils/accounts/user_pending_basket.rs:274"
+   ],
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "id": "n-064",
+   "type": "binding",
+   "claim": "In instruction `update_referral` (src/lib.rs:62-64), account `new_msol_token_partner_account` is tied to account `global_state` by field equality, at src/instructions/admin.rs:170. Enforced only sometimes: referral_state.msol_token_partner_account != new_msol_token_partner_account.key() || referral_state.partner_account != new_partner_account.key().",
+   "places": [
+    "src/instructions/admin.rs:228",
+    "src/instructions/admin.rs:170"
+   ],
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  }
+ ]
+}
