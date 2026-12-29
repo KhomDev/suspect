@@ -15,7 +15,7 @@ This report documents the remediation of the engineering, benchmark, and documen
    - All 15 previously zero-unknown non-Solana repos (including `permit2`, `openzeppelin-contracts`, `solady`, `v4-periphery`, `curve-dao-contracts`, `deepbookv3`, `aux-exchange`, and `cw-plus`) 
      and all 8 brand-new unseen repos now report non-zero IR `Unknown` counts in `blind_spots`, pinned by `tests/frontend_unknowns.rs`.
 4. **Documentation & Zero-Regression Script Fixes (`080b4d6`):**
-   - Corrected `README.md` (`cargo install` availability and map accuracy contradiction), `docs/research-r8.md` (commit hash and two packet SHA-256 checksums), and the zero-regression comparison script so `missing_both` cells fail rather than counting as matches.
+   - Corrected `README.md` (`cargo install` availability and map accuracy contradiction), `docs/history/research-r8.md` (commit hash and two packet SHA-256 checksums), and the zero-regression comparison script so `missing_both` cells fail rather than counting as matches.
 
 ## 2. Verification of Previously Inverted Native Solana Cells
 

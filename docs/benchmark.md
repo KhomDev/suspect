@@ -132,7 +132,7 @@ Everything here is DEV or TUNE data, never held out. V1, V2, FINAL, GATE and PLA
   clearing the gate) cannot be met on this set. Counts only; no hypothesis text was read.
 - **Labeller construction check** (`eval/results/packet-construction-r5.md`): 22/24 packets read as constructed
   (vuln side 10/12 real-shape, fix side 12/12 false-by-construction). One reader, no kappa.
-- Ceiling analysis: `SUSPECT_CEILING_R5.md`.
+- Ceiling analysis: `docs/history/SUSPECT_CEILING_R5.md`.
 
 **Erratum (R5).** R5 added the public label fields `mechanism` and `confirmation` to the 10 `recall-sol-v4` DEV units that
 lacked them (DEV labels are readable by rule). The change is additive: no unit, pin, tree hash, ground-truth span or split
@@ -223,7 +223,7 @@ round-by-round progression is in § Rounds above.
 | B1 checklist at K=25, same units | **6/39** (15.4%); suspect minus B1 = -2.6 points, paired bootstrap [-0.25, +0.18] | `eval/results/dev-r5-v5.json` |
 | B2 shuffled suspect, same units | **3/39** (7.7%) | `eval/results/dev-r5-v5.json` |
 | production stratum only, n=17 | suspect **0/17**, B1 3/17 (17.6%), B2 0/17 | `eval/results/dev-r5-v5.json` |
-| planted mutants on production code (320 mutants, 8 programs, 18 operators, K=25) | **10/320 = 3.1%** detected; a peer-lattice prototype (not shipped) reaches 8.8% | `eval/results/plant-tune-r5-baseline-e2.json`, `SUSPECT_CEILING_R5.md` |
+| planted mutants on production code (320 mutants, 8 programs, 18 operators, K=25) | **10/320 = 3.1%** detected; a peer-lattice prototype (not shipped) reaches 8.8% | `eval/results/plant-tune-r5-baseline-e2.json`, `docs/history/SUSPECT_CEILING_R5.md` |
 | mutation testing of the source | CI runs `cargo-mutants` on every changed file; a surviving mutant fails the build unless pinned as equivalent with a written reason | `.cargo/mutants.toml`, `docs/mutants.md` |
 
 ### What is not measured, or is failing
@@ -231,7 +231,7 @@ round-by-round progression is in § Rounds above.
 - **Generator recall does not beat the plain checklist.** 5/39 against B1 6/39
   (R5, pooled DEV). On the 17 production-code DEV units suspect hits 0 and B1
   hits 3. T3 of the R5 plan (beat B1 by 15 points on production code) is
-  missed; the stop rule and its reasons are in `SUSPECT_CEILING_R5.md`.
+  missed; the stop rule and its reasons are in `docs/history/SUSPECT_CEILING_R5.md`.
 - **Generator construction precision is about zero.** 0/18 on a seeded TUNE
   sample (one reader; a second pass found 1/18), SX08 0/30 on its own gate set,
   SX07 0/10 after its own fixes. Every generator stays below the 50% Wilson

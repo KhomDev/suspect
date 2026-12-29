@@ -39,7 +39,7 @@ In R7, we executed a preregistered, three-track Orchestrator session (Research &
 
 ## 2. Methodology & Preregistration Discipline
 
-1. **Preregistration before measurement:** `eval/PREREGISTRATION_AMENDMENT_11_MAP_ACCURACY.md` and `docs/r7/contracts.md` were committed on `a2f5f2a` before any external repo was fetched or any cell was labelled.
+1. **Preregistration before measurement:** `eval/PREREGISTRATION_AMENDMENT_11_MAP_ACCURACY.md` and `docs/history/r7/contracts.md` were committed on `a2f5f2a` before any external repo was fetched or any cell was labelled.
 2. **Corpus (`MAP-PUBLIC` only, outside git):** All 7 `MAP-PUBLIC` repositories listed in `eval/repo_roles.json` were checked out at their exact pinned commits into `/workspace/suspect-r7/corpora/` (logged in `eval/r7/corpus_fetch_log.json`):
    - **Native (2):** `light-protocol-v1` (`9230a389`, 25,675 LOC), `token-vesting` (`6234f982`, 2,477 LOC).
    - **Anchor (5):** `clockwork` (`84f200aa`, 14,420 LOC), `perpetuals` (`ebfb4972`, 13,370 LOC), `quarry` (`df6a75aa`, 6,291 LOC), `squads-mpl` (`3440b743`, 3,165 LOC), `multisig` (`435d6eb1`, 337 LOC).

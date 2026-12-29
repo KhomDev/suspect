@@ -109,7 +109,7 @@ Summary of the 15 changed `correct` cells: **6 genuinely preserved/improved**, *
 
 ## 3. Runtime Benchmark Status (38.4)
 
-The earlier `-51.24% runtime` speedup claim has been **removed**. That figure compared R11 timings against an R10 run taken while other builds were running on the box. Against the quieter R9 baseline (`docs/research-r9.md`):
+The earlier `-51.24% runtime` speedup claim has been **removed**. That figure compared R11 timings against an R10 run taken while other builds were running on the box. Against the quieter R9 baseline (`docs/history/research-r9.md`):
 
 - Solana: `587.68 ms` (R9) → `615.35 ms` (R11) — **slower**, not faster.
 - Foundry: `169.74 ms` (R9) → `205.24 ms` (R11) — **slower**, not faster.
@@ -123,7 +123,7 @@ Clean back-to-back idle-box timing of `main` vs PR 38 will be measured once no c
 
 Direct inspection of `eval/r7`, `eval/r8`, `eval/r9`, `eval/r10`, and git history shows:
 
-- **R9 (80 cells: 40 Foundry, 40 Vyper) and R10 (53 cells: 40 Move, 13 CosmWasm):** Reader A and Reader B have **identical evidence text in 133/133 cells** (40/40 Foundry, 40/40 Vyper, 40/40 Move, 13/13 CosmWasm), committed in single commits (`33583bf4` for R9, `b20068b1` for R10). They are **not** independent readers; `docs/research-r9.md`, `docs/research-r10.md`, and `CHANGELOG.md` have been updated accordingly.
+- **R9 (80 cells: 40 Foundry, 40 Vyper) and R10 (53 cells: 40 Move, 13 CosmWasm):** Reader A and Reader B have **identical evidence text in 133/133 cells** (40/40 Foundry, 40/40 Vyper, 40/40 Move, 13/13 CosmWasm), committed in single commits (`33583bf4` for R9, `b20068b1` for R10). They are **not** independent readers; `docs/history/research-r9.md`, `docs/history/research-r10.md`, and `CHANGELOG.md` have been updated accordingly.
 - **R8 unseen (60 cells):** Written by a single script (`eval/tools/r8_write_unseen_labels.py`, commit `dd713b83`) from one `LABELS` list where each entry has `[idx, verdict_a, verdict_b, consensus, root_cause, evidence]` — sharing **one identical evidence string across Reader A, Reader B, and consensus in 60/60 cells**. Not independent readers.
 - **R7 baseline (62 cells):** Written by a single script (`eval/tools/r7_write_labels.py`, commit `fbafe871`) containing dicts `A`, `B`, and `ADJ` in one file; **46/62 cells have identical evidence strings** between Reader A and Reader B. Not independent readers.
 - **R7 fresh (40 cells):** Written by a single script (`eval/tools/r7_write_fresh_labels.py`, commit `2ba416b5`) containing dicts `A`, `B`, and `ADJ` in one file; Reader A and Reader B have distinct evidence phrasing in 40/40 cells, but both tables were authored together in the same script and single commit rather than in isolated blind passes.
