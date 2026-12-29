@@ -290,3 +290,102 @@ fn row_j_in_vyper_a_lookup_by_the_caller_is_not_an_equality_with_the_caller() {
         ["constraint = self.owner == msg_sender.key()"]
     );
 }
+
+const HELPERS: &str = "
+    function _reads() internal view returns (bool) { return msg.sender == owner; }
+    function reads() public view returns (bool) { return msg.sender == owner; }
+    function _deep() internal view returns (bool) { return _deeper(); }
+    function _deeper() internal view returns (bool) { return _reads(); }
+    function rejects() public view { if (msg.sender != owner) revert(); }
+    function rejectsDeep() public view { rejects(); }
+    function silent() public view returns (uint256) { return balances[msg.sender]; }
+    function _given(address who) internal view { require(who == owner); }
+    function _keeps(address who) internal { balances[who] = 1; }
+    modifier either() { if (msg.sender == owner) { _; } else { revert(); } }
+    modifier both() { if (msg.sender == owner) { _; } else { _; } }
+    modifier short() { if (msg.sender == owner) _; }
+    modifier other() { if (msg.sender == owner) { balances[owner] = 1; } else { _; } }
+    modifier called() { if (_reads()) { _; } }
+    modifier later() { require(c()); if (msg.sender == owner) { _; } }
+    modifier fixedOne() { if (tx.origin == owner) { _; } }
+    modifier noBody() { if (msg.sender == owner) { balances[owner] = 1; } _; }
+";
+
+const CALLS: &str = "
+require(_deep());
+require(reads());
+rejects();
+rejectsDeep();
+silent();
+reads();
+_given(msg.sender);
+_keeps(msg.sender);
+missing();
+missing(); missing();
+missing(); absent();
+super.missing();
+Missing(owner);
+new missing();
+emit missing(msg.sender);
+revert missing(msg.sender);
+balances[owner] = 1; emit missing(msg.sender);
+if (c) { emit missing(msg.sender); }
+uint256(1);
+registry.check(msg.sender);
+registry.check(owner);
+registry.of(owner).check(msg.sender);
+registry.list[1].check(msg.sender);
+registry.of(owner, f(1)).list[g(2)].check(msg.sender);
+(registry).check(msg.sender);
+uint256 x = registry.check(msg.sender);
+uint256 y = 1 + registry.at(1).check(msg.sender);
+this.registry.check(msg.sender);
+Registry(owner).check(msg.sender);
+token.transfer(msg.sender, 1);
+abi.encode(msg.sender);
+registry.abi.encode(msg.sender);
+require(registry.check(msg.sender));
+require(registry.check(msg.sender) || c);
+missing(); registry.check(msg.sender);
+address me = msg.sender; registry.check(me);
+";
+
+const MODIFIERS: [&str; 8] = [
+    "either", "both", "short", "other", "called", "later", "fixedOne", "noBody",
+];
+
+#[test]
+fn every_call_that_may_check_the_caller_is_named_as_pinned() {
+    let mut all = String::new();
+    let mut show = |title: &str, ins: &InstructionMap| {
+        let signer = if ins.no_signer.is_some() {
+            "no signer"
+        } else {
+            "undecided"
+        };
+        let named = unresolved_caller_checks(ins).join(" ; ");
+        all += &format!("{title}\n    {signer}: {named}\n");
+    };
+    for body in CALLS.trim().lines() {
+        show(body, &contract(HELPERS, body));
+    }
+    for modifier in MODIFIERS {
+        let source = format!(
+            "contract A {{
+                address owner;
+                IERC20 token;
+                mapping(address => uint256) balances;
+                {HELPERS}
+                function pay(address to) external {modifier} {{ token.transfer(to, 1); }}
+            }}"
+        );
+        show(modifier, &instruction(&source, "pay"));
+    }
+    let path = "tests/caller_checks.txt";
+    if std::env::var("UPDATE_GOLDEN").is_ok() {
+        std::fs::write(path, all).unwrap();
+        return;
+    }
+    let pinned = std::fs::read_to_string(path).unwrap().replace('\r', "");
+    assert_eq!(all, pinned, "read the drift, then run UPDATE_GOLDEN=1");
+}

@@ -1,0 +1,88 @@
+require(_deep());
+    undecided: _deep()
+require(reads());
+    undecided: reads()
+rejects();
+    undecided: rejects()
+rejectsDeep();
+    undecided: rejectsDeep()
+silent();
+    no signer: 
+reads();
+    no signer: 
+_given(msg.sender);
+    undecided: _given(msg.sender)
+_keeps(msg.sender);
+    no signer: 
+missing();
+    undecided: missing()
+missing(); missing();
+    undecided: missing()
+missing(); absent();
+    undecided: absent() ; missing()
+super.missing();
+    undecided: missing()
+Missing(owner);
+    no signer: 
+new missing();
+    no signer: 
+emit missing(msg.sender);
+    no signer: 
+revert missing(msg.sender);
+    no signer: 
+balances[owner] = 1; emit missing(msg.sender);
+    no signer: 
+if (c) { emit missing(msg.sender); }
+    no signer: 
+uint256(1);
+    no signer: 
+registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+registry.check(owner);
+    no signer: 
+registry.of(owner).check(msg.sender);
+    undecided: registry.of(owner).check(msg.sender)
+registry.list[1].check(msg.sender);
+    undecided: registry.list [1].check(msg.sender)
+registry.of(owner, f(1)).list[g(2)].check(msg.sender);
+    undecided: registry.of(owner, f(1)).list [g(2)].check(msg.sender)
+(registry).check(msg.sender);
+    undecided: (registry).check(msg.sender)
+uint256 x = registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+uint256 y = 1 + registry.at(1).check(msg.sender);
+    undecided: registry.at(1).check(msg.sender)
+this.registry.check(msg.sender);
+    undecided: this.registry.check(msg.sender)
+Registry(owner).check(msg.sender);
+    undecided: Registry(owner).check(msg.sender)
+token.transfer(msg.sender, 1);
+    no signer: 
+abi.encode(msg.sender);
+    no signer: 
+registry.abi.encode(msg.sender);
+    no signer: 
+require(registry.check(msg.sender));
+    undecided: 
+require(registry.check(msg.sender) || c);
+    no signer: 
+missing(); registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+address me = msg.sender; registry.check(me);
+    undecided: registry.check(me)
+either
+    undecided: 
+both
+    no signer: 
+short
+    undecided: modifier `short` runs the function on one side of `msg.sender == owner`
+other
+    undecided: modifier `other` runs the function on one side of `msg.sender == owner`
+called
+    undecided: modifier `called` runs the function on one side of `_reads()`
+later
+    undecided: c() ; modifier `later` runs the function on one side of `msg.sender == owner`
+fixedOne
+    no signer: 
+noBody
+    no signer: 
