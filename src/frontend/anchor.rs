@@ -75,6 +75,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
     let mut instructions: Vec<&FnDef> = model.free.iter().filter(|f| f.is_instruction).collect();
     instructions.sort_by(|a, b| (&a.span.file, a.span.start).cmp(&(&b.span.file, b.span.start)));
 
+    let expander = Expander::new(&model);
     let resolver = checks::Resolver::new(&model);
     for f in instructions {
         let accounts_type = f.ctx_type.clone();
@@ -115,7 +116,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
             .map(|a| (a.name.clone(), a.clone()))
             .collect();
 
-        let expanded = Expander::new(&model).expand(f, &map, accounts_type.as_deref());
+        let expanded = expander.expand(f, &map, accounts_type.as_deref());
 
         // A close constraint is a lamport sink on the closing account.
         let mut sinks = expanded.effects.sinks;
@@ -735,11 +736,15 @@ fn effective_accounts_type(def: &FnDef, top: Option<&str>) -> Option<String> {
 
 struct Expander<'a> {
     model: &'a Model,
+    modules: std::cell::OnceCell<BTreeSet<Vec<String>>>,
 }
 
 impl<'a> Expander<'a> {
     fn new(model: &'a Model) -> Self {
-        Expander { model }
+        Expander {
+            model,
+            modules: std::cell::OnceCell::new(),
+        }
     }
 
     fn expand(
@@ -1332,7 +1337,11 @@ impl<'a> Expander<'a> {
         Resolve::Ambiguous
     }
 
-    fn known_modules(&self) -> BTreeSet<Vec<String>> {
+    fn known_modules(&self) -> &BTreeSet<Vec<String>> {
+        self.modules.get_or_init(|| self.modules_with_items())
+    }
+
+    fn modules_with_items(&self) -> BTreeSet<Vec<String>> {
         let mut out = BTreeSet::new();
         for f in self.model.free.iter().chain(self.model.methods.iter()) {
             for k in 0..=f.module.len() {

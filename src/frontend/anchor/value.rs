@@ -200,6 +200,9 @@ fn any_of(conditions: &BTreeSet<String>) -> String {
         .flat_map(|condition| split_outside_brackets(condition, " || "))
         .map(str::to_string)
         .collect();
+    if alternatives.len() == 1 {
+        return all_of(&alternatives);
+    }
     let without_what_is_implied = |alternative: &String| -> String {
         let needed: Vec<String> = terms_of(alternative)
             .into_iter()
@@ -223,17 +226,20 @@ fn one_of(alternatives: impl IntoIterator<Item = String>) -> String {
             different.push(alternative);
         }
     }
-    let needs_more_than_another = |alternative: &String| {
-        let needed = BTreeSet::from_iter(terms_of(alternative));
-        different.iter().any(|other| {
-            let less = BTreeSet::from_iter(terms_of(other));
-            less.len() < needed.len() && less.is_subset(&needed)
-        })
+    let needed: Vec<BTreeSet<&str>> = different
+        .iter()
+        .map(|alternative| terms_of(alternative).into_iter().collect())
+        .collect();
+    let needs_no_more_than_another = |terms: &BTreeSet<&str>| {
+        !needed
+            .iter()
+            .any(|less| less.len() < terms.len() && less.is_subset(terms))
     };
     let kept: Vec<&str> = different
         .iter()
-        .filter(|alternative| !needs_more_than_another(alternative))
-        .map(String::as_str)
+        .zip(&needed)
+        .filter(|(_, terms)| needs_no_more_than_another(terms))
+        .map(|(alternative, _)| alternative.as_str())
         .collect();
     kept.join(" || ")
 }
@@ -256,21 +262,27 @@ pub(super) fn one_value_of(texts: BTreeSet<String>) -> String {
 
 fn in_parentheses(text: &str) -> Option<&str> {
     let inner = text.strip_prefix('(')?.strip_suffix(')')?;
-    let (mut depth, mut quoted_until) = (0_i32, 0);
-    for (at, c) in inner.char_indices() {
-        if at < quoted_until {
-            continue;
-        }
-        if let Some(length) = length_of_a_literal(&inner[at..]) {
-            quoted_until = at + length;
-            continue;
-        }
+    let mut depth = 0_i32;
+    for (_, c) in outside_literals(inner) {
         depth += bracket(c);
         if depth < 0 {
             return None;
         }
     }
     (depth == 0).then_some(inner)
+}
+
+fn outside_literals(text: &str) -> impl Iterator<Item = (usize, char)> {
+    let mut literal_ends = 0;
+    text.char_indices().filter(move |(at, c)| {
+        if *at >= literal_ends
+            && matches!(c, '"' | '\'')
+            && let Some(length) = length_of_a_literal(&text[*at..])
+        {
+            literal_ends = at + length;
+        }
+        *at >= literal_ends
+    })
 }
 
 fn length_of_a_literal(text: &str) -> Option<usize> {
@@ -305,16 +317,12 @@ fn terms_of(text: &str) -> Vec<&str> {
 }
 
 fn split_outside_brackets<'t>(text: &'t str, operator: &str) -> Vec<&'t str> {
+    if !text.contains(operator) {
+        return vec![text];
+    }
     let mut parts = Vec::new();
-    let (mut start, mut depth, mut quoted_until) = (0, 0_i32, 0);
-    for (at, c) in text.char_indices() {
-        if at < quoted_until {
-            continue;
-        }
-        if let Some(length) = length_of_a_literal(&text[at..]) {
-            quoted_until = at + length;
-            continue;
-        }
+    let (mut start, mut depth) = (0, 0_i32);
+    for (at, c) in outside_literals(text) {
         depth += bracket(c);
         if depth == 0 && at >= start && text[at..].starts_with(operator) {
             parts.push(&text[start..at]);
@@ -633,9 +641,10 @@ fn without_alternatives_that_assume(condition: &str, statement: &str) -> String 
 fn contradicts_itself(condition: &str) -> bool {
     split_outside_brackets(condition, " || ").iter().all(|way| {
         let terms = terms_of(way);
-        terms
-            .iter()
-            .any(|term| terms.contains(&opposite(term).as_str()))
+        terms.len() > 1
+            && terms
+                .iter()
+                .any(|term| terms.contains(&opposite(term).as_str()))
     })
 }
 
@@ -1232,6 +1241,10 @@ mod tests {
             ("c == '\\'' && b", "c != '\\'' || !b"),
             ("name == \"\\\" && \" || b", "name != \"\\\" && \" && !b"),
             ("a::<'info>(x) && b", "!a::<'info>(x) || !b"),
+            (
+                "name == \"\u{e9} && \" && \u{e9}",
+                "name != \"\u{e9} && \" || !\u{e9}",
+            ),
         ] {
             assert_eq!(opposite(text), expected, "{text}");
         }

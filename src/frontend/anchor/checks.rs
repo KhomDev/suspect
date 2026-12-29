@@ -106,7 +106,7 @@ fn needed_unless_another_branch_passes(
 impl<'a> Resolver<'a> {
     pub(super) fn new(model: &'a Model) -> Self {
         let expander = Expander::new(model);
-        let modules = expander.known_modules();
+        let modules = expander.known_modules().clone();
         let mut module_names: Names = modules.iter().flatten().cloned().collect();
         for file in &model.files {
             let root = crate_prefix(file).trim_end_matches("/src/");
