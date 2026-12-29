@@ -678,6 +678,41 @@ impl Fact {
         }
     }
 
+    pub(super) fn identities_it_could_settle(&self) -> Names {
+        match self {
+            Fact::AnyOf(alternatives) => alternatives
+                .iter()
+                .flatten()
+                .flat_map(Fact::identities_it_could_settle)
+                .collect(),
+            Fact::Compare {
+                left,
+                right,
+                identity,
+                ..
+            } => Fact::Compare {
+                left: left.clone(),
+                equal: true,
+                right: right.clone(),
+                identity: *identity,
+            }
+            .identifies(),
+            Fact::Holds { carries, .. } => carries.clone(),
+            other => other.identifies(),
+        }
+    }
+
+    pub(super) fn is_about_a_signature(&self) -> bool {
+        match self {
+            Fact::Signer(_) => true,
+            Fact::AnyOf(alternatives) => alternatives
+                .iter()
+                .flatten()
+                .any(Fact::is_about_a_signature),
+            _ => false,
+        }
+    }
+
     pub(super) fn identifies(&self) -> Names {
         match self {
             Fact::Signer(account) => Names::from([account.clone()]),

@@ -311,6 +311,20 @@ fn lines(span: proc_macro2::Span) -> (u32, u32) {
     (span.start().line as u32, span.end().line as u32)
 }
 
+fn facts_inside(val: &Val) -> Vec<&Fact> {
+    match val {
+        Val::Bool(cond) => [&cond.yes, &cond.no]
+            .into_iter()
+            .flatten()
+            .flat_map(BTreeMap::keys)
+            .collect(),
+        Val::Items(items) => items.iter().flat_map(facts_inside).collect(),
+        Val::Struct { fields, .. } => fields.values().flat_map(facts_inside).collect(),
+        Val::Success { value, .. } => facts_inside(value),
+        _ => Vec::new(),
+    }
+}
+
 fn deriving_program(program: Option<&Val>) -> String {
     let named: Vec<String> = program
         .into_iter()
@@ -564,11 +578,16 @@ impl<'a> Machine<'_, 'a> {
     }
 
     fn note_values(&mut self, reason: String, span: Span, vals: &[Val]) {
-        let carried: Names = vals.iter().flat_map(|v| self.carries(v)).collect();
-        if carried.is_empty() {
+        let conditions: Vec<&Fact> = vals.iter().flat_map(facts_inside).collect();
+        let mut accounts: Names = vals.iter().flat_map(|v| self.carries(v)).collect();
+        accounts.extend(
+            conditions
+                .iter()
+                .flat_map(|fact| fact.identities_it_could_settle()),
+        );
+        if accounts.is_empty() {
             return;
         }
-        let mut accounts = carried;
         for val in vals {
             if let Val::Data { ty, .. } = val
                 && is_key_type(ty.as_deref()) != Some(false)
@@ -576,7 +595,8 @@ impl<'a> Machine<'_, 'a> {
                 accounts.extend(mentions(val));
             }
         }
-        let signer = vals.iter().any(|v| self.carries_account_info(v));
+        let signer = vals.iter().any(|v| self.carries_account_info(v))
+            || conditions.iter().any(|fact| fact.is_about_a_signature());
         self.note(reason, span, accounts, signer);
     }
 

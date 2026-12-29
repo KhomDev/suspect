@@ -513,3 +513,53 @@ fn no_signer_is_not_claimed_when_the_accounts_struct_was_not_read() {
     let summary = program("ctx: Context<Open>", "");
     assert!(summary.contains("no signer is required"), "{summary}");
 }
+
+#[test]
+fn a_comparison_handed_to_code_that_was_not_read_leaves_its_accounts_undecided() {
+    let handed_over = |statement: &str| {
+        summary_of(&anchor_go(
+            statement,
+            "pub vault: Account<'info, Vault>, pub cranker: UncheckedAccount<'info>, pub other: UncheckedAccount<'info>,",
+        ))
+    };
+    let compared = "ctx.accounts.cranker.key() == ctx.accounts.vault.owner";
+    for statement in [
+        format!("check_condition!({compared}, InvalidCranker);"),
+        format!("check_condition!(n > 0 && {compared}, InvalidCranker);"),
+        format!("shared::ensure({compared})?;"),
+        format!("let same = {compared}; shared::ensure(same)?;"),
+    ] {
+        let summary = handed_over(&statement);
+        let absent = summary
+            .split("\n\n")
+            .find(|part| part.starts_with("no check found"));
+        let absent = absent.unwrap_or_default();
+        assert!(!absent.contains("cranker"), "{statement}: {summary}");
+        assert!(absent.contains("other"), "{statement}: {summary}");
+    }
+    let unrelated = handed_over("check_condition!(n > 0, Bad);");
+    assert!(unrelated.contains("go: cranker, other"), "{unrelated}");
+}
+
+#[test]
+fn a_signature_test_handed_to_code_that_was_not_read_may_require_a_signer() {
+    let moves = |statement: &str| {
+        summary_of(&anchor_go(
+            &format!("{statement} invoke(&ix, &infos)?;"),
+            "pub user: UncheckedAccount<'info>,",
+        ))
+    };
+    for statement in [
+        "check_condition!(ctx.accounts.user.is_signer, NotASigner);",
+        "check_condition!(n > 5 || ctx.accounts.user.is_signer, NotASigner);",
+        "shared::ensure(!ctx.accounts.user.is_signer)?;",
+    ] {
+        let summary = moves(statement);
+        assert!(
+            !summary.contains("no signer is required"),
+            "{statement}: {summary}"
+        );
+    }
+    let unrelated = moves("check_condition!(n > 5, Bad);");
+    assert!(unrelated.contains("no signer is required"), "{unrelated}");
+}
