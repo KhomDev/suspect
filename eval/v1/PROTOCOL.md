@@ -207,3 +207,19 @@ sample 1. The rules for the readers are the same, with the meaning of `any(..)` 
 number added. A claim whose condition is replaced by a number is correct when the check exists at that place and at least one path
 succeeds without it. The repositories are the same as before, and the engine was changed after reading claims about them, so a pass
 says less than one on new repositories would.
+
+### Sample 2: 61 of 66 correct
+
+92.4%, lower bound 83.5%. By type: binding 18 of 20, condition 17 of 20, disagreement 6 of 6, unknown 20 of 20. These numbers are
+over the marks of G2, but this is not a gate, and `condition` was never a type of G2. The readers gave the same label to 64 of 66.
+They differed on `n-034` and `n-036`, one fact read from both sides; the source was read again and both were counted as wrong.
+
+- `n-034`, `n-036`: the condition of a check in a round said "no element differs" where "no element is the same" is true.
+- `n-063`: the program that owns an account of `remaining_accounts` was printed like a stored field.
+- `n-032`, `n-064`: a check that no successful call can reach, because of the length of a list and of the values of an account that
+  was created a moment before. The tool does not follow either, and [limitations.md](../../docs/limitations.md) says so.
+
+The first three were fixed after this. Going through the same code by hand then showed two things that no reader had reported: a
+check that an account is *not* in a list was left out of the map, and a module or a macro at the level of a file that was not read
+was not listed. Both are fixed. No sample was drawn after these changes, so their effect on the share of correct claims is not
+measured.

@@ -129,6 +129,10 @@ The sample takes up to 20 claims of each kind, so the share is not that of all l
 round 4 had two. Both readers agreed on every claim, but they are the same model, so that does not show they are right. A check by
 a person (30 claims of round 4) is **not done yet**. The one wrong claim of round 4 was fixed after the round.
 
+After round 4 the tool learned to say under which condition a check runs. Two samples were drawn of only the lines that are new
+since then, on repositories used before. In the first, 45 of 64 were correct (70.3%); the causes were fixed. In the second, 61 of
+66 were (92.4%, interval from 83.5%), and 17 of 20 of its conditions. So read a condition as a pointer to the line, not as proof.
+
 **Does the diff show a removed or added check?** In 13 of 16 public commits that add a missing check (81%, bar 70%), the diff named the
 right account in the right instruction. A reader called 7 of the 16 weak examples; they are counted.
 
