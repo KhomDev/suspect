@@ -211,3 +211,12 @@ fn a_value_with_two_origins_is_read_as_one_operand() {
         .unwrap();
     assert_eq!(condition, "(0 or vault.total) != 0");
 }
+
+#[test]
+fn a_constraint_without_a_value_is_quoted_as_written() {
+    let summary = summary_of(&anchor_go(
+        "ctx.accounts.vault.total = 1;",
+        "#[account(zero)] pub vault: Account<'info, Vault>, pub payer: Signer<'info>,",
+    ));
+    assert!(summary.contains("has only `zero`"), "{summary}");
+}

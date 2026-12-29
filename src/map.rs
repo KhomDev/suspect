@@ -542,6 +542,7 @@ fn constraint_detail(c: &Constraint) -> String {
             key,
             value,
         } => format!("{namespace}::{key} = {value}"),
+        Constraint::Other { name, value } if value.trim().is_empty() => name.clone(),
         Constraint::Other { name, value } => format!("{name} = {value}"),
     }
 }
