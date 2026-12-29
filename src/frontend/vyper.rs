@@ -1063,14 +1063,6 @@ fn vy_direct_sender_field(
             }
         }
     }
-    for sv in state_names {
-        let prefix = format!("self.{sv}[");
-        if let Some(idx) = clause.find(&prefix)
-            && clause[idx + prefix.len()..].contains("msg_sender")
-        {
-            return Some(sv.clone());
-        }
-    }
     None
 }
 
@@ -2575,7 +2567,7 @@ def initialize(token: address, yield_recipient: address):
                 &BTreeMap::new()
             )
             .as_deref(),
-            Some("balances")
+            None
         );
 
         let params = BTreeSet::new();

@@ -254,3 +254,39 @@ fn an_outside_call_that_is_given_the_caller_is_unresolved_unless_it_pays_the_cal
     let pays = contract("", "token.transfer(msg.sender, 1);");
     assert!(pays.no_signer.is_some());
 }
+
+fn vyper_relations(check: &str) -> Vec<String> {
+    let source = format!(
+        "owner: address
+minters: HashMap[address, bool]
+balances: HashMap[address, uint256]
+
+@external
+def go(amount: uint256):
+    {check}
+    self.balances[msg.sender] = amount
+"
+    );
+    let program = suspect::frontend::vyper::parse_files(&[("src/a.vy".into(), source)], None);
+    map::build(&program)
+        .instructions
+        .iter()
+        .flat_map(relations)
+        .filter(|r| r.contains("== msg_sender.key()"))
+        .collect()
+}
+
+#[test]
+fn row_j_in_vyper_a_lookup_by_the_caller_is_not_an_equality_with_the_caller() {
+    for check in [
+        "assert self.minters[msg.sender]",
+        "assert self.balances[msg.sender] >= amount",
+        "assert self.balances[msg.sender] == amount",
+    ] {
+        assert!(vyper_relations(check).is_empty(), "{check}");
+    }
+    assert_eq!(
+        vyper_relations("assert msg.sender == self.owner"),
+        ["constraint = self.owner == msg_sender.key()"]
+    );
+}
