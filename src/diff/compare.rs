@@ -8,6 +8,8 @@ use crate::map::{AccountMap, AccountStatus, Gap, InstructionMap, Map};
 use crate::span::Span;
 
 const SAME_INSTRUCTION: f64 = 0.8;
+const OR: &str = " || ";
+const AND: &str = " && ";
 
 type SameInstruction<'a> = &'a dyn Fn(&Instruction, &Instruction) -> bool;
 type SameAccount<'a> = &'a dyn Fn(&AccountMap, &AccountMap) -> bool;
@@ -16,6 +18,7 @@ type Tree<'a> = (&'a Program, &'a Map);
 #[derive(Clone)]
 struct Rule {
     text: String,
+    checked: String,
     subject: Subject,
     accounts: BTreeSet<String>,
     enforcement: Enforcement,
@@ -42,6 +45,7 @@ impl Rule {
         };
         Rule {
             text,
+            checked: words(&self.checked),
             subject,
             accounts: self.accounts.iter().map(name).collect(),
             ..self.clone()
@@ -211,7 +215,7 @@ fn access_rule(check: &Check) -> Option<Rule> {
         || !check.identifies.is_empty()
         || !check.identifies_in_some.is_empty()
         || !check.bonds.is_empty()
-        || check.kind == CheckKind::KeyNeq;
+        || matches!(check.kind, CheckKind::KeyNeq | CheckKind::Init);
     let only_selects = matches!(
         &check.enforcement,
         Enforcement::Sometimes { condition, .. } if condition == SELECTS_A_BRANCH
@@ -234,7 +238,7 @@ fn access_rule(check: &Check) -> Option<Rule> {
                 .join(", ");
             match check.kind {
                 CheckKind::Type => (format!("{on}: {}", check.text), Subject::Type(on)),
-                CheckKind::Init => (format!("{on} is created here"), Subject::Other(on)),
+                CheckKind::Init => (format!("{on} is {}", check.text), Subject::Other(on)),
                 _ => (
                     check.text.clone(),
                     Subject::Other(format!("{:?} {on}", check.kind)),
@@ -243,7 +247,9 @@ fn access_rule(check: &Check) -> Option<Rule> {
         }
     };
     let enforcement = match (&check.only_with, &check.enforcement) {
-        (Some(optional), Enforcement::Always) if !check.accounts.contains(optional) => {
+        (Some(optional), Enforcement::Always)
+            if check.signer.is_some() || !check.accounts.contains(optional) =>
+        {
             Enforcement::Sometimes {
                 condition: format!("the optional account `{optional}` is given"),
                 span: check.span.clone(),
@@ -253,6 +259,7 @@ fn access_rule(check: &Check) -> Option<Rule> {
     };
     Some(Rule {
         text,
+        checked: check.text.clone(),
         subject,
         accounts: check.accounts.clone(),
         enforcement,
@@ -277,6 +284,7 @@ fn legacy_rules(ep: &EntryPoint, ins: &InstructionMap) -> Vec<Rule> {
         .iter()
         .map(|g| Rule {
             text: crate::pretty::rust_spacing(&g.detail),
+            checked: String::new(),
             subject: Subject::Other(format!("{:?}", g.kind)),
             accounts: BTreeSet::new(),
             enforcement: Enforcement::Always,
@@ -287,6 +295,7 @@ fn legacy_rules(ep: &EntryPoint, ins: &InstructionMap) -> Vec<Rule> {
         for c in account.constraints.iter().filter(|c| c.kind != "mut") {
             out.push(Rule {
                 text: format!("{}: {}", account.name, c.detail),
+                checked: String::new(),
                 subject: Subject::Other(format!("{} {}", account.name, c.kind)),
                 accounts: BTreeSet::from([account.name.clone()]),
                 enforcement: c.enforcement.clone(),
@@ -447,6 +456,12 @@ fn compare(
         match &candidates[..] {
             [text] => {
                 if let Some(new) = fresh.remove(text) {
+                    renames.push(Rename {
+                        what: "check".into(),
+                        instruction: after.name.clone(),
+                        old: old.text.clone(),
+                        new: new.text.clone(),
+                    });
                     moved_between_paths(old, &new, after, changes);
                 }
                 false
@@ -555,18 +570,40 @@ fn lost(
         new_span: Some(place.clone()),
         ..change(ChangeKind::Removed, &after.name)
     };
-    let alternative = after
-        .ep
-        .checks
-        .iter()
-        .flat_map(|r| &r.checks)
-        .find(|c| c.kind == CheckKind::OneOf && c.text.contains(&old.text));
+    let checks = || after.ep.checks.iter().flat_map(|r| &r.checks);
+    let always = |text: &str| checks().find(|c| c.enforcement.is_always() && c.text == text);
+    let alternative = checks().find(|c| {
+        c.kind == CheckKind::OneOf
+            && alternatives(&c.text).any(|all| all.contains(&old.checked.as_str()))
+    });
     if let Some(check) = alternative {
+        fresh.retain(|_, new| new.checked != check.text);
         changes.push(Change {
             kind: ChangeKind::Weakened,
             now: Some(check.text.clone()),
             reason: Some("it is now one of several alternatives".into()),
             new_span: Some(check.span.clone()),
+            ..base
+        });
+        return;
+    }
+    let had_alternatives = alternatives(&old.checked).count() > 1;
+    let only_one_left = alternatives(&old.checked).find_map(|all| {
+        all.iter()
+            .map(|text| always(text))
+            .collect::<Option<Vec<_>>>()
+    });
+    if had_alternatives
+        && let Some(left) = only_one_left
+        && let [first, ..] = left[..]
+    {
+        let texts: Vec<&str> = left.iter().map(|check| check.text.as_str()).collect();
+        fresh.retain(|_, new| !texts.contains(&new.checked.as_str()));
+        changes.push(Change {
+            kind: ChangeKind::Strengthened,
+            now: Some(texts.join(AND)),
+            reason: Some("before, it was one of several alternatives".into()),
+            new_span: Some(first.span.clone()),
             ..base
         });
         return;
@@ -597,6 +634,10 @@ fn lost(
         return;
     }
     changes.push(base);
+}
+
+fn alternatives(text: &str) -> impl Iterator<Item = Vec<&str>> {
+    text.split(OR).map(|all| all.split(AND).collect())
 }
 
 fn replaces(old: &Rule, new: &Rule) -> bool {

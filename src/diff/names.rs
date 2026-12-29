@@ -1,20 +1,29 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use proc_macro2::{TokenStream, TokenTree};
+use proc_macro2::{Spacing, TokenStream, TokenTree};
 
 use crate::ir::Program;
 
+const DECLARES_THE_NEXT_WORD: [&str; 8] = [
+    "const", "static", "struct", "enum", "type", "trait", "fn", "mod",
+];
+
 #[derive(Default)]
+struct Names {
+    used: BTreeSet<String>,
+    declared: BTreeSet<String>,
+}
+
 pub(super) struct Identifiers {
-    pub(super) old: BTreeSet<String>,
-    pub(super) new: BTreeSet<String>,
+    old: Names,
+    new: Names,
 }
 
 impl Identifiers {
     pub(super) fn of(old: &Program, new: &Program) -> Self {
         Identifiers {
-            old: identifiers(old),
-            new: identifiers(new),
+            old: names_of(old),
+            new: names_of(new),
         }
     }
 
@@ -27,38 +36,51 @@ impl Identifiers {
                 a == b
                     || is_identifier(a)
                         && is_identifier(b)
-                        && !self.new.contains(*a)
-                        && !self.old.contains(*b)
+                        && self.old.declared.contains(*a)
+                        && self.new.declared.contains(*b)
+                        && !self.new.used.contains(*a)
+                        && !self.old.used.contains(*b)
                         && *renamed.entry(a).or_insert(b) == *b
             })
     }
 }
 
-fn identifiers(program: &Program) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
+fn names_of(program: &Program) -> Names {
+    let mut out = Names::default();
     for (_, source) in &program.sources {
         match source.parse::<TokenStream>() {
             Ok(tokens) => collect(tokens, &mut out),
-            Err(_) => out.extend(
-                words(source)
-                    .into_iter()
-                    .filter(|w| is_identifier(w))
-                    .map(str::to_string),
-            ),
+            Err(_) => {
+                for word in words(source).into_iter().filter(|w| is_identifier(w)) {
+                    out.used.insert(word.to_string());
+                    out.declared.insert(word.to_string());
+                }
+            }
         }
     }
     out
 }
 
-fn collect(tokens: TokenStream, out: &mut BTreeSet<String>) {
-    for token in tokens {
+fn collect(tokens: TokenStream, out: &mut Names) {
+    let mut before = String::new();
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        let word = token.to_string();
         match token {
             TokenTree::Group(group) => collect(group.stream(), out),
-            TokenTree::Ident(ident) => {
-                out.insert(ident.to_string());
+            TokenTree::Ident(_) => {
+                let has_a_type = matches!(
+                    tokens.peek(),
+                    Some(TokenTree::Punct(p)) if p.as_char() == ':' && p.spacing() == Spacing::Alone
+                );
+                if has_a_type || DECLARES_THE_NEXT_WORD.contains(&before.as_str()) {
+                    out.declared.insert(word.clone());
+                }
+                out.used.insert(word.clone());
             }
             TokenTree::Punct(_) | TokenTree::Literal(_) => {}
         }
+        before = word;
     }
 }
 
@@ -123,11 +145,41 @@ mod tests {
     use super::*;
 
     fn ids(old: &[&str], new: &[&str]) -> Identifiers {
-        let set = |words: &[&str]| words.iter().map(|w| w.to_string()).collect();
+        let names = |words: &[&str]| {
+            let words: BTreeSet<String> = words.iter().map(|w| w.to_string()).collect();
+            Names {
+                used: words.clone(),
+                declared: words,
+            }
+        };
         Identifiers {
-            old: set(old),
-            new: set(new),
+            old: names(old),
+            new: names(new),
         }
+    }
+
+    #[test]
+    fn a_name_is_declared_by_a_keyword_or_by_the_type_after_it() {
+        let mut names = Names::default();
+        let source = "const ADMIN: Pubkey = other::ID; struct Vault { owner: Pubkey }
+            fn go(n: u64) { if n == LIMIT { spl_token::check(n) } }";
+        collect(source.parse().unwrap(), &mut names);
+        let declared: Vec<&str> = names.declared.iter().map(String::as_str).collect();
+        assert_eq!(declared, ["ADMIN", "Vault", "go", "n", "owner"]);
+        for used in ["ADMIN", "other", "ID", "LIMIT", "spl_token", "check"] {
+            assert!(names.used.contains(used), "{used}");
+        }
+    }
+
+    #[test]
+    fn a_name_from_outside_the_files_is_never_a_rename() {
+        let mut ids = ids(&["who", "spl_token"], &["who", "other_token"]);
+        assert!(ids.is_a_rename("who.key() == spl_token::ID", "who.key() == other_token::ID"));
+        ids.new.declared.remove("other_token");
+        assert!(!ids.is_a_rename("who.key() == spl_token::ID", "who.key() == other_token::ID"));
+        ids.new.declared.insert("other_token".to_string());
+        ids.old.declared.remove("spl_token");
+        assert!(!ids.is_a_rename("who.key() == spl_token::ID", "who.key() == other_token::ID"));
     }
 
     #[test]
