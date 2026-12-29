@@ -174,8 +174,10 @@ jobs:
             exit 0
           fi
 
-          TOTAL_MUTANTS=$(cargo mutants --in-diff "$DIFF_FILE" --list 2>/dev/null | grep -c '^src/' || true)
-          SHARD_MUTANTS=$(cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --list 2>/dev/null | grep -c '^src/' || true)
+          cargo mutants --in-diff "$DIFF_FILE" --list > /tmp/all_mutants.txt
+          cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --list > /tmp/shard_mutants.txt
+          TOTAL_MUTANTS=$(grep -c '^src/' /tmp/all_mutants.txt || true)
+          SHARD_MUTANTS=$(grep -c '^src/' /tmp/shard_mutants.txt || true)
           if [ "$TOTAL_MUTANTS" -eq 0 ] || [ "$SHARD_MUTANTS" -eq 0 ]; then
             MSG="### Mutation shard ${SHARD}: Skipped (0 mutants in diff for this shard; ${TOTAL_MUTANTS} total in diff — nothing tested)"
             echo "$MSG"

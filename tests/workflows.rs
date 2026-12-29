@@ -214,3 +214,13 @@ fn ci_enforces_fmt_clippy_test_and_contamination_check() {
         "ci.yml does not run eval/tools/contamination_check.py"
     );
 }
+
+#[test]
+fn the_mutation_job_does_not_hide_an_error_of_its_tool() {
+    let text = ci();
+    let hiding: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("cargo mutants") && line.contains("2>/dev/null"))
+        .collect();
+    assert!(hiding.is_empty(), "{hiding:?}");
+}
