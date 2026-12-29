@@ -1,0 +1,583 @@
+{
+ "note": "Not a gate.",
+ "commits": 72,
+ "with_changes": 44,
+ "rows": [
+  {
+   "number": 2,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "bcd4a3e4b0bb7584abdbf2ceac831c052e027c68",
+   "instructions": 29,
+   "changes": 0,
+   "reader": "Changes the fee account listed in the next crank instruction the program builds from the current fee to the next worker's fee; not certain this counts as a call into another program."
+  },
+  {
+   "number": 3,
+   "repo": "across-protocol/contracts",
+   "commit": "42f8398eae58826d14889fa625f1ab190c8b12e4",
+   "instructions": 16,
+   "changes": 2,
+   "reader": "Adds the state key to the seeds of the route account in SetEnableRoute and DepositV3."
+  },
+  {
+   "number": 5,
+   "repo": "metaDAOproject/openbook-twap",
+   "commit": "6be340fc9b9fb813b02f2024d314e58b5c9dea26",
+   "instructions": 2,
+   "changes": 2,
+   "reader": "Adds the create_twap_market instruction and its CreateTWAPMarket accounts."
+  },
+  {
+   "number": 7,
+   "repo": "SAID-Protocol/said",
+   "commit": "b97a858a45142143b0b2a9d3d747bed698466908",
+   "instructions": 12,
+   "changes": 2,
+   "reader": "Adds the sponsor_register and sponsor_verify instructions with their Accounts structs."
+  },
+  {
+   "number": 10,
+   "repo": "SRWA-Cypherpunk/SRWA",
+   "commit": "df3b25e2ed9e4a8285bd0d7176acaf0f8c86d1b8",
+   "instructions": 20,
+   "changes": 3,
+   "reader": "Makes mint a signer in ApproveSrwa, replaces the mint owner check and adds token-2022 mint creation calls."
+  },
+  {
+   "number": 11,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "e039f67e60bc2ca7458d646c7eaa880f2fdfb68c",
+   "instructions": 11,
+   "changes": 0,
+   "reader": "Skips the creator verification call in buy and offer execution when the collection ignores creator fees."
+  },
+  {
+   "number": 14,
+   "repo": "sunrise-stake/app",
+   "commit": "18dde720c47e095cd85bb190ec5970824c7368cb",
+   "instructions": 22,
+   "changes": 6,
+   "reader": "Removes, adds and changes account fields in LockGSol, RecoverTickets and UpdateLockAccount and adds an update_nft call."
+  },
+  {
+   "number": 15,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "764805710b92182e3b99075375c40d3f6aa25e7e",
+   "instructions": 36,
+   "changes": 1,
+   "reader": "Changes the seeds of the worker account in WorkerUtilsCreate to total_workers minus one."
+  },
+  {
+   "number": 17,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "d431c9cf0a693b925bc209c2ad1775b2aaa3c452",
+   "instructions": 9,
+   "changes": 4,
+   "reader": "Changes the stake pool key condition before InvalidStakePool from or to and."
+  },
+  {
+   "number": 18,
+   "repo": "metaDAOproject/openbook-twap",
+   "commit": "d1524c1a5259ceff152e44fabec72235544eba2a",
+   "instructions": 10,
+   "changes": 4,
+   "reader": "Adds the close_market instruction and its CloseMarket accounts."
+  },
+  {
+   "number": 21,
+   "repo": "LibrePlex/libreplex-program-library",
+   "commit": "bce5c52b57f74f5a420bbcbe91e39ce3bddf399c",
+   "instructions": 7,
+   "changes": 1,
+   "reader": "Adds the migrate_to_v3 instruction and a migrator account in MigrateToV3."
+  },
+  {
+   "number": 23,
+   "repo": "SRWA-Cypherpunk/SRWA",
+   "commit": "40c90e60a66acf7e251bb8d86780cf4a7d60eba9",
+   "instructions": 21,
+   "changes": 1,
+   "reader": "Adds the close_admin_registry instruction."
+  },
+  {
+   "number": 24,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "3c0f7f89b6ebe492da1d8affb68f9ea9a14abe79",
+   "instructions": 12,
+   "changes": 2,
+   "reader": "Adds the add_quantity_to_sell_order instruction, renames mint_metadata and changes mint constraints."
+  },
+  {
+   "number": 25,
+   "repo": "port-finance/sundial",
+   "commit": "94877ff81c015893eb6168d7d5a911719913ef39",
+   "instructions": 17,
+   "changes": 1,
+   "reader": "Changes the type of lending_market in PortAccounts and renames the instruction to deposit_and_mint_tokens."
+  },
+  {
+   "number": 26,
+   "repo": "StrataFoundation/strata",
+   "commit": "e9fc0c3c91688de1efaccacb54cbbbd1725a3761",
+   "instructions": 5,
+   "changes": 0,
+   "reader": "Adds mint cap and purchase cap checks that return an error in buy_v0."
+  },
+  {
+   "number": 27,
+   "repo": "sunrise-stake/app",
+   "commit": "8252a67ff5f4da65a47289987fee6dc9f38d92b8",
+   "instructions": 8,
+   "changes": 3,
+   "reader": "Adds resize_state, adds liquidity pool accounts and a require_gte check on the pool proportion."
+  },
+  {
+   "number": 28,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "186d5ba78407d03b14bddc640090a55e0765843e",
+   "instructions": 7,
+   "changes": 0,
+   "reader": "Removes the fee account from the queue_new call into the scheduler program."
+  },
+  {
+   "number": 29,
+   "repo": "across-protocol/contracts",
+   "commit": "ac14aee73e78120d2bc66ad0d9889d50dd1407c2",
+   "instructions": 29,
+   "changes": 1,
+   "reader": "Removes the seeds and relay hash constraint from fill_status in CloseFillPda and changes the deadline condition."
+  },
+  {
+   "number": 32,
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "1b7398d723ab88d150dd09d7edc988ceb45c6e61",
+   "instructions": 11,
+   "changes": 2,
+   "reader": "Adds the execute_scheduled_multisig_flow and mark_timed_flow_as_error instructions with their checks."
+  },
+  {
+   "number": 35,
+   "repo": "sablier-labs/solsab",
+   "commit": "000425e23f81c0dbdbe8792a482bae0a23aa1247",
+   "instructions": 12,
+   "changes": 5,
+   "reader": "Adds the sender key to the seeds of stream_nft_mint in several Accounts structs."
+  },
+  {
+   "number": 37,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "7955efb6b6e3e4607891a5fafb824e13789afc05",
+   "instructions": 11,
+   "changes": 1,
+   "reader": "Adds the nft_mint key to the seeds of the init account in CreateBuyOffer."
+  },
+  {
+   "number": 38,
+   "repo": "port-finance/sundial",
+   "commit": "f678cda6917d73f2f4ecabcd1536e1b00b31ec22",
+   "instructions": 17,
+   "changes": 1,
+   "reader": "Adds a sundial literal to the seeds of the sundial account in InitializeSundial."
+  },
+  {
+   "number": 40,
+   "repo": "sunrise-stake/app",
+   "commit": "1c9df729314e53af655f64c0c86a1ef24e6488cc",
+   "instructions": 23,
+   "changes": 7,
+   "reader": "Adds the init_impact_nft_state instruction, NFT accounts in LockGSol and a mint_nft call."
+  },
+  {
+   "number": 44,
+   "repo": "metaDAOproject/openbook-twap",
+   "commit": "f09ebdf95835681aef2afb33e7118ad6db014fdd",
+   "instructions": 8,
+   "changes": 0,
+   "reader": "Replaces the zero time_expiry requirement with a minimum of ten days from now."
+  },
+  {
+   "number": 45,
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "661bf2e9a3e6672abc19fdd3268ed4be2960e1bc",
+   "instructions": 11,
+   "changes": 0,
+   "reader": "Adds a require on the remaining_runs range for program-triggered flows."
+  },
+  {
+   "number": 46,
+   "repo": "SAID-Protocol/said",
+   "commit": "2532b6d2a9f15f939fc10254891c9346b3bfa6a1",
+   "instructions": 7,
+   "changes": 2,
+   "reader": "Adds a require on the treasury authority and address constraints, and removes has_one on treasury."
+  },
+  {
+   "number": 47,
+   "repo": "LibrePlex/libreplex-program-library",
+   "commit": "90201aeacd5ab5c09d9317d566479315dafaf339",
+   "instructions": 8,
+   "changes": 1,
+   "reader": "Enables the claim_excess_rent instruction and changes its account attributes."
+  },
+  {
+   "number": 49,
+   "repo": "SRWA-Cypherpunk/SRWA",
+   "commit": "3d79a7c5ef62c7ee3b841f55094aa9e958fe0dbb",
+   "instructions": 20,
+   "changes": 1,
+   "reader": "Adds the token_program account to ApproveSrwa and makes the admin the mint authority."
+  },
+  {
+   "number": 50,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "be29d3a8513155c4c3aec8b8a52b9a403e276a50",
+   "instructions": 12,
+   "changes": 4,
+   "reader": "Adds a prefix to the seeds of the vault account in several Accounts structs."
+  },
+  {
+   "number": 54,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "178abc645c0a3720df6ceb6d72a790037fe13f24",
+   "instructions": 1,
+   "changes": 0,
+   "reader": "Changes mint::decimals from 9 to 7 in the account attribute of mint in Initialize."
+  },
+  {
+   "number": 55,
+   "repo": "across-protocol/contracts",
+   "commit": "d6497e37809ec3f958d5718c1e0862bc288c2d40",
+   "instructions": 28,
+   "changes": 0,
+   "reader": "Adds a delegate account to Deposit and FillRelay, checks its address and uses it as transfer authority."
+  },
+  {
+   "number": 56,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "58a0591e60e8a159175cd70fe722a05c733c70a7",
+   "instructions": 5,
+   "changes": 0,
+   "reader": "Adds an explicit panic when the duration is below the minimum and clamps the duration above the maximum."
+  },
+  {
+   "number": 58,
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "91ab40e9b50dbab84832d37686a6c9513f5d05a2",
+   "instructions": 8,
+   "changes": 4,
+   "reader": "Removes the update_flow instruction and renames the owner account to requested_by."
+  },
+  {
+   "number": 59,
+   "repo": "SAID-Protocol/said",
+   "commit": "e4338e0a21dcd8904f7bb27c8df48cd71781eba9",
+   "instructions": 20,
+   "changes": 0,
+   "reader": "Adds the treasury account to RegisterAndStake and a fee transfer to it."
+  },
+  {
+   "number": 61,
+   "repo": "sablier-labs/solsab",
+   "commit": "121d1270512da9b045655a058ae2937c7c3671de",
+   "instructions": 11,
+   "changes": 1,
+   "reader": "Adds the withdrawable_amount_of instruction and its accounts."
+  },
+  {
+   "number": 62,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "e7d74e76391cad1773d65653e5b030604bb68230",
+   "instructions": 12,
+   "changes": 1,
+   "reader": "Adds an assertion that the sell order belongs to the comptoir and changes the sell order space."
+  },
+  {
+   "number": 63,
+   "repo": "port-finance/sundial",
+   "commit": "e4b5093fb1e4c0505983619e6fcda827cbca8cae",
+   "instructions": 17,
+   "changes": 0,
+   "reader": "Adds an invariant that liquidation must not raise the risk factor."
+  },
+  {
+   "number": 65,
+   "repo": "sunrise-stake/app",
+   "commit": "086e207733a66bee83a16e037cbef83799cee40c",
+   "instructions": 22,
+   "changes": 0,
+   "reader": "Changes the type of nft_mint in LockGSol from SystemAccount to UncheckedAccount."
+  },
+  {
+   "number": 66,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "29a94e59df8900f331a5d7822f98ac8b37f5d207",
+   "instructions": 35,
+   "changes": 0,
+   "reader": "Changes the config account type to AccountLoader in many Accounts structs and reorders fields in WorkerCreate."
+  },
+  {
+   "number": 67,
+   "repo": "across-protocol/contracts",
+   "commit": "14bb4bda7942931a064a8ecf4810400739fdb9a4",
+   "instructions": 28,
+   "changes": 0,
+   "reader": "Removes the delegate account from Deposit and FillRelay and makes the state account the transfer authority again."
+  },
+  {
+   "number": 68,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "2339a2eaa447b5a243bbf425a7277cacdc0513c3",
+   "instructions": 8,
+   "changes": 0,
+   "reader": "Adds a check that the passed reward vault matches the reward pool before claiming."
+  },
+  {
+   "number": 69,
+   "repo": "metaDAOproject/openbook-twap",
+   "commit": "7c617f905348f90e5891a86fa102444188584677",
+   "instructions": 8,
+   "changes": 0,
+   "reader": "Removes the requirement that the market has no expiry from create_twap_market."
+  },
+  {
+   "number": 71,
+   "repo": "SAID-Protocol/said",
+   "commit": "a9c66eecf917166e45a3a040fc285ae571f0c874",
+   "instructions": 6,
+   "changes": 2,
+   "reader": "Adds the initialize_treasury and withdraw_fees instructions and a treasury account in RegisterAgent."
+  },
+  {
+   "number": 74,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "91f04241a850f9e3b5eb224b04c09e31a244ec25",
+   "instructions": 12,
+   "changes": 1,
+   "reader": "Changes the seeds and space of the collection account in CreateCollection from symbol to name."
+  },
+  {
+   "number": 76,
+   "repo": "sunrise-stake/app",
+   "commit": "038414e8ac285a0ea700d337aae6774fcc67a06f",
+   "instructions": 23,
+   "changes": 4,
+   "reader": "Adds the update_epoch_report instruction with its accounts and an epoch check."
+  },
+  {
+   "number": 78,
+   "repo": "across-protocol/contracts",
+   "commit": "503332fb6b8771775faf36ae9e06b78b95e8a134",
+   "instructions": 21,
+   "changes": 3,
+   "reader": "Adds the initialize_claim_account and claim_relayer_refund instructions and new refund account checks."
+  },
+  {
+   "number": 79,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "6bacee8b3def5c8fcecfe27dc1a69fc957934420",
+   "instructions": 8,
+   "changes": 1,
+   "reader": "Adds the set_flags instruction and skips the unlock check in withdraw when the escape hatch is enabled."
+  },
+  {
+   "number": 80,
+   "repo": "metaDAOproject/openbook-twap",
+   "commit": "f797f91661fcea600cdc2c4050a41662f1ac3c6e",
+   "instructions": 1,
+   "changes": 1,
+   "reader": "Adds a require on the market open_orders_admin in create_twap_market."
+  },
+  {
+   "number": 82,
+   "repo": "SAID-Protocol/said",
+   "commit": "bd4677e5447896bd61bfe71b30992fc7f8417730",
+   "instructions": 16,
+   "changes": 4,
+   "reader": "Adds register_and_stake, request_unstake, complete_unstake and slash_agent instructions with their checks."
+  },
+  {
+   "number": 85,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "feed4c90fdbfa983c79dab2c545d736b4032e8ce",
+   "instructions": 12,
+   "changes": 0,
+   "reader": "Removes the maximum price check from the buy instruction."
+  },
+  {
+   "number": 87,
+   "repo": "sunrise-stake/app",
+   "commit": "06b467178f59b8e927642abab3d8279ac3f3920c",
+   "instructions": 16,
+   "changes": 0,
+   "reader": "Adds mut to the account attributes of state and marinade_state in several Accounts structs."
+  },
+  {
+   "number": 88,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "22cda00c4c6286d5360df26f0b6a3e9bb9b1bcc7",
+   "instructions": 30,
+   "changes": 0,
+   "reader": "Adds a require that the worker is not already in the pool."
+  },
+  {
+   "number": 90,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "1aa84e3b584261117647019db48a1a269cdc077b",
+   "instructions": 6,
+   "changes": 0,
+   "reader": "Changes the seeds that sign stake pool calls from the authority to a new stored creator; not certain this changes the signer, because both hold the same key at creation."
+  },
+  {
+   "number": 91,
+   "repo": "metaDAOproject/openbook-twap",
+   "commit": "7bb326915b5deba840ce83e9dcd6049d68caa67b",
+   "instructions": 1,
+   "changes": 3,
+   "reader": "Replaces the create_market and initialize instructions with create_twap_market and new accounts."
+  },
+  {
+   "number": 92,
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "85048f6ea90f1698682bd431bd1ff0a1d2a01479",
+   "instructions": 11,
+   "changes": 0,
+   "reader": "Applies the due check only to successful runs and adds a schedule-expired check for failed ones."
+  },
+  {
+   "number": 93,
+   "repo": "SAID-Protocol/said",
+   "commit": "7acc2c4f37cc1928a7e0376f2ed80f3fbb2ac48f",
+   "instructions": 20,
+   "changes": 2,
+   "reader": "Adds the stake and add_stake instructions with their checks and accounts."
+  },
+  {
+   "number": 94,
+   "repo": "LibrePlex/libreplex-program-library",
+   "commit": "87e50f24500883c33021d45e04310558d28470e6",
+   "instructions": 10,
+   "changes": 0,
+   "reader": "Comments out the module that holds the CreateInscription accounts and handler; the diff does not show whether the instruction was still in use."
+  },
+  {
+   "number": 95,
+   "repo": "sablier-labs/solsab",
+   "commit": "f311acb83b2ef5494dbfa5c173597a445c2b659e",
+   "instructions": 12,
+   "changes": 1,
+   "reader": "Changes the seeds of stream_nft_mint in CreateWithTimestamps to total_supply plus one."
+  },
+  {
+   "number": 99,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "2387a49e9a73ebc170d3e27c501508bb7aa31d1a",
+   "instructions": 3,
+   "changes": 1,
+   "reader": "Adds the stake instruction and its Stake accounts."
+  },
+  {
+   "number": 100,
+   "repo": "across-protocol/contracts",
+   "commit": "0bae98f7f562e19a269fa2dc11677605815a8caa",
+   "instructions": 29,
+   "changes": 2,
+   "reader": "Adds the unsafe_deposit_v3 and get_unsafe_deposit_id instructions and an exclusive relayer check."
+  },
+  {
+   "number": 101,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "fd0c5c50b6ff14cd5ea11140bf7fda1d1cff1f52",
+   "instructions": 5,
+   "changes": 3,
+   "reader": "Adds the mint to the stake pool seeds and replaces the stake_mint constraint in Deposit with has_one."
+  },
+  {
+   "number": 103,
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "4039ee827c6018cf063bbe8e9b3b6795ac6158c1",
+   "instructions": 11,
+   "changes": 1,
+   "reader": "Adds a safe_signer account to CreateSafe, removes the approvals check before execution and adds flow data checks."
+  },
+  {
+   "number": 104,
+   "repo": "SAID-Protocol/said",
+   "commit": "cd11aae5f1de1468fb1bda6fe1674e0cda995429",
+   "instructions": 17,
+   "changes": 1,
+   "reader": "Adds the emergency_unstake instruction and its EmergencyUnstake accounts."
+  },
+  {
+   "number": 105,
+   "repo": "LibrePlex/libreplex-program-library",
+   "commit": "39d13051de94017f4ed706abfc93347578d221ce",
+   "instructions": 6,
+   "changes": 2,
+   "reader": "Removes the delete_inscription and claim_excess_rent instructions and changes the space of inscription_data."
+  },
+  {
+   "number": 107,
+   "repo": "Aurory-Game/comptoir",
+   "commit": "6a202b5b017b692c2fc4075f9472b2b32b59f3a7",
+   "instructions": 12,
+   "changes": 0,
+   "reader": "Adds a check that the metadata account is not empty in verify_metadata_and_derivation."
+  },
+  {
+   "number": 111,
+   "repo": "across-protocol/contracts",
+   "commit": "fb49aaf32b30014259af46c11785846b1c9ea4b4",
+   "instructions": 23,
+   "changes": 0,
+   "reader": "Reorders the fields of the refund leaf in its byte encoding; not certain, but the bytes appear to feed the Merkle proof check and so change what it accepts."
+  },
+  {
+   "number": 112,
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "bfe79c94bc9d538129694c0ceec67cc4b753b126",
+   "instructions": 7,
+   "changes": 0,
+   "reader": "Advances the remaining account index when a reward is zero, which changes the vault and owner accounts passed to later reward transfers."
+  },
+  {
+   "number": 114,
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "29affc853361aa131b8856ca1a91934797e2662d",
+   "instructions": 11,
+   "changes": 0,
+   "reader": "Removes and changes several require checks before flow execution and proposal approval."
+  },
+  {
+   "number": 115,
+   "repo": "SAID-Protocol/said",
+   "commit": "05e91310944c17927252caae407e73cb45baf8af",
+   "instructions": 7,
+   "changes": 1,
+   "reader": "Adds the get_verified instruction and moves the treasury account out of RegisterAgent."
+  },
+  {
+   "number": 116,
+   "repo": "LibrePlex/libreplex-program-library",
+   "commit": "348837a53f669e17a1249526467d03d2bdcdb001",
+   "instructions": 8,
+   "changes": 1,
+   "reader": "Adds the claim_excess_rent instruction and its accounts."
+  },
+  {
+   "number": 120,
+   "repo": "sunrise-stake/app",
+   "commit": "bb81a083372409ef37430c46f90694602a28c4fd",
+   "instructions": 22,
+   "changes": 0,
+   "reader": "Changes the types of source_gsol_account and impact_nft_state in LockGSol to boxed accounts."
+  },
+  {
+   "number": 121,
+   "repo": "AdrenaFoundation/sablier",
+   "commit": "3b3f59f93a960c1476355b1ad590b063648da9ca",
+   "instructions": 5,
+   "changes": 0,
+   "reader": "Replaces the built next-snapshot instructions with a returned list of dynamic accounts; not certain this counts as a call into another program."
+  }
+ ]
+}
