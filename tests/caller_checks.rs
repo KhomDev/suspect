@@ -348,6 +348,11 @@ require(registry.check(msg.sender));
 require(registry.check(msg.sender) || c);
 missing(); registry.check(msg.sender);
 address me = msg.sender; registry.check(me);
+assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
+assembly (\"memory-safe\") { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
+assembly { mstore(0, 1) }
+assembly { mstore(0, 1) } emit paid(caller);
+if (c) { assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } } }
 ";
 
 const MODIFIERS: [&str; 8] = [

@@ -70,6 +70,16 @@ missing(); registry.check(msg.sender);
     undecided: registry.check(msg.sender)
 address me = msg.sender; registry.check(me);
     undecided: registry.check(me)
+assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
+    undecided: inline assembly that reads the caller
+assembly ("memory-safe") { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
+    undecided: inline assembly that reads the caller
+assembly { mstore(0, 1) }
+    no signer: 
+assembly { mstore(0, 1) } emit paid(caller);
+    no signer: 
+if (c) { assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } } }
+    no signer: 
 either
     undecided: 
 both
