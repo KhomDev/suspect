@@ -17,6 +17,15 @@ QUESTION = {
     "no_signer": "Can this instruction move tokens or lamports without any account having signed?",
     "unknown": "Does the cited line hold what is described, so that a check there cannot be read from that line alone?",
 }
+READING_RULES = (
+    "\"No check was found\" is about this program's own source. A check made only inside another program that it calls does not make it false.",
+    "\"By cpi-callee\" means that the program it calls enforces the tie. SPL Token's transfer, for example, fails unless both token accounts have the same mint and the authority may spend from the source.",
+    "<code>mut</code> says that an account is writable. It is not a check of which account it is.",
+    '"Always" means on every path that succeeds. "Sometimes" needs the stated condition to be right.',
+    "<code>x.owner</code> is the <code>owner</code> field stored in account x. \"Program that owns x\" is the program that owns the account.",
+    "A disagreement claim stays true when another, different check makes the gap harmless.",
+    "The yellow lines are the ones the claim cites. The link opens the whole file at the same commit.",
+)
 STYLE = """
 :root{color-scheme:light dark;--line:#8884;--mark:#f5c51855}
 body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:0 auto;padding:1rem 1rem 6rem}
@@ -102,6 +111,7 @@ def main() -> None:
         f'<body data-round="{args.round}"><h1>{count} claims to check</h1><p>Each claim was made by <code>suspect</code> about a public program. '
         "Read the source, not the claim's confidence. If any part is false, choose Wrong. If the source does not settle it, choose Cannot tell. "
         "About two minutes each. Answers are kept in this browser. When all are answered, save the file and give it to the session.</p>"
+        f"<details open><summary>How to read a claim</summary><ul>{''.join(f'<li>{rule}</li>' for rule in READING_RULES)}</ul></details>"
         f'{body}<footer><span id="count"></span><button id="save">Save answers</button></footer><script>{SCRIPT}</script></body></html>',
         encoding="utf-8",
         newline="\n",
