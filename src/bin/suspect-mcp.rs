@@ -140,12 +140,11 @@ enum Line {
 fn next_line(input: &mut dyn BufRead) -> Option<Line> {
     let mut bytes = Vec::new();
     let limit = MAX_LINE_BYTES as u64 + 1;
-    if (&mut *input)
+    (&mut *input)
         .take(limit)
         .read_until(b'\n', &mut bytes)
-        .ok()?
-        == 0
-    {
+        .ok()?;
+    if bytes.is_empty() {
         return None;
     }
     if bytes.len() > MAX_LINE_BYTES && bytes.last() != Some(&b'\n') {

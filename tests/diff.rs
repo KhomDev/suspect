@@ -225,6 +225,34 @@ fn moved_and_reformatted_files_are_not_a_change() {
 }
 
 #[test]
+fn instructions_of_one_name_in_two_programs_are_compared_each_with_its_own() {
+    let one_and_pay = |pay: &str| {
+        anchor(
+            &format!(
+                "pub fn withdraw(ctx: Context<Withdraw>) -> Result<()> {{ {PAY} Ok(()) }}
+                 pub fn pay(ctx: Context<Pay>) -> Result<()> {{ {PAY} Ok(()) }}"
+            ),
+            &[accounts("Withdraw", VAULT), accounts("Pay", pay)].concat(),
+        )
+    };
+    let (linked, open) = (one_and_pay(VAULT), one_and_pay(VAULT_WITHOUT_LINK));
+    let (a, b) = ("programs/a/src/lib.rs", "programs/b/src/lib.rs");
+    let same = [(a, linked.as_str()), (b, open.as_str())];
+    assert!(diff_trees(&same, &same).changes.is_empty());
+    let diff = diff_trees(&same, &[(a, &open), (b, &open)]);
+    assert_eq!(was(&diff, ChangeKind::Removed).len(), 1);
+    let place = diff.changes[0]
+        .new_span
+        .as_ref()
+        .or(diff.changes[0].old_span.as_ref());
+    assert!(
+        place.unwrap().file.starts_with("programs/a"),
+        "{:#?}",
+        diff.changes
+    );
+}
+
+#[test]
 fn a_new_instruction_that_pays_without_a_signer_is_reported() {
     let old = program(PAY, VAULT);
     let new = anchor(

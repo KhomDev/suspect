@@ -300,11 +300,13 @@ const HELPERS: &str = "
     function rejectsDeep() public view { rejects(); }
     function silent() public view returns (uint256) { return balances[msg.sender]; }
     function _given(address who) internal view { require(who == owner); }
+    function _kept(address who) internal view returns (bool) { return balances[who] == 1; }
     function _keeps(address who) internal { balances[who] = 1; }
     modifier either() { if (msg.sender == owner) { _; } else { revert(); } }
     modifier both() { if (msg.sender == owner) { _; } else { _; } }
     modifier short() { if (msg.sender == owner) _; }
     modifier other() { if (msg.sender == owner) { balances[owner] = 1; } else { _; } }
+    modifier otherLater() { if (msg.sender == owner) { balances[owner] = 1; } else { balances[owner] = 2; _; } }
     modifier called() { if (_reads()) { _; } }
     modifier later() { require(c()); if (msg.sender == owner) { _; } }
     modifier fixedOne() { if (tx.origin == owner) { _; } }
@@ -320,6 +322,9 @@ silent();
 reads();
 _given(msg.sender);
 _keeps(msg.sender);
+require(_kept(msg.sender));
+if (!_kept(msg.sender)) revert();
+(balances[owner]);
 missing();
 missing(); missing();
 missing(); absent();
@@ -337,6 +342,8 @@ registry.of(owner).check(msg.sender);
 registry.list[1].check(msg.sender);
 registry.of(owner, f(1)).list[g(2)].check(msg.sender);
 (registry).check(msg.sender);
+registry.list[1](2).check(msg.sender);
+if (c) registry.check(msg.sender);
 uint256 x = registry.check(msg.sender);
 uint256 y = 1 + registry.at(1).check(msg.sender);
 this.registry.check(msg.sender);
@@ -355,8 +362,16 @@ assembly { mstore(0, 1) } emit paid(caller);
 if (c) { assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } } }
 ";
 
-const MODIFIERS: [&str; 8] = [
-    "either", "both", "short", "other", "called", "later", "fixedOne", "noBody",
+const MODIFIERS: [&str; 9] = [
+    "either",
+    "both",
+    "short",
+    "other",
+    "otherLater",
+    "called",
+    "later",
+    "fixedOne",
+    "noBody",
 ];
 
 #[test]

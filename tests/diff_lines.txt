@@ -189,6 +189,32 @@ renamed account in go: right > two
 renamed account in go: one > left
 == a read-only account gets a new name and becomes writable, back
 renamed account in go: left > one
+== a renamed field sorts after the field it is compared with, there
+== a renamed field sorts after the field it is compared with, back
+== an account of another type has the same check, there
+renamed account in go: who > boss
+== an account of another type has the same check, back
+renamed account in go: boss > who
+== a writable account has the same check, there
+renamed account in go: who > boss
+== a writable account has the same check, back
+renamed account in go: boss > who
+== one of two accounts that nothing checks has another name, there
+renamed account in go: who > boss
+== one of two accounts that nothing checks has another name, back
+renamed account in go: boss > who
+== a renamed account with a check that is now made sometimes, there
+weakened go 4>4 | was vault.owner == whoever.key() | now vault.owner == whoever.key() | why now only when n == 0
+renamed account in go: who > whoever
+== a renamed account with a check that is now made sometimes, back
+strengthened go 4>4 | was vault.owner == who.key() | now vault.owner == who.key() | why before, only when n == 0
+renamed account in go: whoever > who
+== a renamed signer that must sign sometimes, there
+weakened go 4>4 | on boss | was boss must sign | now boss must sign | why now only when n == 1
+renamed account in go: who > boss
+== a renamed signer that must sign sometimes, back
+strengthened go 4>4 | on who | was who must sign | now who must sign | why before, only when n == 1
+renamed account in go: boss > who
 == a native program loses its checks, there
 removed process_instruction 7>3 | was who.is_signer
 removed process_instruction 7>6 | on who | was who: signer

@@ -470,6 +470,59 @@ fn every_change_is_reported_as_pinned_in_both_directions() {
             &[VAULT, "#[account(mut)] pub left: Account<'info, Config>,"],
         ),
     );
+    show(
+        "a renamed field sorts after the field it is compared with",
+        go(
+            "require!(ctx.accounts.vault.admin == ctx.accounts.vault.owner, E);\nOk(())",
+            &[VAULT],
+        ),
+        go(
+            "require!(ctx.accounts.vault.zone == ctx.accounts.vault.owner, E);\nOk(())",
+            &[VAULT],
+        )
+        .replace("pub admin: Pubkey", "pub zone: Pubkey"),
+    );
+    show(
+        "an account of another type has the same check",
+        go(&format!("{ALWAYS}\nOk(())"), &[VAULT, WHO]),
+        go(
+            &format!("{ALWAYS}\nOk(())").replace("accounts.who", "accounts.boss"),
+            &[VAULT, "pub boss: AccountInfo<'info>,"],
+        ),
+    );
+    show(
+        "a writable account has the same check",
+        go(&format!("{ALWAYS}\nOk(())"), &[VAULT, WHO]),
+        go(
+            &format!("{ALWAYS}\nOk(())").replace("accounts.who", "accounts.boss"),
+            &[VAULT, "#[account(mut)] pub boss: UncheckedAccount<'info>,"],
+        ),
+    );
+    show(
+        "one of two accounts that nothing checks has another name",
+        go(BODY, &[VAULT, WHO]),
+        go(BODY, &[VAULT, "pub boss: UncheckedAccount<'info>,"]),
+    );
+    show(
+        "a renamed account with a check that is now made sometimes",
+        go(&format!("{ALWAYS}\nOk(())"), &[VAULT, WHO]),
+        go(
+            &format!("{SOMETIMES}\nOk(())").replace("accounts.who", "accounts.whoever"),
+            &[VAULT, "pub whoever: UncheckedAccount<'info>,"],
+        ),
+    );
+    show(
+        "a renamed signer that must sign sometimes",
+        go(
+            &format!("require!(ctx.accounts.who.is_signer, E);\n{ALWAYS}\nOk(())"),
+            &[VAULT, WHO],
+        ),
+        go(
+            &format!("if n == 1 {{ require!(ctx.accounts.who.is_signer, E); }}\n{ALWAYS}\nOk(())")
+                .replace("accounts.who", "accounts.boss"),
+            &[VAULT, "pub boss: UncheckedAccount<'info>,"],
+        ),
+    );
     let native_go = |checks: &str| {
         native(
             &format!(

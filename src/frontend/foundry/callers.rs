@@ -158,7 +158,7 @@ impl<'a> Functions<'a> {
         };
         let holds_the_body = |from: usize, to: usize| (from..to).any(is_the_body);
         for at in 0..tokens.len() {
-            if tokens[at].text != "if" || tokens.get(at + 1).is_none_or(|t| t.text != "(") {
+            if tokens[at].text != "if" {
                 continue;
             }
             let Some(close) = find_matching(tokens, at + 1, "(", ")") else {
@@ -171,8 +171,7 @@ impl<'a> Functions<'a> {
                 then_end
             };
             let condition = &tokens[at + 2..close];
-            let on_one_side =
-                holds_the_body(close + 1, then_end) != holds_the_body(then_end, else_end);
+            let on_one_side = holds_the_body(close, then_end) != holds_the_body(then_end, else_end);
             if on_one_side && self.reads_the_caller(condition) {
                 return Some(Unknown::at(
                     format!(
@@ -197,22 +196,23 @@ fn names_reaching<'a>(
         .filter(|(_, bodies)| bodies.iter().any(|f| has_it(f)))
         .map(|(name, _)| *name)
         .collect();
-    loop {
+    for _ in by_name {
+        let known = out.len();
         let more: Vec<&str> = by_name
             .iter()
-            .filter(|(name, bodies)| {
-                !out.contains(*name)
-                    && bodies
-                        .iter()
-                        .any(|f| names_called(&f.body_tokens).any(|called| out.contains(called)))
+            .filter(|(_, bodies)| {
+                bodies
+                    .iter()
+                    .any(|f| names_called(&f.body_tokens).any(|called| out.contains(called)))
             })
             .map(|(name, _)| *name)
             .collect();
-        if more.is_empty() {
-            return out;
-        }
         out.extend(more);
+        if out.len() == known {
+            break;
+        }
     }
+    out
 }
 
 fn is_a_call(tokens: &[Tok], at: usize) -> bool {
@@ -281,33 +281,22 @@ pub(super) fn call_at(
 }
 
 fn start_of_receiver(tokens: &[Tok], method: usize) -> usize {
-    let mut at = method - 1;
-    loop {
-        let Some(mut start) = at.checked_sub(1) else {
-            return at;
-        };
-        if matches!(tokens[start].text.as_str(), ")" | "]") {
-            let mut depth = 0_usize;
-            loop {
-                match tokens[start].text.as_str() {
-                    ")" | "]" => depth += 1,
-                    "(" | "[" => depth -= 1,
-                    _ => {}
-                }
-                if depth == 0 || start == 0 {
-                    break;
-                }
-                start -= 1;
-            }
-            if start > 0 && is_ident_word(&tokens[start - 1].text) {
-                start -= 1;
-            }
+    let mut open_groups = 0_usize;
+    for at in (0..method).rev() {
+        let (text, next) = (tokens[at].text.as_str(), tokens[at + 1].text.as_str());
+        let closes = matches!(text, ")" | "]");
+        let is_followed_by_more = matches!(next, "." | "(" | "[");
+        let is_a_part = text == "." || is_followed_by_more && (closes || is_ident_word(text));
+        if open_groups == 0 && !is_a_part {
+            return at + 1;
         }
-        if start == 0 || tokens[start - 1].text != "." {
-            return start;
+        if closes {
+            open_groups += 1;
+        } else if matches!(text, "(" | "[") {
+            open_groups -= 1;
         }
-        at = start - 1;
     }
+    0
 }
 
 pub(super) fn calls_that_must_agree(

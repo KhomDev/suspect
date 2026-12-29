@@ -1873,7 +1873,7 @@ fn analyze_body(
             && (tokens[i + 1].text == "{" || tokens[i + 1].text == "(")
         {
             let span = Span::new(file, tokens[i].line, tokens[i].line);
-            let opens = (i + 1..tokens.len()).find(|at| tokens[*at].text == "{");
+            let opens = (i..tokens.len()).find(|at| tokens[*at].text == "{");
             assembly_end = opens
                 .and_then(|open| find_matching(tokens, open, "{", "}"))
                 .unwrap_or(tokens.len());

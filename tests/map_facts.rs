@@ -141,6 +141,17 @@ fn a_module_whose_file_is_not_there_is_listed() {
 }
 
 #[test]
+fn a_file_that_cannot_be_parsed_is_listed_once_with_its_name() {
+    let listed = not_read(&[("src/lib.rs", "fn (")]);
+    assert_eq!(listed.len(), 1);
+    assert!(
+        listed[0].starts_with("src/lib.rs: parse error"),
+        "{listed:?}"
+    );
+    assert_eq!(listed[0].matches("src/lib.rs").count(), 1, "{listed:?}");
+}
+
+#[test]
 fn a_macro_that_may_declare_a_program_is_listed() {
     let listed = |source: &str| !not_read(&[("src/lib.rs", source)]).is_empty();
     assert_eq!(

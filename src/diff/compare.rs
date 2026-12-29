@@ -192,22 +192,16 @@ fn instructions<'a>((program, map): Tree<'a>) -> Vec<Instruction<'a>> {
 }
 
 fn rules(ep: &EntryPoint, ins: &InstructionMap) -> BTreeMap<String, Rule> {
-    let mut out: BTreeMap<String, Rule> = BTreeMap::new();
-    let mut keep = |rule: Rule| match out.get(&rule.text) {
-        Some(known) if known.enforcement.is_always() || !rule.enforcement.is_always() => {}
-        _ => {
-            out.insert(rule.text.clone(), rule);
-        }
+    let mut found: Vec<Rule> = match &ep.checks {
+        Some(report) => report.checks.iter().filter_map(access_rule).collect(),
+        None => legacy_rules(ep, ins),
     };
-    match &ep.checks {
-        Some(report) => report
-            .checks
-            .iter()
-            .filter_map(access_rule)
-            .for_each(&mut keep),
-        None => legacy_rules(ep, ins).into_iter().for_each(&mut keep),
-    }
-    out
+    found.reverse();
+    found.sort_by_key(|rule| rule.enforcement.is_always());
+    found
+        .into_iter()
+        .map(|rule| (rule.text.clone(), rule))
+        .collect()
 }
 
 fn access_rule(check: &Check) -> Option<Rule> {
@@ -343,7 +337,7 @@ fn pair_instructions(
 }
 
 fn likeness(a: &Instruction, b: &Instruction, ids: &Identifiers) -> f64 {
-    if a.map.accounts.len() != b.map.accounts.len() || a.rules.is_empty() || b.rules.is_empty() {
+    if a.map.accounts.len() != b.map.accounts.len() || a.rules.is_empty() {
         return 0.0;
     }
     let renames = pair_accounts(a, b, ids);

@@ -34,9 +34,7 @@ impl Identifiers {
             && old != new
             && old.iter().zip(&new).all(|(a, b)| {
                 a == b
-                    || is_identifier(a)
-                        && is_identifier(b)
-                        && self.old.declared.contains(*a)
+                    || self.old.declared.contains(*a)
                         && self.new.declared.contains(*b)
                         && !self.new.used.contains(*a)
                         && !self.old.used.contains(*b)
@@ -51,7 +49,7 @@ fn names_of(program: &Program) -> Names {
         match source.parse::<TokenStream>() {
             Ok(tokens) => collect(tokens, &mut out),
             Err(_) => {
-                for word in words(source).into_iter().filter(|w| is_identifier(w)) {
+                for word in words(source) {
                     out.used.insert(word.to_string());
                     out.declared.insert(word.to_string());
                 }
@@ -88,10 +86,6 @@ fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-fn is_identifier(word: &str) -> bool {
-    word.starts_with(|c: char| c.is_alphabetic() || c == '_')
-}
-
 fn words(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut rest = text;
@@ -120,6 +114,7 @@ pub(super) fn with_accounts_renamed(text: &str, renames: &BTreeMap<String, Strin
             .iter()
             .filter(|(old, _)| {
                 at_a_boundary
+                    && !old.is_empty()
                     && rest.starts_with(old.as_str())
                     && !rest[old.len()..].starts_with(is_word_char)
             })
