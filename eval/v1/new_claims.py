@@ -11,9 +11,6 @@ from score import LABELS, quote_is_at, wilson_lower
 
 TYPES = ("binding", "disagreement", "unknown", "condition")
 PER_TYPE = 20
-SAMPLE = HERE / "new_claims_sample.json"
-RESULT = HERE / "new_claims_result.json"
-ADJUDICATED = HERE / "new_claims_adjudication.json"
 
 
 def conditions_of(program_map: dict):
@@ -42,14 +39,26 @@ def printed(binary: Path, root: Path) -> list[dict]:
     ]
 
 
+def file_of(number: int, what: str) -> Path:
+    return HERE / f"new_claims_{number}_{what}.json"
+
+
+def read_before(number: int) -> set[str]:
+    drawn = (json.loads(file_of(earlier, "sample").read_text(encoding="utf-8")) for earlier in range(1, number))
+    return {claim["claim"] for sample in drawn for claim in sample["claims"]}
+
+
 def draw(args: argparse.Namespace) -> None:
     frame = json.loads((HERE / "frame.json").read_text(encoding="utf-8"))["accepted"]
+
+    seen_by_readers = read_before(args.number)
+    seed = "new" if args.number == 1 else f"new-{args.number}"
 
     def new_in(entry: dict) -> list[dict]:
         root = args.clones / entry["repo"].replace("/", "__") / entry["root"]
         before = {(row["type"], row["claim"]) for row in printed(args.old.resolve(), root)}
         source = {name: entry[name] for name in ("repo", "commit", "root")}
-        now = printed(args.new.resolve(), root)
+        now = [row for row in printed(args.new.resolve(), root) if row["claim"] not in seen_by_readers]
         return [row | source for row in now if (row["type"], row["claim"]) not in before]
 
     with ThreadPoolExecutor(4) as pool:
@@ -64,8 +73,8 @@ def draw(args: argparse.Namespace) -> None:
                     seen.add(row["key"])
                     queue.append(row)
             found[kind] += len(queue)
-            queues[repo] = sorted(queue, key=lambda row: rank(f"new|{row['repo']}|{row['claim']}"))
-        order = sorted(queues, key=lambda repo: rank(f"new|{kind}|{repo}"))
+            queues[repo] = sorted(queue, key=lambda row: rank(f"{seed}|{row['repo']}|{row['claim']}"))
+        order = sorted(queues, key=lambda repo: rank(f"{seed}|{kind}|{repo}"))
         turns = max(map(len, queues.values()))
         in_turn = [queues[repo][turn] for turn in range(turns) for repo in order if turn < len(queues[repo])]
         picked += in_turn[:PER_TYPE]
@@ -73,13 +82,14 @@ def draw(args: argparse.Namespace) -> None:
     claims = [{"id": f"n-{i:03}"} | {k: v for k, v in row.items() if k != "key"} for i, row in enumerate(picked, 1)]
     revision = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     out = {"suspect_commit": revision, "new_distinct": dict(found), "claims": claims}
-    SAMPLE.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    file_of(args.number, "sample").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(dict(found), Counter(row["type"] for row in claims), len({row["repo"] for row in claims}), "repositories")
 
 
 def score(args: argparse.Namespace) -> None:
-    claims = json.loads(SAMPLE.read_text(encoding="utf-8"))["claims"]
-    decided = json.loads(ADJUDICATED.read_text(encoding="utf-8")) if ADJUDICATED.exists() else {}
+    claims = json.loads(file_of(args.number, "sample").read_text(encoding="utf-8"))["claims"]
+    adjudicated = file_of(args.number, "adjudication")
+    decided = json.loads(adjudicated.read_text(encoding="utf-8")) if adjudicated.exists() else {}
     readers = [
         {row["id"]: row for row in json.loads((args.labels / name / "labels.json").read_text(encoding="utf-8"))}
         for name in ("reader_a", "reader_b")
@@ -108,13 +118,14 @@ def score(args: argparse.Namespace) -> None:
         "quotes_not_found_at_their_line": not_quoted,
         "labels": rows,
     }
-    RESULT.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    file_of(args.number, "result").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print({name: value for name, value in result.items() if name != "labels"})
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure what a later engine prints and the engine of G2 round 4 did not.")
     parser.add_argument("--clones", required=True, type=Path)
+    parser.add_argument("--number", required=True, type=int, help="1 for the first sample, 2 for the next one")
     steps = parser.add_subparsers(required=True)
     drawing = steps.add_parser("draw", help="draw the sample from two binaries")
     drawing.add_argument("--old", required=True, type=Path)
