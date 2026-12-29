@@ -51,14 +51,14 @@ exclude_re = [
     # receiver inside an `impl` on an Accounts struct (`impl_is_accounts`), and
     # only such a frame is ever expanded with `Ctx::AccountsMethod`; the arm is
     # therefore dead and its deletion changes nothing.
-    "^src/frontend/anchor\\.rs:979:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
+    "^src/frontend/anchor\\.rs:1128:25: delete match arm Ctx::AccountsMethod in Expander<'a>::expand_method$",
 
     # R5 E2 `attach_cpi_args`: the preceding-struct fallback filters
     # `c.line < s.span.start`. A struct on the call's own line is already taken
     # by the inline branch (same `named` filter, `c.line >= s.span.start`), so
     # the fallback is never asked about `c.line == s.span.start` and `<=`
     # computes the same function.
-    "^src/frontend/anchor\\.rs:3418:36: replace < with <= in attach_cpi_args$",
+    "^src/frontend/anchor\\.rs:3693:36: replace < with <= in attach_cpi_args$",
 
     # A trait path always has at least one segment, so `name` (its last
     # segment) is never empty and the guard is vacuous.
@@ -91,18 +91,18 @@ exclude_re = [
     # entered, and an Accounts-impl method is only ever entered as
     # `Ctx::AccountsMethod`. Not exercised by any reachable input; if an Accounts
     # method could be entered under another `Ctx` this pin must be removed.
-    '^src/frontend/anchor\.rs:2601:50: replace == with != in Scan<.a>::record_write$',
+    '^src/frontend/anchor\.rs:2604:50: replace == with != in Scan<.a>::record_write$',
 
     # `through.len() > 1` -> `>= 1` in the glob-import resolution: the line just
     # above returns when `through.len() == 1`, so `through.len() >= 1` holds
     # exactly when `through.len() > 1` does at this point.
-    '^src/frontend/anchor\.rs:1241:30: replace > with >= in Expander<.a>::resolve_free$',
+    '^src/frontend/anchor\.rs:1244:30: replace > with >= in Expander<.a>::resolve_free$',
 
     # `w.span == span` -> `!=` in the lamport-borrow duplicate check: the check
     # only decides whether a second `(account, "lamports")` write is pushed, and
     # `dedup_state` keeps one write per `(account, field)` regardless of span, so
     # the entry point's writes are the same either way.
-    "^src/frontend/anchor\\.rs:2017:82: replace == with != in <impl Visit<'ast> for Scan<'_>>::visit_expr_method_call$",
+    "^src/frontend/anchor\\.rs:2174:82: replace == with != in <impl Visit<'ast> for Scan<'_>>::visit_expr_method_call$",
 
     # `i.module != scope` -> `==` in the import walk: the walk then follows the
     # imports of every other module, resolving their targets relative to the
@@ -110,17 +110,12 @@ exclude_re = [
     # The mutant does not terminate usefully: it grows memory until the process
     # is killed (locally it exhausts memory; in CI it hits the 60 s TIMEOUT,
     # which fails the job like a survivor).
-    '^src/frontend/anchor\.rs:1445:25: replace != with == in Expander<.a>::visible_fns$',
+    '^src/frontend/anchor\.rs:1448:25: replace != with == in Expander<.a>::visible_fns$',
 
     # R9: Framework has 5 variants (Anchor, Native, Pinocchio, Solidity, Vyper)
     # and is_supported matches all 5, so returning true is equivalent for every
     # possible Framework value.
     '^src/facts\.rs:139:5: replace is_supported -> bool with true$',
-
-    # R9: suspect-mcp main loop exits on stdin EOF with ExitCode::SUCCESS either
-    # way; changing `writeln!.is_err() || flush.is_err()` to `&&` only changes
-    # whether a broken stdout pipe breaks before reading remaining stdin lines.
-    '^src/bin/suspect-mcp\.rs:28:50: replace \|\| with && in main$',
 
     # R9 vyper.rs: loop-counter increments in while loops; mutating += 1 to
     # -= 1 or *= 1 (or sig_end_idx + 1 to - 1 / * 1) spins forever until TIMEOUT.
@@ -128,7 +123,7 @@ exclude_re = [
     '^src/frontend/vyper\.rs:484:15: replace \+= with \*= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:516:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:496:15: replace \+= with [-*]= in parse_vyper_file$',
-    '^src/frontend/vyper\.rs:454:23: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:531:23: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:537:19: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:551:29: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:560:37: replace \+ with [-*] in parse_vyper_file$',
@@ -140,7 +135,7 @@ exclude_re = [
 
     # R9 vyper.rs: remaining while-loop counter increments in parse_vyper_file;
     # mutating += 1 to -= 1 or *= 1 spins forever until TIMEOUT.
-    '^src/frontend/vyper\.rs:402:15: replace \+= with \*= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:477:15: replace \+= with \*= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:490:15: replace \+= with \*= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:576:23: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:585:23: replace \+= with [-*]= in parse_vyper_file$',
@@ -150,16 +145,16 @@ exclude_re = [
     # R9 vyper.rs: int/bytes/decimal start with lowercase ASCII, so falling through
     # to line 313 (c.is_ascii_uppercase()) returns false regardless.
     '^src/frontend/vyper\.rs:346:9: replace \|\| with && in is_address_like_vy_type$',
-    '^src/frontend/vyper\.rs:327:9: replace \|\| with && in is_address_like_vy_type$',
+    '^src/frontend/vyper\.rs:347:9: replace \|\| with && in is_address_like_vy_type$',
     '^src/frontend/vyper\.rs:352:9: replace \|\| with && in is_address_like_vy_type$',
 
     # R9 vyper.rs: interface/struct/event/flag/enum headers contain a space before
     # ':' (so parse_vy_state_var returns None) and their body lines have indent > 0
     # (already skipped by line 396), so the block-skip branch is equivalent to falling through.
     '^src/frontend/vyper\.rs:521:13: replace \|\| with && in parse_vyper_file$',
-    '^src/frontend/vyper\.rs:445:13: replace \|\| with && in parse_vyper_file$',
-    '^src/frontend/vyper\.rs:446:13: replace \|\| with && in parse_vyper_file$',
-    '^src/frontend/vyper\.rs:447:13: replace \|\| with && in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:522:13: replace \|\| with && in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:523:13: replace \|\| with && in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:524:13: replace \|\| with && in parse_vyper_file$',
     '^src/frontend/vyper\.rs:528:21: replace < with (==|>|<=) in parse_vyper_file$',
     '^src/frontend/vyper\.rs:534:34: replace == with != in parse_vyper_file$',
 
@@ -170,10 +165,10 @@ exclude_re = [
     # R9 foundry.rs: uint/int/bytes/bool/string all start with lowercase ASCII, so
     # falling through to line 506 (c.is_ascii_uppercase()) returns false regardless.
     '^src/frontend/foundry\.rs:1000:9: replace \|\| with && in is_address_like_type$',
-    '^src/frontend/foundry\.rs:537:9: replace \|\| with && in is_address_like_type$',
-    '^src/frontend/foundry\.rs:538:9: replace \|\| with && in is_address_like_type$',
-    '^src/frontend/foundry\.rs:539:9: replace \|\| with && in is_address_like_type$',
-    '^src/frontend/foundry\.rs:540:9: replace \|\| with && in is_address_like_type$',
+    '^src/frontend/foundry\.rs:1001:9: replace \|\| with && in is_address_like_type$',
+    '^src/frontend/foundry\.rs:1002:9: replace \|\| with && in is_address_like_type$',
+    '^src/frontend/foundry\.rs:1003:9: replace \|\| with && in is_address_like_type$',
+    '^src/frontend/foundry\.rs:1004:9: replace \|\| with && in is_address_like_type$',
 
     # R9 foundry.rs: while-loop counter increments; mutating += 1/2/3 to -= or *=
     # loops forever (TIMEOUT or Vec::push OOM-kill of the runner).
@@ -288,7 +283,6 @@ exclude_re = [
     # R9 foundry.rs residual: the slices `start + 1..close` of a `{ ... }` branch or
     # call-options group -> `start..close` additionally include the opening `{`,
     # which is never `revert` or `value`.
-    '^src/frontend/foundry\.rs:1530:29: replace \+ with \* in branch_reverts$',
     '^src/frontend/foundry\.rs:2465:29: replace \+ with \* in has_call_value$',
 
     # R9 foundry.rs residual: the index slice `j + 1..close` -> `j..close` or
@@ -330,22 +324,16 @@ exclude_re = [
     # anchor.rs `substitute_params`: `at` is the scan position. `at *= n` stays at 0
     # and `at -= n` never reaches the end of the text, so the loop never ends
     # (TIMEOUT).
-    '^src/frontend/anchor\.rs:1557:16: replace \+= with \*= in substitute_params$',
-    '^src/frontend/anchor\.rs:1561:16: replace \+= with [-*]= in substitute_params$',
+    '^src/frontend/anchor\.rs:1560:16: replace \+= with \*= in substitute_params$',
+    '^src/frontend/anchor\.rs:1564:16: replace \+= with [-*]= in substitute_params$',
 
     # PR 39 (39.9): infinite-loop TIMEOUT and proven equivalent mutants in newly
     # added frontend helpers (foundry using-skip, move cross-module scan, vyper
     # import/interface/split_vy_top_level_kw loop counters).
     '^src/frontend/foundry\.rs:1326:23: replace \+= with [-*]= in parse_contract_body$',
     '^src/frontend/foundry\.rs:1328:19: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/move_lang\.rs:1652:17: replace < with <= in collect_cross_module_unknowns$',
-    '^src/frontend/move_lang\.rs:1657:22: replace \+= with \*= in collect_cross_module_unknowns$',
-    '^src/frontend/move_lang\.rs:1662:23: replace \+= with \*= in collect_cross_module_unknowns$',
-    '^src/frontend/move_lang\.rs:1671:28: replace -= with /= in collect_cross_module_unknowns$',
-    '^src/frontend/move_lang\.rs:1695:11: replace \+= with \*= in collect_cross_module_unknowns$',
-    '^src/frontend/vyper\.rs:433:15: replace \+= with [-*]= in parse_vyper_file$',
+    '^src/frontend/vyper\.rs:510:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:527:15: replace \+= with [-*]= in parse_vyper_file$',
-    '^src/frontend/vyper\.rs:782:11: replace \+= with \*= in split_vy_top_level_kw$',
 
     # parse_imports: `i += 1` -> `i *= 1` loops forever whenever `i == 0`
     # and the first token is not `import` (0 * 1 == 0 on every iteration).
@@ -364,9 +352,9 @@ exclude_re = [
 
     # parse_imports: `j += 3` / `j += 1` -> `-=` or `*=` loops forever inside
     # `while j < close` (oscillating between `{` / ident / `,` without underflow).
-    '^src/frontend/foundry\.rs:336:35: replace \+= with -= in parse_imports$',
-    '^src/frontend/foundry\.rs:339:35: replace \+= with -= in parse_imports$',
-    '^src/frontend/foundry\.rs:342:31: replace \+= with [-*]= in parse_imports$',
+    '^src/frontend/foundry\.rs:355:35: replace \+= with -= in parse_imports$',
+    '^src/frontend/foundry\.rs:358:35: replace \+= with -= in parse_imports$',
+    '^src/frontend/foundry\.rs:361:31: replace \+= with [-*]= in parse_imports$',
 
     # parse_imports: `end + 1` -> `end - 1` loops forever on `import;`
     # (`end == 1`, `end - 1 == 0`, jumping back to `import`).
@@ -377,25 +365,4 @@ exclude_re = [
     # `end + 1`; if no `;` was found, `end == tokens.len()` and both clamp to
     # `tokens.len()`.
     '^src/frontend/foundry\.rs:373:18: replace \+ with \* in parse_imports$',
-
-    # R12 CosmWasm: syn::parse_file on .rs source text never constructs
-    # Expr::Group (only proc-macro token streams with Delimiter::None do), so
-    # these arms are unreachable for any source input.
-    "^src/frontend/cosmwasm\\.rs:1319:13: delete match arm Expr::Group\\(g\\) in CwBodyVisitor<'a>::collect_binop_leaves$",
-    "^src/frontend/cosmwasm\\.rs:1345:13: delete match arm Expr::Group\\(g\\) in CwBodyVisitor<'a>::record_expr_guard$",
-
-    # R12 Move & Vyper: loop-index mutations that never terminate.
-    # `start = i - op_bytes.len(); i = start;` rewinds `i` before the matched
-    # operator so the loop re-matches it forever; `i *= 1` keeps `i == 0`
-    # forever on any non-empty input.
-    '^src/frontend/move_lang\.rs:1978:27: replace \+ with - in split_move_top_level_op$',
-    '^src/frontend/move_lang\.rs:1984:11: replace \+= with \*= in split_move_top_level_op$',
-    '^src/frontend/move_lang\.rs:2010:11: replace \+= with \*= in has_move_top_level_cmp$',
-    '^src/frontend/vyper\.rs:895:11: replace \+= with \*= in find_vy_top_level_cmp$',
-
-    # R12 Move: equivalent mutant — `starts_with(b"<=") && starts_with(b">=")`
-    # is always false, and both `starts_with(b"<=")` and `starts_with(b">=")`
-    # are subsumed by the later `|| bytes[i] == b'<' || bytes[i] == b'>'`, so
-    # no input can change the return value of `has_move_top_level_cmp`.
-    '^src/frontend/move_lang\.rs:2002:21: replace \|\| with && in has_move_top_level_cmp$',
 ]
