@@ -1,0 +1,612 @@
+[
+ {
+  "number": 1,
+  "label": "neutral",
+  "reason": "Stores min_answer and max_answer as little-endian byte arrays and decodes them before the same median range check, and changes the program id and IDL attributes."
+ },
+ {
+  "number": 2,
+  "label": "changes_checks",
+  "reason": "Changes the fee account listed in the next crank instruction the program builds from the current fee to the next worker's fee; not certain this counts as a call into another program."
+ },
+ {
+  "number": 3,
+  "label": "changes_checks",
+  "reason": "Adds the state key to the seeds of the route account in SetEnableRoute and DepositV3."
+ },
+ {
+  "number": 4,
+  "label": "neutral",
+  "reason": "Rewrites the arithmetic that computes the stake weight between base and max weight."
+ },
+ {
+  "number": 5,
+  "label": "changes_checks",
+  "reason": "Adds the create_twap_market instruction and its CreateTWAPMarket accounts."
+ },
+ {
+  "number": 6,
+  "label": "neutral",
+  "reason": "Replaces the sysvar fee with a constant FLOW_EXECUTION_FEE as the amount of the same transfer."
+ },
+ {
+  "number": 7,
+  "label": "changes_checks",
+  "reason": "Adds the sponsor_register and sponsor_verify instructions with their Accounts structs."
+ },
+ {
+  "number": 8,
+  "label": "neutral",
+  "reason": "Changes only imports and comments in an integration test file."
+ },
+ {
+  "number": 9,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 10,
+  "label": "changes_checks",
+  "reason": "Makes mint a signer in ApproveSrwa, replaces the mint owner check and adds token-2022 mint creation calls."
+ },
+ {
+  "number": 11,
+  "label": "changes_checks",
+  "reason": "Skips the creator verification call in buy and offer execution when the collection ignores creator fees."
+ },
+ {
+  "number": 12,
+  "label": "neutral",
+  "reason": "Sets config fields one by one instead of replacing the whole config, and mints yield tokens by the computed principal amount."
+ },
+ {
+  "number": 13,
+  "label": "neutral",
+  "reason": "Adds a go-live date to the condition that back-fills reserve_balance_from_bonding, which does not make the instruction fail."
+ },
+ {
+  "number": 14,
+  "label": "changes_checks",
+  "reason": "Removes, adds and changes account fields in LockGSol, RecoverTickets and UpdateLockAccount and adds an update_nft call."
+ },
+ {
+  "number": 15,
+  "label": "changes_checks",
+  "reason": "Changes the seeds of the worker account in WorkerUtilsCreate to total_workers minus one."
+ },
+ {
+  "number": 16,
+  "label": "neutral",
+  "reason": "Removes InitSpace derives and max_len attributes from data structs."
+ },
+ {
+  "number": 17,
+  "label": "changes_checks",
+  "reason": "Changes the stake pool key condition before InvalidStakePool from or to and."
+ },
+ {
+  "number": 18,
+  "label": "changes_checks",
+  "reason": "Adds the close_market instruction and its CloseMarket accounts."
+ },
+ {
+  "number": 19,
+  "label": "neutral",
+  "reason": "Replaces plain subtraction and addition with checked arithmetic in the approval count and the expiry date."
+ },
+ {
+  "number": 20,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 21,
+  "label": "changes_checks",
+  "reason": "Adds the migrate_to_v3 instruction and a migrator account in MigrateToV3."
+ },
+ {
+  "number": 22,
+  "label": "neutral",
+  "reason": "Rewords two comments about the source of token transfers."
+ },
+ {
+  "number": 23,
+  "label": "changes_checks",
+  "reason": "Adds the close_admin_registry instruction."
+ },
+ {
+  "number": 24,
+  "label": "changes_checks",
+  "reason": "Adds the add_quantity_to_sell_order instruction, renames mint_metadata and changes mint constraints."
+ },
+ {
+  "number": 25,
+  "label": "changes_checks",
+  "reason": "Changes the type of lending_market in PortAccounts and renames the instruction to deposit_and_mint_tokens."
+ },
+ {
+  "number": 26,
+  "label": "changes_checks",
+  "reason": "Adds mint cap and purchase cap checks that return an error in buy_v0."
+ },
+ {
+  "number": 27,
+  "label": "changes_checks",
+  "reason": "Adds resize_state, adds liquidity pool accounts and a require_gte check on the pool proportion."
+ },
+ {
+  "number": 28,
+  "label": "changes_checks",
+  "reason": "Removes the fee account from the queue_new call into the scheduler program."
+ },
+ {
+  "number": 29,
+  "label": "changes_checks",
+  "reason": "Removes the seeds and relay hash constraint from fill_status in CloseFillPda and changes the deadline condition."
+ },
+ {
+  "number": 30,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 31,
+  "label": "neutral",
+  "reason": "Turns the maximum observation change from a constant into a stored value set by a new argument and used only in the price clamp."
+ },
+ {
+  "number": 32,
+  "label": "changes_checks",
+  "reason": "Adds the execute_scheduled_multisig_flow and mark_timed_flow_as_error instructions with their checks."
+ },
+ {
+  "number": 33,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 34,
+  "label": "neutral",
+  "reason": "Replaces literal sizes with a constant in an integration test file."
+ },
+ {
+  "number": 35,
+  "label": "changes_checks",
+  "reason": "Adds the sender key to the seeds of stream_nft_mint in several Accounts structs."
+ },
+ {
+  "number": 36,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 37,
+  "label": "changes_checks",
+  "reason": "Adds the nft_mint key to the seeds of the init account in CreateBuyOffer."
+ },
+ {
+  "number": 38,
+  "label": "changes_checks",
+  "reason": "Adds a sundial literal to the seeds of the sundial account in InitializeSundial."
+ },
+ {
+  "number": 39,
+  "label": "neutral",
+  "reason": "Raises a go-live time that is in the past to the current time when it is stored."
+ },
+ {
+  "number": 40,
+  "label": "changes_checks",
+  "reason": "Adds the init_impact_nft_state instruction, NFT accounts in LockGSol and a mint_nft call."
+ },
+ {
+  "number": 41,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 42,
+  "label": "neutral",
+  "reason": "Changes only comments and documentation comments."
+ },
+ {
+  "number": 43,
+  "label": "neutral",
+  "reason": "Removes the unused base_weight argument from initialize_stake_pool."
+ },
+ {
+  "number": 44,
+  "label": "changes_checks",
+  "reason": "Replaces the zero time_expiry requirement with a minimum of ten days from now."
+ },
+ {
+  "number": 45,
+  "label": "changes_checks",
+  "reason": "Adds a require on the remaining_runs range for program-triggered flows."
+ },
+ {
+  "number": 46,
+  "label": "changes_checks",
+  "reason": "Adds a require on the treasury authority and address constraints, and removes has_one on treasury."
+ },
+ {
+  "number": 47,
+  "label": "changes_checks",
+  "reason": "Enables the claim_excess_rent instruction and changes its account attributes."
+ },
+ {
+  "number": 48,
+  "label": "neutral",
+  "reason": "Changes only event links in documentation comments."
+ },
+ {
+  "number": 49,
+  "label": "changes_checks",
+  "reason": "Adds the token_program account to ApproveSrwa and makes the admin the mint authority."
+ },
+ {
+  "number": 50,
+  "label": "changes_checks",
+  "reason": "Adds a prefix to the seeds of the vault account in several Accounts structs."
+ },
+ {
+  "number": 51,
+  "label": "neutral",
+  "reason": "Removes one comment and rewords another."
+ },
+ {
+  "number": 52,
+  "label": "neutral",
+  "reason": "Renames the to field of the token Burn accounts to from while passing the same account."
+ },
+ {
+  "number": 53,
+  "label": "neutral",
+  "reason": "Uses shorthand field initialisation for name, symbol and uri."
+ },
+ {
+  "number": 54,
+  "label": "changes_checks",
+  "reason": "Changes mint::decimals from 9 to 7 in the account attribute of mint in Initialize."
+ },
+ {
+  "number": 55,
+  "label": "changes_checks",
+  "reason": "Adds a delegate account to Deposit and FillRelay, checks its address and uses it as transfer authority."
+ },
+ {
+  "number": 56,
+  "label": "changes_checks",
+  "reason": "Adds an explicit panic when the duration is below the minimum and clamps the duration above the maximum."
+ },
+ {
+  "number": 57,
+  "label": "neutral",
+  "reason": "Shortens the path used to read the clock in create_twap_market."
+ },
+ {
+  "number": 58,
+  "label": "changes_checks",
+  "reason": "Removes the update_flow instruction and renames the owner account to requested_by."
+ },
+ {
+  "number": 59,
+  "label": "changes_checks",
+  "reason": "Adds the treasury account to RegisterAndStake and a fee transfer to it."
+ },
+ {
+  "number": 60,
+  "label": "neutral",
+  "reason": "Changes the write_data parameter type from a Vec reference to a slice."
+ },
+ {
+  "number": 61,
+  "label": "changes_checks",
+  "reason": "Adds the withdrawable_amount_of instruction and its accounts."
+ },
+ {
+  "number": 62,
+  "label": "changes_checks",
+  "reason": "Adds an assertion that the sell order belongs to the comptoir and changes the sell order space."
+ },
+ {
+  "number": 63,
+  "label": "changes_checks",
+  "reason": "Adds an invariant that liquidation must not raise the risk factor."
+ },
+ {
+  "number": 64,
+  "label": "neutral",
+  "reason": "Stores the base_royalties argument instead of target_royalties in the base_royalties field."
+ },
+ {
+  "number": 65,
+  "label": "changes_checks",
+  "reason": "Changes the type of nft_mint in LockGSol from SystemAccount to UncheckedAccount."
+ },
+ {
+  "number": 66,
+  "label": "changes_checks",
+  "reason": "Changes the config account type to AccountLoader in many Accounts structs and reorders fields in WorkerCreate."
+ },
+ {
+  "number": 67,
+  "label": "changes_checks",
+  "reason": "Removes the delegate account from Deposit and FillRelay and makes the state account the transfer authority again."
+ },
+ {
+  "number": 68,
+  "label": "changes_checks",
+  "reason": "Adds a check that the passed reward vault matches the reward pool before claiming."
+ },
+ {
+  "number": 69,
+  "label": "changes_checks",
+  "reason": "Removes the requirement that the market has no expiry from create_twap_market."
+ },
+ {
+  "number": 70,
+  "label": "neutral",
+  "reason": "Adds a log message to abort_flow."
+ },
+ {
+  "number": 71,
+  "label": "changes_checks",
+  "reason": "Adds the initialize_treasury and withdraw_fees instructions and a treasury account in RegisterAgent."
+ },
+ {
+  "number": 72,
+  "label": "neutral",
+  "reason": "Changes how much rent is kept and credited back when an inscription is resized, plus messages and tests."
+ },
+ {
+  "number": 73,
+  "label": "neutral",
+  "reason": "Corrects the stated requirement in documentation comments of the view instructions."
+ },
+ {
+  "number": 74,
+  "label": "changes_checks",
+  "reason": "Changes the seeds and space of the collection account in CreateCollection from symbol to name."
+ },
+ {
+  "number": 75,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 76,
+  "label": "changes_checks",
+  "reason": "Adds the update_epoch_report instruction with its accounts and an epoch check."
+ },
+ {
+  "number": 77,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 78,
+  "label": "changes_checks",
+  "reason": "Adds the initialize_claim_account and claim_relayer_refund instructions and new refund account checks."
+ },
+ {
+  "number": 79,
+  "label": "changes_checks",
+  "reason": "Adds the set_flags instruction and skips the unlock check in withdraw when the escape hatch is enabled."
+ },
+ {
+  "number": 80,
+  "label": "changes_checks",
+  "reason": "Adds a require on the market open_orders_admin in create_twap_market."
+ },
+ {
+  "number": 81,
+  "label": "neutral",
+  "reason": "Moves the actions and approvals fields to the end of the Flow data struct."
+ },
+ {
+  "number": 82,
+  "label": "changes_checks",
+  "reason": "Adds register_and_stake, request_unstake, complete_unstake and slash_agent instructions with their checks."
+ },
+ {
+  "number": 83,
+  "label": "neutral",
+  "reason": "Changes resize and write events, removes log messages and renames a data length helper, leaving the authority and size checks as they were."
+ },
+ {
+  "number": 84,
+  "label": "neutral",
+  "reason": "Moves a derive attribute below the documentation comment of the Timestamps struct."
+ },
+ {
+  "number": 85,
+  "label": "changes_checks",
+  "reason": "Removes the maximum price check from the buy instruction."
+ },
+ {
+  "number": 86,
+  "label": "neutral",
+  "reason": "Corrects one word in a comment."
+ },
+ {
+  "number": 87,
+  "label": "changes_checks",
+  "reason": "Adds mut to the account attributes of state and marinade_state in several Accounts structs."
+ },
+ {
+  "number": 88,
+  "label": "changes_checks",
+  "reason": "Adds a require that the worker is not already in the pool."
+ },
+ {
+  "number": 89,
+  "label": "neutral",
+  "reason": "Writes the deposit counter as big-endian bytes at the end of the emitted deposit id."
+ },
+ {
+  "number": 90,
+  "label": "changes_checks",
+  "reason": "Changes the seeds that sign stake pool calls from the authority to a new stored creator; not certain this changes the signer, because both hold the same key at creation."
+ },
+ {
+  "number": 91,
+  "label": "changes_checks",
+  "reason": "Replaces the create_market and initialize instructions with create_twap_market and new accounts."
+ },
+ {
+  "number": 92,
+  "label": "changes_checks",
+  "reason": "Applies the due check only to successful runs and adds a schedule-expired check for failed ones."
+ },
+ {
+  "number": 93,
+  "label": "changes_checks",
+  "reason": "Adds the stake and add_stake instructions with their checks and accounts."
+ },
+ {
+  "number": 94,
+  "label": "changes_checks",
+  "reason": "Comments out the module that holds the CreateInscription accounts and handler; the diff does not show whether the instruction was still in use."
+ },
+ {
+  "number": 95,
+  "label": "changes_checks",
+  "reason": "Changes the seeds of stream_nft_mint in CreateWithTimestamps to total_supply plus one."
+ },
+ {
+  "number": 96,
+  "label": "neutral",
+  "reason": "Removes an unused local vector from the buy instruction."
+ },
+ {
+  "number": 97,
+  "label": "neutral",
+  "reason": "Reformats one function call in the piecewise curve."
+ },
+ {
+  "number": 98,
+  "label": "neutral",
+  "reason": "Changes the indentation of a documentation comment."
+ },
+ {
+  "number": 99,
+  "label": "changes_checks",
+  "reason": "Adds the stake instruction and its Stake accounts."
+ },
+ {
+  "number": 100,
+  "label": "changes_checks",
+  "reason": "Adds the unsafe_deposit_v3 and get_unsafe_deposit_id instructions and an exclusive relayer check."
+ },
+ {
+  "number": 101,
+  "label": "changes_checks",
+  "reason": "Adds the mint to the stake pool seeds and replaces the stake_mint constraint in Deposit with has_one."
+ },
+ {
+  "number": 102,
+  "label": "neutral",
+  "reason": "Renames an argument of create_twap_market from bps to lots."
+ },
+ {
+  "number": 103,
+  "label": "changes_checks",
+  "reason": "Adds a safe_signer account to CreateSafe, removes the approvals check before execution and adds flow data checks."
+ },
+ {
+  "number": 104,
+  "label": "changes_checks",
+  "reason": "Adds the emergency_unstake instruction and its EmergencyUnstake accounts."
+ },
+ {
+  "number": 105,
+  "label": "changes_checks",
+  "reason": "Removes the delete_inscription and claim_excess_rent instructions and changes the space of inscription_data."
+ },
+ {
+  "number": 106,
+  "label": "neutral",
+  "reason": "Changes the declared program id and the comment above it."
+ },
+ {
+  "number": 107,
+  "label": "changes_checks",
+  "reason": "Adds a check that the metadata account is not empty in verify_metadata_and_derivation."
+ },
+ {
+  "number": 108,
+  "label": "neutral",
+  "reason": "Uses the target royalty percentage instead of the base one when computing target royalties."
+ },
+ {
+  "number": 109,
+  "label": "neutral",
+  "reason": "Adds the epoch values to a log message."
+ },
+ {
+  "number": 110,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ },
+ {
+  "number": 111,
+  "label": "changes_checks",
+  "reason": "Reorders the fields of the refund leaf in its byte encoding; not certain, but the bytes appear to feed the Merkle proof check and so change what it accepts."
+ },
+ {
+  "number": 112,
+  "label": "changes_checks",
+  "reason": "Advances the remaining account index when a reward is zero, which changes the vault and owner accounts passed to later reward transfers."
+ },
+ {
+  "number": 113,
+  "label": "neutral",
+  "reason": "Changes the observation clamp from a percentage to a fixed number of lots."
+ },
+ {
+  "number": 114,
+  "label": "changes_checks",
+  "reason": "Removes and changes several require checks before flow execution and proposal approval."
+ },
+ {
+  "number": 115,
+  "label": "changes_checks",
+  "reason": "Adds the get_verified instruction and moves the treasury account out of RegisterAgent."
+ },
+ {
+  "number": 116,
+  "label": "changes_checks",
+  "reason": "Adds the claim_excess_rent instruction and its accounts."
+ },
+ {
+  "number": 117,
+  "label": "neutral",
+  "reason": "Moves the unchanged start-before-end time check earlier in check_create."
+ },
+ {
+  "number": 118,
+  "label": "neutral",
+  "reason": "Adds an event for bought sell orders, a running total and a new program id."
+ },
+ {
+  "number": 119,
+  "label": "neutral",
+  "reason": "Changes one word in a comment."
+ },
+ {
+  "number": 120,
+  "label": "changes_checks",
+  "reason": "Changes the types of source_gsol_account and impact_nft_state in LockGSol to boxed accounts."
+ },
+ {
+  "number": 121,
+  "label": "changes_checks",
+  "reason": "Replaces the built next-snapshot instructions with a returned list of dynamic accounts; not certain this counts as a call into another program."
+ },
+ {
+  "number": 122,
+  "label": "neutral",
+  "reason": "Changes only the declared program id."
+ }
+]
