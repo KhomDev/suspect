@@ -1,7 +1,7 @@
 {
   "seed": "suspect-1.0-gates",
-  "candidates_after_metadata": 163,
-  "looked_at": 118,
+  "candidates_after_metadata": 158,
+  "looked_at": 154,
   "accepted": [
     {
       "repo": "NadirAliOfficial/Char-Coin",
@@ -302,6 +302,78 @@
       "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
       "root": "programs/sunrise-stake",
       "instructions": 28
+    },
+    {
+      "repo": "usedispatch/msg",
+      "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+      "root": "programs/postbox",
+      "instructions": 10
+    },
+    {
+      "repo": "yuribodo/zksettle",
+      "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+      "root": "backend/programs/stablecoin",
+      "instructions": 14
+    },
+    {
+      "repo": "plutoniansgame/canvas",
+      "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+      "root": "programs/canvas",
+      "instructions": 9
+    },
+    {
+      "repo": "pyth-network/governance",
+      "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+      "root": "staking/programs/staking",
+      "instructions": 24
+    },
+    {
+      "repo": "debridge-finance/debridge-solana-sdk",
+      "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+      "root": "example-program/programs/debridge-solana-sdk-example-program",
+      "instructions": 9
+    },
+    {
+      "repo": "magicblock-labs/SOAR",
+      "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+      "root": "programs/soar",
+      "instructions": 18
+    },
+    {
+      "repo": "metaplex-foundation/aura-staking",
+      "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+      "root": "programs/mpl-staking",
+      "instructions": 20
+    },
+    {
+      "repo": "cascade-protocol/splits",
+      "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+      "root": "programs/cascade-splits",
+      "instructions": 8
+    },
+    {
+      "repo": "saber-hq/pool-manager",
+      "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+      "root": "programs/pools",
+      "instructions": 13
+    },
+    {
+      "repo": "reserve-protocol/reserve-index-dtfs-solana",
+      "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+      "root": "programs/folio",
+      "instructions": 28
+    },
+    {
+      "repo": "meditatingsloth/solora-anchor",
+      "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+      "root": "programs/solora-pyth-price",
+      "instructions": 9
+    },
+    {
+      "repo": "mayflower-systems/mayflower",
+      "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+      "root": "reward-clearing/sol-programs/reward-clearing/prog",
+      "instructions": 13
     }
   ]
 }

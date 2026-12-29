@@ -147,6 +147,14 @@ filters, the same seeded order, the next 12 repositories that pass. No new searc
 G4 (`g4_pairs.json`) are skipped, because the tool was run on them. If fewer than 12 are left, round 4 uses those that are, as
 long as there are at least 5; the claims per type stay 20, or all if fewer exist.
 
+The draw first gave four repositories that the rule against copies, stubs and vendored code excludes but the script did not
+notice: `base/bridge`, `hkirat/raydium-clmm`, `streamflow-finance/rust-sdk` and `sham789/solend-liquidator`. They were taken out,
+with the reason in `candidates.py`, and the draw went on, before the tool was run on any of the new repositories.
+
+A fifth, `LayerZero-Labs/LayerZero-v2`, was noticed after a sample had been drawn: its endpoint is the program that failed
+round 3. No claim of that sample had been read. The repository was replaced by the next one in the order and the sample
+drawn again. `copies.py` now compares the source files of every drawn program with all earlier ones; it finds no other copy.
+
 **What the tool now says differently:**
 
 - The program that a derived address belongs to (`seeds::program`, or the program argument of `find_program_address` and
