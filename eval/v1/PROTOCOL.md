@@ -85,3 +85,19 @@ commit **passes** when the diff holds no change of any kind.
 ## G7
 
 Every CI job passes on the release commit, including coverage and every mutation shard.
+
+## Changes after G2 round 1, before round 2 was drawn
+
+Round 1 failed (`g2_round1_result.json`). The thresholds, the seed, the repositories and the definitions of correct, wrong
+and ambiguous are unchanged. The tool now says some things differently, so the claims do too:
+
+- `unbound` has a second form: "the only checks found are ..., and none of them says which account it must be". It is
+  correct when those checks exist, when there is no other check on the account, and when none of them fixes its address,
+  ties it to another account or a signer, or fixes its type.
+- `disagreement` says "takes this state type as writable" instead of "writes this state type". It is correct when the
+  named account has that state type and is marked `mut`.
+- `binding` names every place that makes the check. It is correct when each place makes it and the condition says when at
+  least one of them runs.
+
+`fix_pairs.py` first treated a rate limit as "no result", which emptied six of the eight searches. It now waits and
+repeats, or stops with an error. The candidate list was made again, before anyone had read it.

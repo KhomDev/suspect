@@ -28,18 +28,29 @@ def claims_of(program_map: dict):
         for account in ins["accounts"]:
             field = (account["name"], place(account["span"]))
             for bound in account["bound_to"]:
+                checking = [place(span) for span in (bound["span"], *bound.get("also_at", []))]
+                places = " and ".join(checking)
                 yield (
                     "binding",
                     (*field, bound["account"], bound["via"], place(bound["span"])),
                     f"In {at}, account `{account['name']}` is tied to account `{bound['account']}` by "
-                    f"{bound['via']}, at {place(bound['span'])}. Enforced {how_often(bound['enforcement'])}.",
-                    [place(account["span"]), place(bound["span"])],
+                    f"{bound['via']}, at {places}. Enforced {how_often(bound['enforcement'])}.",
+                    [place(account["span"]), *checking],
                 )
             if account["unbound"]:
+                weak = [c["detail"] for c in account["constraints"] if c["kind"] in ("constraint", "other")]
+                weak += [guard["detail"] for guard in account["guards"]]
+                found = (
+                    f"the only checks found for account `{account['name']}` ({place(account['span'])}) are "
+                    + ", ".join(f"`{detail}`" for detail in weak)
+                    + ", and none of them says which account it must be."
+                    if weak
+                    else f"no check was found for account `{account['name']}` ({place(account['span'])})."
+                )
                 yield (
                     "unbound",
                     field,
-                    f"In {at}, no check was found for account `{account['name']}` ({place(account['span'])}).",
+                    f"In {at}, {found}",
                     [place(account["span"]), *account.get("examined", [])],
                 )
         if signer := ins.get("no_signer"):
@@ -78,7 +89,7 @@ def claims_of(program_map: dict):
                     "disagreement",
                     (rule["state_type"], rule["relation"], site["instruction"], site["account"]),
                     f"State type `{rule['state_type']}`, relation `{rule['relation']}`. Always enforced in {enforcing}. "
-                    f"Instruction `{site['instruction']}` also writes this state type (account `{site['account']}`, "
+                    f"Instruction `{site['instruction']}` also takes this state type as writable (account `{site['account']}`, "
                     f"{place(site['span'])}) and {how}.",
                     [place(site["span"]), *(place(s["span"]) for s in rule["enforced_in"][:3])],
                 )
