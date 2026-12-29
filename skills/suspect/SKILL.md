@@ -38,7 +38,7 @@ you use a line from them.
 | `no check found` | nothing in the lines listed after `examined` looks at the account |
 | `tested only to pick a branch` | the account is compared, but the comparison rejects nothing by itself; ask what each branch allows |
 | `program that owns x` | the program that owns the account; `x.owner` is the `owner` field stored in it |
-| `no signer` | the instruction moves value or changes an authority and no signer was found |
+| `no signer` | the instruction moves value, or calls a program that may move it, and no signer was found; read the note |
 | `only its type is checked` | any account of that type is accepted; ask whether that is intended |
 | `always enforced in ...; not in: ...` | instructions that take the same state type do not agree; ask why |
 | `experimental: a native entry point` | read by an experimental engine; check every line yourself |

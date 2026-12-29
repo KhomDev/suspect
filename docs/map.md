@@ -14,7 +14,7 @@ Without a flag it prints one screen, at most a few rows per section, and only se
 | `tested only to pick a branch; ...` | the account is compared, but the comparison rejects nothing by itself |
 | `only the type of these accounts is checked` | any account of that type is accepted |
 | `checked only on some paths` | every tie to another account or constant depends on a condition |
-| `no signer is required` | tokens or lamports move and nobody has to sign |
+| `no signer is required` | tokens or lamports move, or another program is called that may move them, and nobody has to sign |
 | `instructions that disagree` | some instructions always enforce a relation on a state type and others do not |
 | `could not be decided from this source` | a place that was not followed may hold a check on the account |
 | `experimental: a native entry point; ...` | read by the experimental native engine |

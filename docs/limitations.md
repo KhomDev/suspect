@@ -45,8 +45,8 @@ Each of these is listed as `not followed` with its place, and an account it may 
   constant, and that another instruction, which takes the same state type as `mut`, does not. Two accounts of one state type
   in one instruction are looked at one by one. Relations that fewer than half of the comparable instructions enforce are
   only in the JSON output, under `minority_relations`.
-- **`no signer`** is printed when tokens or lamports move and nobody has to sign. Many instructions are meant to be callable
-  by anyone.
+- **`no signer`** is printed when tokens or lamports move, or another program is called that may move them, and nobody has
+  to sign. Many instructions are meant to be callable by anyone.
 - **Amounts, times, arithmetic and ordering** are printed as conditions when they reject a call. Nothing is said about
   whether they are right.
 

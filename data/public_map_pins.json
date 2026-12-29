@@ -772,8 +772,8 @@
       "instructions": 1,
       "path": "compression/cnft-burn/anchor/programs/cnft-burn",
       "repo": "program-examples",
-      "sha256": "c333dca004ec73421f3edc95be1050c2a11c745c4b4161526ccf0c732ae56d96",
-      "unbound_accounts": 2
+      "sha256": "24c6d7db95527e1275f22e7b403a7129f9a0345293df50a4edc6dca3f67393c7",
+      "unbound_accounts": 1
     },
     {
       "accounts": 19,
@@ -781,8 +781,8 @@
       "instructions": 2,
       "path": "compression/cnft-vault/anchor/programs/cnft-vault",
       "repo": "program-examples",
-      "sha256": "7cca0377b373e228cc4900e526c18488371af874b3e9c8e7d7e69837b1f7d857",
-      "unbound_accounts": 7
+      "sha256": "1ab759e6e8dd8e288fec8c302f75aab53fd9e6b7a38850fbad5009d40d5f2fd7",
+      "unbound_accounts": 5
     },
     {
       "accounts": 21,
@@ -790,8 +790,8 @@
       "instructions": 2,
       "path": "compression/cutils/anchor/programs/cutils",
       "repo": "program-examples",
-      "sha256": "caa759c16f08fa0687071ebc87665578bdac4435faa600df79bfbb98e99c1f05",
-      "unbound_accounts": 11
+      "sha256": "2175a6faa798626b200c29ec060ab621732cabe6f5d283144e14ea6ae73b7d84",
+      "unbound_accounts": 10
     },
     {
       "accounts": 1,

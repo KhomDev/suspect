@@ -396,3 +396,120 @@ fn the_owner_stored_in_an_account_is_not_printed_like_the_program_that_owns_it()
         "program that owns token == spl_token::ID"
     );
 }
+
+#[test]
+fn the_program_of_a_derived_address_is_tied_to_that_address() {
+    let by_attribute = anchor_go(
+        "ctx.accounts.vault.total += 1;",
+        "#[account(mut)] pub vault: Account<'info, Vault>,
+         #[account(seeds = [b\"lib\"], bump, seeds::program = library_program)] pub library: AccountInfo<'info>,
+         pub library_program: UncheckedAccount<'info>,",
+    );
+    let by_helper = |derived: &str| {
+        anchor_go(
+            &format!(
+                "require!(ctx.accounts.vault.authority == {derived}, Bad::Bad); ctx.accounts.vault.total += 1;"
+            ),
+            "#[account(mut)] pub vault: Account<'info, Vault>, pub library_program: UncheckedAccount<'info>,",
+        )
+    };
+    let sources = [
+        by_attribute,
+        by_helper(
+            "Pubkey::create_program_address(&[b\"lib\", &[1]], &ctx.accounts.library_program.key()).map_err(|_| Bad::Bad)?",
+        ),
+        by_helper("Pubkey::find_program_address(&[b\"lib\"], ctx.accounts.library_program.key).0"),
+    ];
+    for source in sources {
+        let summary = summary_of(&source);
+        assert!(!summary.contains("library_program"), "{source}: {summary}");
+    }
+    let of_this_program = by_helper("Pubkey::find_program_address(&[b\"lib\"], ctx.program_id).0");
+    assert!(
+        summary_of(&of_this_program)
+            .contains("no check found for these accounts\n  go: library_program")
+    );
+}
+
+#[test]
+fn a_call_that_gets_only_accounts_checked_to_be_read_only_moves_nothing() {
+    let calls = |before: &str, call_with: &str, vault: &str| {
+        summary_of(&anchor_go(
+            &format!(
+                "{before}
+                 let cpi = CpiContext::new_with_signer(ctx.accounts.library.to_account_info(), other::cpi::accounts::Go {{ vault: ctx.accounts.vault.to_account_info() }}, seeds){call_with};
+                 other::cpi::go(cpi)?;"
+            ),
+            &format!("{vault} pub vault: Account<'info, Vault>, pub library: UncheckedAccount<'info>,"),
+        ))
+    };
+    let read_only = "#[account(constraint = !vault.to_account_info().is_writable @ Bad::Bad)]";
+    let rejecting =
+        "for account in ctx.remaining_accounts { require!(!account.is_writable, Bad::Bad) }";
+    let rejecting_sometimes = "for account in ctx.remaining_accounts { if n > 1 { require!(!account.is_writable, Bad::Bad) } }";
+    let rejecting_the_opposite =
+        "for account in ctx.remaining_accounts { require!(account.is_writable, Bad::Bad) }";
+    let all_of_them = ".with_remaining_accounts(ctx.remaining_accounts.to_vec())";
+    for (before, call_with) in [("", ""), (rejecting, all_of_them)] {
+        let summary = calls(before, call_with, read_only);
+        assert!(
+            !summary.contains("no signer is required"),
+            "{before}: {summary}"
+        );
+    }
+    let another_call = "invoke_signed(&ix, &infos, seeds)?;";
+    for (before, call_with, vault) in [
+        ("", "", ""),
+        ("", "", "#[account(mut)]"),
+        ("", all_of_them, read_only),
+        (rejecting_sometimes, all_of_them, read_only),
+        (rejecting_the_opposite, all_of_them, read_only),
+        (rejecting, all_of_them, ""),
+        (another_call, "", read_only),
+    ] {
+        let summary = calls(before, call_with, vault);
+        assert!(
+            summary.contains("no signer is required"),
+            "{before} {call_with} {vault}: {summary}"
+        );
+    }
+}
+
+#[test]
+fn no_signer_is_not_claimed_when_the_accounts_struct_was_not_read() {
+    let program = |parameters: &str, build: &str| {
+        summary_of(&format!(
+            "use anchor_lang::prelude::*;
+             #[program] pub mod p {{ use super::*;
+               pub fn send({parameters}, data: &[u8]) -> Result<()> {{
+                 {build}
+                 invoke(&ix, &infos)?;
+                 Ok(())
+               }}
+             }}
+             #[derive(Accounts)] pub struct Send<'info> {{ pub sender: Signer<'info> }}
+             #[derive(Accounts)] pub struct Open<'info> {{ pub sender: UncheckedAccount<'info> }}"
+        ))
+    };
+    let raw = "program_id: &Pubkey, accounts: &[AccountInfo]";
+    for (parameters, build) in [
+        (raw, ""),
+        (raw, "Send::try_accounts(program_id, &mut rest, data)?;"),
+        (
+            "ctx: Context<Open>",
+            "Send::try_accounts(program_id, &mut rest, data)?;",
+        ),
+        (
+            "ctx: Context<Open>",
+            "<Send as Accounts<Bumps>>::try_accounts(program_id, &mut rest, data)?;",
+        ),
+    ] {
+        let summary = program(parameters, build);
+        assert!(
+            !summary.contains("no signer is required"),
+            "{parameters} {build}: {summary}"
+        );
+    }
+    let summary = program("ctx: Context<Open>", "");
+    assert!(summary.contains("no signer is required"), "{summary}");
+}

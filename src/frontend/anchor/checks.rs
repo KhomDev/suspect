@@ -22,6 +22,9 @@ use crate::pretty::rust_spacing;
 use crate::span::Span;
 
 const LONGEST_CONDITION: usize = 160;
+const IN_A_LOOP: &str = "inside a loop that may not run";
+const ALL_REMAINING_ACCOUNTS: &str = "remaining_accounts";
+const EACH_REMAINING_ACCOUNT: &str = "remaining_accounts[..]";
 const MAX_CALL_DEPTH: usize = 16;
 const MAX_STEPS: usize = 400_000;
 const MAX_UNROLLED: usize = 16;
@@ -270,6 +273,7 @@ pub(super) struct Machine<'r, 'a> {
     nested: BTreeMap<String, String>,
     unresolved: BTreeSet<Unresolved>,
     passed_to: BTreeSet<PassedTo>,
+    calls: BTreeMap<Span, HandedOver>,
     examined: BTreeSet<Span>,
     closures: Vec<(syn::ExprClosure, BTreeMap<String, Val>)>,
     memo: BTreeMap<CallKey, Outcome>,
@@ -292,6 +296,7 @@ pub(super) fn report(
         nested: BTreeMap::new(),
         unresolved: BTreeSet::new(),
         passed_to: BTreeSet::new(),
+        calls: BTreeMap::new(),
         examined: BTreeSet::new(),
         closures: Vec::new(),
         memo: BTreeMap::new(),
@@ -304,6 +309,32 @@ pub(super) fn report(
 
 fn lines(span: proc_macro2::Span) -> (u32, u32) {
     (span.start().line as u32, span.end().line as u32)
+}
+
+fn deriving_program(program: Option<&Val>) -> String {
+    let named: Vec<String> = program
+        .into_iter()
+        .flat_map(mentions)
+        .map(|account| format!(" of program {account}.key()"))
+        .collect();
+    named.concat()
+}
+
+type HandedOver = Option<Vec<String>>;
+
+fn is_checked_read_only(account: &str, facts: &Facts) -> bool {
+    let read_only = format!("!{account}.is_writable");
+    facts.iter().any(|(fact, info)| {
+        let says_so = matches!(fact, Fact::Holds { text, .. } if *text == read_only);
+        let on_every_success = match &info.enforcement {
+            Enforcement::Always => true,
+            Enforcement::Sometimes { condition, .. } => {
+                account == EACH_REMAINING_ACCOUNT && condition == IN_A_LOOP
+            }
+            Enforcement::Unknown { .. } => false,
+        };
+        says_so && on_every_success
+    })
 }
 
 fn tokens_text(node: &impl quote::ToTokens) -> String {
@@ -394,6 +425,14 @@ impl<'a> Machine<'_, 'a> {
         let top = def.ctx_type.clone().unwrap_or_default();
         self.collect_nested("", &top, &def.file, 0);
         self.examined.insert(def.span.clone());
+        if def.ctx_type.is_none() {
+            self.note(
+                "it takes no `Context<..>` this tool can read; who must sign is not known",
+                def.span.clone(),
+                Names::new(),
+                true,
+            );
+        }
         self.attributes("", &top, &def.file, &mut path, 0);
         let declared: Facts = path.facts.clone();
 
@@ -430,6 +469,13 @@ impl<'a> Machine<'_, 'a> {
     }
 
     fn report(&mut self, facts: Facts) -> CheckReport {
+        let calls = std::mem::take(&mut self.calls);
+        let all_are_read_only = calls.values().all(|handed_over| {
+            handed_over
+                .as_ref()
+                .is_some_and(|accounts| accounts.iter().all(|a| is_checked_read_only(a, &facts)))
+        });
+        let calls_with_only_read_only_accounts = if all_are_read_only { calls.len() } else { 0 };
         let mut checks = Vec::new();
         for (fact, info) in facts {
             let hidden = fact.hidden_identities();
@@ -477,6 +523,7 @@ impl<'a> Machine<'_, 'a> {
             unresolved: std::mem::take(&mut self.unresolved).into_iter().collect(),
             passed_to: std::mem::take(&mut self.passed_to).into_iter().collect(),
             examined: std::mem::take(&mut self.examined).into_iter().collect(),
+            calls_with_only_read_only_accounts,
         }
     }
 
@@ -631,7 +678,7 @@ impl<'a> Machine<'_, 'a> {
             }
             frame.declared_on = Some(name.clone());
             for item in items {
-                self.attribute(&name, prefix, item, &mut scope, &mut frame);
+                self.attribute(&name, prefix, item, items, &mut scope, &mut frame);
             }
             frame.declared_on = None;
         }
@@ -722,6 +769,7 @@ impl<'a> Machine<'_, 'a> {
         name: &str,
         prefix: &str,
         item: &AttributeItem,
+        siblings: &[AttributeItem],
         path: &mut Path,
         frame: &mut Frame,
     ) {
@@ -800,12 +848,19 @@ impl<'a> Machine<'_, 'a> {
                     Some(other) => vec![other.clone()],
                     None => Vec::new(),
                 };
-                let mut accounts: Names = parts.iter().flat_map(mentions).collect();
+                let program = siblings
+                    .iter()
+                    .find(|other| other.key == "seeds::program")
+                    .and_then(|other| other.value.as_ref())
+                    .and_then(|expr| self.eval(expr, path, frame))
+                    .map(settled);
+                let mut accounts: Names = parts.iter().chain(&program).flat_map(mentions).collect();
                 accounts.remove(name);
                 let right = Side::Derived {
                     text: clip(format!(
-                        "PDA of seeds [{}]",
-                        parts.iter().map(Val::text).collect::<Vec<_>>().join(", ")
+                        "PDA of seeds [{}]{}",
+                        parts.iter().map(Val::text).collect::<Vec<_>>().join(", "),
+                        deriving_program(program.as_ref())
                     )),
                     accounts,
                 };
@@ -1892,7 +1947,7 @@ impl<'a> Machine<'_, 'a> {
                     .filter(|(fact, _)| !before.facts.contains_key(*fact))
                     .map(|(fact, info)| (fact.clone(), info.clone()))
                     .collect();
-                let new = under(new, "inside a loop that may not run", &span);
+                let new = under(new, IN_A_LOOP, &span);
                 way.facts = super::value::both(before.facts.clone(), new);
                 way.label = None;
                 (way, Val::Items(Vec::new()))

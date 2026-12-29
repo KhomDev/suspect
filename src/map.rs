@@ -487,6 +487,7 @@ fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
     }
     let (sink, note) = match ep.sinks.iter().find(|s| moves_value(s)) {
         Some(s) => (s, NO_SIGNER_MOVES),
+        None if every_call_gets_only_read_only_accounts(ep) => return None,
         None => (ep.sinks.first()?, NO_SIGNER_CALLS),
     };
     Some(NoSigner {
@@ -494,6 +495,14 @@ fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
         span: sink.span.clone(),
         note: note.to_string(),
         examined: examined(ep),
+    })
+}
+
+fn every_call_gets_only_read_only_accounts(ep: &EntryPoint) -> bool {
+    ep.checks.as_ref().is_some_and(|report| {
+        report.unresolved.is_empty()
+            && !ep.sinks.is_empty()
+            && ep.sinks.len() <= report.calls_with_only_read_only_accounts
     })
 }
 

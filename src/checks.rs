@@ -136,4 +136,5 @@ pub struct CheckReport {
     pub unresolved: Vec<Unresolved>,
     pub passed_to: Vec<PassedTo>,
     pub examined: Vec<Span>,
+    pub calls_with_only_read_only_accounts: usize,
 }

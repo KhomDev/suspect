@@ -172,6 +172,17 @@ impl<'a> Machine<'_, 'a> {
         }
         let full = self.resolver.imported_path(&segments, &frame.module);
         let owner = full.len().checked_sub(2).map(|at| full[at].clone());
+        if name == "try_accounts" {
+            let built = owner.as_deref().unwrap_or("of an unknown name");
+            self.note(
+                format!(
+                    "it builds the accounts struct `{built}` itself; the checks that struct declares are not listed here"
+                ),
+                span.clone(),
+                Names::new(),
+                true,
+            );
+        }
         if let Some(owner) = &owner
             && is_type_name(owner)
         {
@@ -295,12 +306,13 @@ impl<'a> Machine<'_, 'a> {
             other => format!("PDA of seeds {}", other.text()),
         };
         let accounts = |vals: &[Val]| vals.iter().flat_map(mentions).collect::<Names>();
+        let of_program = |seeds: String| clip(seeds + &super::deriving_program(args.get(1)));
         match name {
             "find_program_address" | "try_find_program_address" | "derive_program_address" => {
                 let first = args.first()?;
                 let address = Val::Derived {
-                    text: seeds(first),
-                    accounts: accounts(&args[..1]),
+                    text: of_program(seeds(first)),
+                    accounts: accounts(&args[..args.len().min(2)]),
                 };
                 let pair = Val::Items(vec![address, Val::opaque("bump")]);
                 Some(if name.starts_with("try") {
@@ -310,8 +322,8 @@ impl<'a> Machine<'_, 'a> {
                 })
             }
             "create_program_address" => Some(Val::fallible(Val::Derived {
-                text: seeds(args.first()?),
-                accounts: accounts(&args[..1]),
+                text: of_program(seeds(args.first()?)),
+                accounts: accounts(&args[..args.len().min(2)]),
             })),
             "create_with_seed" => Some(Val::fallible(Val::Derived {
                 text: format!(
@@ -424,6 +436,16 @@ impl<'a> Machine<'_, 'a> {
                 span: span.clone(),
             });
         }
+        let handed_over = accounts_handed_over(&args);
+        self.calls
+            .entry(span.clone())
+            .and_modify(|earlier| {
+                *earlier = earlier
+                    .take()
+                    .zip(handed_over.clone())
+                    .map(|(a, b)| [a, b].concat());
+            })
+            .or_insert(handed_over);
         if let Some(Val::Struct { fields, .. }) = args.iter().find(|a| is_cpi_context(a))
             && let Some(Val::Struct {
                 fields: accounts, ..
@@ -967,7 +989,7 @@ impl<'a> Machine<'_, 'a> {
                     if let Some(Val::Success { when_ok, .. }) = val {
                         new = super::super::value::both(new, when_ok);
                     }
-                    for (fact, info) in under(new, "inside a loop that may not run", span) {
+                    for (fact, info) in under(new, super::IN_A_LOOP, span) {
                         add(&mut path.facts, fact, info);
                     }
                     Val::fallible(iterator(item))
@@ -1139,6 +1161,30 @@ fn with_field(val: Val, field: &str, value: Option<Val>) -> Val {
         value.unwrap_or_else(|| Val::opaque(field)),
     );
     Val::Struct { name, fields }
+}
+
+fn accounts_handed_over(args: &[Val]) -> super::HandedOver {
+    let Some(Val::Struct { fields, .. }) = args.iter().find(|a| is_cpi_context(a)) else {
+        return None;
+    };
+    let Some(Val::Struct {
+        fields: accounts, ..
+    }) = fields.get("accounts")
+    else {
+        return None;
+    };
+    let mut names: Vec<String> = accounts
+        .values()
+        .map(|val| match val {
+            Val::Account { name, .. } => Some(name.clone()),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    if let Some(rest) = fields.get("remaining_accounts") {
+        (rest.text() == super::ALL_REMAINING_ACCOUNTS).then_some(())?;
+        names.push(super::EACH_REMAINING_ACCOUNT.to_string());
+    }
+    Some(names)
 }
 
 fn callee_facts(
