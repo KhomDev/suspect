@@ -7,7 +7,8 @@ use syn::Expr;
 use syn::spanned::Spanned;
 
 use super::value::{
-    Cond, Fact, Facts, Info, Label, Names, Val, add, clip, common, comparison, merge, under,
+    Cond, Fact, Facts, Info, Label, Names, Val, add, bytes_of, clip, common, comparison, merge,
+    part_of_bytes, under,
 };
 use super::{
     AccountKind, AccountParam, AttributeItem, Expander, FnDef, Model, Resolve, Returns,
@@ -23,6 +24,7 @@ use crate::span::Span;
 
 const LONGEST_CONDITION: usize = 160;
 const IN_A_LOOP: &str = "inside a loop that may not run";
+const A_ROUND_IS_MADE: &str = "a loop makes at least one round";
 const ANY_ELEMENT: &str = "[..]";
 const ALL_REMAINING_ACCOUNTS: &str = "remaining_accounts";
 const EACH_REMAINING_ACCOUNT: &str = "remaining_accounts[..]";
@@ -85,7 +87,17 @@ fn needed_unless_another_branch_passes(
         depends_on_a_call |= own_requirements
             .iter()
             .any(|own| matches!(own, Fact::Callee { .. }));
-        let own_requirements: Vec<String> = own_requirements.into_iter().map(Fact::text).collect();
+        let own_requirements: Vec<String> = own_requirements
+            .into_iter()
+            .map(Fact::text)
+            .map(|text| {
+                if text.contains(ANY_ELEMENT) {
+                    format!("any({text})")
+                } else {
+                    text
+                }
+            })
+            .collect();
         none_of_them_passes.push(super::value::opposite(&super::value::all_of(
             &own_requirements,
         )));
@@ -276,11 +288,121 @@ struct Frame {
 
 #[derive(Default)]
 struct LoopEnds {
+    name: Option<String>,
+    is_a_block: bool,
+    flags: BTreeMap<String, Flag>,
     stopped: Vec<(Path, Val)>,
     went_on: Vec<Path>,
 }
 
+struct Flag {
+    starts_as: bool,
+    is_flipped: bool,
+    when_flipped: Facts,
+}
+
+impl Flag {
+    fn new(starts_as: bool) -> Flag {
+        Flag {
+            starts_as,
+            is_flipped: false,
+            when_flipped: Facts::new(),
+        }
+    }
+
+    fn assigned(&mut self, name: &str, val: &Val, facts: &Facts) {
+        if as_constant(val) == Some(self.starts_as) {
+            return;
+        }
+        let was_flipped_before = if self.starts_as {
+            format!("!{name}")
+        } else {
+            name.to_string()
+        };
+        let answer = match val {
+            Val::Bool(cond) if self.starts_as => cond.no.clone(),
+            Val::Bool(cond) => cond.yes.clone(),
+            _ => None,
+        };
+        let answer = answer.unwrap_or_default().into_iter();
+        let answer = answer.map(|(fact, info)| (fact.unless(&was_flipped_before), info));
+        let here = super::value::both(facts.clone(), answer.collect());
+        self.when_flipped = if self.is_flipped {
+            super::value::either(std::mem::take(&mut self.when_flipped), here)
+        } else {
+            here
+        };
+        self.is_flipped = true;
+    }
+}
+
+#[derive(Default)]
+struct Asked {
+    known_before_the_answer: Option<Facts>,
+    known_when_done: Facts,
+}
+
+struct Rounds<'e> {
+    span: Span,
+    name: Option<String>,
+    endless: bool,
+    body: &'e syn::Block,
+}
+
+struct Left {
+    exits: usize,
+    loops: Vec<(usize, usize)>,
+}
+
 impl Frame {
+    fn left(&self) -> Left {
+        Left {
+            exits: self.exits.len(),
+            loops: self
+                .loops
+                .iter()
+                .map(|ends| (ends.stopped.len(), ends.went_on.len()))
+                .collect(),
+        }
+    }
+
+    fn has_left_since(&mut self, before: &Left) -> bool {
+        self.left_since(before).next().is_some()
+    }
+
+    fn left_since(
+        &mut self,
+        before: &Left,
+    ) -> impl Iterator<Item = (&mut Facts, &mut Option<Label>)> {
+        let exits = self.exits.iter_mut().skip(before.exits);
+        let of_loops =
+            self.loops
+                .iter_mut()
+                .zip(&before.loops)
+                .flat_map(|(ends, &(stopped, went_on))| {
+                    let stopped = ends.stopped.iter_mut().skip(stopped).map(|(way, _)| way);
+                    stopped.chain(ends.went_on.iter_mut().skip(went_on))
+                });
+        exits
+            .map(|exit| (&mut exit.facts, &mut exit.label))
+            .chain(of_loops.map(|way| (&mut way.facts, &mut way.label)))
+    }
+
+    fn assigned(&mut self, name: &str, val: &Val, facts: &Facts) {
+        for ends in &mut self.loops {
+            if let Some(flag) = ends.flags.get_mut(name) {
+                flag.assigned(name, val, facts);
+            }
+        }
+    }
+
+    fn target(&mut self, name: Option<&syn::Lifetime>) -> Option<&mut LoopEnds> {
+        self.loops.iter_mut().rev().find(|ends| match name {
+            Some(name) => ends.name.as_ref() == Some(&name.ident.to_string()),
+            None => !ends.is_a_block,
+        })
+    }
+
     fn of(def: &FnDef, depth: usize) -> Frame {
         Frame {
             file: def.file.clone(),
@@ -506,9 +628,10 @@ fn path_segments(path: &syn::Path) -> Vec<String> {
 
 fn mentions(val: &Val) -> Names {
     match val {
-        Val::Account { name, .. } | Val::Key(name) | Val::Owner(name) | Val::Bytes(name) => {
-            Names::from([name.clone()])
-        }
+        Val::Account { name, .. }
+        | Val::Key(name)
+        | Val::Owner(name)
+        | Val::Bytes { account: name, .. } => Names::from([name.clone()]),
         Val::Data { account, .. } => Names::from([account.clone()]),
         Val::Derived { accounts, .. } => accounts.clone(),
         Val::Struct { fields, .. } => fields.values().flat_map(mentions).collect(),
@@ -560,6 +683,21 @@ fn known_field_type(ty: &str, field: &str) -> Option<&'static str> {
         "supply" if mint => Some("u64"),
         _ => None,
     }
+}
+
+fn always_holds(fact: &Fact, facts: &Facts) -> bool {
+    let known = facts.get(fact);
+    known.is_some_and(|info| info.enforcement.is_always())
+}
+
+fn is_learned_since(before: &Facts, fact: &Fact, info: &Info) -> bool {
+    before
+        .get(fact)
+        .is_none_or(|known| !known.enforcement.is_always() && known.enforcement != info.enforcement)
+}
+
+fn is_an_unknown_wrapper(kind: &AccountKind) -> bool {
+    matches!(kind, AccountKind::Other { .. })
 }
 
 fn is_raw_kind(kind: &AccountKind) -> bool {
@@ -773,9 +911,10 @@ impl<'a> Machine<'_, 'a> {
                 .filter(|name| name.starts_with(prefix.as_str()))
                 .cloned()
                 .collect(),
-            Val::Account { name, .. } | Val::Key(name) | Val::Owner(name) | Val::Bytes(name) => {
-                Names::from([name.clone()])
-            }
+            Val::Account { name, .. }
+            | Val::Key(name)
+            | Val::Owner(name)
+            | Val::Bytes { account: name, .. } => Names::from([name.clone()]),
             Val::Data { account, path, .. } if path.is_empty() => Names::from([account.clone()]),
             Val::Struct { fields, .. } => fields.values().flat_map(|v| self.carries(v)).collect(),
             Val::Items(items) => items.iter().flat_map(|v| self.carries(v)).collect(),
@@ -1212,6 +1351,7 @@ impl<'a> Machine<'_, 'a> {
                         value,
                         when_ok,
                         certain: sure,
+                        ..
                     } => {
                         certain &= sure;
                         (*value, super::value::both(exit.facts, when_ok))
@@ -1231,6 +1371,7 @@ impl<'a> Machine<'_, 'a> {
                     value: Box::new(value),
                     when_ok: merge(ways),
                     certain,
+                    asked: None,
                 }),
             };
         }
@@ -1329,6 +1470,7 @@ impl<'a> Machine<'_, 'a> {
                         value,
                         when_ok,
                         certain: sure,
+                        ..
                     } => {
                         inner.push(*value);
                         ways.push((when_ok, None));
@@ -1341,6 +1483,7 @@ impl<'a> Machine<'_, 'a> {
                 value: Box::new(self.join_vals(name, inner)),
                 when_ok: merge(ways),
                 certain,
+                asked: None,
             };
         }
         let texts: BTreeSet<String> = vals.iter().map(Val::text).collect();
@@ -1397,7 +1540,7 @@ impl<'a> Machine<'_, 'a> {
                 way.facts
                     .iter()
                     .filter(|(fact, info)| {
-                        info.enforcement.is_always() && !path.facts.contains_key(*fact)
+                        info.enforcement.is_always() && !always_holds(fact, &path.facts)
                     })
                     .map(|(fact, info)| (fact.clone(), info.clone()))
                     .collect()
@@ -1455,10 +1598,12 @@ impl<'a> Machine<'_, 'a> {
                 value,
                 when_ok,
                 certain,
+                ..
             } => Val::Success {
                 value,
                 when_ok: super::value::both(when_ok, on_success.unwrap_or_default()),
                 certain,
+                asked: None,
             },
             other => other,
         })
@@ -1560,12 +1705,24 @@ impl<'a> Machine<'_, 'a> {
                     self.dropped(&val, path, frame, &init.expr);
                 }
                 let val = with_type(val, annotated_type(&local.pat));
+                let mut stays_when = None;
                 if let Some((_, otherwise)) = &init.diverge {
+                    let question = question_of(&local.pat, &val, &init.expr);
+                    let label = |text: String| Label {
+                        text,
+                        span: self.span(local, frame),
+                    };
+                    let leaves_when = label(super::value::opposite(&question));
+                    stays_when = Some(label(question).inside(&path.label));
                     let mut missed = path.clone();
+                    missed.label = Some(leaves_when.inside(&path.label));
+                    let left_before = frame.left();
                     self.eval(otherwise, &mut missed, frame);
+                    stays_when = stays_when.filter(|_| frame.has_left_since(&left_before));
                 }
                 let matched = self.bind(&local.pat, val, path, frame)?;
                 path.facts = super::value::both(std::mem::take(&mut path.facts), matched);
+                path.label = stays_when.or(path.label.take());
                 Some(unit)
             }
             syn::Stmt::Expr(expr, semi) => {
@@ -1616,14 +1773,19 @@ impl<'a> Machine<'_, 'a> {
                         mentions,
                         carries,
                         may_need_a_signature,
-                    } if text.chars().count() > 40 || text.contains(['(', ' ']) => Val::Opaque {
-                        may_need_a_signature: may_need_a_signature
-                            || !starts_with_undeclared_accounts(&text)
-                                && holds_an_undeclared_account(&text),
-                        text: shorter_name(&text, &name),
-                        mentions,
-                        carries,
-                    },
+                    } if text.chars().count() > 40
+                        || text.contains(['(', ' '])
+                        || text.replace(ANY_ELEMENT, "").contains("..") =>
+                    {
+                        Val::Opaque {
+                            may_need_a_signature: may_need_a_signature
+                                || !starts_with_undeclared_accounts(&text)
+                                    && holds_an_undeclared_account(&text),
+                            text: shorter_name(&text, &name),
+                            mentions,
+                            carries,
+                        }
+                    }
                     other => other,
                 };
                 path.vars.insert(name, val);
@@ -1704,6 +1866,9 @@ impl<'a> Machine<'_, 'a> {
         pat: &syn::Pat,
         frame: &Frame,
     ) -> Option<Facts> {
+        if is_the_same_variant(&val.text(), &name) == Some(false) {
+            return None;
+        }
         if key_type_of(inner_value(&val)) != Some(true) {
             return Some(Facts::new());
         }
@@ -1748,6 +1913,7 @@ impl<'a> Machine<'_, 'a> {
                 value,
                 when_ok,
                 certain,
+                ..
             } => {
                 if !certain && returns_error {
                     frame.fails_with(&path.facts);
@@ -1805,7 +1971,7 @@ impl<'a> Machine<'_, 'a> {
     fn compared(&self, left: &Val, right: &Val, equal: bool, known_keys: bool) -> Fact {
         let hidden = |v: &Val| match v {
             Val::Opaque { carries, .. } => !carries.is_empty(),
-            Val::Items(_) | Val::Struct { .. } | Val::Bytes(_) | Val::Bool(_) => true,
+            Val::Items(_) | Val::Struct { .. } | Val::Bytes { .. } | Val::Bool(_) => true,
             _ => false,
         };
         let (left, right) = (inner_value(left), inner_value(right));
@@ -1938,7 +2104,7 @@ impl<'a> Machine<'_, 'a> {
         match cond {
             Expr::Let(e) => {
                 let val = self.eval(&e.expr, path, frame)?;
-                let text = clip(format!("{} is `{}`", val.text(), tokens_text(&*e.pat)));
+                let text = question_of(&e.pat, &val, &e.expr);
                 let certain = matches!(
                     (&val, &*e.pat),
                     (Val::Success { certain: true, .. }, syn::Pat::TupleStruct(_))
@@ -1970,7 +2136,19 @@ impl<'a> Machine<'_, 'a> {
             Expr::Binary(e) if matches!(e.op, syn::BinOp::And(_)) && has_let(cond) => {
                 let (yes, _) = self.test(&e.left, path, frame)?;
                 let yes = match yes {
-                    Some(mut yes) => self.test(&e.right, &mut yes, frame).and_then(|(y, _)| y),
+                    Some(mut yes) => {
+                        let known = yes.facts.clone();
+                        let both = self.test(&e.right, &mut yes, frame).and_then(|(y, _)| y);
+                        let learned: Facts = yes
+                            .facts
+                            .into_iter()
+                            .filter(|(fact, info)| is_learned_since(&known, fact, info))
+                            .collect();
+                        for (fact, info) in under(learned, &tokens_text(&e.left), &span) {
+                            add(&mut path.facts, fact, info);
+                        }
+                        both
+                    }
                     None => None,
                 };
                 let mut no = path.clone();
@@ -2006,16 +2184,24 @@ impl<'a> Machine<'_, 'a> {
         let Branches {
             before,
             assumed,
+            asked,
             alive,
-            exits_before,
+            left_before,
         } = branches;
+        if alive == 1 {
+            for (_, label) in frame.left_since(&left_before) {
+                *label = label
+                    .take()
+                    .and_then(|label| label.without(&asked, &path.label));
+            }
+        }
         let survivors = ways.len();
         let selections: Vec<Fact> = if alive > 1 && !frame.answers {
             assumed
                 .into_iter()
                 .flatten()
                 .map(|(fact, _)| fact)
-                .filter(|fact| !before.contains_key(fact))
+                .filter(|fact| !always_holds(fact, &before))
                 .collect()
         } else {
             Vec::new()
@@ -2024,8 +2210,8 @@ impl<'a> Machine<'_, 'a> {
             .iter()
             .filter(|fact| !self.is_worth_showing_as_a_branch(fact))
             .collect();
-        for exit in frame.exits.iter_mut().skip(exits_before) {
-            exit.facts.retain(|fact, _| !dropped.contains(fact));
+        for (facts, _) in frame.left_since(&left_before) {
+            facts.retain(|fact, _| !dropped.contains(fact));
         }
         let needed_when: Vec<String> = selections
             .iter()
@@ -2037,9 +2223,19 @@ impl<'a> Machine<'_, 'a> {
                     .unwrap_or_else(|| SELECTS_A_BRANCH.to_string())
             })
             .collect();
+        let another_way_left = alive > 1 && frame.has_left_since(&left_before);
+        let stays_when = Label::of_any(ways.iter().map(|(way, _)| way.label.as_ref()), &path.label);
         let val = self.join(ways, path)?;
-        path.facts.retain(|fact, _| !dropped.contains(fact));
+        if another_way_left {
+            path.label = stays_when;
+        }
+        path.facts
+            .retain(|fact, _| !dropped.contains(fact) || before.contains_key(fact));
         for (fact, needed_when) in selections.iter().zip(needed_when) {
+            if let Some(known) = before.get(fact) {
+                path.facts.insert(fact.clone(), known.clone());
+                continue;
+            }
             if let Some(info) = path.facts.get_mut(fact)
                 && let Enforcement::Sometimes { condition, .. } = &mut info.enforcement
             {
@@ -2050,26 +2246,30 @@ impl<'a> Machine<'_, 'a> {
     }
 
     fn if_expr(&mut self, node: &syn::ExprIf, path: &mut Path, frame: &mut Frame) -> Option<Val> {
-        let before = path.facts.clone();
         let (yes, no) = self.test(&node.cond, path, frame)?;
+        let before = path.facts.clone();
         let new_facts = |way: &Option<Path>| -> Facts {
             way.iter()
                 .flat_map(|w| w.facts.iter())
-                .filter(|(fact, _)| !before.contains_key(*fact))
+                .filter(|(fact, info)| is_learned_since(&before, fact, info))
                 .map(|(fact, info)| (fact.clone(), info.clone()))
                 .collect()
         };
         let assumed = vec![new_facts(&yes), new_facts(&no)];
-        let exits_before = frame.exits.len();
+        let asked = [&yes, &no]
+            .into_iter()
+            .filter_map(|way| Some(way.as_ref()?.label.as_ref()?.text.clone()))
+            .collect();
+        let left_before = frame.left();
         let mut alive = 0;
         let mut ways = Vec::new();
         if let Some(mut yes) = yes {
             if let Some(val) = self.block(&node.then_branch, &mut yes, frame) {
                 ways.push((yes, val));
             }
-            alive += usize::from(!ways.is_empty() || frame.exits.len() > exits_before);
+            alive += usize::from(!ways.is_empty() || frame.has_left_since(&left_before));
         }
-        let (ways_then, exits_then) = (ways.len(), frame.exits.len());
+        let (ways_then, left_then) = (ways.len(), frame.left());
         if let Some(mut no) = no {
             match &node.else_branch {
                 Some((_, otherwise)) => {
@@ -2080,12 +2280,13 @@ impl<'a> Machine<'_, 'a> {
                 None => ways.push((no, Val::Items(Vec::new()))),
             }
         }
-        alive += usize::from(ways.len() > ways_then || frame.exits.len() > exits_then);
+        alive += usize::from(ways.len() > ways_then || frame.has_left_since(&left_then));
         let branches = Branches {
             before,
             assumed,
+            asked,
             alive,
-            exits_before,
+            left_before,
         };
         self.choose(branches, ways, path, frame)
     }
@@ -2098,14 +2299,20 @@ impl<'a> Machine<'_, 'a> {
     ) -> Option<Val> {
         let val = self.eval(&node.expr, path, frame)?;
         let before = path.facts.clone();
-        let subject = val.text();
-        let exits_before = frame.exits.len();
+        let subject = name_of_value(&val, &node.expr);
+        let left_before = frame.left();
         let mut alive = 0;
         let mut assumed = Vec::new();
         let mut ways = Vec::new();
         let mut earlier: Vec<String> = Vec::new();
         let mut no_earlier_matched = Facts::new();
+        let mut is_settled = false;
         for arm in &node.arms {
+            if is_settled {
+                break;
+            }
+            is_settled = arm.guard.is_none()
+                && is_the_same_variant(&subject, &path_text(&arm.pat)) == Some(true);
             let mut inside = path.clone();
             let (matched, mut text) = match (&val, bool_pattern(&arm.pat)) {
                 (Val::Bool(cond), Some(expected)) => {
@@ -2127,7 +2334,7 @@ impl<'a> Machine<'_, 'a> {
                         None if matches_everything(&arm.pat) && !earlier.is_empty() => {
                             none_of(&earlier, &subject)
                         }
-                        None => clip(format!("{subject} is `{}`", tokens_text(&arm.pat))),
+                        None => question_of(&arm.pat, &val, &node.expr),
                     };
                     (matched, text)
                 }
@@ -2163,9 +2370,9 @@ impl<'a> Machine<'_, 'a> {
             else {
                 continue;
             };
-            let exits_here = frame.exits.len();
+            let left_here = frame.left();
             let ended = self.eval(&arm.body, &mut inside, frame);
-            let goes_on = ended.is_some() || frame.exits.len() > exits_here;
+            let goes_on = ended.is_some() || frame.has_left_since(&left_here);
             alive += usize::from(goes_on);
             if !goes_on && nothing_is_known_of_the_rest {
                 self.note_refused(&own, &case);
@@ -2182,8 +2389,9 @@ impl<'a> Machine<'_, 'a> {
         let branches = Branches {
             before,
             assumed,
+            asked: earlier,
             alive,
-            exits_before,
+            left_before,
         };
         self.choose(branches, ways, path, frame)
     }
@@ -2205,64 +2413,149 @@ impl<'a> Machine<'_, 'a> {
 
     fn repeat(
         &mut self,
+        rounds: Rounds,
         path: &mut Path,
         frame: &mut Frame,
-        span: Span,
-        endless: bool,
-        body: &syn::Block,
-        enter: impl FnOnce(&mut Self, &mut Path, &mut Frame) -> Option<()>,
+        enter: impl FnOnce(&mut Self, &mut Path, &mut Frame) -> Option<Asked>,
     ) -> Option<Val> {
         let mut assigned = Names::new();
-        AssignedIn::of(body, &mut assigned);
+        AssignedIn::of(rounds.body, &mut assigned);
+        let mut flags: BTreeMap<String, Flag> = BTreeMap::new();
         for name in &assigned {
             if let Some(val) = path.vars.get(name).cloned() {
+                let starts_as = as_constant(&val).filter(|_| only_assigned(name, rounds.body));
+                flags.extend(starts_as.map(|starts_as| (name.clone(), Flag::new(starts_as))));
                 let val = self.blend(name.clone(), &[&val]);
                 path.vars.insert(name.clone(), val);
             }
         }
+        let outer = path.label.take();
         let before = path.clone();
+        let known_before = before.facts.clone();
+        let is_new = |fact: &Fact, info: &Info| is_learned_since(&known_before, fact, info);
+        let left_before = frame.left();
+        frame.loops.push(LoopEnds {
+            name: rounds.name,
+            flags,
+            ..LoopEnds::default()
+        });
         let mut inside = path.clone();
-        frame.loops.push(LoopEnds::default());
+        let mut asked_to_go_on: Vec<Fact> = Vec::new();
         let mut ended = Vec::new();
-        if enter(self, &mut inside, frame).is_some()
-            && self.block(body, &mut inside, frame).is_some()
-        {
-            ended.push(inside);
-        }
-        let LoopEnds { stopped, went_on } = frame.loops.pop().unwrap_or_default();
-        if endless {
-            let seen_on_other_turns: Facts = went_on
+        let mut when_done = Facts::new();
+        if let Some(asked) = enter(self, &mut inside, frame) {
+            when_done = asked.known_when_done;
+            inside.label = None;
+            let already = asked
+                .known_before_the_answer
+                .as_ref()
+                .unwrap_or(&known_before);
+            let asked = inside
+                .facts
                 .iter()
-                .chain(&ended)
-                .flat_map(|way| way.facts.iter())
-                .filter(|(fact, _)| !before.facts.contains_key(*fact))
-                .map(|(fact, info)| (fact.clone(), info.clone()))
-                .collect();
+                .filter(|(fact, info)| is_learned_since(already, fact, info));
+            asked_to_go_on.extend(asked.map(|(fact, _)| fact.clone()));
+            if self.block(rounds.body, &mut inside, frame).is_some() {
+                ended.push(inside);
+            }
+        }
+        let LoopEnds {
+            stopped,
+            went_on,
+            flags,
+            ..
+        } = frame.loops.pop().unwrap_or_default();
+        path.label.clone_from(&outer);
+        let mut left_when = Some(BTreeSet::new());
+        for (_, label) in frame.left_since(&left_before) {
+            let in_a_round = label.take().map(|label| label.text);
+            let text = match in_a_round {
+                Some(text) => Some(format!("any({text})")),
+                None => (!rounds.endless).then(|| A_ROUND_IS_MADE.to_string()),
+            };
+            left_when = left_when.zip(text.clone()).map(|(mut all, text)| {
+                all.insert(text);
+                all
+            });
+            *label = text
+                .map(|text| {
+                    let span = rounds.span.clone();
+                    Label { text, span }.inside(&outer)
+                })
+                .or_else(|| outer.clone());
+        }
+        let stays_when = match left_when {
+            Some(left_when) if !left_when.is_empty() => {
+                let text = super::value::opposite(&super::value::any_of(&left_when));
+                let span = rounds.span.clone();
+                Some(Label { text, span }.inside(&outer))
+            }
+            _ => outer.clone(),
+        };
+        ended.extend(went_on);
+        let checked_in = |ways: Vec<(Facts, Option<Label>)>| -> Facts {
+            let mut facts = merge(ways);
+            facts.retain(|fact, info| is_new(fact, info));
+            for fact in &asked_to_go_on {
+                if !self.is_worth_showing_as_a_branch(fact) {
+                    facts.remove(fact);
+                } else if let Some(info) = facts.get_mut(fact) {
+                    info.enforcement = Enforcement::Sometimes {
+                        condition: SELECTS_A_BRANCH.to_string(),
+                        span: rounds.span.clone(),
+                    };
+                }
+            }
+            under(facts, IN_A_LOOP, &rounds.span)
+        };
+        let ends = |way: &Path| (way.facts.clone(), way.label.clone());
+        if rounds.endless {
+            let on_other_turns = checked_in(ended.iter().map(ends).collect());
             let result = self.join(stopped, path)?;
-            for (fact, info) in under(seen_on_other_turns, IN_A_LOOP, &span) {
+            for (fact, info) in on_other_turns {
                 path.facts.entry(fact).or_insert(info);
             }
+            path.label = stays_when;
             return Some(result);
         }
-        ended.extend(went_on);
+        when_done.retain(|fact, info| {
+            is_new(fact, info)
+                && (!fact.identifies().is_empty() || fact.required_signer().is_some())
+        });
+        if !stopped.is_empty() || ended.iter().any(|way| way.version != before.version) {
+            when_done.clear();
+        }
         ended.extend(stopped.into_iter().map(|(way, _)| way));
-        let mut ways: Vec<(Path, Val)> = ended
+        let checked = checked_in(ended.iter().map(ends).collect());
+        let facts = super::value::both(known_before.clone(), checked);
+        let facts = super::value::both(facts, when_done);
+        ended.push(before);
+        let ways = ended
             .into_iter()
             .map(|mut way| {
-                let new: Facts = way
-                    .facts
-                    .iter()
-                    .filter(|(fact, _)| !before.facts.contains_key(*fact))
-                    .map(|(fact, info)| (fact.clone(), info.clone()))
-                    .collect();
-                let new = under(new, IN_A_LOOP, &span);
-                way.facts = super::value::both(before.facts.clone(), new);
+                way.facts = facts.clone();
                 way.label = None;
                 (way, Val::Items(Vec::new()))
             })
             .collect();
-        ways.push((before, Val::Items(Vec::new())));
-        self.join(ways, path)
+        let result = self.join(ways, path);
+        for (name, mut flag) in flags {
+            flag.when_flipped.retain(|fact, info| is_new(fact, info));
+            if let Some(val) = path.vars.get(&name).cloned()
+                && !flag.when_flipped.is_empty()
+            {
+                let mut cond = self.truth(val, &rounds.span, frame);
+                let flipped = if flag.starts_as {
+                    &mut cond.no
+                } else {
+                    &mut cond.yes
+                };
+                *flipped = Some(flag.when_flipped);
+                path.vars.insert(name, Val::Bool(cond));
+            }
+        }
+        path.label = stays_when;
+        result
     }
 
     fn for_loop(
@@ -2292,8 +2585,15 @@ impl<'a> Machine<'_, 'a> {
             } => self.data(&account, at, ty, path),
             other => other,
         };
-        self.repeat(path, frame, span, false, &node.body, |me, inside, frame| {
-            me.bind(&node.pat, item, inside, frame).map(|_| ())
+        let rounds = Rounds {
+            span,
+            name: name_of(node.label.as_ref()),
+            endless: false,
+            body: &node.body,
+        };
+        self.repeat(rounds, path, frame, |me, inside, frame| {
+            me.bind(&node.pat, item, inside, frame)
+                .map(|_| Asked::default())
         })
     }
 
@@ -2371,6 +2671,18 @@ impl<'a> Machine<'_, 'a> {
             }
             Expr::If(e) => self.if_expr(e, path, frame),
             Expr::Match(e) => self.match_expr(e, path, frame),
+            Expr::Block(e) if e.label.is_some() => {
+                frame.loops.push(LoopEnds {
+                    name: name_of(e.label.as_ref()),
+                    is_a_block: true,
+                    ..LoopEnds::default()
+                });
+                let mut inside = path.clone();
+                let last = self.block(&e.block, &mut inside, frame);
+                let mut ways = frame.loops.pop().unwrap_or_default().stopped;
+                ways.extend(last.map(|val| (inside, val)));
+                self.join(ways, path)
+            }
             Expr::Block(e) => self.block(&e.block, path, frame),
             Expr::Unsafe(e) => self.block(&e.block, path, frame),
             Expr::Return(e) => {
@@ -2388,7 +2700,17 @@ impl<'a> Machine<'_, 'a> {
             Expr::Macro(e) => self.macro_call(&e.mac, path, frame),
             Expr::Closure(e) => {
                 self.closures.push((e.clone(), path.vars.clone()));
-                Some(Val::Closure(self.closures.len() - 1))
+                let closure = Val::Closure(self.closures.len() - 1);
+                let mut assigned = Names::new();
+                syn::visit::Visit::visit_expr(&mut AssignedIn(&mut assigned), &e.body);
+                for name in assigned {
+                    if let Some(val) = path.vars.get(&name) {
+                        let val = self.blend(name.clone(), &[val, &closure]);
+                        frame.assigned(&name, &val, &path.facts);
+                        path.vars.insert(name, val);
+                    }
+                }
+                Some(closure)
             }
             Expr::Struct(e) => {
                 let name = e.path.segments.last().map(|s| s.ident.to_string());
@@ -2409,29 +2731,43 @@ impl<'a> Machine<'_, 'a> {
             Expr::MethodCall(e) => self.method_call(e, path, frame),
             Expr::ForLoop(e) => self.for_loop(e, path, frame),
             Expr::While(e) => {
-                let span = self.span(e, frame);
-                self.repeat(path, frame, span, false, &e.body, |me, inside, frame| {
-                    let (yes, _) = me.test(&e.cond, inside, frame)?;
+                let rounds = Rounds {
+                    span: self.span(e, frame),
+                    name: name_of(e.label.as_ref()),
+                    endless: false,
+                    body: &e.body,
+                };
+                self.repeat(rounds, path, frame, |me, inside, frame| {
+                    let (yes, no) = me.test(&e.cond, inside, frame)?;
+                    let known_before_the_answer = Some(std::mem::take(&mut inside.facts));
                     *inside = yes?;
-                    Some(())
+                    Some(Asked {
+                        known_before_the_answer,
+                        known_when_done: no.map(|no| no.facts).unwrap_or_default(),
+                    })
                 })
             }
             Expr::Loop(e) => {
-                let span = self.span(e, frame);
-                self.repeat(path, frame, span, true, &e.body, |_, _, _| Some(()))
+                let rounds = Rounds {
+                    span: self.span(e, frame),
+                    name: name_of(e.label.as_ref()),
+                    endless: true,
+                    body: &e.body,
+                };
+                self.repeat(rounds, path, frame, |_, _, _| Some(Asked::default()))
             }
             Expr::Break(e) => {
                 let val = match &e.expr {
                     Some(value) => self.eval(value, path, frame)?,
                     None => Val::Items(Vec::new()),
                 };
-                if let Some(ends) = frame.loops.last_mut() {
+                if let Some(ends) = frame.target(e.label.as_ref()) {
                     ends.stopped.push((path.clone(), val));
                 }
                 None
             }
-            Expr::Continue(_) => {
-                if let Some(ends) = frame.loops.last_mut() {
+            Expr::Continue(e) => {
+                if let Some(ends) = frame.target(e.label.as_ref()) {
                     ends.went_on.push(path.clone());
                 }
                 None
@@ -2449,7 +2785,15 @@ impl<'a> Machine<'_, 'a> {
                 for end in [&e.start, &e.end].into_iter().flatten() {
                     self.eval(end, path, frame)?;
                 }
-                Some(Val::opaque(tokens_text(e)))
+                let end = |end: &Option<Box<Expr>>| {
+                    end.as_ref().map_or(String::new(), |e| tokens_text(&**e))
+                };
+                let dots = match e.limits {
+                    syn::RangeLimits::HalfOpen(_) => "..",
+                    syn::RangeLimits::Closed(_) => "..=",
+                };
+                let text = format!("{}{dots}{}", end(&e.start), end(&e.end));
+                Some(Val::opaque(text))
             }
             Expr::Repeat(e) => {
                 let val = self.eval(&e.expr, path, frame)?;
@@ -2612,12 +2956,16 @@ impl<'a> Machine<'_, 'a> {
                 Val::opaque(full)
             }
             Val::Account { name, raw } => {
-                let raw = *raw || self.accounts.get(name).is_none_or(|p| is_raw_kind(&p.kind));
+                let raw = *raw
+                    || self.accounts.get(name).is_none_or(|param| {
+                        is_raw_kind(&param.kind)
+                            && !(member == "owner" && is_an_unknown_wrapper(&param.kind))
+                    });
                 match member {
                     "key" => return Val::Key(name.clone()),
                     "is_signer" if raw => return self.signer_value(name, frame),
                     "owner" if raw => return Val::Owner(name.clone()),
-                    "data" if raw => return Val::Bytes(name.clone()),
+                    "data" if raw => return bytes_of(name),
                     "lamports" | "is_writable" | "executable" | "rent_epoch" if raw => {
                         return Val::Opaque {
                             text: format!("{name}.{member}"),
@@ -2706,6 +3054,7 @@ impl<'a> Machine<'_, 'a> {
     fn indexed(&self, base: Val, at: &Val, index: &Expr, path: &Path) -> Val {
         if matches!(index, Expr::Range(_)) {
             return match base {
+                Val::Bytes { .. } => part_of_bytes(&base, &format!("[{}]", at.text())),
                 Val::Items(_) => self.blend(format!("{}[..]", base.text()), &[&base]),
                 other => other,
             };
@@ -2727,7 +3076,7 @@ impl<'a> Machine<'_, 'a> {
                 ty.as_deref().map(element_type),
                 path,
             ),
-            Val::Bytes(_) => base,
+            Val::Bytes { .. } => part_of_bytes(&base, &format!("[{}]", at.text())),
             other => self.blend(format!("{}[{}]", other.text(), at.text()), &[other]),
         }
     }
@@ -2748,9 +3097,16 @@ impl<'a> Machine<'_, 'a> {
         {
             let left = self.eval(&node.left, path, frame)?;
             let right = self.eval(&node.right, path, frame)?;
+            let is_an_answer = [&left, &right].iter().any(|v| matches!(v, Val::Bool(_)));
             let val = match (&node.op, left, right) {
-                (BinOp::BitOrAssign(_), Val::Bool(a), Val::Bool(b)) => Val::Bool(a.or(b)),
-                (BinOp::BitAndAssign(_), Val::Bool(a), Val::Bool(b)) => Val::Bool(a.and(b)),
+                (BinOp::BitOrAssign(_), a, b) if is_an_answer => {
+                    let a = self.truth(a, &span, frame);
+                    Val::Bool(a.or(self.truth(b, &span, frame)))
+                }
+                (BinOp::BitAndAssign(_), a, b) if is_an_answer => {
+                    let a = self.truth(a, &span, frame);
+                    Val::Bool(a.and(self.truth(b, &span, frame)))
+                }
                 (op, left, right) => {
                     let op = quote::ToTokens::to_token_stream(op).to_string();
                     let op = op.trim_end_matches('=');
@@ -2760,6 +3116,7 @@ impl<'a> Machine<'_, 'a> {
                     )
                 }
             };
+            frame.assigned(&name, &val, &path.facts);
             path.vars.insert(name, val);
             return Some(Val::Items(Vec::new()));
         }
@@ -2771,9 +3128,13 @@ impl<'a> Machine<'_, 'a> {
             let new: Facts = inside
                 .facts
                 .into_iter()
-                .filter(|(fact, _)| !path.facts.contains_key(fact))
+                .filter(|(fact, info)| is_learned_since(&path.facts, fact, info))
                 .collect();
-            for (fact, info) in under(new, &left.text, &span) {
+            let is_reached = match node.op {
+                BinOp::And(_) => left.text.clone(),
+                _ => super::value::opposite(&left.text),
+            };
+            for (fact, info) in under(new, &is_reached, &span) {
                 add(&mut path.facts, fact, info);
             }
             let Some(right) = right else {
@@ -2810,6 +3171,13 @@ impl<'a> Machine<'_, 'a> {
             })
         };
         Some(match node.op {
+            BinOp::Eq(_) | BinOp::Ne(_)
+                if let Some(is_the_same) = is_the_same_variant(&left.text(), &right.text()) =>
+            {
+                Val::Bool(Cond::constant(
+                    is_the_same == matches!(node.op, BinOp::Eq(_)),
+                ))
+            }
             BinOp::Eq(_) => Val::Bool(self.compare(left, right, false, &span, frame)),
             BinOp::Ne(_) => Val::Bool(self.compare(left, right, false, &span, frame).negated()),
             BinOp::Lt(_) => ordered("<", ">="),
@@ -2835,6 +3203,7 @@ impl<'a> Machine<'_, 'a> {
             match path.vars.get(&name) {
                 Some(Val::Account { .. } | Val::Data { .. }) if !std::ptr::eq(target, place) => {}
                 _ => {
+                    frame.assigned(&name, &val, &path.facts);
                     path.vars.insert(name, val);
                     return Some(());
                 }
@@ -3218,8 +3587,9 @@ impl<'a> Machine<'_, 'a> {
 struct Branches {
     before: Facts,
     assumed: Vec<Facts>,
+    asked: Vec<String>,
     alive: usize,
-    exits_before: usize,
+    left_before: Left,
 }
 
 struct Choice {
@@ -3254,6 +3624,19 @@ fn chosen_by(val: Val, choice: &Choice) -> Val {
             may_need_a_signature: may_need_a_signature || choice.is_about_a_signature,
         },
         other => other,
+    }
+}
+
+fn name_of(label: Option<&syn::Label>) -> Option<String> {
+    label.map(|label| label.name.ident.to_string())
+}
+
+fn as_constant(val: &Val) -> Option<bool> {
+    let Val::Bool(cond) = val else { return None };
+    match (&cond.yes, &cond.no) {
+        (Some(_), None) => Some(true),
+        (None, Some(_)) => Some(false),
+        _ => None,
     }
 }
 
@@ -3343,6 +3726,7 @@ fn with_type(val: Val, ty: Option<String>) -> Val {
             value,
             when_ok,
             certain,
+            ..
         } => {
             let inner = ["Result<", "Option<"]
                 .iter()
@@ -3352,6 +3736,7 @@ fn with_type(val: Val, ty: Option<String>) -> Val {
                 value: Box::new(with_type(*value, inner)),
                 when_ok,
                 certain,
+                asked: None,
             }
         }
         other => other,
@@ -3464,8 +3849,62 @@ fn bool_pattern(pat: &syn::Pat) -> Option<bool> {
     }
 }
 
+fn name_of_value(val: &Val, from: &Expr) -> String {
+    match inner_value(val) {
+        Val::Items(items) if items.is_empty() => rust_spacing(&tokens_text(from)),
+        _ => val.text(),
+    }
+}
+
+fn question_of(pat: &syn::Pat, val: &Val, from: &Expr) -> String {
+    let is_any_value = |pat: &syn::Pat| match pat {
+        syn::Pat::TupleStruct(p) => {
+            let names_success = p.path.is_ident("Some") || p.path.is_ident("Ok");
+            names_success && p.elems.iter().all(matches_everything)
+        }
+        _ => false,
+    };
+    match val {
+        Val::Success {
+            asked: Some(question),
+            ..
+        } if is_any_value(pat) => question.clone(),
+        Val::Success {
+            asked: Some(question),
+            ..
+        } if is_any_error(pat) || is_none(pat) => super::value::opposite(question),
+        _ => clip(format!(
+            "{} is `{}`",
+            name_of_value(val, from),
+            tokens_text(pat)
+        )),
+    }
+}
+
+fn is_the_same_variant(one: &str, other: &str) -> Option<bool> {
+    fn variant(text: &str) -> Option<(&str, &str)> {
+        let is_camel_case = |name: &str| {
+            name.starts_with(|c: char| c.is_ascii_uppercase())
+                && name.contains(|c: char| c.is_ascii_lowercase())
+                && name.chars().all(|c| c.is_ascii_alphanumeric())
+        };
+        let (path, name) = text.rsplit_once("::")?;
+        let of = path.rsplit("::").next()?;
+        (is_camel_case(of) && is_camel_case(name)).then_some((of, name))
+    }
+    let ((of, one), (of_other, other)) = (variant(one)?, variant(other)?);
+    (of == of_other).then_some(one == other)
+}
+
 fn is_a_name(pat: &syn::Pat) -> bool {
     matches!(pat, syn::Pat::Path(_) | syn::Pat::Ident(_))
+}
+
+fn path_text(pat: &syn::Pat) -> String {
+    match pat {
+        syn::Pat::Path(p) => path_segments(&p.path).join("::"),
+        _ => String::new(),
+    }
 }
 
 fn matches_everything(pat: &syn::Pat) -> bool {
@@ -3473,6 +3912,7 @@ fn matches_everything(pat: &syn::Pat) -> bool {
         syn::Pat::Wild(_) => true,
         syn::Pat::Ident(p) => p.subpat.is_none() && !is_type_name(&p.ident.to_string()),
         syn::Pat::Paren(inner) => matches_everything(&inner.pat),
+        syn::Pat::Tuple(p) => p.elems.iter().all(matches_everything),
         _ => false,
     }
 }
@@ -3527,6 +3967,10 @@ fn when_not_matched(pat: &syn::Pat, val: &Val) -> Facts {
         }
         _ => Facts::new(),
     }
+}
+
+fn is_none(pat: &syn::Pat) -> bool {
+    matches!(pat, syn::Pat::Ident(p) if p.ident == "None")
 }
 
 fn is_any_error(pat: &syn::Pat) -> bool {
@@ -3606,6 +4050,26 @@ impl<'ast> syn::visit::Visit<'ast> for AssignedIn<'_> {
         self.0.extend(changed_in_place(node));
         syn::visit::visit_expr_binary(self, node);
     }
+}
+
+fn only_assigned(name: &str, block: &syn::Block) -> bool {
+    struct Others<'n> {
+        name: &'n str,
+        found: bool,
+    }
+    impl<'ast> syn::visit::Visit<'ast> for Others<'_> {
+        fn visit_pat_ident(&mut self, node: &'ast syn::PatIdent) {
+            self.found |= node.ident == self.name;
+        }
+        fn visit_expr_closure(&mut self, node: &'ast syn::ExprClosure) {
+            let mut assigned = Names::new();
+            syn::visit::Visit::visit_expr(&mut AssignedIn(&mut assigned), &node.body);
+            self.found |= assigned.contains(self.name);
+        }
+    }
+    let mut others = Others { name, found: false };
+    syn::visit::Visit::visit_block(&mut others, block);
+    !others.found
 }
 
 fn leaves_early(block: &syn::Block) -> bool {

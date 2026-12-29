@@ -6,7 +6,9 @@ use crate::span::Span;
 pub(super) type Names = BTreeSet<String>;
 pub(super) type Facts = BTreeMap<Fact, Info>;
 
+const ON_SOME_PATHS: &str = "on some paths only";
 const MAX_TEXT: usize = 2000;
+const MAX_CONDITION: usize = 400;
 pub(super) const CREATED: &str = "created by this instruction";
 pub(super) const CREATED_IF_NEEDED: &str = "created by this instruction if it does not exist yet";
 const MAX_VALUES_SHOWN: usize = 4;
@@ -90,7 +92,10 @@ pub(super) enum Val {
     },
     Key(String),
     Owner(String),
-    Bytes(String),
+    Bytes {
+        account: String,
+        part: String,
+    },
     Derived {
         text: String,
         accounts: Names,
@@ -105,6 +110,7 @@ pub(super) enum Val {
         value: Box<Val>,
         when_ok: Facts,
         certain: bool,
+        asked: Option<String>,
     },
     Failure,
     Closure(usize),
@@ -117,7 +123,15 @@ pub(super) enum Val {
 }
 
 pub(super) fn clip(text: String) -> String {
-    if text.chars().count() <= MAX_TEXT {
+    no_longer_than(MAX_TEXT, text)
+}
+
+pub(super) fn clip_condition(text: String) -> String {
+    no_longer_than(MAX_CONDITION, text)
+}
+
+fn no_longer_than(limit: usize, text: String) -> String {
+    if text.chars().count() <= limit {
         return text;
     }
     let fingerprint = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
@@ -153,6 +167,9 @@ pub(super) fn opposite(text: &str) -> String {
     if let Some(inner) = text.strip_prefix('!').and_then(in_parentheses) {
         return inner.to_string();
     }
+    if split_outside_brackets(text, " or ").len() > 1 {
+        return format!("!({text})");
+    }
     let mut compared = COMPARISONS.iter().filter_map(|(operator, other)| {
         match split_outside_brackets(text, operator)[..] {
             [left, right] => Some(format!("{left}{other}{right}")),
@@ -178,6 +195,9 @@ pub(super) fn all_of(parts: &[String]) -> String {
             terms.push(term);
         }
     }
+    if let Some(shorter) = without_what_other_terms_decide(&terms) {
+        return all_of(&shorter);
+    }
     let is_one = terms.len() == 1;
     let in_a_row = |term: &str| {
         if is_one || split_outside_brackets(term, " || ").len() == 1 {
@@ -193,7 +213,55 @@ pub(super) fn all_of(parts: &[String]) -> String {
         .join(" && ")
 }
 
-fn any_of(conditions: &BTreeSet<String>) -> String {
+fn without_what_other_terms_decide(terms: &[&str]) -> Option<Vec<String>> {
+    let joined = (0..terms.len()).find_map(|at| {
+        let one = split_outside_brackets(terms[at], " || ");
+        terms[at + 1..]
+            .iter()
+            .enumerate()
+            .find_map(|(after, other)| {
+                let other = split_outside_brackets(other, " || ");
+                let shared = joined_when_one_term_is_opposite(&one, &other)?;
+                Some((at, at + 1 + after, shared.join(" || ")))
+            })
+    });
+    if let Some((at, other, shared)) = joined {
+        let mut shorter: Vec<String> = terms.iter().map(|term| term.to_string()).collect();
+        shorter.remove(other);
+        shorter[at] = shared;
+        return Some(shorter);
+    }
+    let refused: Vec<String> = terms.iter().map(|term| opposite(term)).collect();
+    let is_ruled_out = |alternative: &&str| {
+        terms_of(alternative)
+            .iter()
+            .any(|part| refused.iter().any(|refused| refused == part))
+    };
+    terms.iter().enumerate().find_map(|(at, term)| {
+        let alternatives = split_outside_brackets(term, " || ");
+        if alternatives.len() == 1 {
+            return None;
+        }
+        let holds_already = alternatives.iter().any(|one| terms.contains(one));
+        let possible: Vec<&str> = alternatives
+            .iter()
+            .copied()
+            .filter(|alternative| !is_ruled_out(alternative))
+            .collect();
+        if !holds_already && (possible.len() == alternatives.len() || possible.is_empty()) {
+            return None;
+        }
+        let mut shorter: Vec<String> = terms.iter().map(|term| term.to_string()).collect();
+        if holds_already {
+            shorter.remove(at);
+        } else {
+            shorter[at] = possible.join(" || ");
+        }
+        Some(shorter)
+    })
+}
+
+pub(super) fn any_of(conditions: &BTreeSet<String>) -> String {
     let alternatives: Vec<String> = conditions
         .iter()
         .flat_map(|condition| split_outside_brackets(condition, " || "))
@@ -218,12 +286,39 @@ fn any_of(conditions: &BTreeSet<String>) -> String {
     one_of(shortened)
 }
 
+fn joined_when_one_term_is_opposite(one: &[&str], other: &[&str]) -> Option<Vec<String>> {
+    let extra: Vec<&str> = one.iter().copied().filter(|t| !other.contains(t)).collect();
+    let missing: Vec<&str> = other.iter().copied().filter(|t| !one.contains(t)).collect();
+    match (&extra[..], &missing[..]) {
+        ([a], [b]) if one.len() > 1 && opposite(a) == *b => {
+            let shared = one.iter().filter(|t| *t != a);
+            Some(shared.map(|t| t.to_string()).collect())
+        }
+        _ => None,
+    }
+}
+
 fn one_of(alternatives: impl IntoIterator<Item = String>) -> String {
     let mut different: Vec<String> = Vec::new();
     for alternative in alternatives {
         if !different.contains(&alternative) {
             different.push(alternative);
         }
+    }
+    let joined = (0..different.len()).find_map(|at| {
+        let one = terms_of(&different[at]);
+        different[at + 1..]
+            .iter()
+            .enumerate()
+            .find_map(|(after, other)| {
+                let shared = joined_when_one_term_is_opposite(&one, &terms_of(other))?;
+                Some((at, at + 1 + after, all_of(&shared)))
+            })
+    });
+    if let Some((at, other, shared)) = joined {
+        different.remove(other);
+        different[at] = shared;
+        return one_of(different);
     }
     let needed: Vec<BTreeSet<&str>> = different
         .iter()
@@ -241,6 +336,23 @@ fn one_of(alternatives: impl IntoIterator<Item = String>) -> String {
         .map(|(alternative, _)| alternative.as_str())
         .collect();
     kept.join(" || ")
+}
+
+pub(super) fn bytes_of(account: &str) -> Val {
+    Val::Bytes {
+        account: account.to_string(),
+        part: String::new(),
+    }
+}
+
+pub(super) fn part_of_bytes(whole: &Val, step: &str) -> Val {
+    match whole {
+        Val::Bytes { account, part } => Val::Bytes {
+            account: account.clone(),
+            part: format!("{part}{step}"),
+        },
+        other => other.clone(),
+    }
 }
 
 pub(super) fn one_value_of(texts: BTreeSet<String>) -> String {
@@ -407,7 +519,12 @@ pub(super) fn add(facts: &mut Facts, fact: Fact, info: Info) {
                     *known = info;
                     return;
                 }
-                let condition = clip(any_of(&[one.clone(), other.clone()].into()));
+                let one_is_unknown = one.contains(ON_SOME_PATHS) || other.contains(ON_SOME_PATHS);
+                let condition = if one_is_unknown {
+                    ON_SOME_PATHS.to_string()
+                } else {
+                    clip_condition(any_of(&[one.clone(), other.clone()].into()))
+                };
                 let mut joined = known.clone().found_also_in([&info]);
                 if let Enforcement::Sometimes { condition: old, .. } = &mut joined.enforcement {
                     *old = condition;
@@ -470,11 +587,19 @@ pub(super) fn under(facts: Facts, condition: &str, span: &Span) -> Facts {
     facts
         .into_iter()
         .map(|(fact, mut info)| {
-            if info.enforcement.is_always() {
-                info.enforcement = Enforcement::Sometimes {
-                    condition: condition.to_string(),
-                    span: span.clone(),
-                };
+            match &mut info.enforcement {
+                Enforcement::Always => {
+                    info.enforcement = Enforcement::Sometimes {
+                        condition: condition.to_string(),
+                        span: span.clone(),
+                    };
+                }
+                Enforcement::Sometimes { condition: own, .. }
+                    if own != SELECTS_A_BRANCH && !own.contains(ON_SOME_PATHS) =>
+                {
+                    *own = clip_condition(all_of(&[own.clone(), condition.to_string()]));
+                }
+                Enforcement::Sometimes { .. } | Enforcement::Unknown { .. } => {}
             }
             (fact, info)
         })
@@ -491,18 +616,79 @@ impl Label {
     pub(super) fn inside(self, outer: &Option<Label>) -> Label {
         match outer {
             Some(outer) => Label {
-                text: all_of(&[outer.text.clone(), self.text]),
+                text: clip_condition(all_of(&[outer.text.clone(), self.text])),
                 span: self.span,
             },
             None => self,
         }
     }
+
+    pub(super) fn of_any<'l>(
+        ways: impl Iterator<Item = Option<&'l Label>>,
+        outer: &Option<Label>,
+    ) -> Option<Label> {
+        let known = outer
+            .as_ref()
+            .map_or(Vec::new(), |outer| terms_of(&outer.text));
+        let mut span = None;
+        let mut conditions = BTreeSet::new();
+        for way in ways {
+            let own = way.map_or(Vec::new(), |label| terms_of(&label.text));
+            let own: Vec<String> = own
+                .into_iter()
+                .filter(|term| !known.contains(term))
+                .map(str::to_string)
+                .collect();
+            if own.is_empty() {
+                return outer.clone();
+            }
+            span = span.or_else(|| way.map(|label| label.span.clone()));
+            conditions.insert(all_of(&own));
+        }
+        let text = clip_condition(any_of(&conditions));
+        span.map(|span| Label { text, span }.inside(outer))
+    }
+
+    pub(super) fn without(self, asked: &[String], outer: &Option<Label>) -> Option<Label> {
+        let known = outer
+            .as_ref()
+            .map_or(Vec::new(), |outer| terms_of(&outer.text));
+        let asked: Vec<&str> = asked.iter().flat_map(|text| terms_of(text)).collect();
+        let kept: Vec<String> = terms_of(&self.text)
+            .into_iter()
+            .filter(|term| known.contains(term) || !asked.contains(term))
+            .map(str::to_string)
+            .collect();
+        (!kept.is_empty()).then(|| Label {
+            text: all_of(&kept),
+            span: self.span.clone(),
+        })
+    }
 }
 
-pub(super) fn merge(ways: Vec<(Facts, Option<Label>)>) -> Facts {
+fn with_the_rest_named(ways: &mut [(Facts, Option<Label>)]) {
+    let named: Vec<&Label> = ways
+        .iter()
+        .filter_map(|(_, label)| label.as_ref())
+        .collect();
+    if named.is_empty() || named.len() + 1 != ways.len() {
+        return;
+    }
+    let others = named.iter().map(|label| label.text.clone()).collect();
+    let rest = Label {
+        text: clip_condition(opposite(&any_of(&others))),
+        span: named[0].span.clone(),
+    };
+    for (_, label) in ways {
+        label.get_or_insert_with(|| rest.clone());
+    }
+}
+
+pub(super) fn merge(mut ways: Vec<(Facts, Option<Label>)>) -> Facts {
     if ways.len() == 1 {
         return ways.into_iter().next().map(|w| w.0).unwrap_or_default();
     }
+    with_the_rest_named(&mut ways);
     let every: BTreeSet<&Fact> = ways.iter().flat_map(|(facts, _)| facts.keys()).collect();
     let mut out = Facts::new();
     for fact in every {
@@ -577,9 +763,11 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
     for (facts, label) in ways {
         let on_this_way = label.as_ref().map(|l| l.text.clone());
         place = place.or_else(|| label.as_ref().map(|l| l.span.clone()));
-        let both = |condition: String| match &on_this_way {
-            Some(label) => Some(all_of(&[label.clone(), condition])),
-            None => Some(condition),
+        let both = |condition: String| {
+            let label = on_this_way
+                .clone()
+                .filter(|_| !condition.contains(ON_SOME_PATHS))?;
+            Some(all_of(&[label, condition]))
         };
         match facts.get(fact).map(|info| &info.enforcement) {
             Some(Enforcement::Always) => runs.push(on_this_way),
@@ -618,7 +806,7 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         .into_iter()
         .flatten()
         .min_by_key(|text| text.chars().count())
-        .unwrap_or_else(|| "on some paths only".to_string());
+        .unwrap_or_else(|| ON_SOME_PATHS.to_string());
     if !one_place_always_runs && assumes(&condition, &own_text) {
         return picks_a_branch();
     }
@@ -639,7 +827,7 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         .filter(|info| !selects(&info.enforcement));
     Info {
         enforcement: Enforcement::Sometimes {
-            condition: clip(condition),
+            condition: clip_condition(condition),
             span: place.unwrap_or_else(|| info.span.clone()),
         },
         ..(*info).clone().found_also_in(checking)
@@ -934,6 +1122,18 @@ impl Fact {
         }
     }
 
+    pub(super) fn unless(self, earlier: &str) -> Fact {
+        let Fact::AnyOf(mut alternatives) = self else {
+            return self;
+        };
+        alternatives
+            .retain(|facts| !matches!(&facts[..], [Fact::Holds { text, .. }] if text == earlier));
+        match &mut alternatives[..] {
+            [only] if only.len() == 1 => only.remove(0),
+            _ => Fact::AnyOf(alternatives),
+        }
+    }
+
     pub(super) fn statement(&self) -> Option<Statement> {
         match self {
             Fact::Compare {
@@ -1193,6 +1393,7 @@ impl Val {
             value: Box::new(value),
             when_ok: Facts::new(),
             certain: true,
+            asked: None,
         }
     }
 
@@ -1201,6 +1402,7 @@ impl Val {
             value: Box::new(value),
             when_ok: Facts::new(),
             certain: false,
+            asked: None,
         }
     }
 
@@ -1214,7 +1416,7 @@ impl Val {
             Val::Data { account, path, .. } => format!("{account}.{path}"),
             Val::Key(account) => format!("{account}.key()"),
             Val::Owner(account) => owning_program(account),
-            Val::Bytes(account) => format!("{account}.data"),
+            Val::Bytes { account, part } => format!("{account}.data{part}"),
             Val::Derived { text, .. } | Val::Opaque { text, .. } => text.clone(),
             Val::Struct { name, .. } => format!("{name} {{ .. }}"),
             Val::Items(items) => clip(format!(

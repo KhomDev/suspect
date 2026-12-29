@@ -36,6 +36,12 @@ Without a flag it prints one screen, at most a few rows per section, and only se
   called program makes it, according to `data/cpi_contracts.json`.
 - No qualifier means every path that succeeds. `sometimes: <condition>` means only when the condition holds.
 - A condition is printed as what holds after the check passed: `if a != b { return Err(..) }` is `a == b`.
+- In a check or a condition, `x[..]` is some element of a list, `(a or b)` is a value that is one or the other depending on the
+  path, "x is `P`" means that x matches the pattern P, and `any(..)`, `all(..)`, `x.is_some_and(..)` ask about the elements or
+  the inner value. After a loop, `any(..)` means that it held in some round.
+- `inside a loop that may not run` means that the check is made in each round of a loop that can have none. Any other words of
+  such a condition are about that round: `a && inside a loop that may not run` is made in the rounds where a holds.
+  `a loop makes at least one round` stands for a success returned from inside a loop.
 - `examined` lists the lines behind an absence. `not followed` lists places that may hide a check.
 
 ## `suspect diff`

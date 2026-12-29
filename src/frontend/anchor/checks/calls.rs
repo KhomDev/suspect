@@ -394,7 +394,7 @@ impl<'a> Machine<'_, 'a> {
             Some("Account" | "AccountLoader" | "InterfaceAccount" | "Program" | "Interface")
         );
         let account = args.iter().find_map(|arg| match inner_value(arg) {
-            Val::Bytes(name) => Some((name.clone(), false)),
+            Val::Bytes { account, .. } => Some((account.clone(), false)),
             Val::Account { name, .. } => Some((name.clone(), true)),
             _ => None,
         });
@@ -441,6 +441,7 @@ impl<'a> Machine<'_, 'a> {
             }),
             when_ok,
             certain: false,
+            asked: None,
         })
         .map(|val| {
             let name = func.segments.last().map(|s| s.ident.to_string());
@@ -638,10 +639,12 @@ impl<'a> Machine<'_, 'a> {
                         value,
                         when_ok,
                         certain,
+                        ..
                     } => Val::Success {
                         value: Box::new(self.known_method(*value, name, args, path, frame, span)?),
                         when_ok,
                         certain,
+                        asked: None,
                     },
                     Val::Opaque { .. } => blended(self),
                     other => other,
@@ -659,12 +662,12 @@ impl<'a> Machine<'_, 'a> {
             }
             "try_borrow_data" | "try_borrow_mut_data" | "try_borrow" | "try_borrow_mut" => {
                 return Some(Val::fallible(match recv {
-                    Val::Account { name, .. } => Val::Bytes(name),
+                    Val::Account { name, .. } => bytes_of(&name),
                     other => other,
                 }));
             }
             "borrow_data" | "borrow_mut_data" | "data" if matches!(recv, Val::Account { .. }) => {
-                return Some(Val::Bytes(recv.text()));
+                return Some(bytes_of(&recv.text()));
             }
             "try_borrow_lamports"
             | "try_borrow_mut_lamports"
@@ -680,7 +683,7 @@ impl<'a> Machine<'_, 'a> {
             | "executable" => {
                 return Some(number_of(&recv, &blended(self), name));
             }
-            "len" | "is_empty" if matches!(inner_value(&recv), Val::Bytes(_)) => {
+            "len" | "is_empty" if matches!(inner_value(&recv), Val::Bytes { .. }) => {
                 return Some(number_of(&recv, &blended(self), name));
             }
             "is_signer" => {
@@ -696,6 +699,7 @@ impl<'a> Machine<'_, 'a> {
                         value: Box::new(Val::Key(name.clone())),
                         when_ok: Facts::from([(fact, self.info(span, frame))]),
                         certain: false,
+                        asked: None,
                     });
                 }
             }
@@ -710,7 +714,13 @@ impl<'a> Machine<'_, 'a> {
                     "is_err" => "is_ok",
                     same => same,
                 };
-                let text = clip(format!("{}.{asks}()", recv.text()));
+                let text = match &recv {
+                    Val::Success {
+                        asked: Some(question),
+                        ..
+                    } => question.clone(),
+                    _ => clip(format!("{}.{asks}()", recv.text())),
+                };
                 let cond = match recv {
                     Val::Success {
                         when_ok, certain, ..
@@ -760,6 +770,7 @@ impl<'a> Machine<'_, 'a> {
                     value,
                     when_ok,
                     certain,
+                    ..
                 } = recv
                 {
                     return Some(wrap(*value, when_ok, certain));
@@ -782,6 +793,7 @@ impl<'a> Machine<'_, 'a> {
                     value: Box::new(value),
                     when_ok: facts,
                     certain: false,
+                    asked: None,
                 });
             }
             "eq" | "ne" if args.len() == 1 => {
@@ -996,6 +1008,7 @@ impl<'a> Machine<'_, 'a> {
                     value: Box::new(item),
                     when_ok: holds,
                     certain: false,
+                    asked: None,
                 },
                 ("filter", Some(at)) => {
                     let cond = self.answer(at, item.clone(), path, frame, span);
@@ -1025,6 +1038,7 @@ impl<'a> Machine<'_, 'a> {
                 }
                 ("find" | "position" | "rposition", Some(at)) => {
                     let cond = self.answer(at, item.clone(), path, frame, span);
+                    let asked = Some(clip(format!("any({})", cond.text)));
                     Val::Success {
                         value: Box::new(if name == "find" {
                             item
@@ -1033,6 +1047,7 @@ impl<'a> Machine<'_, 'a> {
                         }),
                         when_ok: super::super::value::both(cond.yes.unwrap_or_default(), holds),
                         certain: false,
+                        asked,
                     }
                 }
                 ("map", Some(at)) => {
@@ -1085,6 +1100,7 @@ impl<'a> Machine<'_, 'a> {
                     value,
                     when_ok,
                     certain,
+                    ..
                 } => {
                     let mut inside = path.clone();
                     self.apply(at, vec![*value], &mut inside, frame)
@@ -1092,6 +1108,7 @@ impl<'a> Machine<'_, 'a> {
                             value: Box::new(val),
                             when_ok,
                             certain,
+                            asked: None,
                         })
                 }
                 other => self.apply(at, vec![other], path, frame),
@@ -1102,6 +1119,7 @@ impl<'a> Machine<'_, 'a> {
                     value,
                     when_ok,
                     certain,
+                    ..
                 } => {
                     let mut inside = path.clone();
                     self.apply(at, vec![*value], &mut inside, frame)
@@ -1160,6 +1178,17 @@ impl<'a> Machine<'_, 'a> {
             }
             ("unwrap_or" | "unwrap_or_default", _) => {
                 let other = first.unwrap_or_else(|| Val::opaque("the default value"));
+                if let Val::Success { value, when_ok, .. } = recv
+                    && let Val::Bool(answer) = &**value
+                    && as_constant(&other) == Some(false)
+                {
+                    let yes = answer.yes.clone();
+                    return Some(Some(Val::Bool(Cond {
+                        yes: yes.map(|facts| super::super::value::both(facts, when_ok.clone())),
+                        no: Some(Facts::new()),
+                        text: clip(format!("any({})", answer.text)),
+                    })));
+                }
                 Some(Some(match recv.clone() {
                     Val::Success { value, .. } => self.join_vals("", vec![*value, other]),
                     Val::Failure => other,
@@ -1176,7 +1205,10 @@ impl<'a> Machine<'_, 'a> {
                         _ => items.last().cloned(),
                     }
                     .unwrap_or_else(|| self.element(recv)),
-                    (Val::Bytes(_), _) => recv.clone(),
+                    (Val::Bytes { .. }, at) => {
+                        let at = at.as_ref().map_or(String::new(), Val::text);
+                        part_of_bytes(recv, &format!(".{name}({at})"))
+                    }
                     _ => self.element(recv),
                 };
                 Some(Some(Val::fallible(val)))
@@ -1189,6 +1221,7 @@ impl<'a> Machine<'_, 'a> {
                     value: Box::new(Val::opaque("a position")),
                     when_ok: cond.yes.unwrap_or_default(),
                     certain: false,
+                    asked: None,
                 }))
             }
             _ => None,
@@ -1202,16 +1235,19 @@ fn wrap(val: Val, when_ok: Facts, certain: bool) -> Val {
             value,
             when_ok: inner,
             certain: sure,
+            ..
         } => Val::Success {
             value,
             when_ok: super::super::value::both(when_ok, inner),
             certain: certain && sure,
+            asked: None,
         },
         Val::Failure => Val::Failure,
         other => Val::Success {
             value: Box::new(other),
             when_ok,
             certain: false,
+            asked: None,
         },
     }
 }

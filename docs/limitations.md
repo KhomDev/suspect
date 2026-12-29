@@ -39,8 +39,12 @@ Each of these is listed as `not followed` with its place, and an account it may 
 - **"Only its type is checked"** means any account of that type is accepted. That is often right, for example for the
   recipient of a payment.
 - **A test that only picks a branch** (`if a.key() == b { return Ok(()) }`) is listed as `compared`, not as a check.
-- **`sometimes: <condition>`** quotes the condition from the source and shortens nothing in JSON. It does not say whether
-  the condition can be reached.
+- **`sometimes: <condition>`** is put together from the branches, matches and early returns on the way to the check. It does not
+  say whether the condition can be reached. Some are given without their content, in JSON too: "on some paths only", "no other
+  branch passes its own checks", "no earlier pattern matches x", conditions over 400 characters and other texts over 2,000.
+  Such a text is printed as "an expression too long to print" with a number that stays the same while the text does.
+- **Raw account bytes** are printed with the place they are read from (`x.data[0]`, `x.data[8..40]`), and the comparison is also
+  listed as not followed, because the tool does not know which field those bytes are.
 - **Disagreements** cover one shape: a stored field that some instructions always compare with an account, a field or a
   constant, and that another instruction, which takes the same state type as `mut`, does not. Two accounts of one state type
   in one instruction are looked at one by one. Relations that fewer than half of the comparable instructions enforce are

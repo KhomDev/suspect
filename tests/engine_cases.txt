@@ -853,7 +853,6 @@ Handler Signer: who.is_signer | is who | signs who | if it only picks a branch; 
 ## a while loop
 while n > 0 { require!(@who.is_signer, E); }
 -- facts
-Handler Require: n > 0 | if inside a loop that may not run
 Handler Signer: who.is_signer | is who | signs who | if inside a loop that may not run
 
 ## an endless loop
@@ -870,16 +869,12 @@ Handler Signer: who.is_signer | is who | signs who
 ## a loop over two accounts that may stop
 for one in [&@who, &@other] { if n == 0 { break; } require!(one.is_signer, E); }
 -- facts
-Handler Require: n != 0 | if inside a loop that may not run
-Handler Require: n == 0 | if inside a loop that may not run
-Handler Signer: one.is_signer | is one | signs one | if inside a loop that may not run
+Handler Signer: one.is_signer | is one | signs one | if n != 0 && inside a loop that may not run
 
 ## a loop over two accounts that may skip
 for one in [&@who, &@other] { if n == 0 { continue; } require!(one.is_signer, E); }
 -- facts
-Handler Require: n != 0 | if inside a loop that may not run
-Handler Require: n == 0 | if inside a loop that may not run
-Handler Signer: one.is_signer | is one | signs one | if inside a loop that may not run
+Handler Signer: one.is_signer | is one | signs one | if n != 0 && inside a loop that may not run
 
 ## a loop over stored keys
 for one in @vault.keys.iter() { require_keys_eq!(*one, @who.key()); }
@@ -899,9 +894,7 @@ let mut found = false;
 for one in @vault.keys.iter() { if *one == @who.key() { found = true; } }
 require!(found, E);
 -- facts
-? checked in a form this tool does not follow: `found` | vault,who
-Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
-Handler Require: found
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
 
 ## helper that must pass
 guard(&@vault, &@who)?;
@@ -1906,11 +1899,7 @@ loop { external(n); }
 ## a loop that ends in two ways
 loop { if n == 0 { require!(@who.is_signer, E); break; } if n == 1 { require!(@who.is_signer && @other.is_signer, E); break; } }
 -- facts
-Handler Require: n != 0 | if n == 1
-Handler Require: n != 1 | if inside a loop that may not run
-Handler Require: n == 0 | if it only picks a branch; it rejects nothing by itself
-Handler Require: n == 1 | if it only picks a branch; it rejects nothing by itself
-Handler Signer: other.is_signer | is other | signs other | if n == 1
+Handler Signer: other.is_signer | is other | signs other | if n != 0
 Handler Signer: who.is_signer | is who | signs who
 
 ## a loop over the remaining accounts
@@ -2066,17 +2055,11 @@ Handler Require: external(n).boss == ADMIN
 ## an endless loop that goes on after a test
 loop { if n == 0 { require!(@who.is_signer, E); continue; } if n == 1 { break; } }
 -- facts
-Handler Require: n != 0
-Handler Require: n != 1 | if inside a loop that may not run
-Handler Require: n == 0 | if inside a loop that may not run
-Handler Require: n == 1
-Handler Signer: who.is_signer | is who | signs who | if inside a loop that may not run
+Handler Signer: who.is_signer | is who | signs who | if n == 0 && inside a loop that may not run
 
 ## an endless loop that tests at its end
 loop { if n == 1 { break; } require!(@who.is_signer, E); }
 -- facts
-Handler Require: n != 1 | if inside a loop that may not run
-Handler Require: n == 1
 Handler Signer: who.is_signer | is who | signs who | if inside a loop that may not run
 
 ## a flag that collects tests
@@ -2094,7 +2077,7 @@ Handler Signer: other.is_signer | is other | signs other
 ## a loop in a loop
 for one in @vault.keys.iter() { for two in @config.keys.iter() { if n == 1 { require_keys_eq!(*one, @who.key()); } if n == 2 { require_keys_eq!(*one, @who.key()); } } }
 -- facts
-Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if n == 1 || n == 2
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if (n == 1 || n == 2) && inside a loop that may not run
 
 ## a helper with a type of its own and a generic argument
 thing_of(&@vault, n).check(&@who)?;
@@ -2163,7 +2146,7 @@ match @who.key() { ADMIN => { require!(n > 1, E); } BOSS => { return Ok(()); } _
 Handler KeyEq: who.key() == ADMIN | is who | if it only picks a branch; it rejects nothing by itself
 Handler KeyEq: who.key() == BOSS | is who | if it only picks a branch; it rejects nothing by itself
 Handler Require: n > 1 | if who.key() == ADMIN
-Handler Require: n > 5 | if who.key() != ADMIN
+Handler Require: n > 5 | if who.key() != BOSS && who.key() != ADMIN
 
 ## a branch on a plain property of an account
 if @who.lamports() > 5 { require!(n > 1, E); } else { require!(n > 5, E); }
@@ -2903,12 +2886,12 @@ require!([@who.key(), @other.key()].len() == 2, E);
 require!(@vault.inner.data() == BYTES, E);
 -- facts
 ? checked in a form this tool does not follow: `[who.key(), other.key()].len() == 2` | other,who
-? checked in a form this tool does not follow: `who.data == 1` | who
 ? checked in a form this tool does not follow: `who.data == BYTES` | who
+? checked in a form this tool does not follow: `who.data.first() == 1` | who
 Handler Require: BYTES == vault.inner.data()
 Handler Require: [who.key(), other.key()].len() == 2 | reads the key of other,who
-Handler Require: who.data == 1
 Handler Require: who.data == BYTES
+Handler Require: who.data.first() == 1
 Handler Require: who.data.len() > 8
 
 ## account numbers that may not be readable
@@ -3288,3 +3271,329 @@ pub other: UncheckedAccount<'info>,
 pub system: Program<'info, System>,
 -- facts
 Attribute Address: address is the `System` program, and it is executable @system | is system
+
+## a comparison of some bytes of an account names those bytes
+let d = @who.try_borrow_data()?;
+require!(d[0] == 3, E);
+require!(&d[8..40] == key.as_ref(), E);
+require!(d[8..][n] == 1, E);
+require!(d.first() == Some(&4), E);
+require!(d.get(5) == Some(&6), E);
+require!(d.len() > 8, E);
+-- facts
+? checked in a form this tool does not follow: `who.data.first() == 4` | who
+? checked in a form this tool does not follow: `who.data.get(5) == 6` | who
+? checked in a form this tool does not follow: `who.data[0] == 3` | who
+? checked in a form this tool does not follow: `who.data[8..40] == key` | who
+? checked in a form this tool does not follow: `who.data[8..][n] == 1` | who
+Handler Require: who.data.first() == 4
+Handler Require: who.data.get(5) == 6
+Handler Require: who.data.len() > 8
+Handler Require: who.data[0] == 3
+Handler Require: who.data[8..40] == key
+Handler Require: who.data[8..][n] == 1
+
+## a value read from some bytes of an account is still a value of the account
+let state = Vault::try_from_slice(&@who.data.borrow()[8..])?;
+require!(state.admin == key, E);
+-- facts
+Handler KeyEq: who.admin == key | is who
+
+## a flag that a closure sets
+let mut found = false;
+@vault.keys.iter().for_each(|k| if *k == @who.key() { found = true; });
+require!(found, E);
+-- facts
+? checked in a form this tool does not follow: `found` | config,mint,other,token,vault,who or signer
+Handler Require: found
+Helper KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+Helper KeyNeq: vault.keys[..] != who.key() | reads the key of who | if it only picks a branch; it rejects nothing by itself
+
+## a flag that a loop sets, checked with another test
+let mut found = false;
+for k in @vault.keys.iter() { if *k == @who.key() && @who.is_signer { found = true; break; } }
+if !found { return Err(E.into()); }
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+Handler Signer: who.is_signer | is who | signs who
+
+## a flag that a loop sets in two places
+let mut found = false;
+for k in @vault.keys.iter() { if *k == @who.key() { found = true; } if *k == @other.key() { found = true; } }
+require!(found, E);
+-- facts
+Handler KeyEq: vault.keys[..] == other.key() | is other,vault | other~vault field equality | if it only picks a branch; it rejects nothing by itself
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+Handler OneOf: vault.keys[..] == other.key() || vault.keys[..] == who.key() | is vault | may be other,who | reads the key of other,who
+
+## a flag that a loop sets to the answer of a test
+let mut found = false;
+for k in @vault.keys.iter() { found = *k == @who.key(); if found { break; } }
+require!(found, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a flag that a loop adds to
+let mut found = false;
+for k in @vault.keys.iter() { found |= *k == @who.key(); }
+require!(found, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a flag that a loop joins with its old value
+let mut found = false;
+for k in @vault.keys.iter() { found = found || *k == @who.key(); }
+require!(found, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a flag that a loop takes away
+let mut good = true;
+for k in @vault.keys.iter() { if *k != @who.key() { good = false; } }
+require!(good, E);
+-- facts
+? checked in a form this tool does not follow: `good` | vault,who
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+Handler Require: good
+
+## a flag that must not be set by a loop
+let mut bad = false;
+for k in @vault.keys.iter() { if *k == @who.key() { bad = true; } }
+require!(!bad, E);
+-- facts
+? checked in a form this tool does not follow: `!bad` | vault,who
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+Handler Require: !bad
+
+## a flag of a loop in a loop
+let mut found = false;
+for k in @vault.keys.iter() { for l in @config.keys.iter() { if *k == @who.key() { found = true; break; } } if found { break; } }
+require!(found, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a flag that is declared again in the loop
+let mut found = false;
+for k in @vault.keys.iter() { let mut found = false; if *k == @who.key() { found = true; } }
+require!(found, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+Handler Require: found
+
+## a round that skips an element before the check
+for k in @vault.keys.iter() { if *k == DEFAULT { continue; } require!(*k == @who.key(), E); }
+-- facts
+Handler KeyEq: vault.keys[..] == DEFAULT | is vault | if it only picks a branch; it rejects nothing by itself
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if vault.keys[..] != DEFAULT && inside a loop that may not run
+Handler OneOf: vault.keys[..] == who.key() || vault.keys[..] == DEFAULT | is vault | may be who | reads the key of who | if inside a loop that may not run
+
+## a round that skips what does not match
+for k in @vault.keys.iter() { if *k != @who.key() { continue; } @vault.total += 1; }
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+
+## a success inside a loop, before a check
+for k in @vault.keys.iter() { if *k == key { return Ok(()); } }
+require!(@who.is_signer, E);
+-- facts
+Handler KeyEq: vault.keys[..] == key | is vault | if it only picks a branch; it rejects nothing by itself
+Handler Signer: who.is_signer | is who | signs who | if !(any(vault.keys[..] == key))
+
+## a loop that goes on while a key is not found
+let mut i = 0;
+while @vault.keys[i] != @who.key() { i += 1; }
+-- facts
+Handler KeyEq: vault.keys[i] == who.key() | is vault,who | vault~who field equality
+
+## a loop that takes the next one
+let mut it = @vault.keys.iter();
+while let Some(k) = it.next() { require!(*k == @who.key(), E); }
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if inside a loop that may not run
+
+## the outer loop goes on from the inner one
+'a: for k in @vault.keys.iter() { for l in @config.keys.iter() { if n == 1 { continue 'a; } } require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(any(n == 1)) && inside a loop that may not run
+
+## the outer loop stops from the inner one
+'a: loop { for l in @config.keys.iter() { if n == 1 { break 'a; } } require!(@who.is_signer, E); break; }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(any(n == 1))
+
+## a named block that is left early
+'a: { if n == 1 { break 'a; } require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n != 1
+
+## a match arm that goes on with the next round
+for k in @vault.keys.iter() { match n { 0 => continue, _ => {} } require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(n is `0`) && inside a loop that may not run
+
+## a helper on the right of an or runs when the left is false
+if n == 1 || guard(&@who)? { @vault.total += 1; }
+-- items
+fn guard(who: &Signer) -> Result<bool> { require!(who.key() == ADMIN, E); Ok(true) }
+-- facts
+Helper KeyEq: who.key() == ADMIN | is who | if n != 1
+
+## a helper on the right of an and runs when the left is true
+if n == 1 && guard(&@who)? { @vault.total += 1; }
+-- items
+fn guard(who: &Signer) -> Result<bool> { require!(who.key() == ADMIN, E); Ok(true) }
+-- facts
+Helper KeyEq: who.key() == ADMIN | is who | if n == 1
+
+## a helper on the right of an and with a let runs when the left is true
+if n == 1 && let Some(x) = guard(&@who)? { @vault.total += x; }
+-- items
+fn guard(who: &Signer) -> Result<Option<u64>> { require!(who.key() == ADMIN, E); Ok(z) }
+-- facts
+Helper KeyEq: who.key() == ADMIN | is who | if n == 1
+
+## a helper asked before each round
+while guard(&@who)? { @vault.total += 1; }
+-- items
+fn guard(who: &Signer) -> Result<bool> { require!(who.key() == ADMIN, E); Ok(z) }
+-- facts
+Helper KeyEq: who.key() == ADMIN | is who
+
+## a helper asked by an if checks on both ways
+if guard(&@who)? { @vault.total += 1; }
+-- items
+fn guard(who: &Signer) -> Result<bool> { require!(who.key() == ADMIN, E); Ok(z) }
+-- facts
+Helper KeyEq: who.key() == ADMIN | is who
+
+## a check between two early successes
+if n == 1 { return Ok(()); }
+require!(@who.is_signer, E);
+if n == 2 { return Ok(()); }
+require!(@other.is_signer, E);
+-- facts
+Handler Signer: other.is_signer | is other | signs other | if n != 1 && n != 2
+Handler Signer: who.is_signer | is who | signs who | if n != 1
+
+## an early success of a let that does not match
+let Some(x) = find(n) else { return Ok(()); };
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if find(n) is `Some (x)`
+
+## a refusal of a let that does not match
+let Some(x) = find(n) else { return Err(E.into()); };
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## an early success inside a branch, before a check of that branch
+if n == 1 { if m == 2 { return Ok(()); } require!(@who.is_signer, E); }
+require!(@other.is_signer, E);
+-- facts
+Handler Signer: other.is_signer | is other | signs other | if m != 2 || n != 1
+Handler Signer: who.is_signer | is who | signs who | if m != 2 && n == 1
+
+## an early success, then one in a loop, then a check
+if n == 1 { return Ok(()); }
+for k in @vault.keys.iter() { if *k == key { return Ok(()); } }
+require!(@who.is_signer, E);
+-- facts
+Handler KeyEq: vault.keys[..] == key | is vault | if it only picks a branch; it rejects nothing by itself
+Handler Signer: who.is_signer | is who | signs who | if n != 1 && !(any(vault.keys[..] == key))
+
+## a check that picks one of the early successes of a helper
+let fee = fee_of(&@who, n);
+@vault.total += fee;
+-- items
+fn fee_of(who: &Signer, n: u64) -> u64 { if n == 0 { return 0; } if who.key() != ADMIN { return 0; } if n == 9 { return 0; } n }
+-- facts
+Helper KeyEq: who.key() == ADMIN | is who | if it only picks a branch; it rejects nothing by itself
+
+## a check in a branch that is the only one that goes on
+match n { 0 => return Ok(()), _ => require!(@who.is_signer, E) }
+require!(@other.is_signer, E);
+-- facts
+Handler Signer: other.is_signer | is other | signs other | if !(n is `0`)
+Handler Signer: who.is_signer | is who | signs who | if !(n is `0`)
+
+## a helper that is told which kind it handles
+settle(Kind::Mint, &@who, &@other)?;
+-- items
+enum Kind { Mint, Redeem }
+fn settle(kind: Kind, who: &Signer, other: &Signer) -> Result<()> { match kind { Kind::Mint => require!(who.is_signer, E), Kind::Redeem => require!(other.is_signer, E) } if kind == Kind::Redeem { return Ok(()); } if kind != Kind::Mint { return Ok(()); } require!(other.key() == ADMIN, E); Ok(()) }
+-- facts
+Helper KeyEq: other.key() == ADMIN | is other
+Helper Signer: who.is_signer | is who | signs who
+
+## two constants of a type may be equal
+if Limits::MAX == Limits::MIN { return Ok(()); }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if Limits::MAX != Limits::MIN
+
+## a check that both answers of an earlier question lead to
+if n == 1 { if m > 0 { require!(@who.is_signer, E); } } else { if m > 0 { require!(@who.is_signer, E); } }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if m > 0
+
+## a search with a fallback
+match @vault.keys.iter().find(|k| **k == @who.key()) { Some(_) => {} None => match @vault.keys.iter().find(|k| **k == DEFAULT) { Some(_) => {} None => return Err(E.into()) } }
+-- facts
+Helper KeyEq: vault.keys[..] == DEFAULT | is vault | if !(any(vault.keys[..] == who.key()))
+Helper KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if !(any(vault.keys[..] == DEFAULT))
+Helper OneOf: vault.keys[..] == who.key() || vault.keys[..] == DEFAULT | is vault | may be who | reads the key of who
+
+## two calls that answer nothing are two different questions
+match first(n) { Ok(()) => {} Err(_) => { if m == 1 { return Err(E.into()); } return Ok(()); } }
+match second(n) { Ok(()) => {} Err(_) => return Ok(()) }
+require!(@who.is_signer, E);
+-- items
+fn first(n: u64) -> Result<()> { if n == 7 { return Err(E.into()); } Ok(()) }
+fn second(n: u64) -> Result<()> { if n == 8 { return Err(E.into()); } Ok(()) }
+-- facts
+Handler Require: m != 1 | if first (n) is `Err (_)`
+Handler Signer: who.is_signer | is who | signs who | if first (n) is `Ok (())` && second (n) is `Ok (())`
+
+## a round that goes on after an error unless there is only one element
+for k in @vault.keys.iter() {
+match first(n) { Ok(()) => {} Err(_) => { if m == 1 { return Err(E.into()); } else { continue; } } }
+if x == 1 { continue; }
+if @vault.total > 0 { @vault.total += 1; }
+if @vault.other != 5 { require!(@who.is_signer, E); }
+}
+-- items
+fn first(n: u64) -> Result<()> { if n == 7 { return Err(E.into()); } Ok(()) }
+-- facts
+Handler Require: m != 1 | if first (n) is `Err (_)` && inside a loop that may not run
+Handler Signer: who.is_signer | is who | signs who | if first (n) is `Ok (())` && x != 1 && vault.other != 5 && inside a loop that may not run
+
+## a refusal whose other branch leaves early
+if n == 0 { if m == 1 { return Err(E.into()); } else { return Ok(()); } }
+require!(@who.is_signer, E);
+-- facts
+Handler Require: m != 1 | if n == 0
+Handler Signer: who.is_signer | is who | signs who | if n != 0
+
+## a refusal of all arms but one that leaves early
+if n == 0 { match m { 1 => return Err(E.into()), _ => return Ok(()) } }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n != 0
+
+## an early success in one of two branches that both go on
+if n == 1 { if m == 2 { return Ok(()); } @vault.total += 1; } else { @vault.total += 2; }
+if x == 3 { return Ok(()); }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if (m != 2 || n != 1) && x != 3
+
+## a round that is left inside a branch, and another later
+for k in @vault.keys.iter() {
+if @vault.price != 0 { if n == 1 { if m == 1 && x == 1 { return Err(E.into()); } continue; } }
+if y == 1 { continue; }
+require!(@who.is_signer, E);
+}
+-- facts
+Handler OneOf: m != 1 || x != 1 | if vault.price != 0 && n == 1 && inside a loop that may not run
+Handler Signer: who.is_signer | is who | signs who | if (n != 1 || vault.price == 0) && y != 1 && inside a loop that may not run
