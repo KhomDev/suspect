@@ -16,6 +16,13 @@
       "transport": {
         "type": "stdio"
       },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Start the MCP server instead of the command-line tool."
+        }
+      ],
       "environmentVariables": [
         {
           "name": "SUSPECT_MCP_ROOT",

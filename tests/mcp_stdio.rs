@@ -14,16 +14,18 @@ struct Client {
 
 impl Client {
     fn start(settings: &[(&str, &str)]) -> Client {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_suspect-mcp"));
-        for name in [
-            "SUSPECT_BIN",
-            "SUSPECT_MCP_ROOT",
-            "SUSPECT_MCP_TIMEOUT_SECS",
-        ] {
+        Client::run(
+            Command::new(env!("CARGO_BIN_EXE_suspect-mcp"))
+                .env("SUSPECT_BIN", env!("CARGO_BIN_EXE_suspect")),
+            settings,
+        )
+    }
+
+    fn run(command: &mut Command, settings: &[(&str, &str)]) -> Client {
+        for name in ["SUSPECT_MCP_ROOT", "SUSPECT_MCP_TIMEOUT_SECS"] {
             command.env_remove(name);
         }
         let mut server = command
-            .env("SUSPECT_BIN", env!("CARGO_BIN_EXE_suspect"))
             .envs(settings.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -153,14 +155,14 @@ fn repository_that_drops_has_one(at: &Path) {
     }
 }
 
-fn large_program(instructions: usize) -> String {
+fn large_program(instructions: usize, checks_in_each: usize) -> String {
     let mut handlers = String::new();
     let mut accounts = String::new();
     for n in 0..instructions {
         handlers.push_str(&format!(
             "    pub fn step_{n}(ctx: Context<Step{n}>, amount: u64) -> Result<()> {{\n"
         ));
-        for line in 0..30 {
+        for line in 0..checks_in_each {
             handlers.push_str(&format!(
                 "        require!(amount != {line} || ctx.accounts.shop.total > {line}, Failure::Bad);\n"
             ));
@@ -190,6 +192,32 @@ fn a_handshake_gets_the_version_it_asked_for_or_the_newest_one() {
     }
     client.send(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
     assert_eq!(client.request("ping", json!({}))["result"], json!({}));
+    client.finish();
+}
+
+#[test]
+fn the_program_and_arguments_in_the_registry_entry_start_the_server() {
+    let entry: Value = serde_json::from_str(include_str!("../server.json")).unwrap();
+    let package = &entry["packages"][0];
+    assert_eq!(package["registryType"], "cargo");
+    assert_eq!(package["identifier"], "suspect");
+    let arguments: Vec<&str> = package["packageArguments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|argument| argument["value"].as_str().unwrap())
+        .collect();
+    let program_named_like_the_package = env!("CARGO_BIN_EXE_suspect");
+    let mut client = Client::run(
+        Command::new(program_named_like_the_package)
+            .args(arguments)
+            .env_remove("SUSPECT_BIN"),
+        &[],
+    );
+    let answer = client.request("initialize", json!({ "protocolVersion": "2025-11-25" }));
+    assert_eq!(answer["result"]["serverInfo"]["name"], "suspect");
+    let map = client.text_of("suspect_map", json!({ "target": example("two-withdraws") }));
+    assert!(map.contains("suspect map"), "{map}");
     client.finish();
 }
 
@@ -475,7 +503,8 @@ fn a_root_also_holds_for_the_git_data_of_a_repository() {
 #[test]
 fn a_very_large_program_gets_a_short_answer_or_a_time_limit() {
     let place = tempfile::tempdir().unwrap();
-    std::fs::write(place.path().join("lib.rs"), large_program(600)).unwrap();
+    let source = place.path().join("lib.rs");
+    std::fs::write(&source, large_program(600, 1)).unwrap();
     let ask = json!({ "target": place.path() });
 
     let mut patient = Client::start(&[("SUSPECT_MCP_TIMEOUT_SECS", "600")]);
@@ -489,6 +518,7 @@ fn a_very_large_program_gets_a_short_answer_or_a_time_limit() {
     assert!(whole.contains("one `instruction`"), "{whole}");
     patient.finish();
 
+    std::fs::write(&source, large_program(600, 30)).unwrap();
     let mut hasty = Client::start(&[("SUSPECT_MCP_TIMEOUT_SECS", "1")]);
     let why = hasty.refusal_of("suspect_map", ask);
     assert!(why.contains("SUSPECT_MCP_TIMEOUT_SECS"), "{why}");

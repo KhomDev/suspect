@@ -16,6 +16,7 @@ What was measured, with sample sizes and failed rounds, is in the README and in 
 - An account without a tie says why: no check, only its type, only a check that names no identity, only a test that picks a
   branch, or undecided. Every absence lists the lines that were examined.
 - `suspect map` prints a one-screen summary. `--full`, `--instruction <name>` and `--unresolved` print the rest.
+- `suspect mcp` starts the MCP server. MCP clients start a cargo package by its crate name, which is the command-line tool.
 - MCP tools `suspect_diff` and `suspect_coverage`; `SUSPECT_MCP_ROOT` limits the server to one directory and
   `SUSPECT_MCP_TIMEOUT_SECS` ends a long run. The server speaks MCP 2026-07-28 and the versions before it.
 

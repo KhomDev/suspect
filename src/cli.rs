@@ -50,6 +50,8 @@ pub enum Cmd {
         after_help = DIFF_EXIT_CODES
     )]
     Diff(DiffArgs),
+    #[command(about = "Start the MCP server over stdio; the same as running suspect-mcp")]
+    Mcp,
 }
 
 const DIFF_EXIT_CODES: &str = "Exit codes:
@@ -267,6 +269,7 @@ pub fn main_entry() -> ExitCode {
 fn run(cli: Cli) -> Result<ExitCode> {
     match cli.cmd {
         Cmd::Diff(args) => return cmd_diff(args),
+        Cmd::Mcp => return cmd_mcp(),
         Cmd::Scan(args) => cmd_scan(args, false),
         Cmd::Coverage(args) => cmd_scan(args, true),
         Cmd::Explain { id } => {
@@ -279,6 +282,19 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Map(args) => cmd_map(args),
     }?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn cmd_mcp() -> Result<ExitCode> {
+    let name = format!("suspect-mcp{}", std::env::consts::EXE_SUFFIX);
+    let server = std::env::current_exe()?.with_file_name(name);
+    let status = std::process::Command::new(&server)
+        .status()
+        .with_context(|| format!("cannot start {}", server.display()))?;
+    Ok(if status.success() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
 }
 
 fn cmd_diff(args: DiffArgs) -> Result<ExitCode> {

@@ -126,8 +126,8 @@ The output formats are described in [docs/map.md](https://github.com/KhomDev/sus
 
 ## MCP server and agent skill
 
-The same install puts `suspect-mcp` on your `PATH`. It speaks MCP over stdio and has three tools: `suspect_map`,
-`suspect_diff` and `suspect_coverage`.
+The same install puts `suspect-mcp` on your `PATH`; `suspect mcp` starts it too. It speaks MCP over stdio and has three
+tools: `suspect_map`, `suspect_diff` and `suspect_coverage`.
 
 ```json
 {
