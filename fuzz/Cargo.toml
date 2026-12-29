@@ -33,6 +33,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "diff_compare"
+path = "fuzz_targets/diff_compare.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "foundry_parse"
 path = "fuzz_targets/foundry_parse.rs"
 test = false

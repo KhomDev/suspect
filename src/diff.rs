@@ -125,6 +125,12 @@ pub fn build(old: &Source, new: &Source) -> anyhow::Result<Diff> {
              change, not a finding, and an empty diff is not proof that nothing changed"
                 .to_string(),
             "a condition that only limits amounts, times or flags is not compared".to_string(),
+            "accounts taken from `remaining_accounts` have no declared name, so a check on them is \
+             not compared"
+                .to_string(),
+            "a new account is listed only when nothing ties it to another account, a signer or a \
+             fixed address"
+                .to_string(),
             "a change to the condition under which a check runs is reported only when the check \
              stops or starts running on every path"
                 .to_string(),
