@@ -292,7 +292,7 @@ fn length_of_a_literal(text: &str) -> Option<usize> {
         match c {
             _ if is_escaped => is_escaped = false,
             '\\' => is_escaped = true,
-            _ if c == quote && (quote == '"' || count > 0) => return Some(at + c.len_utf8()),
+            _ if c == quote => return Some(at + c.len_utf8()),
             _ if quote == '\'' && count > 0 && !text.starts_with("'\\") => return None,
             _ => {}
         }
@@ -523,17 +523,36 @@ pub(super) fn selects(enforcement: &Enforcement) -> bool {
     matches!(enforcement, Enforcement::Sometimes { condition, .. } if condition == SELECTS_A_BRANCH)
 }
 
-fn assumes(condition: &str, statement: &str) -> bool {
-    let sides = |text: &str| -> BTreeSet<String> {
-        split_outside_brackets(text, " == ")
-            .into_iter()
-            .map(str::to_string)
-            .collect()
+const QUESTIONS_ABOUT_ELEMENTS: [&str; 2] = ["any(", "all("];
+const QUESTIONS_ABOUT_AN_OPTION: [&str; 4] =
+    [".is_some_and(", ".is_ok_and(", ".is_none_or(", ".map_or("];
+
+fn asked_of_a_value(question: &str) -> &str {
+    let of_elements = QUESTIONS_ABOUT_ELEMENTS
+        .iter()
+        .find_map(|ask| question.strip_prefix(ask));
+    let of_an_option = || {
+        QUESTIONS_ABOUT_AN_OPTION
+            .iter()
+            .find_map(|ask| Some(question.split_once(ask)?.1))
     };
+    of_elements
+        .or_else(of_an_option)
+        .and_then(|asked| asked.strip_suffix(')'))
+        .and_then(|asked| split_outside_brackets(asked, ", ").pop())
+        .unwrap_or(question)
+}
+
+fn assumes(condition: &str, statement: &str) -> bool {
+    fn sides(text: &str) -> BTreeSet<&str> {
+        split_outside_brackets(text, " == ").into_iter().collect()
+    }
+    let stated = sides(statement);
     split_outside_brackets(condition, " || ").iter().all(|way| {
-        terms_of(way).iter().any(|part| {
-            *part == statement || sides(part).len() > 1 && sides(part) == sides(statement)
-        })
+        terms_of(way)
+            .into_iter()
+            .flat_map(|term| terms_of(asked_of_a_value(term)))
+            .any(|part| sides(part) == stated)
     })
 }
 
@@ -590,9 +609,8 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         return picks_a_branch();
     }
     runs.retain(|way| !way.as_ref().is_some_and(|c| assumes(c, &own_text)));
-    let ways_that_skip = is_skipped.len();
     is_skipped.retain(|way| !way.as_ref().is_some_and(|c| contradicts_itself(c)));
-    let one_place_always_runs = is_skipped.is_empty() && ways_that_skip > 0;
+    let one_place_always_runs = is_skipped.is_empty();
     let all_named = |conditions: Vec<Option<String>>| -> Option<String> {
         Some(any_of(&conditions.into_iter().collect::<Option<_>>()?))
     };
@@ -631,10 +649,23 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
 }
 
 fn without_alternatives_that_assume(condition: &str, statement: &str) -> String {
+    let refused = opposite(statement);
+    let without_its_opposite = |alternative: &str| {
+        let others: Vec<String> = terms_of(alternative)
+            .into_iter()
+            .filter(|term| *term != refused)
+            .map(str::to_string)
+            .collect();
+        if others.is_empty() {
+            alternative.to_string()
+        } else {
+            all_of(&others)
+        }
+    };
     let others = split_outside_brackets(condition, " || ")
         .into_iter()
         .filter(|alternative| !assumes(alternative, statement))
-        .map(str::to_string);
+        .map(without_its_opposite);
     one_of(others)
 }
 
@@ -846,6 +877,10 @@ impl Fact {
         }
     }
 
+    pub(super) fn says_who_did_not_sign(&self) -> bool {
+        matches!(self, Fact::Holds { text, .. } if text.starts_with('!') && text.ends_with(".is_signer"))
+    }
+
     pub(super) fn hides_a_signature(&self) -> bool {
         match self {
             Fact::Holds {
@@ -1001,8 +1036,7 @@ impl Fact {
         let mut out = BTreeMap::new();
         let mut bond = |a: &String, b: &String, via: &str| {
             if a != b {
-                let pair = if a < b { (a, b) } else { (b, a) };
-                out.insert((pair.0.clone(), pair.1.clone()), via.to_string());
+                out.insert((a.min(b).clone(), a.max(b).clone()), via.to_string());
             }
         };
         match self {
@@ -1139,8 +1173,9 @@ fn side_rank(side: &Side) -> u8 {
 }
 
 pub(super) fn comparison(left: Side, equal: bool, right: Side, identity: bool) -> Fact {
-    let swap = (side_rank(&left), side_text(&left)) > (side_rank(&right), side_text(&right));
-    let (left, right) = if swap { (right, left) } else { (left, right) };
+    let mut sides = [left, right];
+    sides.sort_by_key(|side| (side_rank(side), side_text(side)));
+    let [left, right] = sides;
     Fact::Compare {
         left,
         equal,

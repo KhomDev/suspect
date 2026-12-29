@@ -29,7 +29,7 @@ fn number_of(recv: &Val, blended: &Val, name: &str) -> Val {
 
 fn only_those(items: Val, cond: Cond) -> Val {
     match items {
-        Val::Struct { name, mut fields } if name == ITERATOR => {
+        Val::Struct { name, mut fields } => {
             fields.insert(CHOSEN_BY.to_string(), Val::Bool(cond));
             Val::Struct { name, fields }
         }
@@ -39,7 +39,7 @@ fn only_those(items: Val, cond: Cond) -> Val {
 
 fn choice(val: &Val) -> Option<&Cond> {
     match val {
-        Val::Struct { name, fields } if name == ITERATOR => match fields.get(CHOSEN_BY) {
+        Val::Struct { fields, .. } => match fields.get(CHOSEN_BY) {
             Some(Val::Bool(cond)) => Some(cond),
             _ => None,
         },
@@ -705,7 +705,12 @@ impl<'a> Machine<'_, 'a> {
                 }
             }
             "is_some" | "is_ok" | "is_none" | "is_err" => {
-                let text = blended(self).text();
+                let asks = match name {
+                    "is_none" => "is_some",
+                    "is_err" => "is_ok",
+                    same => same,
+                };
+                let text = clip(format!("{}.{asks}()", recv.text()));
                 let cond = match recv {
                     Val::Success {
                         when_ok, certain, ..
@@ -727,13 +732,10 @@ impl<'a> Machine<'_, 'a> {
                             may_need_a_signature: super::hides_a_signature(&other),
                         };
                         let info = self.info(span, frame);
-                        let positive = text
-                            .replace("is_none", "is_some")
-                            .replace("is_err", "is_ok");
                         Cond {
-                            yes: Some(Facts::from([(fact(positive.clone()), info.clone())])),
-                            no: Some(Facts::from([(fact(format!("!{positive}")), info)])),
-                            text: positive,
+                            yes: Some(Facts::from([(fact(text.clone()), info.clone())])),
+                            no: Some(Facts::from([(fact(format!("!{text}")), info)])),
+                            text,
                         }
                     }
                 };
@@ -1009,6 +1011,7 @@ impl<'a> Machine<'_, 'a> {
                         .yes
                         .map(|facts| super::super::value::both(facts, holds));
                     cond.no = Some(Facts::new());
+                    cond.text = clip(format!("any({})", cond.text));
                     Val::Bool(cond)
                 }
                 ("all", Some(at)) => {
@@ -1017,6 +1020,7 @@ impl<'a> Machine<'_, 'a> {
                         under(facts, "for every element, and there may be none", span)
                     });
                     cond.no = Some(Facts::new());
+                    cond.text = clip(format!("all({})", cond.text));
                     Val::Bool(cond)
                 }
                 ("find" | "position" | "rposition", Some(at)) => {
@@ -1106,9 +1110,9 @@ impl<'a> Machine<'_, 'a> {
                 other => self.apply(at, vec![other], path, frame),
             }),
             ("is_some_and" | "is_ok_and" | "map_or" | "is_none_or", Some(at)) => {
-                let default = match name {
+                let (absent_passes, absent_fails) = match name {
                     "map_or" => match first {
-                        Some(Val::Bool(cond)) => cond.yes.is_some() && cond.no.is_none(),
+                        Some(Val::Bool(cond)) => (cond.yes.is_some(), cond.no.is_some()),
                         _ => {
                             let mut inside = path.clone();
                             let val =
@@ -1118,20 +1122,29 @@ impl<'a> Machine<'_, 'a> {
                             ));
                         }
                     },
-                    "is_none_or" => true,
-                    _ => false,
+                    "is_none_or" => (true, false),
+                    _ => (false, true),
                 };
                 let (value, given) = match recv.clone() {
                     Val::Success { value, when_ok, .. } => (*value, when_ok),
                     other => (other, Facts::new()),
                 };
                 let mut cond = self.answer(at, value, path, frame, span);
-                if default {
-                    cond.yes = cond.yes.map(|facts| under(facts, ONLY_WHEN_PRESENT, span));
+                if absent_passes {
+                    let facts = cond.yes.unwrap_or_default();
+                    cond.yes = Some(under(facts, ONLY_WHEN_PRESENT, span));
                 } else {
                     cond.yes = cond.yes.map(|f| super::super::value::both(f, given));
-                    cond.no = cond.no.map(|_| Facts::new());
                 }
+                if absent_fails {
+                    cond.no = Some(Facts::new());
+                }
+                let when_absent = match (name, args) {
+                    ("map_or", [default, ..]) => format!("{}, ", default.text()),
+                    _ => String::new(),
+                };
+                let asked = format!("{}.{name}({when_absent}{})", recv.text(), cond.text);
+                cond.text = clip(asked);
                 Some(Some(Val::Bool(cond)))
             }
             ("unwrap_or_else", Some(at)) => {

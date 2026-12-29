@@ -19,6 +19,9 @@ fn check_line(check: &Check) -> String {
     if !check.identifies_in_some.is_empty() {
         out += &format!(" | may be {}", names(&check.identifies_in_some));
     }
+    if !check.compares_the_key_of.is_subset(&check.identifies) {
+        out += &format!(" | reads the key of {}", names(&check.compares_the_key_of));
+    }
     for bond in &check.bonds {
         out += &format!(" | {}~{} {}", bond.accounts.0, bond.accounts.1, bond.via);
     }

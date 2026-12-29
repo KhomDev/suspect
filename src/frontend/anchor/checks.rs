@@ -11,7 +11,7 @@ use super::value::{
 };
 use super::{
     AccountKind, AccountParam, AttributeItem, Expander, FnDef, Model, Resolve, Returns,
-    crate_prefix, fn_key, member_name, module_ends_with, resolve_ty_string,
+    crate_prefix, fn_key, member_name, resolve_ty_string,
 };
 use crate::checks::{
     Bond, Check, CheckKind, CheckReport, EnforcedAt, Enforcement, PassedTo, SELECTS_A_BRANCH, Side,
@@ -67,9 +67,6 @@ fn needed_unless_another_branch_passes(
         .iter()
         .map(|(way, _)| way)
         .partition(|way| always(way, fact));
-    if with.is_empty() || without.is_empty() {
-        return None;
-    }
     let mut none_of_them_passes = Vec::new();
     let mut depends_on_a_call = false;
     for way in without {
@@ -215,14 +212,6 @@ impl<'a> Resolver<'a> {
         })
     }
 
-    fn is_foreign(&self, full: &[String]) -> bool {
-        full.len() > 1
-            && full.first().is_some_and(|root| {
-                !matches!(root.as_str(), "crate" | "self" | "super" | "Self")
-                    && !self.module_names.contains(root)
-            })
-    }
-
     fn function(
         &self,
         path: &[String],
@@ -239,23 +228,15 @@ impl<'a> Resolver<'a> {
         );
         let found = *self.functions.borrow_mut().entry(key).or_insert_with(|| {
             let full = self.imported_path(path, module);
-            if self.is_foreign(&full) {
-                return None;
-            }
             let Resolve::One(at) = self.expander.resolve_free(path, ctx_type, module, caller)
             else {
                 return None;
             };
-            let modules: Vec<String> = full[..full.len() - 1]
-                .iter()
-                .filter(|m| !matches!(m.as_str(), "crate" | "self" | "super"))
-                .cloned()
-                .collect();
-            let there = &self.model.free[at].module;
-            let reachable = modules.is_empty()
-                || module_ends_with(there, &modules)
-                || modules.iter().all(|m| self.module_names.contains(m));
-            reachable.then_some(at)
+            let is_known = |module: &String| {
+                matches!(module.as_str(), "crate" | "self" | "super" | "Self")
+                    || self.module_names.contains(module)
+            };
+            full[..full.len() - 1].iter().all(is_known).then_some(at)
         });
         found.map(|at| &self.model.free[at])
     }
@@ -411,7 +392,7 @@ fn steps_of(place: &str) -> Vec<&str> {
     for (at, c) in place.char_indices() {
         if depth == 0 && matches!(c, '.' | '[') {
             steps.push(&place[start..at]);
-            start = if c == '.' { at + 1 } else { at };
+            start = at;
         }
         match c {
             '[' => depth += 1,
@@ -424,7 +405,7 @@ fn steps_of(place: &str) -> Vec<&str> {
 }
 
 fn may_be_the_same_element(one: &str, other: &str) -> bool {
-    if one == other || !one.contains('[') || !other.contains('[') {
+    if one == other {
         return false;
     }
     let is_an_index = |step: &str| step.starts_with('[');
@@ -569,8 +550,8 @@ fn key_type_of(val: &Val) -> Option<bool> {
 }
 
 fn known_field_type(ty: &str, field: &str) -> Option<&'static str> {
-    let token = ty.ends_with("TokenAccount") || ty == "TokenAccount";
-    let mint = ty == "Mint" || ty.ends_with("Mint");
+    let token = ty.ends_with("TokenAccount");
+    let mint = ty.ends_with("Mint");
     match field {
         "mint" | "owner" | "delegate" | "close_authority" if token => Some("Pubkey"),
         "amount" | "delegated_amount" if token => Some("u64"),
@@ -596,12 +577,6 @@ fn is_raw_kind(kind: &AccountKind) -> bool {
 
 fn is_type_name(segment: &str) -> bool {
     segment.chars().next().is_some_and(char::is_uppercase)
-}
-
-fn is_constant_name(segment: &str) -> bool {
-    segment
-        .chars()
-        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 impl<'a> Machine<'_, 'a> {
@@ -1242,7 +1217,7 @@ impl<'a> Machine<'_, 'a> {
                         (*value, super::value::both(exit.facts, when_ok))
                     }
                     other => {
-                        certain &= returns != Returns::Value;
+                        certain = false;
                         (other, exit.facts)
                     }
                 };
@@ -1632,7 +1607,7 @@ impl<'a> Machine<'_, 'a> {
                         _ => Some(Facts::new()),
                     };
                 }
-                if is_constant_name(&name) && name.len() > 1 || is_type_name(&name) {
+                if is_type_name(&name) {
                     return self.is_the_constant(val, name, pat, frame);
                 }
                 let val = match val {
@@ -1738,26 +1713,23 @@ impl<'a> Machine<'_, 'a> {
 
     fn bind_each(
         &mut self,
-        pats: &syn::punctuated::Punctuated<syn::Pat, syn::Token![,]>,
+        pats: &Patterns,
         val: Val,
         path: &mut Path,
         frame: &Frame,
     ) -> Option<Facts> {
         let mut facts = Facts::new();
-        let items = match &val {
-            Val::Items(items)
-                if items.len() == pats.len()
-                    && !pats.iter().any(|p| matches!(p, syn::Pat::Rest(_))) =>
-            {
-                Some(items.clone())
+        if let Some(pairs) = side_by_side(pats, &val) {
+            for (pat, inner) in pairs {
+                facts = super::value::both(facts, self.bind(pat, inner.clone(), path, frame)?);
             }
-            _ => None,
-        };
+            return Some(facts);
+        }
         for (i, pat) in pats.iter().enumerate() {
-            let inner = match &items {
-                Some(items) => items[i].clone(),
-                None if pats.len() == 1 => val.clone(),
-                None => self.blend(format!("{}.{i}", val.text()), &[&val]),
+            let inner = if pats.len() == 1 {
+                val.clone()
+            } else {
+                self.blend(format!("{}.{i}", val.text()), &[&val])
             };
             facts = super::value::both(facts, self.bind(pat, inner, path, frame)?);
         }
@@ -1964,7 +1936,6 @@ impl<'a> Machine<'_, 'a> {
     ) -> Option<(Option<Path>, Option<Path>)> {
         let span = self.span(cond, frame);
         match cond {
-            Expr::Paren(e) => return self.test(&e.expr, path, frame),
             Expr::Let(e) => {
                 let val = self.eval(&e.expr, path, frame)?;
                 let text = clip(format!("{} is `{}`", val.text(), tokens_text(&*e.pat)));
@@ -1974,7 +1945,7 @@ impl<'a> Machine<'_, 'a> {
                 );
                 let holds_otherwise = match &val {
                     Val::Success { when_ok, .. } if is_any_error(&e.pat) => when_ok.clone(),
-                    _ => Facts::new(),
+                    val => when_not_matched(&e.pat, val),
                 };
                 let mut inside = path.clone();
                 let matched = self.bind(&e.pat, val, &mut inside, frame);
@@ -2061,24 +2032,18 @@ impl<'a> Machine<'_, 'a> {
             .map(|fact| {
                 let every_branch_goes_on = survivors == alive;
                 Some(fact)
-                    .filter(|fact| {
-                        every_branch_goes_on
-                            && !fact.is_a_difference()
-                            && fact.says_what_an_account_is()
-                    })
+                    .filter(|fact| every_branch_goes_on && fact.says_what_an_account_is())
                     .and_then(|fact| needed_unless_another_branch_passes(fact, &ways, &selections))
                     .unwrap_or_else(|| SELECTS_A_BRANCH.to_string())
             })
             .collect();
         let val = self.join(ways, path)?;
         path.facts.retain(|fact, _| !dropped.contains(fact));
-        if survivors > 1 {
-            for (fact, needed_when) in selections.iter().zip(needed_when) {
-                if let Some(info) = path.facts.get_mut(fact)
-                    && let Enforcement::Sometimes { condition, .. } = &mut info.enforcement
-                {
-                    *condition = needed_when;
-                }
+        for (fact, needed_when) in selections.iter().zip(needed_when) {
+            if let Some(info) = path.facts.get_mut(fact)
+                && let Enforcement::Sometimes { condition, .. } = &mut info.enforcement
+            {
+                *condition = needed_when;
             }
         }
         Some(val)
@@ -2138,6 +2103,8 @@ impl<'a> Machine<'_, 'a> {
         let mut alive = 0;
         let mut assumed = Vec::new();
         let mut ways = Vec::new();
+        let mut earlier: Vec<String> = Vec::new();
+        let mut no_earlier_matched = Facts::new();
         for arm in &node.arms {
             let mut inside = path.clone();
             let (matched, mut text) = match (&val, bool_pattern(&arm.pat)) {
@@ -2154,12 +2121,20 @@ impl<'a> Machine<'_, 'a> {
                     let Some(matched) = self.bind(&arm.pat, val.clone(), &mut inside, frame) else {
                         continue;
                     };
-                    let text = clip(format!("{subject} is `{}`", tokens_text(&arm.pat)));
+                    let named = matched.keys().next().filter(|_| is_a_name(&arm.pat));
+                    let text = match named {
+                        Some(fact) => fact.text(),
+                        None if matches_everything(&arm.pat) && !earlier.is_empty() => {
+                            none_of(&earlier, &subject)
+                        }
+                        None => clip(format!("{subject} is `{}`", tokens_text(&arm.pat))),
+                    };
                     (matched, text)
                 }
             };
             let span = self.span(&arm.pat, frame);
-            let mut guard_facts = Facts::new();
+            let mut own = matched;
+            let mut refused = when_not_matched(&arm.pat, &val);
             if let Some((_, guard)) = &arm.guard {
                 let Some(answer) = self.eval(guard, &mut inside, frame) else {
                     continue;
@@ -2167,17 +2142,34 @@ impl<'a> Machine<'_, 'a> {
                 let cond = self.truth(answer, &span, frame);
                 text = clip(super::value::all_of(&[text, cond.text.clone()]));
                 let Some(facts) = cond.yes else { continue };
-                guard_facts = facts;
+                own = super::value::both(own, facts);
+                let guard_failed = cond.no.unwrap_or_default();
+                refused = if matches_everything(&arm.pat) {
+                    guard_failed
+                } else {
+                    super::value::either(refused, guard_failed)
+                };
             }
-            let facts = super::value::both(matched, guard_facts);
+            let nothing_is_known_of_the_rest = refused.is_empty();
+            let facts = super::value::both(own.clone(), no_earlier_matched.clone());
+            no_earlier_matched = super::value::both(no_earlier_matched, refused);
+            earlier.push(text.clone());
             assumed.push(facts.clone());
+            let case = Label {
+                text: text.clone(),
+                span: span.clone(),
+            };
             let Some(mut inside) = self.with_facts(&inside, Some(facts), Label { text, span })
             else {
                 continue;
             };
             let exits_here = frame.exits.len();
             let ended = self.eval(&arm.body, &mut inside, frame);
-            alive += usize::from(ended.is_some() || frame.exits.len() > exits_here);
+            let goes_on = ended.is_some() || frame.exits.len() > exits_here;
+            alive += usize::from(goes_on);
+            if !goes_on && nothing_is_known_of_the_rest {
+                self.note_refused(&own, &case);
+            }
             if let Some(val) = ended {
                 for name in inside.vars.keys().cloned().collect::<Vec<_>>() {
                     if !path.vars.contains_key(&name) {
@@ -2194,6 +2186,21 @@ impl<'a> Machine<'_, 'a> {
             exits_before,
         };
         self.choose(branches, ways, path, frame)
+    }
+
+    fn note_refused(&mut self, facts: &Facts, case: &Label) {
+        let refused = || facts.keys().filter(|fact| fact.is_a_difference());
+        self.note(
+            format!(
+                "a `match` refuses the case `{}`; what that requires is not followed",
+                case.text
+            ),
+            case.span.clone(),
+            refused()
+                .flat_map(Fact::identities_it_could_settle)
+                .collect(),
+            refused().any(Fact::says_who_did_not_sign),
+        );
     }
 
     fn repeat(
@@ -2298,7 +2305,7 @@ impl<'a> Machine<'_, 'a> {
                 ty: ty.as_deref().map(element_type),
             },
             Val::Items(items) => self.join_vals("an element", items.clone()),
-            Val::Success { value, .. } => self.element(value),
+            Val::Success { value, .. } => (**value).clone(),
             _ if let Some(item) = calls::iterated(over) => item.clone(),
             other => self.blend(format!("{}[..]", other.text()), &[other]),
         }
@@ -3097,9 +3104,8 @@ impl<'a> Machine<'_, 'a> {
             self.note_values(reason, span.clone(), &args);
             return Some(self.returned(def, &args));
         }
-        let has_closure = args.iter().any(|a| matches!(a, Val::Closure(_)));
         let memo_key = (key, args.clone(), path.version);
-        if !has_closure && let Some(known) = self.memo.get(&memo_key) {
+        if let Some(known) = self.memo.get(&memo_key) {
             let known = known.clone();
             path.facts = super::value::both(std::mem::take(&mut path.facts), known.always);
             return known.val;
@@ -3140,8 +3146,11 @@ impl<'a> Machine<'_, 'a> {
         }
         self.running.pop();
         let mut outcome = self.finish(def.returns, &mut inner, callee);
-        outcome.val = outcome.val.map(|val| with_type(val, def.output.clone()));
-        if !has_closure && inner.version == path.version {
+        outcome.val = outcome
+            .val
+            .map(|val| with_type(val, def.output.clone()))
+            .map(|val| asked_as(&format!("{}(..)", def.name), val));
+        if inner.version == path.version {
             self.memo.insert(memo_key, outcome.clone());
         }
         path.store = inner.store;
@@ -3200,7 +3209,9 @@ impl<'a> Machine<'_, 'a> {
         path.store = inner.store;
         path.version = inner.version;
         path.facts = super::value::both(std::mem::take(&mut path.facts), outcome.always);
-        outcome.val
+        outcome
+            .val
+            .map(|val| asked_as("the answer of a closure", val))
     }
 }
 
@@ -3280,6 +3291,16 @@ fn answer_of<'l, 'v>(
     Some(answer)
 }
 
+fn asked_as(name: &str, val: Val) -> Val {
+    match val {
+        Val::Bool(cond) if cond.text.is_empty() => Val::Bool(Cond {
+            text: name.to_string(),
+            ..cond
+        }),
+        other => other,
+    }
+}
+
 fn settled(val: Val) -> Val {
     match val {
         Val::Success { value, .. } => *value,
@@ -3350,9 +3371,8 @@ fn peel_reference(mut expr: &Expr) -> &Expr {
     loop {
         expr = match expr {
             Expr::Paren(e) => &e.expr,
-            Expr::Group(e) => &e.expr,
             Expr::Reference(e) => &e.expr,
-            Expr::Unary(e) if matches!(e.op, syn::UnOp::Deref(_)) => &e.expr,
+            Expr::Unary(e) => &e.expr,
             _ => return expr,
         };
     }
@@ -3382,10 +3402,7 @@ fn changed_in_place(node: &syn::ExprBinary) -> Option<String> {
 fn has_let(expr: &Expr) -> bool {
     match expr {
         Expr::Let(_) => true,
-        Expr::Paren(e) => has_let(&e.expr),
-        Expr::Binary(e) if matches!(e.op, syn::BinOp::And(_)) => {
-            has_let(&e.left) || has_let(&e.right)
-        }
+        Expr::Binary(e) => has_let(&e.left) || has_let(&e.right),
         _ => false,
     }
 }
@@ -3444,6 +3461,71 @@ fn bool_pattern(pat: &syn::Pat) -> Option<bool> {
         }) => Some(literal.value),
         syn::Pat::Paren(inner) => bool_pattern(&inner.pat),
         _ => None,
+    }
+}
+
+fn is_a_name(pat: &syn::Pat) -> bool {
+    matches!(pat, syn::Pat::Path(_) | syn::Pat::Ident(_))
+}
+
+fn matches_everything(pat: &syn::Pat) -> bool {
+    match pat {
+        syn::Pat::Wild(_) => true,
+        syn::Pat::Ident(p) => p.subpat.is_none() && !is_type_name(&p.ident.to_string()),
+        syn::Pat::Paren(inner) => matches_everything(&inner.pat),
+        _ => false,
+    }
+}
+
+fn none_of(patterns: &[String], subject: &str) -> String {
+    let refused: Vec<String> = patterns
+        .iter()
+        .map(|text| super::value::opposite(text))
+        .collect();
+    let text = super::value::all_of(&refused);
+    if text.chars().count() <= LONGEST_CONDITION {
+        text
+    } else {
+        clip(format!("no earlier pattern matches {subject}"))
+    }
+}
+
+type Patterns = syn::punctuated::Punctuated<syn::Pat, syn::Token![,]>;
+
+fn side_by_side<'p, 'v>(pats: &'p Patterns, val: &'v Val) -> Option<Vec<(&'p syn::Pat, &'v Val)>> {
+    let Val::Items(items) = val else { return None };
+    let Some(rest) = pats.iter().position(|p| matches!(p, syn::Pat::Rest(_))) else {
+        return (pats.len() == items.len()).then(|| pats.iter().zip(items).collect());
+    };
+    let after_the_rest = pats.len() - rest - 1;
+    let last_items = items.get(rest..)?.len().checked_sub(after_the_rest)?;
+    let first = pats.iter().zip(items).take(rest);
+    let last = pats
+        .iter()
+        .skip(rest + 1)
+        .zip(items[rest..].iter().skip(last_items));
+    Some(first.chain(last).collect())
+}
+
+fn when_not_matched(pat: &syn::Pat, val: &Val) -> Facts {
+    match (pat, val) {
+        (syn::Pat::Paren(inner), _) => when_not_matched(&inner.pat, val),
+        (syn::Pat::Tuple(p), Val::Items(_)) => side_by_side(&p.elems, val)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(pat, _)| !matches_everything(pat))
+            .map(|(pat, val)| when_not_matched(pat, val))
+            .reduce(super::value::either)
+            .unwrap_or_default(),
+        (_, Val::Bool(cond)) => {
+            let refused = match bool_pattern(pat) {
+                Some(true) => cond.no.clone(),
+                Some(false) => cond.yes.clone(),
+                None => None,
+            };
+            refused.unwrap_or_default()
+        }
+        _ => Facts::new(),
     }
 }
 
