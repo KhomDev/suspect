@@ -358,6 +358,7 @@ struct Rounds<'e> {
     body: &'e syn::Block,
 }
 
+#[derive(Clone)]
 struct Left {
     exits: usize,
     loops: Vec<(usize, usize)>,
@@ -1743,6 +1744,12 @@ impl<'a> Machine<'_, 'a> {
                     let left_before = frame.left();
                     self.eval(otherwise, &mut missed, frame);
                     stays_when = stays_when.filter(|_| frame.has_left_since(&left_before));
+                    if stays_when.is_none() {
+                        let question = question_of(&local.pat, &val, &init.expr);
+                        let span = self.span(local, frame);
+                        let is_so = self.fits(&local.pat, &val, question, &span, frame);
+                        path.facts = super::value::both(std::mem::take(&mut path.facts), is_so);
+                    }
                 }
                 let matched = self.bind(&local.pat, val, path, frame)?;
                 path.facts = super::value::both(std::mem::take(&mut path.facts), matched);
@@ -1882,6 +1889,66 @@ impl<'a> Machine<'_, 'a> {
                 matched
             }
             _ => Some(Facts::new()),
+        }
+    }
+
+    fn fits(
+        &self,
+        pat: &syn::Pat,
+        val: &Val,
+        statement: String,
+        span: &Span,
+        frame: &Frame,
+    ) -> Facts {
+        let is_read_elsewhere = !matches!(val, Val::Opaque { .. } | Val::Data { .. })
+            || key_type_of(val) == Some(true) && is_a_name(pat)
+            || matches_everything(pat);
+        let mentions = mentions(val);
+        if is_read_elsewhere || mentions.is_empty() {
+            return Facts::new();
+        }
+        let fact = Fact::Holds {
+            text: clip(statement),
+            mentions,
+            carries: self.carries(val),
+            may_need_a_signature: self.may_need_a_signature(&[val]),
+        };
+        Facts::from([(fact, self.info(span.clone(), frame))])
+    }
+
+    fn cases_let_through(
+        &self,
+        node: &syn::ExprMatch,
+        val: &Val,
+        goes_on: &[bool],
+        frame: &Frame,
+    ) -> Facts {
+        let arms = || node.arms.iter().zip(goes_on);
+        let through: Vec<&syn::Arm> = arms().filter(|(_, on)| **on).map(|(arm, _)| arm).collect();
+        let as_facts = |arm: &syn::Arm, pattern: &str, is_so: bool| {
+            let text = format!("{} is `{pattern}`", name_of_value(val, &node.expr));
+            let text = if is_so {
+                text
+            } else {
+                super::value::opposite(&text)
+            };
+            self.fits(&arm.pat, val, text, &self.span(&arm.pat, frame), frame)
+        };
+        match through.as_slice() {
+            [] => Facts::new(),
+            [first, ..] if !through.iter().any(|arm| matches_everything(&arm.pat)) => {
+                let patterns: Vec<String> =
+                    through.iter().map(|arm| tokens_text(&arm.pat)).collect();
+                if through.len() == node.arms.len() {
+                    Facts::new()
+                } else {
+                    as_facts(first, &patterns.join(" | "), true)
+                }
+            }
+            _ => arms()
+                .filter(|(arm, on)| !**on && arm.guard.is_none())
+                .map(|(arm, _)| as_facts(arm, &tokens_text(&arm.pat), false))
+                .fold(Facts::new(), super::value::both),
         }
     }
 
@@ -2140,7 +2207,12 @@ impl<'a> Machine<'_, 'a> {
                     val => when_not_matched(&e.pat, val, &self.info(span.clone(), frame)),
                 };
                 let mut inside = path.clone();
-                let matched = self.bind(&e.pat, val, &mut inside, frame);
+                let is_so = self.fits(&e.pat, &val, text.clone(), &span, frame);
+                let is_not = self.fits(&e.pat, &val, super::value::opposite(&text), &span, frame);
+                let holds_otherwise = super::value::both(holds_otherwise, is_not);
+                let matched = self
+                    .bind(&e.pat, val, &mut inside, frame)
+                    .map(|facts| super::value::both(facts, is_so));
                 let yes = self.with_facts(
                     &inside,
                     matched,
@@ -2336,7 +2408,8 @@ impl<'a> Machine<'_, 'a> {
         let mut earlier: Vec<String> = Vec::new();
         let mut no_earlier_matched = Facts::new();
         let mut is_settled = false;
-        for arm in &node.arms {
+        let mut arms_that_go_on = vec![false; node.arms.len()];
+        for (arm, arm_goes_on) in node.arms.iter().zip(&mut arms_that_go_on) {
             if is_settled {
                 break;
             }
@@ -2404,6 +2477,7 @@ impl<'a> Machine<'_, 'a> {
             let ended = self.eval(&arm.body, &mut inside, frame);
             let goes_on = ended.is_some() || frame.has_left_since(&left_here);
             alive += usize::from(goes_on);
+            *arm_goes_on = goes_on;
             if !goes_on && nothing_is_known_of_the_rest {
                 self.note_refused(&own, &case);
             }
@@ -2421,9 +2495,15 @@ impl<'a> Machine<'_, 'a> {
             assumed,
             asked: earlier,
             alive,
-            left_before,
+            left_before: left_before.clone(),
         };
-        self.choose(branches, ways, path, frame)
+        let chosen = self.choose(branches, ways, path, frame);
+        let required = self.cases_let_through(node, &val, &arms_that_go_on, frame);
+        let ways_left = frame.left_since(&left_before).map(|(facts, _)| facts);
+        for facts in ways_left.chain([&mut path.facts]) {
+            *facts = super::value::both(std::mem::take(facts), required.clone());
+        }
+        chosen
     }
 
     fn note_refused(&mut self, facts: &Facts, case: &Label) {
@@ -3405,7 +3485,6 @@ impl<'a> Machine<'_, 'a> {
                 self.assume(facts, path)?;
                 Some(unit)
             }
-            "debug_assert" | "debug_assert_eq" | "debug_assert_ne" => Some(unit),
             "err" => Some(Val::Failure),
             "bail" => {
                 frame.fails_with(&path.facts);
@@ -3862,7 +3941,6 @@ fn cfg_of(stmt: &syn::Stmt) -> Option<String> {
             Expr::Block(e) => &e.attrs,
             Expr::Match(e) => &e.attrs,
             Expr::Try(e) => &e.attrs,
-            Expr::Assign(e) => &e.attrs,
             Expr::ForLoop(e) => &e.attrs,
             Expr::Return(e) => &e.attrs,
             _ => &[],

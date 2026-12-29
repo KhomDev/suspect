@@ -436,7 +436,7 @@ fn split_outside_brackets<'t>(text: &'t str, operator: &str) -> Vec<&'t str> {
     let (mut start, mut depth) = (0, 0_i32);
     for (at, c) in outside_literals(text) {
         depth += bracket(c);
-        if depth == 0 && at >= start && text[at..].starts_with(operator) {
+        if depth < 1 && at >= start && text[at..].starts_with(operator) {
             parts.push(&text[start..at]);
             start = at + operator.len();
         }

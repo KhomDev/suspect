@@ -1867,7 +1867,7 @@ Handler OneOf: who.key() == ADMIN || who.key() == TREASURY | is who
 ## a match on constants of a number
 match @vault.total { LIMIT => {} _ => return err!(E) }
 -- facts
-
+Handler Require: vault.total is `LIMIT`
 
 ## a match on constants inside an option
 match @vault.keys.first() { Some(&ADMIN) => {} _ => return err!(E) }
@@ -3725,3 +3725,223 @@ require!(place_of(@vault.keys.clone(), @who.key(), n).is_err(), E);
 fn place_of(keys: Vec<Pubkey>, wanted: Pubkey, n: u64) -> Result<usize> { require!(n > 5, E); keys.into_iter().position(|k| k == wanted).ok_or(E.into()) }
 -- facts
 Handler Require: !(a position.is_ok())
+
+## a helper that comes through a public import
+check(&@who)?;
+-- items
+pub use front::*;
+pub mod front { pub use super::right::check; }
+pub mod right { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+pub mod wrong { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { Ok(()) } }
+-- facts
+Helper Signer: who.is_signer | is who | signs who
+
+## a private import of another module is not seen
+check(&@who)?;
+-- items
+pub use front::*;
+pub use right::*;
+pub mod front { use super::wrong::check; pub fn other() { check(); } }
+pub mod right { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+pub mod wrong { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { Ok(()) } }
+-- facts
+? the files read hold 2 bodies named `check`, and which one runs here is not known | who or signer
+
+## a function and a module of one name
+check(&@who)?;
+check::signer(&@other)?;
+-- items
+pub use tools::*;
+pub mod tools {
+use super::*;
+pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) }
+pub mod check { use super::*; pub fn signer(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+}
+pub mod wrong {
+use super::*;
+pub fn check(a: &AccountInfo) -> Result<()> { Ok(()) }
+pub mod check { use super::*; pub fn signer(a: &AccountInfo) -> Result<()> { Ok(()) } }
+}
+-- facts
+? the files read hold 2 bodies named `signer`, and which one runs here is not known | other or signer
+Helper Signer: who.is_signer | is who | signs who
+
+## a search until the account signs, with a branch in each round
+while !@who.is_signer { if n == 1 { msg!("a"); } }
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## a search until the account signs, with a helper in each round
+while !@who.is_signer { told(n)?; }
+-- items
+fn told(n: u64) -> Result<()> { if n == 1 { return Ok(()); } msg!("a"); Ok(()) }
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## a typed account that is read as a raw one again
+let v = Account::<Vault>::try_from(&@who)?;
+require!(v.to_account_info().is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+Handler Type: owned by the expected program, and deserialises as `Vault` | is who
+
+## a chain of helpers that is too long to follow
+a0(&@who)?;
+-- items
+fn a0(a: &AccountInfo) -> Result<()> { a1(a) }
+fn a1(a: &AccountInfo) -> Result<()> { a2(a) }
+fn a2(a: &AccountInfo) -> Result<()> { a3(a) }
+fn a3(a: &AccountInfo) -> Result<()> { a4(a) }
+fn a4(a: &AccountInfo) -> Result<()> { a5(a) }
+fn a5(a: &AccountInfo) -> Result<()> { a6(a) }
+fn a6(a: &AccountInfo) -> Result<()> { a7(a) }
+fn a7(a: &AccountInfo) -> Result<()> { a8(a) }
+fn a8(a: &AccountInfo) -> Result<()> { a9(a) }
+fn a9(a: &AccountInfo) -> Result<()> { b0(a) }
+fn b0(a: &AccountInfo) -> Result<()> { b1(a) }
+fn b1(a: &AccountInfo) -> Result<()> { b2(a) }
+fn b2(a: &AccountInfo) -> Result<()> { b3(a) }
+fn b3(a: &AccountInfo) -> Result<()> { b4(a) }
+fn b4(a: &AccountInfo) -> Result<()> { b5(a) }
+fn b5(a: &AccountInfo) -> Result<()> { b6(a) }
+fn b6(a: &AccountInfo) -> Result<()> { b7(a) }
+fn b7(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) }
+-- facts
+? the call to `b6` is nested too deeply; it was not examined | who or signer
+
+## a function that calls itself
+again(&@who, n)?;
+-- items
+fn again(a: &AccountInfo, n: u64) -> Result<()> { if n == 0 { require!(a.is_signer, E); return Ok(()); } again(a, n - 1) }
+-- facts
+? the call to `again` is nested too deeply; it was not examined | who or signer
+Helper Signer: who.is_signer | is who | signs who | if n - 1 == 0 || n == 0
+
+## patterns in parentheses
+match n == 1 { (true) => { require!(@who.is_signer, E); } (false) => return Err(E.into()) }
+match @vault.keys.iter().position(|k| *k == @other.key()) { (Some((_))) => return Err(E.into()), _ => {} }
+-- facts
+Handler Require: !(any(vault.keys[..] == other.key())) | reads the key of other
+Handler Require: n == 1
+Handler Signer: who.is_signer | is who | signs who
+
+## a place in a list is refused only when it is an early one
+match @vault.keys.iter().position(|k| *k == @who.key()) { Some(at @ 0..=3) => return Err(E.into()), _ => {} }
+-- facts
+
+
+## a value that hides an account is compared from both sides
+let checked = unread(n, ctx.remaining_accounts[0].clone(), "a text that makes this too long to be kept");
+require!(checked > 5, E);
+require!(5 < checked, E);
+require_gt!(checked, 6);
+require_gt!(7, checked);
+-- facts
+? checked in a form this tool does not follow: `5 < checked` |  or signer
+? checked in a form this tool does not follow: `7 > checked` |  or signer
+? checked in a form this tool does not follow: `checked > 5` |  or signer
+? checked in a form this tool does not follow: `checked > 6` |  or signer
+? the files read hold no body of `unread` |  or signer
+Handler Require: 5 < checked
+Handler Require: 7 > checked
+Handler Require: checked > 5
+Handler Require: checked > 6
+
+## a condition that is too long to print
+if n == 1 && @vault.total == 11111111111111111 && @vault.price == 22222222222222222 && @vault.other == 33333333333333333 && m == 44444444444444444 && x == 55555555555555555 && y == 66666666666666666 && n != 77777777777777777 && m != 88888888888888888 && x != 99999999999999999 && y != 11111111111111112 && @vault.total != 11111111111111113 && @vault.price != 11111111111111114 && @vault.other != 11111111111111115 && n != 11111111111111116 {
+require!(@who.is_signer, E);
+}
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if an expression too long to print, number fe1036263216392f
+
+## a type that is left to the compiler
+let config: _ = @vault.clone();
+require_keys_eq!(config.owner, @who.key());
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## a generic helper that gives back what it is given
+let it = same_one(Some(@vault.clone())).unwrap();
+it.check(&@who)?;
+-- items
+fn same_one<T_A>(a: Option<T_A>) -> Option<T_A> { a }
+impl Vault { pub fn check(&self, a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+pub struct Else { pub n: u64 }
+impl Else { pub fn check(&self, a: &AccountInfo) -> Result<()> { Ok(()) } }
+-- facts
+Helper Signer: who.is_signer | is who | signs who
+
+## a state that a match refuses
+match @vault.kind { Kind::A => return Err(E.into()), _ => {} }
+-- facts
+Handler Require: !(vault.kind is `Kind::A`)
+
+## a state that a match requires
+match @vault.kind { Kind::A => {}, _ => return Err(E.into()) }
+-- facts
+Handler Require: vault.kind is `Kind::A`
+
+## a state that must be one of two
+match @vault.kind { Kind::A => { msg!("a"); } Kind::B(_) => {} _ => return Err(E.into()) }
+-- facts
+Handler Require: vault.kind is `Kind::A | Kind::B (_)`
+
+## a match that lets every state through
+match @vault.kind { Kind::A => { msg!("a"); } Kind::B(_) => {} }
+-- facts
+
+
+## a state that ends the instruction early
+match @vault.kind { Kind::A => return Ok(()), Kind::C => return Err(E.into()), _ => {} }
+require!(@who.is_signer, E);
+-- facts
+Handler Require: !(vault.kind is `Kind::C`)
+Handler Signer: who.is_signer | is who | signs who | if !(vault.kind is `Kind::A`)
+
+## a state refused only together with a guard
+match @vault.kind { Kind::A if n == 1 => return Err(E.into()), _ => {} }
+-- facts
+
+
+## a state that an if let refuses
+if let Kind::B(_) = @vault.kind { return Err(E.into()); }
+-- facts
+Handler Require: !(vault.kind is `Kind::B (_)`)
+
+## a state that an if let requires
+if let Kind::B(x) = @vault.kind { msg!("a"); } else { return Err(E.into()); }
+-- facts
+Handler Require: vault.kind is `Kind::B (x)`
+
+## a state that a let requires
+let Kind::B(x) = @vault.kind else { return Err(E.into()); };
+-- facts
+Handler Require: vault.kind is `Kind::B (x)`
+
+## a state that a let asks for before it ends early
+let Kind::B(x) = @vault.kind else { return Ok(()); };
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if vault.kind is `Kind::B (x)`
+
+## a state that only picks a branch
+if let Kind::B(_) = @vault.kind { msg!("a"); }
+-- facts
+
+
+## a round that is skipped by the state
+for i in 0..n { match @vault.kind { Kind::A => continue, Kind::B(_) => return Err(E.into()), _ => {} } }
+-- facts
+Handler Require: !(vault.kind is `Kind::B (_)`) | if inside a loop that may not run
+
+## a value of no account that is refused by its case
+match n { 0..=5 => return Err(E.into()), _ => {} }
+-- facts
+
+
+## a field that must be set
+let Some(by) = @vault.by else { return Err(E.into()); };
+require_keys_eq!(by, @who.key());
+-- facts
+Handler KeyEq: vault.by == who.key() | is vault,who | vault~who field equality
+Handler Require: vault.by is `Some (by)`
