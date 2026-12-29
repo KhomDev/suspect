@@ -108,5 +108,32 @@ and ambiguous are unchanged. The tool now says some things differently, so the c
 - `binding` names every place that makes the check. It is correct when each place makes it and the condition says when at
   least one of them runs.
 
+## Changes after G2 round 2, before round 3 was drawn
+
+Round 2 failed on `unknown`, 15 of 20 (`g2_round2_result.json`). Thresholds, seed, repositories and the definitions of correct,
+wrong and ambiguous are unchanged. The tool, and so the claims, now say:
+
+- `unknown`: "the files read hold no body of ..." or "the files read hold N bodies named ..., and which one runs here is not
+  known". "The files read" are the `.rs` files under the program directory named in the claim. The claim is wrong when a body
+  exists there and the claim says none does, or when the count is wrong. A body is a function with a block: free, in an
+  `impl`, a default in a `trait`, or inside a `macro_rules!`.
+- `unbound` has a third form: "no check that rejects account X was found; it only takes part in `...`, which picks a branch and
+  rejects nothing by itself". It is correct when that test exists, when a false or a true result of it is not by itself an
+  error, and when there is no other check on the account.
+- `disagreement`: "only sometimes: one of" is said only when one of the alternatives is the relation itself.
+
+Practice claims drawn from the 24 repositories of rounds 1 and 2 (other seeds, read by the author, counted nowhere) showed
+three more false statements, fixed before round 3 was drawn:
+
+- `if a == b { .. } else { require!(c) }` was called a test that "rejects nothing by itself". It does reject: it is now a
+  check that holds "sometimes: !(c)", or "sometimes: no other branch passes its own checks" when that text would be long.
+  A comparison that only leads to an early `return Ok(())` is still called a test that picks a branch.
+- `match condition { true => .., false => .. }` was not read as an `if`, which gave conditions that repeat the statement.
+- For a raw `AccountInfo`, a stored `owner` field and the program that owns the account were both printed as `x.owner`. The
+  second is now printed as "program that owns x".
+
+Round 3 uses the last repositories set aside for G2 (positions 25 to 36). If it fails, new ones have to be drawn from the
+candidate list, and that is written here before it happens.
+
 `fix_pairs.py` first treated a rate limit as "no result", which emptied six of the eight searches. It now waits and
 repeats, or stops with an error. The candidate list was made again, before anyone had read it.

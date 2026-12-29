@@ -40,8 +40,14 @@ def claims_of(program_map: dict):
             if account["unbound"]:
                 weak = [c["detail"] for c in account["constraints"] if c["kind"] in ("constraint", "other")]
                 weak += [guard["detail"] for guard in account["guards"]]
+                tests = [test["detail"] for test in account.get("compared", [])]
                 found = (
-                    f"the only checks found for account `{account['name']}` ({place(account['span'])}) are "
+                    f"no check that rejects account `{account['name']}` ({place(account['span'])}) was found; it only "
+                    + "takes part in "
+                    + ", ".join(f"`{test}`" for test in tests)
+                    + ", which picks a branch and rejects nothing by itself."
+                    if tests and not weak
+                    else f"the only checks found for account `{account['name']}` ({place(account['span'])}) are "
                     + ", ".join(f"`{detail}`" for detail in weak)
                     + ", and none of them says which account it must be."
                     if weak
