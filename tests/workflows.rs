@@ -244,3 +244,18 @@ fn every_mutant_exclusion_is_one_complete_pattern() {
         assert!(is_complete, "{entry}");
     }
 }
+
+#[test]
+fn a_release_is_only_ever_a_draft_made_from_a_tag() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/release.yml");
+    let text = std::fs::read_to_string(path).expect("read release.yml");
+    assert_eq!(text.matches("gh release create").count(), 1);
+    assert_eq!(text.matches("contents: write").count(), 1);
+    let (_, draft_job) = text.split_once("\n  draft:\n").expect("draft job");
+    assert!(draft_job.contains("if: github.ref_type == 'tag'"));
+    assert!(draft_job.contains("contents: write"));
+    assert!(draft_job.contains("--draft"));
+    for publishes in ["cargo publish", "mcp-publisher", "--draft=false"] {
+        assert!(!text.contains(publishes), "{publishes}");
+    }
+}
