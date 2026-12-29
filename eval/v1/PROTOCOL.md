@@ -187,3 +187,23 @@ replaces a gate, and no threshold changes.
   on every path that succeeds and on which the condition holds, the check has passed. A condition that repeats the check, that
   can never hold or that is written the wrong way round makes it wrong. Two separate AI readers label the sample, as in G2, and the numbers of G2
   (90% correct, lower bound 80%) are used to say whether it is good enough. This text was written before the draw.
+
+### Sample 1: failed
+
+45 of 64 correct (70.3%, lower bound 58.2%). By type: binding 13 of 20, condition 8 of 20, disagreement 4 of 4, unknown 20 of
+20. Most wrong claims were about checks in loops: a round that goes on with `continue` was read as a refusal, the test of a
+`while` as a check, and a check that sets a "found" flag as one that is not always needed. The rest: an old Anchor account
+wrapper whose `owner` field was read as the owning program, checks after an early `return Ok(..)`, and one check that cannot run
+because its account was created a moment before (`n-035`), which is still printed.
+
+Changes made after reading it: the engine keeps the way through each round, the exits already passed and the flags that a loop sets.
+A condition over 400 characters is now replaced by a number, which 7% of the conditions on the 62 repositories were. This hides
+long conditions that may be right as well as ones that may be wrong, so sample 2 is not a like-for-like repeat of sample 1.
+
+### Sample 2: written before the draw
+
+`new_claims.py --number 2` draws from the later engine in the same way, with another seed, and leaves out every claim text of
+sample 1. The rules for the readers are the same, with the meaning of `any(..)` after a loop and of a condition replaced by a
+number added. A claim whose condition is replaced by a number is correct when the check exists at that place and at least one path
+succeeds without it. The repositories are the same as before, and the engine was changed after reading claims about them, so a pass
+says less than one on new repositories would.
