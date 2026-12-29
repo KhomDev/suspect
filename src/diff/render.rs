@@ -159,3 +159,58 @@ fn row(change: &Change, s: &mut String) {
         s.push_str(&format!("      {}\n", places.join("  ")));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn change(kind: ChangeKind, was: Option<&str>, now: Option<&str>) -> Change {
+        Change {
+            kind,
+            instructions: vec!["go".into()],
+            account: Some("vault".into()),
+            was: was.map(str::to_string),
+            now: now.map(str::to_string),
+            reason: None,
+            old_span: None,
+            new_span: None,
+        }
+    }
+
+    #[test]
+    fn a_headline_names_what_was_and_what_is() {
+        for (kind, was, now, expected) in [
+            (ChangeKind::Removed, Some("a"), None, "a"),
+            (ChangeKind::Weakened, Some("a"), Some("b"), "a  ->  b"),
+            (ChangeKind::Weakened, Some("a"), Some("a"), "a"),
+            (ChangeKind::Changed, Some("a"), Some("b"), "a  ->  b"),
+            (ChangeKind::Strengthened, Some("a"), Some("a"), "a"),
+            (ChangeKind::Unbound, None, Some("n"), "vault: new; n"),
+            (ChangeKind::Unbound, Some("a"), Some("n"), "vault: was a; n"),
+            (ChangeKind::Unclear, None, None, "vault"),
+            (
+                ChangeKind::Unclear,
+                Some("a"),
+                None,
+                "a  ->  not found, and not provably gone",
+            ),
+            (ChangeKind::Added, None, Some("b"), "b"),
+            (ChangeKind::InstructionAdded, None, None, ""),
+        ] {
+            assert_eq!(headline(&change(kind, was, now)), expected, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_names_that_do_not_fit_are_counted() {
+        for (count, expected) in [
+            (5, "i0, i1, i2, i3, i4"),
+            (6, "i0, i1, i2, i3, i4, i5"),
+            (7, "i0, i1, i2, i3, i4, i5 and 1 more"),
+        ] {
+            let mut change = change(ChangeKind::Removed, None, None);
+            change.instructions = (0..count).map(|i| format!("i{i}")).collect();
+            assert_eq!(instructions(&change), expected);
+        }
+    }
+}

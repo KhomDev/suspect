@@ -434,6 +434,18 @@ fn every_format_of_a_diff_is_well_formed_and_carries_every_change() {
             let rule = format!("suspect.diff/{}", change["kind"].as_str().unwrap());
             assert_eq!(result["ruleId"], rule);
             assert_eq!(result["level"], "note");
+            let message = result["message"]["text"].as_str().unwrap();
+            for part in ["now", "reason"].iter().filter_map(|k| change[k].as_str()) {
+                assert!(
+                    message.contains(&format!(": {part}"))
+                        || message.contains(&format!("; {part}")),
+                    "{message}"
+                );
+            }
+            assert!(
+                !message.contains(": :") && !message.ends_with(": "),
+                "{message}"
+            );
             assert_eq!(result["locations"].as_array().unwrap().len(), 1);
         }
     }
@@ -452,6 +464,19 @@ fn wrong_arguments_are_errors_and_never_an_empty_diff() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         assert!(out.stdout.is_empty(), "{args:?}");
     }
+}
+
+#[test]
+fn two_revisions_are_read_from_one_repository_only() {
+    let repo = repository();
+    let path = repo.path().to_str().unwrap();
+    let out = run(&["diff", "--git", "one..two", path, path]);
+    assert_eq!(out.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        message.contains("give one repository, not two paths"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -478,4 +503,58 @@ fn a_rename_that_turns_the_two_sides_of_an_equality_round_is_not_a_change() {
     };
     let diff = diff_of(&field("aaa"), &field("zzz"));
     assert!(diff.changes.is_empty(), "{:#?}", diff.changes);
+}
+
+#[test]
+fn only_source_files_and_manifests_are_taken_out_of_git() {
+    let repo = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| git(repo.path(), args);
+    git(&["init", "-q"]);
+    let files = [
+        ("src/lib.rs", "fn a() {}\n"),
+        ("src/empty.rs", ""),
+        ("src/deep/no_newline.rs", "fn b() {}"),
+        ("Cargo.toml", "[package]\n"),
+        ("notes.txt", "never read"),
+        ("rs", "never read"),
+        ("z.sol", "contract Z {\n\n}\n\n"),
+    ];
+    for (path, text) in files {
+        let path = repo.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    git(&["add", "."]);
+    let blob = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    git(&[
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        &format!("160000,{blob},sub.rs"),
+    ]);
+    let id = Command::new("git")
+        .arg("-C")
+        .arg(repo.path())
+        .args(["rev-parse", ":src/lib.rs"])
+        .output()
+        .unwrap();
+    let id = String::from_utf8(id.stdout).unwrap();
+    git(&[
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        &format!("120000,{},link.rs", id.trim()),
+    ]);
+    git(&["commit", "-q", "-m", "one"]);
+
+    let out = tempfile::tempdir().unwrap();
+    diff::git::checkout(repo.path(), "HEAD", out.path()).unwrap();
+    for (path, text) in files {
+        let found = std::fs::read_to_string(out.path().join(path)).ok();
+        let expected = (text != "never read").then(|| text.to_string());
+        assert_eq!(found, expected, "{path}");
+    }
+    for path in ["sub.rs", "link.rs"] {
+        assert!(!out.path().join(path).exists(), "{path}");
+    }
 }

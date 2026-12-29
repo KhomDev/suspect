@@ -2095,3 +2095,41 @@ Handler Signer: other.is_signer | is other | signs other
 for one in @vault.keys.iter() { for two in @config.keys.iter() { if n == 1 { require_keys_eq!(*one, @who.key()); } if n == 2 { require_keys_eq!(*one, @who.key()); } } }
 -- facts
 Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if n == 1 || n == 2
+
+## a helper with a type of its own and a generic argument
+thing_of(&@vault, n).check(&@who)?;
+-- items
+pub struct Thing { pub boss: Pubkey }
+impl Thing { fn check(&self, w: &AccountInfo) -> Result<()> { require!(w.is_signer, E); Ok(()) } }
+pub struct Nothing;
+impl Nothing { fn check(&self, w: &AccountInfo) -> Result<()> { Ok(()) } }
+fn thing_of<T>(v: &Account<Vault>, n: T) -> Thing { v.hidden }
+-- facts
+Helper Signer: who.is_signer | is who | signs who
+
+## a helper that gives back what its caller names
+make::<Thing>(&@vault).check(&@who)?;
+-- items
+pub struct T { pub boss: Pubkey }
+impl T { fn check(&self, w: &AccountInfo) -> Result<()> { require!(w.is_signer, E); Ok(()) } }
+pub struct Thing;
+impl Thing { fn check(&self, w: &AccountInfo) -> Result<()> { Ok(()) } }
+fn make<T>(v: &Account<Vault>) -> T { v.hidden }
+-- facts
+? the files read hold 2 bodies named `check`, and which one runs here is not known | vault,who or signer
+
+## a function that is written twice
+a::check(&@who)?;
+-- items
+mod a { pub use super::b::check; }
+mod b { pub fn check(w: &AccountInfo) -> Result<()> { require!(w.is_signer, E); Ok(()) } }
+mod c { pub fn check(w: &AccountInfo) -> Result<()> { Ok(()) } }
+-- facts
+Helper Signer: who.is_signer | is who | signs who
+
+## an unread call to a name that has a body elsewhere
+elsewhere::check(&@who)?;
+-- items
+mod b { pub fn check(w: &AccountInfo) -> Result<()> { require!(w.is_signer, E); Ok(()) } }
+-- facts
+? the files read hold a body named `check`, but not proof that it is the one that runs here | who or signer
