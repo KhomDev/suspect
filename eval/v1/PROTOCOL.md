@@ -18,6 +18,7 @@ commits it led to are in `frame.json`.
 | 13 to 24 | G2, round 2, only if round 1 fails |
 | 25 to 36 | G2, round 3, only if round 2 fails |
 | 37 to 50 | G5 |
+| 51 to 62 | G2, round 4, only if round 3 fails; added after round 3, see below |
 
 The five programs in `sweep.json` were read while fixing the tool, so they are in no gate.
 
@@ -134,6 +135,32 @@ three more false statements, fixed before round 3 was drawn:
 
 Round 3 uses the last repositories set aside for G2 (positions 25 to 36). If it fails, new ones have to be drawn from the
 candidate list, and that is written here before it happens.
+
+## Changes after G2 round 3, before any repository of round 4 was drawn
+
+Round 3 failed (`g2_round3_result.json`): 80 of 83 claims were correct, but only 2 of the 3 `no_signer` claims, and each
+type needs 85%. Thresholds, seed and the definitions of correct, wrong and ambiguous are unchanged, except that `no_signer` is
+made precise for calls to programs that are not in the files, as said below. The claim that failed would still fail.
+
+**How round 4 is drawn.** `candidates.py --extend 12` goes on where the first draw stopped: the same metadata file, the same
+filters, the same seeded order, the next 12 repositories that pass. No new search is made. Repositories whose fixes are in
+G4 (`g4_pairs.json`) are skipped, because the tool was run on them. If fewer than 12 are left, round 4 uses those that are, as
+long as there are at least 5; the claims per type stay 20, or all if fewer exist.
+
+**What the tool now says differently:**
+
+- The program that a derived address belongs to (`seeds::program`, or the program argument of `find_program_address` and
+  `create_program_address`) counts as tied to that address.
+- `no_signer` is not claimed when every account handed to the calls is checked to be read-only, when the instruction builds an
+  accounts struct itself with `try_accounts`, or when it takes no `Context<..>` that can be read.
+- A `no_signer` claim uses the tool's own words. For a call whose effect is not known these are "calls another program, which
+  may move tokens or lamports"; the sample used to say "tokens or lamports move" for both kinds. Such a claim is correct when
+  nobody has to sign and the called program gets at least one account that is not checked to be read-only. When the effect of
+  the called program is in the files, that effect decides.
+
+Before the draw, the author read every `no_signer` claim on positions 1 to 50 in the source: 14, of which two were false. One is the
+claim that failed round 3, the other was an accounts struct built with `try_accounts`. Both are fixed. These readings are
+counted nowhere.
 
 `fix_pairs.py` first treated a rate limit as "no result", which emptied six of the eight searches. It now waits and
 repeats, or stops with an error. The candidate list was made again, before anyone had read it.

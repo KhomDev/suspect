@@ -77,18 +77,28 @@ def main() -> None:
     )
     parser.add_argument("--metadata", required=True, type=Path)
     parser.add_argument("--clones", required=True, type=Path)
-    parser.add_argument("--want", required=True, type=int)
+    amount = parser.add_mutually_exclusive_group(required=True)
+    amount.add_argument("--want", type=int)
+    amount.add_argument("--extend", type=int)
     args = parser.parse_args()
 
     used = set((HERE / "used_repos.txt").read_text(encoding="utf-8").split())
     repos = [r for r in json.loads(args.metadata.read_text(encoding="utf-8")) if passes_metadata(r, used)]
     repos.sort(key=lambda r: rank(r["nameWithOwner"].lower()))
-    accepted, looked_at = [], 0
-    for repo in repos:
-        if len(accepted) == args.want:
+    accepted, looked_at, run_by_g4 = [], 0, set()
+    if args.extend:
+        earlier = json.loads((HERE / "frame.json").read_text(encoding="utf-8"))
+        accepted, looked_at = earlier["accepted"], earlier["looked_at"]
+        pairs = json.loads((HERE / "g4_pairs.json").read_text(encoding="utf-8"))
+        run_by_g4 = {pair["repo"].lower() for pair in pairs["accepted"]}
+    want = len(accepted) + args.extend if args.extend else args.want
+    for repo in repos[looked_at:]:
+        if len(accepted) == want:
             break
         looked_at += 1
         name, commit = repo["nameWithOwner"], repo["defaultBranchRef"]["target"]["oid"]
+        if name.lower() in run_by_g4:
+            continue
         clone = args.clones / name.replace("/", "__")
         if not clone.exists():
             clone.mkdir(parents=True)

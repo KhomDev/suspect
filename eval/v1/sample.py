@@ -6,7 +6,7 @@ from pathlib import Path
 from candidates import HERE, rank
 
 GATES = json.loads((HERE / "gates.json").read_text(encoding="utf-8"))["g2"]
-ROUNDS = {1: (0, 12), 2: (12, 24), 3: (24, 36)}
+ROUNDS = {1: (0, 12), 2: (12, 24), 3: (24, 36), 4: (50, 62)}
 
 
 def place(span: dict) -> str:
@@ -63,8 +63,7 @@ def claims_of(program_map: dict):
             yield (
                 "no_signer",
                 (ins["name"], place(ins["span"])),
-                f"In {at}, tokens or lamports move ({signer['sink']} at {place(signer['span'])}) and no account "
-                "is declared or checked as a signer.",
+                f"In {at}, {signer['note']} ({signer['sink']} at {place(signer['span'])}).",
                 [place(signer["span"]), *signer.get("examined", [])],
             )
         for gap in ins["unresolved"]:
