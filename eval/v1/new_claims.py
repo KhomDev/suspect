@@ -11,6 +11,7 @@ from score import LABELS, quote_is_at, wilson_lower
 
 TYPES = ("binding", "disagreement", "unknown", "condition")
 PER_TYPE = 20
+REPOSITORIES_OF_ROUNDS_1_TO_4 = 62
 
 
 def conditions_of(program_map: dict):
@@ -49,7 +50,7 @@ def read_before(number: int) -> set[str]:
 
 
 def draw(args: argparse.Namespace) -> None:
-    frame = json.loads((HERE / "frame.json").read_text(encoding="utf-8"))["accepted"]
+    frame = json.loads((HERE / "frame.json").read_text(encoding="utf-8"))["accepted"][:REPOSITORIES_OF_ROUNDS_1_TO_4]
 
     seen_by_readers = read_before(args.number)
     seed = "new" if args.number == 1 else f"new-{args.number}"

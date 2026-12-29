@@ -8,7 +8,8 @@ from pathlib import Path
 
 SEED = "suspect-1.0-gates"
 HERE = Path(__file__).parent
-MIN_STARS = 5
+STARS_OF_THE_FIRST_POOL = range(5, 10**9)
+STARS_OF_THE_SECOND_POOL = range(1, 5)
 MIN_COMMITS = 30
 MAX_DISK_KB = 60_000
 MIN_INSTRUCTIONS = 8
@@ -44,12 +45,12 @@ def rank(text: str) -> str:
     return hashlib.sha256(f"{SEED}|{text}".encode()).hexdigest()
 
 
-def passes_metadata(repo: dict, used: set[str]) -> bool:
+def passes_metadata(repo: dict, used: set[str], stars: range) -> bool:
     name = repo["nameWithOwner"]
     return (
         name.lower() not in used
         and not repo["isFork"]
-        and repo["stargazerCount"] >= MIN_STARS
+        and repo["stargazerCount"] in stars
         and repo["defaultBranchRef"]["target"]["history"]["totalCount"] >= MIN_COMMITS
         and repo["diskUsage"] <= MAX_DISK_KB
         and not TEACHING.search(name)
@@ -85,15 +86,18 @@ def main() -> None:
     amount = parser.add_mutually_exclusive_group(required=True)
     amount.add_argument("--want", type=int)
     amount.add_argument("--extend", type=int)
+    parser.add_argument("--second-pool", action="store_true", help="take repositories with 1 to 4 stars")
     args = parser.parse_args()
 
     used = set((HERE / "used_repos.txt").read_text(encoding="utf-8").split())
-    repos = [r for r in json.loads(args.metadata.read_text(encoding="utf-8")) if passes_metadata(r, used)]
+    stars = STARS_OF_THE_SECOND_POOL if args.second_pool else STARS_OF_THE_FIRST_POOL
+    pool = "second_pool_" if args.second_pool else ""
+    repos = [r for r in json.loads(args.metadata.read_text(encoding="utf-8")) if passes_metadata(r, used, stars)]
     repos.sort(key=lambda r: rank(r["nameWithOwner"].lower()))
-    accepted, looked_at, run_by_g4 = [], 0, set()
+    accepted, looked_at, run_by_g4, frame = [], 0, set(), {"seed": SEED}
     if args.extend:
-        earlier = json.loads((HERE / "frame.json").read_text(encoding="utf-8"))
-        accepted, looked_at = earlier["accepted"], earlier["looked_at"]
+        frame = json.loads((HERE / "frame.json").read_text(encoding="utf-8"))
+        accepted, looked_at = frame.pop("accepted"), frame.get(f"{pool}looked_at", 0)
         pairs = json.loads((HERE / "g4_pairs.json").read_text(encoding="utf-8"))
         run_by_g4 = {pair["repo"].lower() for pair in pairs["accepted"]}
     want = len(accepted) + args.extend if args.extend else args.want
@@ -121,10 +125,9 @@ def main() -> None:
             continue
         accepted.append({"repo": name, "commit": commit, "root": root, "instructions": instructions})
         print(len(accepted), name, root, instructions, flush=True)
-    frame = {
-        "seed": SEED,
-        "candidates_after_metadata": len(repos),
-        "looked_at": looked_at,
+    frame |= {
+        f"{pool}candidates_after_metadata": len(repos),
+        f"{pool}looked_at": looked_at,
         "accepted": accepted,
     }
     (HERE / "frame.json").write_text(json.dumps(frame, indent=2) + "\n", encoding="utf-8", newline="\n")

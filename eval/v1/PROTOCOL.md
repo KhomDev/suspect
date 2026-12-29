@@ -19,6 +19,7 @@ commits it led to are in `frame.json`.
 | 25 to 36 | G2, round 3, only if round 2 fails |
 | 37 to 50 | G5 |
 | 51 to 62 | G2, round 4, only if round 3 fails; added after round 3, see below |
+| 63 to 74 | G2, round 5, on the engine of the release candidate; added after round 4, see below |
 
 The five programs in `sweep.json` were read while fixing the tool, so they are in no gate.
 
@@ -223,3 +224,14 @@ The first three were fixed after this. Going through the same code by hand then 
 check that an account is *not* in a list was left out of the map, and a module or a macro at the level of a file that was not read
 was not listed. Both are fixed. No sample was drawn after these changes, so their effect on the share of correct claims is not
 measured.
+
+## G2, round 5: the engine of the release candidate, written before the draw
+
+Round 4 passed on an engine that has changed a lot since, and samples 1 and 2 used repositories that were known by then. So G2 is
+run once more, in full, on the engine that is released and on repositories the tool has not been run on. **This round
+decides G2 for the release, whatever round 4 said.** If it fails, G2 is reported as failed.
+
+The first pool has 4 repositories left. Round 5 therefore takes repositories with 1 to 4 stars from the same metadata file: the same filters
+otherwise, the same seed and order, the first 12 that pass (`candidates.py --extend 12 --second-pool`). `copies.py` is run before
+any sample is drawn, and a copy is replaced by the next one in the order. Types, 20 claims per type, definitions, two readers
+and thresholds are those of rounds 1 to 4. The engine is not changed between the draw and the result.
