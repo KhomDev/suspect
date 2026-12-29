@@ -1,0 +1,796 @@
+{
+ "suspect_commit": "cf2ff3661d417890aa480ca2f96507859c5ef1c9",
+ "new_distinct": {
+  "binding": 162,
+  "disagreement": 6,
+  "unknown": 291,
+  "condition": 511
+ },
+ "claims": [
+  {
+   "id": "n-001",
+   "type": "unknown",
+   "claim": "In instruction `execute` (src/lib.rs:108-110), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `AnchorSerialize::serialize` (src/instructions/royalty/execute.rs:45-48).",
+   "places": [
+    "src/instructions/royalty/execute.rs:45-48"
+   ],
+   "repo": "wen-community/wen-program-library",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "id": "n-002",
+   "type": "unknown",
+   "claim": "In instruction `buy_virtual` (src/lib.rs:57-64), the tool could not follow this place, which may hold a check on `collection_config`, `listing`: checked in a form this tool does not follow: `collection_config.marketplace_authority == marketplace_authority.key()` (src/instructions/buy_virtual.rs:142).",
+   "places": [
+    "src/instructions/buy_virtual.rs:142"
+   ],
+   "repo": "raresloth/carbon",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "id": "n-003",
+   "type": "condition",
+   "claim": "In instruction `buy_nft` (src/lib.rs:50-55), the check `associated token address of seller.key(), remaining_accounts[..].key() == remaining_accounts[..].key` at src/util/checks.rs:19 is made only sometimes: listing.currency_mint != spl_token::native_mint::ID && seller_amount != 0 && !remaining_accounts[..].data_is_empty().",
+   "places": [
+    "src/util/checks.rs:19",
+    "src/util/transfer.rs:294"
+   ],
+   "repo": "raresloth/carbon",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "id": "n-004",
+   "type": "binding",
+   "claim": "In instruction `withdraw` (src/lib.rs:374-483), account `exchange_account` is tied to account `owner` by field equality, at src/context.rs:525. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:525"
+   ],
+   "repo": "Synthetify/synthetify-protocol",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "id": "n-005",
+   "type": "condition",
+   "claim": "In instruction `bridge_in` (src/lib.rs:127-202), the check `config.signers[..] == addr` at src/lib.rs:375 is made only sometimes: !(addr is `None`) && inside a loop that may not run.",
+   "places": [
+    "src/lib.rs:375",
+    "src/lib.rs:146"
+   ],
+   "repo": "A-Network-2026/A-Network-2026",
+   "commit": "d1e1ca234277e05c8db4666f26b0bdcf98b0106c",
+   "root": "solana/programs/anet_portal"
+  },
+  {
+   "id": "n-006",
+   "type": "unknown",
+   "claim": "In instruction `claim_with_attestation` (src/lib.rs:809-814), the tool could not follow this place, which may hold a check on `instructions_sysvar`: checked in a form this tool does not follow: `ed25519_ix.data.len() >= 16` (src/confidential/instructions.rs:798).",
+   "places": [
+    "src/confidential/instructions.rs:798"
+   ],
+   "repo": "gks2022004/dark-bridge",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "id": "n-007",
+   "type": "condition",
+   "claim": "In instruction `create_order` (src/lib.rs:47-53), the check `associated token address of event.key(), remaining_accounts[..].key() == remaining_accounts[..].key` at src/util.rs:185 is made only sometimes: event_config.currency_mint != spl_token::native_mint::ID && remaining_accounts[..].is_some() && remaining_accounts[..].key() != spl_token::native_mint::ID.",
+   "places": [
+    "src/util.rs:185",
+    "src/instructions/create_order.rs:90"
+   ],
+   "repo": "meditatingsloth/solora-anchor",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "id": "n-008",
+   "type": "binding",
+   "claim": "In instruction `create` (src/lib.rs:172-194), account `creator_governance_ata` is tied to account `governance_token_mint` by cpi-callee spl_token::mint_to, at src/instructions/create.rs:254. Enforced only sometimes: on some paths only.",
+   "places": [
+    "src/instructions/create.rs:79",
+    "src/instructions/create.rs:254"
+   ],
+   "repo": "restacked-dev/valhalla",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "id": "n-009",
+   "type": "binding",
+   "claim": "In instruction `execute_composable` (src/lib.rs:181-187), account `composable_policy` is tied to account `intermediate_input_token_account` by cpi-callee spl_token::transfer, at src/instructions/composable/execute_composable.rs:533 and src/instructions/composable/execute_composable.rs:480 and src/instructions/composable/execute_composable.rs:495-499 and src/instructions/composable/execute_composable.rs:515 and src/instructions/composable/execute_composable.rs:625 and src/instructions/composable/execute_composable.rs:655. Enforced only sometimes: an expression too long to print, number 9a0a24dead942681.",
+   "places": [
+    "src/instructions/composable/execute_composable.rs:687",
+    "src/instructions/composable/execute_composable.rs:533",
+    "src/instructions/composable/execute_composable.rs:480",
+    "src/instructions/composable/execute_composable.rs:495-499",
+    "src/instructions/composable/execute_composable.rs:515",
+    "src/instructions/composable/execute_composable.rs:625",
+    "src/instructions/composable/execute_composable.rs:655"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-010",
+   "type": "binding",
+   "claim": "In instruction `destroy_ingredient_pnft` (src/lib.rs:2037-2039), account `item` is tied to account `build` by field equality, at src/state/accounts.rs:193. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/destroy_ingredient_pnft.rs:16",
+    "src/state/accounts.rs:193"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-011",
+   "type": "condition",
+   "claim": "In instruction `update_item_class` (src/lib.rs:467-529), the check `item_class.settings.update_permissiveness[..].permissiveness_type == args.update_permissiveness_to_use` at src/utils.rs:661 is made only sometimes: args.item_class_data is `Some (icd)` && args.update_permissiveness_to_use is `Some (perm_to_use)` && item_class.settings.update_permissiveness is `Some (permissiveness_arr)`.",
+   "places": [
+    "src/utils.rs:661",
+    "src/lib.rs:487"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-012",
+   "type": "unknown",
+   "claim": "In instruction `initialize` (src/lib.rs:208-349), the tool could not follow this place, which may hold a check on `program_data`: checked in a form this tool does not follow: `program_data.data[12] == 1` (src/lib.rs:250).",
+   "places": [
+    "src/lib.rs:250"
+   ],
+   "repo": "Phat1911/Tributary",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "id": "n-013",
+   "type": "unknown",
+   "claim": "In instruction `verify` (src/lib.rs:172-174), the tool could not follow this place, which may hold a check on `default_receive_library_config`, `receive_library_config`: checked in a form this tool does not follow: `receive_library.key() != expected_receiver_library && receive_library.key() == timeout.message_lib && timeout.expiry > Clock::get().slot || receive_library.key() == expected_receiver_library` (src/instructions/verify.rs:116).",
+   "places": [
+    "src/instructions/verify.rs:116"
+   ],
+   "repo": "LayerZero-Labs/monorepo-external",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "id": "n-014",
+   "type": "unknown",
+   "claim": "In instruction `redeem_par` (src/lib.rs:226-228), the tool could not follow this place, which may hold a check on `auction`, `vault`: checked in a form this tool does not follow: `free >= payout` (src/instructions/burn_flow.rs:332).",
+   "places": [
+    "src/instructions/burn_flow.rs:332"
+   ],
+   "repo": "madschristensen99/wrapsynth",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "id": "n-015",
+   "type": "condition",
+   "claim": "In instruction `prove_message_buffered` (src/lib.rs:165-172), the check `prove_buffer.proof.len() == remaining_proof_idx` at src/base_to_solana/internal/mmr.rs:129 is made only sometimes: output_root.total_leaf_count != 0.",
+   "places": [
+    "src/base_to_solana/internal/mmr.rs:129",
+    "src/base_to_solana/internal/mmr.rs:28"
+   ],
+   "repo": "gks2022004/dark-bridge",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "id": "n-016",
+   "type": "unknown",
+   "claim": "In instruction `migrate_folio_tokens` (src/lib.rs:190-194), the tool could not follow this place, which may hold a check on `old_folio`, `token_program`: macro `check_condition!` is not expanded (src/instructions/owner/migration/migrate_folio_tokens.rs:204-212).",
+   "places": [
+    "src/instructions/owner/migration/migrate_folio_tokens.rs:204-212"
+   ],
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "id": "n-017",
+   "type": "unknown",
+   "claim": "In instruction `reset_validator_registry` (src/lib.rs:1492-1623), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `ValidatorAccount::try_deserialize` (src/lib.rs:1556).",
+   "places": [
+    "src/lib.rs:1556"
+   ],
+   "repo": "paraloom-labs/paraloom-core",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "id": "n-018",
+   "type": "disagreement",
+   "claim": "State type `UserPayment`, relation `owner == owner.key()`. Always enforced in `create_payment_policy` (account `user_payment` with `user`, src/instructions/payment/create_payment_policy.rs:13); `delete_payment_policy` (account `user_payment`, src/instructions/payment/delete_payment_policy.rs:20); `delete_user_payment` (account `user_payment`, src/instructions/user/delete_user_payment.rs:19); `create_composable_policy` (account `user_payment` with `user`, src/instructions/composable/create_composable_policy.rs:41); `delete_composable_policy` (account `user_payment`, src/instructions/composable/delete_composable_policy.rs:19); `change_composable_status` (account `user_payment`, src/instructions/composable/change_composable_status.rs:14). Instruction `execute_composable` also takes this state type as writable (account `user_payment`, src/shared/schedule.rs:392) and enforces it only sometimes: an expression too long to print, number f0669eae2ca3842d.",
+   "places": [
+    "src/shared/schedule.rs:392",
+    "src/instructions/payment/create_payment_policy.rs:13",
+    "src/instructions/payment/delete_payment_policy.rs:20",
+    "src/instructions/user/delete_user_payment.rs:19"
+   ],
+   "repo": "tributary-so/tributary",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "id": "n-019",
+   "type": "condition",
+   "claim": "In instruction `add_to_basket` (src/lib.rs:162-168), the check `folio_basket.basket.token_amounts[..].mint == Pubkey::default() || folio_basket.basket.token_amounts[..].mint == folio_token_amount.mint` at src/utils/accounts/folio_basket.rs:79 is made only sometimes: discriminator != 0 && inside a loop that may not run.",
+   "places": [
+    "src/utils/accounts/folio_basket.rs:79",
+    "src/utils/accounts/folio_basket.rs:37"
+   ],
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "id": "n-020",
+   "type": "condition",
+   "claim": "In instruction `delegate` (src/lib.rs:190-419), the check `offset + CheckpointData::CHECKPOINT_SIZE <= current_delegate_stake_account_checkpoints.data[header_size..].len()` at src/state/checkpoints.rs:77 is made only sometimes: stake_account_metadata.delegate != delegatee && prev_recorded_total_balance > 0.",
+   "places": [
+    "src/state/checkpoints.rs:77",
+    "src/lib.rs:280"
+   ],
+   "repo": "wormhole-foundation/multigov",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "id": "n-021",
+   "type": "binding",
+   "claim": "In instruction `admin_set_fallback_oracle` (src/lib.rs:186-191), account `fallback_oracle` is tied to account `market` by field equality, at src/engine/oracle.rs:223. Enforced only sometimes: Pubkey::default() != params.fallback_oracle_address && OracleSource::PerkOracle == params.fallback_oracle_source.",
+   "places": [
+    "src/instructions/admin_set_fallback_oracle.rs:34",
+    "src/engine/oracle.rs:223"
+   ],
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "id": "n-022",
+   "type": "condition",
+   "claim": "In instruction `close_position` (src/lib.rs:71-76), the check `x <= old_rel` at src/engine/risk.rs:232 is made only sometimes: ((0 or user_position.base_size).checked_add(close_size) or (0 or user_position.base_size).checked_sub(close_size)) != 0 && pos_pnl.saturating_sub((0 or new_reserved or nr or user_position.reserved_pnl)) > 0 && x != 0 || ((0 or user_position.base_size).checked_add(close_size) or (0 or user_position.base_size).checked_sub(close_size)) == 0 && x != 0.",
+   "places": [
+    "src/engine/risk.rs:232",
+    "src/instructions/close_position.rs:237"
+   ],
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "id": "n-023",
+   "type": "disagreement",
+   "claim": "State type `Build`, relation `ingredients[..].item_class == ingredient_item_class.key()`. Always enforced in `add_ingredient_pnft` (account `build`, src/state/accounts.rs:155); `add_ingredient_spl` (account `build`, src/state/accounts.rs:155); `verify_ingredient` (account `build`, src/instructions/verify_ingredient.rs:73-75). Instruction `receive_item` also takes this state type as writable (account `build`, src/instructions/receive_item.rs:43) and does not enforce it.",
+   "places": [
+    "src/instructions/receive_item.rs:43",
+    "src/state/accounts.rs:155",
+    "src/instructions/verify_ingredient.rs:73-75"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-024",
+   "type": "binding",
+   "claim": "In instruction `cast_vote` (src/lib.rs:518-701), account `owner` is tied to account `voter_checkpoints_next` by PDA seeds, at src/lib.rs:594. Enforced only sometimes: !reading_from_next_account && config.max_checkpoints_account_limit == checkpoint_index + 1 && checkpoint_index < voter_checkpoints.next_index && inside a loop that may not run.",
+   "places": [
+    "src/context.rs:148",
+    "src/lib.rs:594"
+   ],
+   "repo": "wormhole-foundation/multigov",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "id": "n-025",
+   "type": "disagreement",
+   "claim": "State type `Build`, relation `ingredients[..].mints[..].mint == item_mint.key()`. Always enforced in `add_ingredient_pnft` (account `build` with `ingredient_mint`, src/state/accounts.rs:160); `add_ingredient_spl` (account `build` with `ingredient_mint`, src/state/accounts.rs:160); `apply_build_effect` (account `build`, src/instructions/apply_build_effect.rs:39); `return_ingredient_pnft` (account `build`, src/state/accounts.rs:193); `return_ingredient_spl` (account `build`, src/state/accounts.rs:193); `destroy_ingredient_spl` (account `build`, src/state/accounts.rs:135); `destroy_ingredient_pnft` (account `build`, src/state/accounts.rs:135). Instruction `complete_build` also takes this state type as writable (account `build`, src/instructions/complete_build.rs:27) and does not enforce it.",
+   "places": [
+    "src/instructions/complete_build.rs:27",
+    "src/state/accounts.rs:160",
+    "src/instructions/apply_build_effect.rs:39"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-026",
+   "type": "condition",
+   "claim": "In instruction `execute_split` (src/lib.rs:72-76), the check `protocol_config.fee_wallet == remaining_accounts[..].owner` at src/instructions/execute_split.rs:233 is made only sometimes: protocol_fee > 0 && !remaining_accounts[..].data_is_empty() && !(AccountState::Frozen == acc.state or false).",
+   "places": [
+    "src/instructions/execute_split.rs:233",
+    "src/instructions/execute_split.rs:189"
+   ],
+   "repo": "cascade-protocol/splits",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "id": "n-027",
+   "type": "binding",
+   "claim": "In instruction `cast_vote` (src/lib.rs:518-701), account `voter_checkpoints_next` is tied to account `owner` by PDA seeds, at src/lib.rs:594. Enforced only sometimes: !reading_from_next_account && config.max_checkpoints_account_limit == checkpoint_index + 1 && checkpoint_index < voter_checkpoints.next_index && inside a loop that may not run.",
+   "places": [
+    "src/context.rs:167",
+    "src/lib.rs:594"
+   ],
+   "repo": "wormhole-foundation/multigov",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "id": "n-028",
+   "type": "binding",
+   "claim": "In instruction `claim_protocol_fees` (src/lib.rs:87-89), account `reserve1_vault` is tied to account `pair` by cpi-callee spl_token::transfer, at src/utils/token.rs:106-119 and src/utils/token.rs:121-134. Enforced only sometimes: an expression too long to print, number 36e4d62a01291a2d.",
+   "places": [
+    "src/instructions/futarchy/claim_protocol_fees.rs:62",
+    "src/utils/token.rs:106-119",
+    "src/utils/token.rs:121-134"
+   ],
+   "repo": "omnipair/omnipair-rs",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "id": "n-029",
+   "type": "binding",
+   "claim": "In instruction `deposit_collateral` (src/lib.rs:59-61), account `bond_escrow` is tied to account `auction` by cpi-callee spl_token::transfer, at src/instructions/vault_management.rs:109-122. Enforced only sometimes: vault.kick_active && auction is `Some (auction)` && auction.active && KickPhase::Grace == the returned value && an expression too long to print, number dae87a9549a3b581.",
+   "places": [
+    "src/instructions/vault_management.rs:820",
+    "src/instructions/vault_management.rs:109-122"
+   ],
+   "repo": "madschristensen99/wrapsynth",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "id": "n-030",
+   "type": "binding",
+   "claim": "In instruction `cancel` (src/lib.rs:231-233), account `creator_ata` is tied to account `vault_ata` by cpi-callee spl_token::transfer, at src/instructions/cancel.rs:122. Enforced only sometimes: !(vault_ata.amount is `0`).",
+   "places": [
+    "src/instructions/cancel.rs:48",
+    "src/instructions/cancel.rs:122"
+   ],
+   "repo": "restacked-dev/valhalla",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "id": "n-031",
+   "type": "unknown",
+   "claim": "In instruction `refresh_price_list` (src/lib.rs:54-59), the tool could not follow this place, which may hold a check on the instruction: macro `warn!` is not expanded (src/oracles/exponent_tranching.rs:139-143).",
+   "places": [
+    "src/oracles/exponent_tranching.rs:139-143"
+   ],
+   "repo": "Kamino-Finance/scope",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "id": "n-032",
+   "type": "condition",
+   "claim": "In instruction `close_voter` (src/lib.rs:124-126), the check `voter.key() == remaining_accounts[..].owner` at src/instructions/close_voter.rs:89-93 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/instructions/close_voter.rs:89-93",
+    "src/instructions/close_voter.rs:83-125"
+   ],
+   "repo": "metaplex-foundation/aura-staking",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "id": "n-033",
+   "type": "condition",
+   "claim": "In instruction `recover_tickets` (src/lib.rs:65-69), the check `marinade_state.data[..8] == MARINADE_STATE_DISCRIMINATOR` at src/utils/marinade.rs:75 is made only sometimes: claimed_lamports >= epoch_report_account.total_ordered_lamports.saturating_sub(RECOVERED_MARGIN).",
+   "places": [
+    "src/utils/marinade.rs:75",
+    "src/instructions/recover_tickets.rs:178-183"
+   ],
+   "repo": "sunrise-stake/app",
+   "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
+   "root": "programs/sunrise-stake"
+  },
+  {
+   "id": "n-034",
+   "type": "binding",
+   "claim": "In instruction `execute_scheduled_multisig_flow` (src/lib.rs:58-60), account `safe` is tied to account `caller` by field equality, at src/state/safe.rs:32. Enforced only sometimes: !(any(caller.key() != metas[..].pubkey)) && inside a loop that may not run.",
+   "places": [
+    "src/instructions/do_execute_multisig_flow.rs:14",
+    "src/state/safe.rs:32"
+   ],
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "f7881693707185b0cb6fbea36cca24fac23a3b29",
+   "root": "snowflake-rust-v2/programs/snowflake"
+  },
+  {
+   "id": "n-035",
+   "type": "condition",
+   "claim": "In instruction `redeem` (src/lib.rs:151-158), the check `common.bucket.collateral[..].count(..) == 1` at src/util.rs:27 is made only sometimes: num_remaining_accounts != 0 && inside a loop that may not run.",
+   "places": [
+    "src/util.rs:27",
+    "src/instructions/redeem.rs:38"
+   ],
+   "repo": "bucket-dao/bucket-program",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "id": "n-036",
+   "type": "binding",
+   "claim": "In instruction `execute_scheduled_multisig_flow` (src/lib.rs:58-60), account `caller` is tied to account `safe` by field equality, at src/state/safe.rs:32. Enforced only sometimes: !(any(caller.key() != metas[..].pubkey)) && inside a loop that may not run.",
+   "places": [
+    "src/instructions/do_execute_multisig_flow.rs:27",
+    "src/state/safe.rs:32"
+   ],
+   "repo": "snowflake-so/snowflake-safe-program",
+   "commit": "f7881693707185b0cb6fbea36cca24fac23a3b29",
+   "root": "snowflake-rust-v2/programs/snowflake"
+  },
+  {
+   "id": "n-037",
+   "type": "unknown",
+   "claim": "In instruction `withdraw` (src/lib.rs:105-107), the tool could not follow this place, which may hold a check on `voter`: checked in a form this tool does not follow: `deposit_entry.amount_unlocked() >= amount` (src/instructions/withdraw.rs:129-133).",
+   "places": [
+    "src/instructions/withdraw.rs:129-133"
+   ],
+   "repo": "metaplex-foundation/aura-staking",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "id": "n-038",
+   "type": "unknown",
+   "claim": "In instruction `send_message_via_debridge_with_program_sender` (src/lib.rs:307-377), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `sending::get_chain_native_fix_fee` (src/lib.rs:320).",
+   "places": [
+    "src/lib.rs:320"
+   ],
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+   "root": "example-program/programs/debridge-solana-sdk-example-program"
+  },
+  {
+   "id": "n-039",
+   "type": "condition",
+   "claim": "In instruction `buy` (src/lib.rs:180-301), the check `comptoir.mint == spl_token::native_mint::id()` at src/lib.rs:926 is made only sometimes: !collection.ignore_creator_fee && metadata.data.creators is `Some (creators)` && PDA of seeds [metadata.data.creators[i].address, spl_token::ID, comptoir.mint] != remaining_accounts[i].key() && inside a loop that may not run.",
+   "places": [
+    "src/lib.rs:926",
+    "src/lib.rs:191"
+   ],
+   "repo": "Aurory-Game/comptoir",
+   "commit": "0e7229a20e106e33d90531f38c5ed7df80673b9e",
+   "root": "programs/comptoir"
+  },
+  {
+   "id": "n-040",
+   "type": "unknown",
+   "claim": "In instruction `deposit_stake_account` (src/lib.rs:28-33), the tool could not follow this place, which may hold a check on `referral_state`, `stake_account`: checked in a form this tool does not follow: `referral_state.validator_vote_key == delegation.voter_pubkey` (src/instructions/deposit_stake_account.rs:63).",
+   "places": [
+    "src/instructions/deposit_stake_account.rs:63"
+   ],
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "id": "n-041",
+   "type": "unknown",
+   "claim": "In instruction `place_order` (src/lib.rs:32-35), the tool could not follow this place, which may hold a check on `asks`, `bids`, `market`, `token_to_trade`: the files read hold 2 bodies named `get_side_in_enum`, and which one runs here is not known (src/instructions/place_order.rs:137).",
+   "places": [
+    "src/instructions/place_order.rs:137"
+   ],
+   "repo": "VK-RED/clobby",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "id": "n-042",
+   "type": "unknown",
+   "claim": "In instruction `allocate` (src/lib.rs:31-33), the tool could not follow this place, which may hold a check on `child_asset_vault`, `child_shares_mint`: checked in a form this tool does not follow: `child_weight <= child_allocation.max_weight_bps` (src/instructions/allocate.rs:126).",
+   "places": [
+    "src/instructions/allocate.rs:126"
+   ],
+   "repo": "solanabr/solana-vault-standard",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "id": "n-043",
+   "type": "disagreement",
+   "claim": "State type `Build`, relation `ingredients[..].item_class == ingredient_item_class.key()`. Always enforced in `add_ingredient_pnft` (account `build`, src/state/accounts.rs:155); `add_ingredient_spl` (account `build`, src/state/accounts.rs:155); `verify_ingredient` (account `build`, src/instructions/verify_ingredient.rs:73-75). Instruction `complete_build` also takes this state type as writable (account `build`, src/instructions/complete_build.rs:27) and does not enforce it.",
+   "places": [
+    "src/instructions/complete_build.rs:27",
+    "src/state/accounts.rs:155",
+    "src/instructions/verify_ingredient.rs:73-75"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-044",
+   "type": "binding",
+   "claim": "In instruction `buy` (src/lib.rs:180-301), account `buyer_paying_token_account` is tied to account `buyer` by cpi-callee spl_token::transfer, at src/transfer.rs:19. Enforced only sometimes: remaining_accounts[index].is_ok() && inside a loop that may not run.",
+   "places": [
+    "src/lib.rs:794",
+    "src/transfer.rs:19"
+   ],
+   "repo": "Aurory-Game/comptoir",
+   "commit": "0e7229a20e106e33d90531f38c5ed7df80673b9e",
+   "root": "programs/comptoir"
+  },
+  {
+   "id": "n-045",
+   "type": "unknown",
+   "claim": "In instruction `transmit` (src/lib.rs:373-400), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `sysvar::instructions::load_current_index_checked` (src/lib.rs:892).",
+   "places": [
+    "src/lib.rs:892"
+   ],
+   "repo": "smartcontractkit/chainlink-solana",
+   "commit": "2b8b24ffb4a3fce4f890a8280558368283e30d23",
+   "root": "contracts/programs/ocr_2"
+  },
+  {
+   "id": "n-046",
+   "type": "unknown",
+   "claim": "In instruction `claim_fees` (src/lib.rs:117-119), the tool could not follow this place, which may hold a check on `claimer`, `market`, `protocol`: checked in a form this tool does not follow: `actual_claim > 0` (src/instructions/claim_fees.rs:74).",
+   "places": [
+    "src/instructions/claim_fees.rs:74"
+   ],
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "id": "n-047",
+   "type": "condition",
+   "claim": "In instruction `refresh_price_list` (src/lib.rs:54-59), the check `data.sources[1] < MAX_ENTRIES_U16` at src/oracles/conditional.rs:96 is made only sometimes: on some paths only.",
+   "places": [
+    "src/oracles/conditional.rs:96",
+    "src/handlers/handler_refresh_prices.rs:168-169"
+   ],
+   "repo": "Kamino-Finance/scope",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "id": "n-048",
+   "type": "binding",
+   "claim": "In instruction `buy` (src/lib.rs:180-301), account `buyer_paying_token_account` is tied to account `comptoir_dest_account` by cpi-callee spl_token::transfer, at src/transfer.rs:19. Enforced only sometimes: remaining_accounts[index].is_ok() && inside a loop that may not run.",
+   "places": [
+    "src/lib.rs:794",
+    "src/transfer.rs:19"
+   ],
+   "repo": "Aurory-Game/comptoir",
+   "commit": "0e7229a20e106e33d90531f38c5ed7df80673b9e",
+   "root": "programs/comptoir"
+  },
+  {
+   "id": "n-049",
+   "type": "disagreement",
+   "claim": "State type `Build`, relation `item_mint == item_mint.key()`. Always enforced in `receive_item` (account `build`, src/instructions/receive_item.rs:46). Instruction `complete_build` also takes this state type as writable (account `build`, src/instructions/complete_build.rs:27) and does not enforce it.",
+   "places": [
+    "src/instructions/complete_build.rs:27",
+    "src/instructions/receive_item.rs:46"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-050",
+   "type": "binding",
+   "claim": "In instruction `release_revenue_share_collect` (src/lib.rs:60-64), account `authority` is tied to account `release` by field equality, at src/state/release.rs:423. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/release_revenue_share_collect.rs:15",
+    "src/state/release.rs:423"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-051",
+   "type": "condition",
+   "claim": "In instruction `deposit` (src/lib.rs:74-81), the check `stake_pool.reward_pools[..].reward_vault == remaining_accounts[..].key()` at src/state.rs:217 is made only sometimes: total_weighted_stake != 0 && stake_pool.reward_pools[..].reward_vault != Pubkey::default() && inside a loop that may not run.",
+   "places": [
+    "src/state.rs:217",
+    "src/state.rs:193"
+   ],
+   "repo": "mithraiclabs/spl-token-staking",
+   "commit": "f86382d587a7b5baeae48e6215dac89e70d4767e",
+   "root": "programs/spl-token-staking"
+  },
+  {
+   "id": "n-052",
+   "type": "binding",
+   "claim": "In instruction `mint_folio_token` (src/lib.rs:213-219), account `user_pending_basket` is tied to account `folio_basket` by field equality, at src/utils/accounts/user_pending_basket.rs:274. Enforced only sometimes: folio_basket.basket.token_amounts[..].mint != Pubkey::default() && inside a loop that may not run.",
+   "places": [
+    "src/instructions/user/mint_folio/mint_folio_token.rs:70",
+    "src/utils/accounts/user_pending_basket.rs:274"
+   ],
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "id": "n-053",
+   "type": "condition",
+   "claim": "In instruction `mint` (src/lib.rs:310-372), the check `assets_list.synthetics[..].borrowed_supply.scale == assets_list.synthetics[..].supply.scale` at src/math.rs:38 is made only sometimes: inside a loop that may not run.",
+   "places": [
+    "src/math.rs:38",
+    "src/math.rs:24-64"
+   ],
+   "repo": "Synthetify/synthetify-protocol",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "id": "n-054",
+   "type": "unknown",
+   "claim": "In instruction `begin_item_activation` (src/lib.rs:1379-1482), the tool could not follow this place, which may hold a check on `item_class`: checked in a form this tool does not follow: `item.data.usage_states[..].uses <= usage.item_class_type.max_uses` (src/utils.rs:1679).",
+   "places": [
+    "src/utils.rs:1679"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "id": "n-055",
+   "type": "binding",
+   "claim": "In instruction `take_ownership` (src/lib.rs:82-84), account `marketplace_authority_token_account` is tied to account `mint` by PDA seeds, at src/util/checks.rs:19. Enforced only sometimes: 0 != 1 && !marketplace_authority_token_account.data_is_empty().",
+   "places": [
+    "src/instructions/take_ownership.rs:31",
+    "src/util/checks.rs:19"
+   ],
+   "repo": "raresloth/carbon",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "id": "n-056",
+   "type": "condition",
+   "claim": "In instruction `bidder_position_deposit` (src/lib.rs:74-79), the check `system::transfer: from must have signed` at src/instructions/bidder_position_deposit.rs:55-64 is made only sometimes: Self { .. }.space() > bidder_position.data_len() && rent_shortfall > 0.",
+   "places": [
+    "src/instructions/bidder_position_deposit.rs:55-64",
+    "src/instructions/bidder_position_deposit.rs:47"
+   ],
+   "repo": "mayflower-systems/mayflower",
+   "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+   "root": "reward-clearing/sol-programs/reward-clearing/prog"
+  },
+  {
+   "id": "n-057",
+   "type": "condition",
+   "claim": "In instruction `cancel` (src/lib.rs:231-233), the check `spl_token::transfer: destination.mint == source.mint` at src/instructions/cancel.rs:122 is made only sometimes: !(vault_ata.amount is `0`).",
+   "places": [
+    "src/instructions/cancel.rs:122",
+    "src/instructions/cancel.rs:70"
+   ],
+   "repo": "restacked-dev/valhalla",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "id": "n-058",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (src/lib.rs:28-30), the tool could not follow this place, which may hold a check on `marinade_state`: checked in a form this tool does not follow: `marinade_state.data[..8] == MARINADE_STATE_DISCRIMINATOR` (src/utils/marinade.rs:75).",
+   "places": [
+    "src/utils/marinade.rs:75"
+   ],
+   "repo": "sunrise-stake/app",
+   "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
+   "root": "programs/sunrise-stake"
+  },
+  {
+   "id": "n-059",
+   "type": "unknown",
+   "claim": "In instruction `adapter_execute_across_v5` (src/lib.rs:206-213), the tool could not follow this place, which may hold a check on the instruction: the files read hold no body of `StateWithExtensions::unpack` (src/instructions/v5_adapter/token.rs:71).",
+   "places": [
+    "src/instructions/v5_adapter/token.rs:71"
+   ],
+   "repo": "across-protocol/contracts",
+   "commit": "1cf673d8df1b8c5d46a15953e598010987028b54",
+   "root": "programs/svm-spoke"
+  },
+  {
+   "id": "n-060",
+   "type": "binding",
+   "claim": "In instruction `burn` (src/lib.rs:634-746), account `owner` is tied to account `exchange_account` by field equality, declared on exchange_account, at src/context.rs:702. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:704",
+    "src/context.rs:702"
+   ],
+   "repo": "Synthetify/synthetify-protocol",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "id": "n-061",
+   "type": "binding",
+   "claim": "In instruction `execute_split` (src/lib.rs:72-76), account `vault` is tied to account `split_config` by cpi-callee spl_token::transfer, at src/instructions/execute_split.rs:322-326 and src/instructions/execute_split.rs:253 and src/utils.rs:89. Enforced only sometimes: an expression too long to print, number 709a3b3a38d8f237.",
+   "places": [
+    "src/instructions/execute_split.rs:29",
+    "src/instructions/execute_split.rs:322-326",
+    "src/instructions/execute_split.rs:253",
+    "src/utils.rs:89"
+   ],
+   "repo": "cascade-protocol/splits",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "id": "n-062",
+   "type": "binding",
+   "claim": "In instruction `update_referral` (src/lib.rs:62-64), account `new_partner_account` is tied to account `referral_state` by field equality, at src/instructions/admin.rs:236. Enforced only sometimes: global_state.msol_mint_account != new_msol_token_partner_account.mint || new_msol_token_partner_account.owner != new_partner_account.key().",
+   "places": [
+    "src/instructions/admin.rs:225",
+    "src/instructions/admin.rs:236"
+   ],
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "id": "n-063",
+   "type": "condition",
+   "claim": "In instruction `deposit` (src/lib.rs:27-29), the check `anchor_spl::token::ID == remaining_accounts[..][3].owner || anchor_spl::token_2022::ID == remaining_accounts[..][3].owner` at src/utils.rs:261 is made only sometimes: allocation.enabled && Pubkey::default() != allocation.child_shares_account && shares_account.amount != 0 && inside a loop that may not run.",
+   "places": [
+    "src/utils.rs:261",
+    "src/utils.rs:224"
+   ],
+   "repo": "solanabr/solana-vault-standard",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "id": "n-064",
+   "type": "condition",
+   "claim": "In instruction `release_init_via_hub` (src/lib.rs:26-34), the check `release.royalty_recipients[..].recipient_authority == hub_signer.key()` at src/state/release.rs:423 is made only sometimes: u64::from(u64::from(release.head).checked_add(1)).checked_add(1) > 10.",
+   "places": [
+    "src/state/release.rs:423",
+    "src/state/release.rs:160"
+   ],
+   "repo": "nina-protocol/nina",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "id": "n-065",
+   "type": "unknown",
+   "claim": "In instruction `liquidate` (src/lib.rs:748-992), the tool could not follow this place, which may hold a check on `assets_list`, `exchange_account`: checked in a form this tool does not follow: `exchange_account.collaterals[..].collateral_address == collaterals[..].collateral_address` (src/lib.rs:845-846).",
+   "places": [
+    "src/lib.rs:845-846"
+   ],
+   "repo": "Synthetify/synthetify-protocol",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "id": "n-066",
+   "type": "disagreement",
+   "claim": "State type `Build`, relation `ingredients[..].mints[..].mint == item_mint.key()`. Always enforced in `add_ingredient_pnft` (account `build` with `ingredient_mint`, src/state/accounts.rs:160); `add_ingredient_spl` (account `build` with `ingredient_mint`, src/state/accounts.rs:160); `apply_build_effect` (account `build`, src/instructions/apply_build_effect.rs:39); `return_ingredient_pnft` (account `build`, src/state/accounts.rs:193); `return_ingredient_spl` (account `build`, src/state/accounts.rs:193); `destroy_ingredient_spl` (account `build`, src/state/accounts.rs:135); `destroy_ingredient_pnft` (account `build`, src/state/accounts.rs:135). Instruction `verify_ingredient` also takes this state type as writable (account `build`, src/instructions/verify_ingredient.rs:27) and does not enforce it.",
+   "places": [
+    "src/instructions/verify_ingredient.rs:27",
+    "src/state/accounts.rs:160",
+    "src/instructions/apply_build_effect.rs:39"
+   ],
+   "repo": "raindrops-protocol/raindrops",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  }
+ ]
+}
