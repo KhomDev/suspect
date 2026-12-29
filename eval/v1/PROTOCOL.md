@@ -66,6 +66,15 @@ fails the gate.
 A pair is **found** when `suspect diff` reports a check added or strengthened on that account, or an account that is no
 longer unbound, or a signer that is now required, at that instruction.
 
+Fixed before the first run, together with the 16 accepted pairs in `g4_pairs.json`:
+
+- `run_fixes.py` decides "found" without a reader: a change of kind `added` or `strengthened` that lists the instruction and
+  names the account, as its account or as a word in the text of the new check. `changed`, `unclear` and `instruction-added`
+  do not count.
+- The reader called seven of the 16 weak (20, 24, 34, 35, 64, 80, 81: the account is itself new, or the check adds little).
+  They stay in, because the written rule accepts them.
+- Pair 4 moves the program to another directory, so its old path differs from its new path.
+
 ## G5: the diff is quiet
 
 All commits without a merge that change `.rs` files under the `root` of repositories 37 to 50, at most 400 changed lines
