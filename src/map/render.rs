@@ -4,6 +4,8 @@ use super::{
 };
 use crate::span::Span;
 
+const READ_BY_THE_NATIVE_ENGINE: &str =
+    "experimental: a native entry point; its checks and gaps may be wrong";
 const ROWS_PER_SECTION: usize = 8;
 const NAMES_PER_ROW: usize = 6;
 const CHARACTERS_PER_CONDITION: usize = 240;
@@ -48,6 +50,7 @@ pub fn summary(map: &Map) -> String {
                     .iter()
                     .filter(|a| a.status == status)
                     .filter(|a| a.checks_that_name_no_identity().is_empty())
+                    .filter(|a| a.only_picks_a_branch().is_none())
                     .map(|a| a.name.as_str())
                     .collect();
                 (!names.is_empty())
@@ -75,6 +78,22 @@ pub fn summary(map: &Map) -> String {
             ))
         })
         .collect();
+    let only_compared = map
+        .instructions
+        .iter()
+        .flat_map(|ins| ins.accounts.iter().map(move |a| (ins, a)))
+        .filter_map(|(ins, a)| {
+            let test = a.only_picks_a_branch()?;
+            Some(format!(
+                "{}: {} [{}] in `{}` [{}]",
+                ins.name,
+                a.name,
+                a.span.display(),
+                shown(&test.detail),
+                test.span.display()
+            ))
+        })
+        .collect();
     let no_signer = map
         .instructions
         .iter()
@@ -99,6 +118,12 @@ pub fn summary(map: &Map) -> String {
             row
         })
         .collect();
+    let native_entry_points = map
+        .instructions
+        .iter()
+        .filter(|i| i.experimental)
+        .map(|i| format!("{} [{}]", i.name, i.span.display()))
+        .collect();
     let unread: Vec<String> = map
         .instructions
         .iter()
@@ -115,6 +140,10 @@ pub fn summary(map: &Map) -> String {
             without_identity,
         ),
         (
+            "tested only to pick a branch; the test rejects nothing by itself",
+            only_compared,
+        ),
+        (
             "only the type of these accounts is checked",
             by_status(AccountStatus::TypeOnly),
         ),
@@ -128,6 +157,7 @@ pub fn summary(map: &Map) -> String {
             "could not be decided from this source",
             by_status(AccountStatus::Unknown),
         ),
+        (READ_BY_THE_NATIVE_ENGINE, native_entry_points),
         ("instruction bodies not read", unread),
         ("source that was not read", map.not_read.clone()),
     ];
@@ -314,6 +344,9 @@ pub(crate) fn instruction(ins: &InstructionMap, s: &mut String) {
             ins.unbound_accounts.join(", ")
         ));
     }
+    if ins.experimental {
+        s.push_str(&format!("  {READ_BY_THE_NATIVE_ENGINE}\n"));
+    }
     if ins.called_by_chain {
         s.push_str("  called by: the chain\n");
     }
@@ -406,8 +439,8 @@ fn account(a: &AccountMap, s: &mut String) {
     }
     for c in &a.compared {
         s.push_str(&format!(
-            "      compared:   {:<40} [{}]; nothing fails when it is false\n",
-            c.detail,
+            "      compared:   {:<40} [{}]; it only picks a branch and rejects nothing by itself\n",
+            shown(&c.detail),
             c.span.display()
         ));
     }

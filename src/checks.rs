@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::span::Span;
 
-pub const SELECTS_A_BRANCH: &str = "it only selects a branch; nothing fails when it is false";
+pub const SELECTS_A_BRANCH: &str = "it only picks a branch; it rejects nothing by itself";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -108,9 +108,11 @@ pub struct Check {
     pub accounts: BTreeSet<String>,
     pub identifies: BTreeSet<String>,
     pub identifies_in_some: BTreeSet<String>,
+    pub compares_the_key_of: BTreeSet<String>,
     pub signer: Option<String>,
     pub bonds: Vec<Bond>,
     pub statement: Option<Statement>,
+    pub one_of: Vec<Statement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

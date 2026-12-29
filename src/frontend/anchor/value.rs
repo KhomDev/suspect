@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::checks::{CheckKind, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side};
+use crate::checks::{CheckKind, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Statement};
 use crate::span::Span;
 
 pub(super) type Names = BTreeSet<String>;
@@ -429,7 +429,7 @@ pub(super) fn merge(ways: Vec<(Facts, Option<Label>)>) -> Facts {
     out
 }
 
-fn selects(enforcement: &Enforcement) -> bool {
+pub(super) fn selects(enforcement: &Enforcement) -> bool {
     matches!(enforcement, Enforcement::Sometimes { condition, .. } if condition == SELECTS_A_BRANCH)
 }
 
@@ -486,17 +486,18 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         }
     }
     let own_text = fact.text();
+    let picks_a_branch = || Info {
+        enforcement: Enforcement::Sometimes {
+            condition: SELECTS_A_BRANCH.to_string(),
+            span: known[0].span.clone(),
+        },
+        ..known[0].clone()
+    };
     let has_other_reasons = runs
         .iter()
         .any(|way| !way.as_ref().is_some_and(|c| assumes(c, &own_text)));
     if !has_other_reasons && !runs.is_empty() {
-        return Info {
-            enforcement: Enforcement::Sometimes {
-                condition: SELECTS_A_BRANCH.to_string(),
-                span: known[0].span.clone(),
-            },
-            ..known[0].clone()
-        };
+        return picks_a_branch();
     }
     runs.retain(|way| !way.as_ref().is_some_and(|c| assumes(c, &own_text)));
     let ways_that_skip = is_skipped.len();
@@ -512,6 +513,10 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         .flatten()
         .min_by_key(|text| text.chars().count())
         .unwrap_or_else(|| "on some paths only".to_string());
+    if !one_place_always_runs && assumes(&condition, &own_text) {
+        return picks_a_branch();
+    }
+    let condition = without_alternatives_that_assume(&condition, &own_text);
     let info = known
         .iter()
         .find(|info| !selects(&info.enforcement))
@@ -533,6 +538,14 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
         },
         ..(*info).clone().found_also_in(checking)
     }
+}
+
+fn without_alternatives_that_assume(condition: &str, statement: &str) -> String {
+    let others: Vec<&str> = split_outside_brackets(condition, " || ")
+        .into_iter()
+        .filter(|alternative| !assumes(alternative, statement))
+        .collect();
+    others.join(" || ")
 }
 
 fn contradicts_itself(condition: &str) -> bool {
@@ -712,6 +725,79 @@ impl Fact {
         }
     }
 
+    pub(super) fn statement(&self) -> Option<Statement> {
+        match self {
+            Fact::Compare {
+                left, equal, right, ..
+            } => Some(Statement {
+                left: left.clone(),
+                equal: *equal,
+                right: right.clone(),
+            }),
+            _ => None,
+        }
+    }
+
+    pub(super) fn statements_in_alternatives(&self) -> Vec<Statement> {
+        let Fact::AnyOf(alternatives) = self else {
+            return Vec::new();
+        };
+        alternatives
+            .iter()
+            .flatten()
+            .flat_map(|fact| {
+                fact.statement()
+                    .into_iter()
+                    .chain(fact.statements_in_alternatives())
+            })
+            .collect()
+    }
+
+    pub(super) fn says_what_an_account_is(&self) -> bool {
+        match self {
+            Fact::Holds { .. } => !self.compares_the_key_of().is_empty(),
+            Fact::AnyOf(alternatives) => alternatives
+                .iter()
+                .flatten()
+                .any(Fact::says_what_an_account_is),
+            _ => !self.is_a_difference(),
+        }
+    }
+
+    pub(super) fn is_a_difference(&self) -> bool {
+        match self {
+            Fact::Compare { equal, .. } => !equal,
+            Fact::Holds { text, .. } => {
+                text.starts_with('!') || split_outside_brackets(text, " != ").len() > 1
+            }
+            Fact::AnyOf(alternatives) => alternatives.iter().flatten().all(Fact::is_a_difference),
+            _ => false,
+        }
+    }
+
+    pub(super) fn compares_the_key_of(&self) -> Names {
+        match self {
+            Fact::Compare { left, right, .. } => [left, right]
+                .into_iter()
+                .filter_map(|side| match side {
+                    Side::Key { account } => Some(account.clone()),
+                    _ => None,
+                })
+                .collect(),
+            Fact::Holds { text, mentions, .. } => mentions
+                .iter()
+                .filter(|account| names_the_key_of(text, account))
+                .cloned()
+                .collect(),
+            Fact::AnyOf(alternatives) => alternatives
+                .iter()
+                .flatten()
+                .flat_map(Fact::compares_the_key_of)
+                .collect(),
+            _ => Names::new(),
+        }
+    }
+
     pub(super) fn identifies_in_some_alternative(&self) -> Names {
         match self {
             Fact::AnyOf(alternatives) => {
@@ -841,12 +927,22 @@ impl Fact {
     }
 }
 
+fn names_the_key_of(text: &str, account: &str) -> bool {
+    let key = format!("{account}.key()");
+    text.match_indices(&key)
+        .any(|(at, _)| !text[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.'))
+}
+
+fn owning_program(account: &str) -> String {
+    format!("program that owns {account}")
+}
+
 pub(super) fn side_text(side: &Side) -> String {
     match side {
         Side::Key { account } => format!("{account}.key()"),
         Side::Field { account, path } if path.is_empty() => account.clone(),
         Side::Field { account, path } => format!("{account}.{path}"),
-        Side::OwnerProgram { account } => format!("{account}.owner"),
+        Side::OwnerProgram { account } => owning_program(account),
         Side::Derived { text, .. } | Side::Value { text } => text.clone(),
     }
 }
@@ -907,7 +1003,7 @@ impl Val {
             Val::Data { account, path, .. } if path.is_empty() => account.clone(),
             Val::Data { account, path, .. } => format!("{account}.{path}"),
             Val::Key(account) => format!("{account}.key()"),
-            Val::Owner(account) => format!("{account}.owner"),
+            Val::Owner(account) => owning_program(account),
             Val::Bytes(account) => format!("{account}.data"),
             Val::Derived { text, .. } | Val::Opaque { text, .. } => text.clone(),
             Val::Struct { name, .. } => format!("{name} {{ .. }}"),

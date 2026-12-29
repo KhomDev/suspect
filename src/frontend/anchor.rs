@@ -55,6 +55,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
                 model.files.push(path.clone());
                 let mut module = module_prefix(path);
                 collect_items(path, &ast.items, &mut module, false, &mut model);
+                NamesOfBodies(&mut model.bodies).visit_file(&ast);
             }
             Err(e) => model.unknowns.push(Unknown::at(
                 format!("{path}: parse error: {e}"),
@@ -233,6 +234,7 @@ struct Model {
     imports: Vec<Import>,
     type_aliases: BTreeMap<String, Type>,
     structs: BTreeMap<String, Vec<PlainStruct>>,
+    bodies: BTreeMap<String, usize>,
 }
 
 #[derive(Clone)]
@@ -399,6 +401,56 @@ fn resolve_use_target(from: &[String], target: &[String]) -> Option<Vec<String>>
     }
     base.extend(rest.iter().cloned());
     Some(base)
+}
+
+struct NamesOfBodies<'a>(&'a mut BTreeMap<String, usize>);
+
+impl NamesOfBodies<'_> {
+    fn add(&mut self, name: String) {
+        *self.0.entry(name).or_default() += 1;
+    }
+
+    fn add_from_macro(&mut self, tokens: proc_macro2::TokenStream) {
+        let mut after_fn = false;
+        for token in tokens {
+            match token {
+                proc_macro2::TokenTree::Group(group) => {
+                    self.add_from_macro(group.stream());
+                    after_fn = false;
+                }
+                proc_macro2::TokenTree::Ident(ident) => {
+                    if after_fn {
+                        self.add(ident.to_string());
+                    }
+                    after_fn = ident == "fn";
+                }
+                _ => after_fn = false,
+            }
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for NamesOfBodies<'_> {
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.add(node.sig.ident.to_string());
+        syn::visit::visit_item_fn(self, node);
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.add(node.sig.ident.to_string());
+        syn::visit::visit_impl_item_fn(self, node);
+    }
+
+    fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
+        if node.default.is_some() {
+            self.add(node.sig.ident.to_string());
+        }
+        syn::visit::visit_trait_item_fn(self, node);
+    }
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        self.add_from_macro(node.tokens.clone());
+    }
 }
 
 fn collect_items(

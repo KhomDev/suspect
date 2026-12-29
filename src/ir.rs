@@ -140,6 +140,15 @@ pub enum AccountKind {
 }
 
 impl AccountKind {
+    pub fn says_nothing_about_the_account(&self) -> bool {
+        matches!(
+            self,
+            AccountKind::UncheckedAccount | AccountKind::AccountInfo
+        )
+    }
+}
+
+impl AccountKind {
     pub fn auto_owner_and_discriminator(&self) -> bool {
         matches!(
             self,

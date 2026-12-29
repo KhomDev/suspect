@@ -6,7 +6,8 @@ use super::{
     constraint_kind, examined, kind_name,
 };
 use crate::checks::{
-    Check, CheckKind, CheckReport, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Unresolved,
+    Check, CheckKind, CheckReport, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Statement,
+    Unresolved,
 };
 use crate::ir::{AccountParam, Constraint, EntryPoint, Program};
 use crate::span::Span;
@@ -70,7 +71,8 @@ fn status(report: &CheckReport, account: &str, bound_to: &[Binding]) -> AccountS
     let mut pinned = false;
     let mut typed = false;
     let mut partly = bound_to.iter().any(|b| !b.enforcement.is_always());
-    for check in &report.checks {
+    let can_reject = |check: &&Check| !only_selects(&check.enforcement);
+    for check in report.checks.iter().filter(can_reject) {
         partly |= check.identifies_in_some.contains(account);
         if !check.identifies.contains(account) {
             continue;
@@ -111,6 +113,15 @@ pub(super) fn accounts(ep: &EntryPoint, report: &CheckReport) -> Vec<AccountMap>
         .collect()
 }
 
+fn is_written_on_another_account(check: &Check, account: &str) -> bool {
+    check.bonds.is_empty()
+        && !check.identifies.contains(account)
+        && check
+            .declared_on
+            .as_deref()
+            .is_some_and(|written_on| written_on != account)
+}
+
 fn account_map(ep: &EntryPoint, report: &CheckReport, a: &AccountParam) -> AccountMap {
     let (only_compared, about): (Vec<&Check>, Vec<&Check>) = report
         .checks
@@ -119,7 +130,7 @@ fn account_map(ep: &EntryPoint, report: &CheckReport, a: &AccountParam) -> Accou
         .partition(|c| only_selects(&c.enforcement));
     let guards = about
         .iter()
-        .filter(|c| c.at != EnforcedAt::Attribute)
+        .filter(|c| c.at != EnforcedAt::Attribute || is_written_on_another_account(c, &a.name))
         .map(|c| GuardFact {
             kind: kind_text(c.kind).to_string(),
             detail: c.text.clone(),
@@ -202,6 +213,8 @@ fn account_map(ep: &EntryPoint, report: &CheckReport, a: &AccountParam) -> Accou
                 c.identifies.contains(&a.name)
                     || c.identifies_in_some.contains(&a.name)
                     || !c.bonds.is_empty()
+                    || c.compares_the_key_of.contains(&a.name)
+                    || a.kind.says_nothing_about_the_account()
             })
             .map(|c| Comparison {
                 detail: c.text.clone(),
@@ -293,24 +306,19 @@ fn state_type_of<'e>(ep: &'e EntryPoint, account: &str) -> Option<&'e str> {
     ep.accounts.iter().find(|a| a.name == account)?.state_type()
 }
 
-fn rules_of(ep: &EntryPoint, report: &CheckReport) -> Vec<(Rule, Use)> {
-    let mut out = Vec::new();
-    for check in &report.checks {
-        let Some(statement) = &check.statement else {
-            continue;
-        };
-        if !statement.equal || check.identifies.is_empty() {
-            continue;
-        }
-        for (mine, theirs) in [
-            (&statement.left, &statement.right),
-            (&statement.right, &statement.left),
-        ] {
+fn sides_of<'s>(
+    ep: &'s EntryPoint,
+    statement: &'s Statement,
+) -> impl Iterator<Item = (&'s str, &'s String, Other, Option<String>)> {
+    let both = [
+        (&statement.left, &statement.right),
+        (&statement.right, &statement.left),
+    ];
+    both.into_iter()
+        .filter(|_| statement.equal)
+        .filter_map(move |(mine, theirs)| {
             let Side::Field { account, path } = mine else {
-                continue;
-            };
-            let Some(state_type) = state_type_of(ep, account) else {
-                continue;
+                return None;
             };
             let (other, partner) = match theirs {
                 Side::Key { account: other } if other != account => {
@@ -327,7 +335,24 @@ fn rules_of(ep: &EntryPoint, report: &CheckReport) -> Vec<(Rule, Use)> {
                     Some(other.clone()),
                 ),
                 Side::Value { text } => (Other::Constant(text.clone()), None),
-                _ => continue,
+                _ => return None,
+            };
+            Some((account.as_str(), path, other, partner))
+        })
+}
+
+fn rules_of(ep: &EntryPoint, report: &CheckReport) -> Vec<(Rule, Use)> {
+    let mut out = Vec::new();
+    for check in &report.checks {
+        let Some(statement) = &check.statement else {
+            continue;
+        };
+        if check.identifies.is_empty() {
+            continue;
+        }
+        for (account, path, other, partner) in sides_of(ep, statement) {
+            let Some(state_type) = state_type_of(ep, account) else {
+                continue;
             };
             out.push((
                 Rule {
@@ -337,11 +362,11 @@ fn rules_of(ep: &EntryPoint, report: &CheckReport) -> Vec<(Rule, Use)> {
                     other,
                 },
                 Use {
-                    account: account.clone(),
+                    account: account.to_string(),
                     partner,
                     site: Site {
                         instruction: ep.name.clone(),
-                        account: account.clone(),
+                        account: account.to_string(),
                         partner: None,
                         span: check.span.clone(),
                         condition: None,
@@ -355,13 +380,19 @@ fn rules_of(ep: &EntryPoint, report: &CheckReport) -> Vec<(Rule, Use)> {
     out
 }
 
-fn mentions_in_alternatives(report: &CheckReport, account: &str, path: &str) -> Option<Check> {
-    let needle = format!("{account}.{path} ");
-    report
-        .checks
-        .iter()
-        .find(|c| c.kind == CheckKind::OneOf && c.text.contains(&needle))
-        .cloned()
+fn is_one_of_the_alternatives<'r>(
+    ep: &EntryPoint,
+    report: &'r CheckReport,
+    account: &str,
+    rule: &Rule,
+) -> Option<&'r Check> {
+    report.checks.iter().find(|check| {
+        check.one_of.iter().any(|statement| {
+            sides_of(ep, statement).any(|(mine, path, other, _)| {
+                mine == account && *path == rule.path && other == rule.other
+            })
+        })
+    })
 }
 
 fn is_signer(ep: &EntryPoint, account: &str) -> bool {
@@ -471,9 +502,9 @@ fn disagreement(
                 sometimes_in.push(at);
                 continue;
             }
-            if let Some(check) = mentions_in_alternatives(report, &account.name, &rule.path) {
+            if let Some(check) = is_one_of_the_alternatives(ep, report, &account.name, rule) {
                 let mut at = site(Some(format!("one of: {}", check.text)), Vec::new());
-                at.span = check.span;
+                at.span = check.span.clone();
                 sometimes_in.push(at);
                 continue;
             }

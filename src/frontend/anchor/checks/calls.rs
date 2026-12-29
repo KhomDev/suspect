@@ -264,10 +264,8 @@ impl<'a> Machine<'_, 'a> {
             });
         if !harmless {
             self.note_values(
-                format!(
-                    "the body of `{}` is not in this source tree",
-                    segments.join("::")
-                ),
+                self.resolver
+                    .why_not_entered(&format!("`{}`", segments.join("::")), &name),
                 span,
                 &args,
             );
@@ -846,7 +844,8 @@ impl<'a> Machine<'_, 'a> {
         let mut all = vec![recv];
         all.extend(args);
         self.note_values(
-            format!("the body of method `{name}` is not in this source tree"),
+            self.resolver
+                .why_not_entered(&format!("method `{name}`"), name),
             span,
             &all,
         );

@@ -138,6 +138,8 @@ pub struct InstructionMap {
     pub no_signer: Option<NoSigner>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub called_by_chain: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub experimental: bool,
     pub unresolved: Vec<Gap>,
 }
 
@@ -174,6 +176,15 @@ pub struct Disagreement {
 }
 
 impl AccountMap {
+    pub(crate) fn only_picks_a_branch(&self) -> Option<&Comparison> {
+        self.compared.first().filter(|_| {
+            matches!(
+                self.status,
+                AccountStatus::Unbound | AccountStatus::TypeOnly
+            ) && self.checks_that_name_no_identity().is_empty()
+        })
+    }
+
     pub(crate) fn checks_that_name_no_identity(&self) -> Vec<&str> {
         if !matches!(
             self.status,
@@ -270,6 +281,7 @@ pub fn build(program: &Program) -> Map {
             signers: signers(ep),
             no_signer: no_signer(ep, called_by_chain),
             called_by_chain,
+            experimental: program.framework == Framework::Anchor && ep.checks.is_none(),
             unresolved,
         });
     }

@@ -628,6 +628,9 @@ fn unbound(after: &Instruction, account: &AccountMap, was: Option<String>) -> Ch
         _ if !account.checks_that_name_no_identity().is_empty() => {
             "none of its checks says which account it must be"
         }
+        _ if account.only_picks_a_branch().is_some() => {
+            "it is only tested to pick a branch; the test rejects nothing by itself"
+        }
         AccountStatus::TypeOnly => "only its type is checked",
         _ => "no check was found for it",
     };

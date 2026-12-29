@@ -21,6 +21,7 @@ use crate::frontend::syntax::{macro_name, peel};
 use crate::pretty::rust_spacing;
 use crate::span::Span;
 
+const LONGEST_CONDITION: usize = 160;
 const MAX_CALL_DEPTH: usize = 16;
 const MAX_STEPS: usize = 400_000;
 const MAX_UNROLLED: usize = 16;
@@ -35,6 +36,56 @@ pub(super) struct Resolver<'a> {
     functions: RefCell<BTreeMap<FunctionKey, Option<usize>>>,
     methods: RefCell<BTreeMap<MethodKey, Option<usize>>>,
     module_names: Names,
+}
+
+fn needed_unless_another_branch_passes(
+    fact: &Fact,
+    ways: &[(Path, Val)],
+    selections: &[Fact],
+) -> Option<String> {
+    let always = |way: &Path, fact: &Fact| {
+        way.facts
+            .get(fact)
+            .is_some_and(|info| info.enforcement.is_always())
+    };
+    let (with, without): (Vec<&Path>, Vec<&Path>) = ways
+        .iter()
+        .map(|(way, _)| way)
+        .partition(|way| always(way, fact));
+    if with.is_empty() || without.is_empty() {
+        return None;
+    }
+    let mut none_of_them_passes = Vec::new();
+    let mut depends_on_a_call = false;
+    for way in without {
+        let own_requirements: Vec<&Fact> = way
+            .facts
+            .keys()
+            .filter(|own| {
+                always(way, own)
+                    && !selections.contains(own)
+                    && !with.iter().all(|other| always(other, own))
+            })
+            .collect();
+        if own_requirements.is_empty() {
+            return None;
+        }
+        depends_on_a_call |= own_requirements
+            .iter()
+            .any(|own| matches!(own, Fact::Callee { .. }));
+        let own_requirements: Vec<String> = own_requirements.into_iter().map(Fact::text).collect();
+        none_of_them_passes.push(super::value::opposite(&super::value::all_of(
+            &own_requirements,
+        )));
+    }
+    let text = super::value::all_of(&none_of_them_passes);
+    Some(
+        if !depends_on_a_call && text.chars().count() <= LONGEST_CONDITION {
+            text
+        } else {
+            "no other branch passes its own checks".to_string()
+        },
+    )
 }
 
 impl<'a> Resolver<'a> {
@@ -69,6 +120,18 @@ impl<'a> Resolver<'a> {
             }
         });
         found.map(|at| &self.model.methods[at])
+    }
+
+    fn why_not_entered(&self, called: &str, name: &str) -> String {
+        match self.model.bodies.get(name) {
+            None => format!("the files read hold no body of {called}"),
+            Some(1) => format!(
+                "the files read hold a body named `{name}`, but not proof that it is the one that runs here"
+            ),
+            Some(n) => format!(
+                "the files read hold {n} bodies named `{name}`, and which one runs here is not known"
+            ),
+        }
     }
 
     fn imported_path(&self, path: &[String], module: &[String]) -> Vec<String> {
@@ -370,7 +433,7 @@ impl<'a> Machine<'_, 'a> {
         let mut checks = Vec::new();
         for (fact, info) in facts {
             let hidden = fact.hidden_identities();
-            if !hidden.is_empty() {
+            if !hidden.is_empty() && !super::value::selects(&info.enforcement) {
                 self.unresolved.insert(Unresolved {
                     reason: format!(
                         "checked in a form this tool does not follow: `{}`",
@@ -397,18 +460,15 @@ impl<'a> Machine<'_, 'a> {
                 accounts: fact.mentions(),
                 identifies: fact.identifies(),
                 identifies_in_some: fact.identifies_in_some_alternative(),
+                compares_the_key_of: fact.compares_the_key_of(),
                 signer: fact.required_signer(),
                 bonds: fact
                     .bonds()
                     .into_iter()
                     .map(|(accounts, via)| Bond { accounts, via })
                     .collect(),
-                statement: match fact {
-                    Fact::Compare {
-                        left, equal, right, ..
-                    } => Some(crate::checks::Statement { left, equal, right }),
-                    _ => None,
-                },
+                one_of: fact.statements_in_alternatives(),
+                statement: fact.statement(),
             });
         }
         checks.sort_by(|a, b| (&a.span, &a.text, a).cmp(&(&b.span, &b.text, b)));
@@ -1471,7 +1531,16 @@ impl<'a> Machine<'_, 'a> {
             || a == Some(true)
             || b == Some(true)
             || (both_stored && a != Some(false) && b != Some(false));
-        comparison(self.side(left), equal, self.side(right), identity)
+        let known: Names = mentions(left).union(&mentions(right)).cloned().collect();
+        let compared = comparison(self.side(left), equal, self.side(right), identity);
+        if identity || known.is_subset(&compared.mentions()) {
+            return compared;
+        }
+        Fact::Holds {
+            text: compared.text(),
+            mentions: known,
+            carries: Names::new(),
+        }
     }
 
     fn compare(&self, left: Val, right: Val, keys: bool, span: &Span, frame: &Frame) -> Cond {
@@ -1640,17 +1709,35 @@ impl<'a> Machine<'_, 'a> {
         } else {
             Vec::new()
         };
+        let dropped: BTreeSet<&Fact> = selections
+            .iter()
+            .filter(|fact| !self.is_worth_showing_as_a_branch(fact))
+            .collect();
         for exit in frame.exits.iter_mut().skip(exits_before) {
-            drop_selections(&mut exit.facts, &selections);
+            exit.facts.retain(|fact, _| !dropped.contains(fact));
         }
+        let needed_when: Vec<String> = selections
+            .iter()
+            .map(|fact| {
+                let every_branch_goes_on = survivors == alive;
+                Some(fact)
+                    .filter(|fact| {
+                        every_branch_goes_on
+                            && !fact.is_a_difference()
+                            && fact.says_what_an_account_is()
+                    })
+                    .and_then(|fact| needed_unless_another_branch_passes(fact, &ways, &selections))
+                    .unwrap_or_else(|| SELECTS_A_BRANCH.to_string())
+            })
+            .collect();
         let val = self.join(ways, path)?;
-        drop_selections(&mut path.facts, &selections);
+        path.facts.retain(|fact, _| !dropped.contains(fact));
         if survivors > 1 {
-            for fact in &selections {
+            for (fact, needed_when) in selections.iter().zip(needed_when) {
                 if let Some(info) = path.facts.get_mut(fact)
                     && let Enforcement::Sometimes { condition, .. } = &mut info.enforcement
                 {
-                    *condition = SELECTS_A_BRANCH.into();
+                    *condition = needed_when;
                 }
             }
         }
@@ -1713,11 +1800,25 @@ impl<'a> Machine<'_, 'a> {
         let mut ways = Vec::new();
         for arm in &node.arms {
             let mut inside = path.clone();
-            let Some(matched) = self.bind(&arm.pat, val.clone(), &mut inside, frame) else {
-                continue;
+            let (matched, mut text) = match (&val, bool_pattern(&arm.pat)) {
+                (Val::Bool(cond), Some(expected)) => {
+                    let answer = if expected {
+                        cond.clone()
+                    } else {
+                        cond.clone().negated()
+                    };
+                    let Some(facts) = answer.yes else { continue };
+                    (facts, answer.text)
+                }
+                _ => {
+                    let Some(matched) = self.bind(&arm.pat, val.clone(), &mut inside, frame) else {
+                        continue;
+                    };
+                    let text = clip(format!("{subject} is `{}`", tokens_text(&arm.pat)));
+                    (matched, text)
+                }
             };
             let span = self.span(&arm.pat, frame);
-            let mut text = clip(format!("{subject} is `{}`", tokens_text(&arm.pat)));
             let mut guard_facts = Facts::new();
             if let Some((_, guard)) = &arm.guard {
                 let Some(answer) = self.eval(guard, &mut inside, frame) else {
@@ -2046,6 +2147,19 @@ impl<'a> Machine<'_, 'a> {
             path: at,
             ty,
         }
+    }
+
+    fn is_worth_showing_as_a_branch(&self, fact: &Fact) -> bool {
+        let has_no_type = |account: &String| {
+            self.accounts
+                .get(account)
+                .is_some_and(|param| param.kind.says_nothing_about_the_account())
+        };
+        !fact.identifies().is_empty()
+            || fact.required_signer().is_some()
+            || !fact.is_a_difference()
+                && (!fact.compares_the_key_of().is_empty()
+                    || fact.mentions().iter().any(has_no_type))
     }
 
     fn state_type(&self, account: &str) -> Option<String> {
@@ -2449,8 +2563,8 @@ impl<'a> Machine<'_, 'a> {
                 }
             }
             "cfg" => {
-                let text = tokens_text(mac);
-                Some(Val::Bool(Cond::unknown(text)))
+                let build_setting = Val::opaque(tokens_text(mac).replacen("cfg !(", "cfg!(", 1));
+                Some(Val::Bool(self.truth(build_setting, &span, frame)))
             }
             other if super::is_effect_free_macro(other) || other == "error" => {
                 Some(Val::opaque(format!("{other}!(..)")))
@@ -2659,14 +2773,6 @@ fn answer_of(ways: &[(Path, Val)], learned: &[Facts]) -> Option<Cond> {
     Some(answer)
 }
 
-fn drop_selections(facts: &mut Facts, selections: &[Fact]) {
-    for fact in selections {
-        if fact.identifies().is_empty() && fact.required_signer().is_none() {
-            facts.remove(fact);
-        }
-    }
-}
-
 fn settled(val: Val) -> Val {
     match val {
         Val::Success { value, .. } => *value,
@@ -2800,6 +2906,17 @@ fn cfg_of(stmt: &syn::Stmt) -> Option<String> {
             }
             _ => "cfg".to_string(),
         })
+}
+
+fn bool_pattern(pat: &syn::Pat) -> Option<bool> {
+    match pat {
+        syn::Pat::Lit(syn::ExprLit {
+            lit: syn::Lit::Bool(literal),
+            ..
+        }) => Some(literal.value),
+        syn::Pat::Paren(inner) => bool_pattern(&inner.pat),
+        _ => None,
+    }
 }
 
 fn is_any_error(pat: &syn::Pat) -> bool {

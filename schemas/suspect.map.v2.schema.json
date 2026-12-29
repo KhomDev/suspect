@@ -550,6 +550,9 @@
         },
         "called_by_chain": {
           "type": "boolean"
+        },
+        "experimental": {
+          "type": "boolean"
         }
       }
     },
