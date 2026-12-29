@@ -97,3 +97,68 @@ fn a_macro_that_is_not_expanded_is_listed_with_its_instruction() {
     assert_eq!(m["summary"]["unresolved"], 1);
     assert_eq!(account(&m, "go", "vault")["status"], "unknown");
 }
+
+fn not_read(files: &[(&str, &str)]) -> Vec<String> {
+    let files: Vec<(String, String)> = files
+        .iter()
+        .map(|(path, source)| (path.to_string(), source.to_string()))
+        .collect();
+    let program = suspect::frontend::anchor::parse_files(&files, None);
+    suspect::map::build(&program).not_read
+}
+
+#[test]
+fn a_module_whose_file_is_not_there_is_listed() {
+    let lib = "mod missing;\n#[cfg(test)] mod checks;\n#[path = \"b.rs\"] mod moved;\nmod a { mod inner; }";
+    let missing = "the file of module `missing` was not found [src/lib.rs:1]";
+    let inner = "the file of module `inner` was not found [src/lib.rs:4]";
+    assert_eq!(not_read(&[("src/lib.rs", lib)]), [missing, inner]);
+    let inner_file = ("src/a/inner.rs", "");
+    assert_eq!(not_read(&[("src/lib.rs", lib), inner_file]), [missing]);
+    for file in [
+        "src/missing.rs",
+        "src/missing/mod.rs",
+        "src\\missing.rs",
+        "src/lib/missing.rs",
+    ] {
+        assert_eq!(
+            not_read(&[("src/lib.rs", lib), inner_file, (file, "")]),
+            Vec::<String>::new()
+        );
+    }
+    assert_eq!(
+        not_read(&[("src/lib.rs", lib), inner_file, ("other/missing.rs", "")]),
+        [missing]
+    );
+    assert_eq!(
+        not_read(&[("lib.rs", "mod x;"), ("x.rs", "mod y;"), ("x/y.rs", "")]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        not_read(&[("lib.rs", "mod x;")]),
+        ["the file of module `x` was not found [lib.rs:1]"]
+    );
+}
+
+#[test]
+fn a_macro_that_may_declare_a_program_is_listed() {
+    let listed = |source: &str| !not_read(&[("src/lib.rs", source)]).is_empty();
+    assert_eq!(
+        not_read(&[("src/lib.rs", "#[program] mod p { make! { a } }")]),
+        ["macro `make!` is not expanded; it may declare instructions or accounts [src/lib.rs:1]"]
+    );
+    assert!(listed("#[program] mod p { mod q { make! { a } } }"));
+    assert!(listed("make! { #[program] mod p {} }"));
+    assert!(listed("make! { #[derive(Accounts)] struct Go {} }"));
+    assert!(listed("make! { fn go(ctx: Context<Go>) {} }"));
+    assert!(!listed("mod p { make! { a } }"));
+    assert!(!listed(
+        "declare_id!(\"11111111111111111111111111111111\");"
+    ));
+    assert!(!listed(
+        "#[program] mod p { declare_id!(\"11111111111111111111111111111111\"); }"
+    ));
+    assert!(!listed(
+        "macro_rules! make { () => { #[program] mod p {} } }"
+    ));
+}

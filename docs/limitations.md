@@ -26,7 +26,9 @@ Each of these is listed as `not followed` with its place, and an account it may 
 
 - bodies in other crates, also crates of the same workspace that lie outside the directory you pass;
 - trait objects, generic calls and any method for which the files hold several bodies of that name;
-- instructions and accounts that a macro generates;
+- a module whose file is not in the directory you pass, and a macro that may declare instructions or accounts: one inside the
+  `#[program]` module, or one with `program`, `account`, `Accounts` or `Context` in its input. What another macro declares is
+  listed where an instruction uses it;
 - what happens to accounts taken from `remaining_accounts`; they have no name, so they are never in the list of accounts;
 - checks written in a form the engine does not read, for example a key that is hashed or packed before it is compared;
 - calls deeper than 16 levels, a function that calls itself more than twice, and an instruction that needs more than
@@ -40,7 +42,8 @@ Each of these is listed as `not followed` with its place, and an account it may 
   recipient of a payment.
 - **A test that only picks a branch** (`if a.key() == b { return Ok(()) }`) is listed as `compared`, not as a check.
 - **`sometimes: <condition>`** is put together from the branches, matches and early returns on the way to the check. It does not
-  say whether the condition can be reached. Some are given without their content, in JSON too: "on some paths only", "no other
+  say whether the condition can be reached: a list that another check forces to be empty, or a counter in an account that was
+  created a moment before, can make it impossible. Some are given without their content, in JSON too: "on some paths only", "no other
   branch passes its own checks", "no earlier pattern matches x", conditions over 400 characters and other texts over 2,000.
   Such a text is printed as "an expression too long to print" with a number that stays the same while the text does.
 - **Raw account bytes** are printed with the place they are read from (`x.data[0]`, `x.data[8..40]`), and the comparison is also

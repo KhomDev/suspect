@@ -18,6 +18,7 @@ fn number_of(recv: &Val, blended: &Val, name: &str) -> Val {
         mentions: mentions(recv),
         carries: Names::new(),
         may_need_a_signature: false,
+        is_read_as_a_type: false,
     };
     let can_fail = matches!(name, "add_lamports" | "sub_lamports") || name.starts_with("try_");
     if can_fail {
@@ -404,7 +405,7 @@ impl<'a> Machine<'_, 'a> {
             );
             return undeclared
                 .filter(|_| wrapper)
-                .map(|account| Val::fallible(account.clone()));
+                .map(|account| Val::fallible(account.clone().read_as_a_type(true)));
         };
         let generic = generic_argument(func);
         let ty = if wrapper {
@@ -591,6 +592,15 @@ impl<'a> Machine<'_, 'a> {
         self.known_method(recv, &name, args, path, frame, span)
     }
 
+    fn refused(&self, cond: &Cond, span: &Span, frame: &Frame) -> Option<Facts> {
+        let asked = cond.yes.clone().unwrap_or_default();
+        Some(super::refusal(
+            &cond.text,
+            &asked,
+            self.info(span.clone(), frame),
+        ))
+    }
+
     fn closure_of(args: &[Val]) -> Option<usize> {
         args.iter().find_map(|a| match a {
             Val::Closure(at) => Some(*at),
@@ -622,13 +632,14 @@ impl<'a> Machine<'_, 'a> {
                         name: account,
                         raw: true,
                     },
-                    other => other,
+                    other => other.read_as_a_type(false),
                 });
             }
+            "into" | "try_into" => return Some(recv.read_as_a_type(true)),
             "as_ref" | "as_mut" | "clone" | "cloned" | "copied" | "to_owned" | "borrow"
-            | "borrow_mut" | "deref" | "deref_mut" | "by_ref" | "into" | "into_inner"
-            | "as_deref" | "as_deref_mut" | "to_bytes" | "as_slice" | "as_mut_slice" | "to_vec"
-            | "as_bytes" | "try_into" | "get_mut_ref" | "as_array" | "as_key_ref" => {
+            | "borrow_mut" | "deref" | "deref_mut" | "by_ref" | "into_inner" | "as_deref"
+            | "as_deref_mut" | "to_bytes" | "as_slice" | "as_mut_slice" | "to_vec" | "as_bytes"
+            | "get_mut_ref" | "as_array" | "as_key_ref" => {
                 return Some(recv);
             }
             "key" | "address" | "to_pubkey" => {
@@ -724,11 +735,14 @@ impl<'a> Machine<'_, 'a> {
                 let cond = match recv {
                     Val::Success {
                         when_ok, certain, ..
-                    } => Cond {
-                        yes: Some(when_ok),
-                        no: (!certain).then(Facts::new),
-                        text,
-                    },
+                    } => {
+                        let info = self.info(span, frame);
+                        Cond {
+                            no: (!certain).then(|| super::refusal(&text, &when_ok, info)),
+                            yes: Some(when_ok),
+                            text,
+                        }
+                    }
                     Val::Failure => Cond {
                         yes: None,
                         no: Some(Facts::new()),
@@ -818,12 +832,14 @@ impl<'a> Machine<'_, 'a> {
                     _ => {
                         let item = self.element(&recv);
                         let mut cond = self.compare(wanted, item, false, &span, frame);
-                        cond.no = Some(Facts::new());
+                        cond.text = clip(format!("any({})", cond.text));
+                        cond.no = self.refused(&cond, &span, frame);
                         cond
                     }
                 }));
             }
-            "iter" | "into_iter" | "iter_mut" | "drain" | "values" | "chunks" | "windows" => {
+            "iter" | "into_iter" | "iter_mut" | "drain" | "values" | "chunks" | "chunks_exact"
+            | "windows" => {
                 return Some(match &recv {
                     Val::Items(_) => recv,
                     _ if iterated(&recv).is_some() => recv,
@@ -1023,17 +1039,17 @@ impl<'a> Machine<'_, 'a> {
                     cond.yes = cond
                         .yes
                         .map(|facts| super::super::value::both(facts, holds));
-                    cond.no = Some(Facts::new());
                     cond.text = clip(format!("any({})", cond.text));
+                    cond.no = self.refused(&cond, span, frame);
                     Val::Bool(cond)
                 }
                 ("all", Some(at)) => {
                     let mut cond = self.answer(at, item, path, frame, span);
-                    cond.yes = cond.yes.map(|facts| {
-                        under(facts, "for every element, and there may be none", span)
-                    });
-                    cond.no = Some(Facts::new());
+                    cond.yes = cond
+                        .yes
+                        .map(|facts| under(facts, super::FOR_EVERY_ELEMENT, span));
                     cond.text = clip(format!("all({})", cond.text));
+                    cond.no = self.refused(&cond, span, frame);
                     Val::Bool(cond)
                 }
                 ("find" | "position" | "rposition", Some(at)) => {
@@ -1183,11 +1199,13 @@ impl<'a> Machine<'_, 'a> {
                     && as_constant(&other) == Some(false)
                 {
                     let yes = answer.yes.clone();
-                    return Some(Some(Val::Bool(Cond {
+                    let mut cond = Cond {
                         yes: yes.map(|facts| super::super::value::both(facts, when_ok.clone())),
-                        no: Some(Facts::new()),
+                        no: None,
                         text: clip(format!("any({})", answer.text)),
-                    })));
+                    };
+                    cond.no = self.refused(&cond, span, frame);
+                    return Some(Some(Val::Bool(cond)));
                 }
                 Some(Some(match recv.clone() {
                     Val::Success { value, .. } => self.join_vals("", vec![*value, other]),
@@ -1221,7 +1239,7 @@ impl<'a> Machine<'_, 'a> {
                     value: Box::new(Val::opaque("a position")),
                     when_ok: cond.yes.unwrap_or_default(),
                     certain: false,
-                    asked: None,
+                    asked: Some(clip(format!("any({})", cond.text))),
                 }))
             }
             _ => None,

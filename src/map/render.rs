@@ -169,8 +169,8 @@ pub fn summary(map: &Map) -> String {
         for row in rows.iter().take(ROWS_PER_SECTION) {
             s.push_str(&format!("  {row}\n"));
         }
-        if rows.len() > ROWS_PER_SECTION {
-            s.push_str(&format!("  and {} more\n", rows.len() - ROWS_PER_SECTION));
+        if let more @ 1.. = rows.len().saturating_sub(ROWS_PER_SECTION) {
+            s.push_str(&format!("  and {more} more\n"));
         }
     }
     s.push_str(

@@ -36,7 +36,11 @@ What was measured, with sample sizes and failed rounds, is in the README and in 
   and one counter-test per kind: a check inside a branch or after an early return printed as if it always ran, a comparison
   that rejects nothing printed as a check, inverted conditions, checks in helpers, macros and constraints that were missed,
   a type that already fixes the owner called unchecked, a lookup by the caller printed as an equality, and a body called
-  missing although it is in the files.
+  missing although it is in the files. Conditions of checks in loops, after `continue`, `break` or an early success, and next to
+  a flag that a loop sets, were wrong or inverted; `tests/engine_cases.txt` holds a case for each.
+- A check that an account is not in a list (`!list.contains(..)`, `any`, `find`, `position`) was left out of the map.
+- The program that owns an account of `remaining_accounts` was printed like a field stored in it.
+- A module whose file is missing, and a macro that may declare instructions or accounts, are listed as not read.
 
 ## [0.4.0] - 2026-12-28
 

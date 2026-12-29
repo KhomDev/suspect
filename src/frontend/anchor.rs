@@ -1,4 +1,5 @@
 mod checks;
+mod not_read;
 mod value;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -49,9 +50,11 @@ pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -
 
 fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String>) -> Program {
     let mut model = Model::default();
+    let read = not_read::Files::new(files);
     for (path, src) in files {
         match syn::parse_file(src) {
             Ok(ast) => {
+                model.unknowns.extend(read.not_read_from(path, &ast.items));
                 model.files.push(path.clone());
                 let mut module = module_prefix(path);
                 collect_items(path, &ast.items, &mut module, false, &mut model);

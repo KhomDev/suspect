@@ -53,12 +53,14 @@ struct Wanted {
     is_module: bool,
 }
 
+const FOR_EVERY_ELEMENT: &str = "for every element, and there may be none";
 const ALWAYS_FAILS: &str = "this instruction always returns an error";
 
 fn needed_unless_another_branch_passes(
     fact: &Fact,
     ways: &[(Path, Val)],
     selections: &[Fact],
+    in_a_loop: bool,
 ) -> Option<String> {
     let always = |way: &Path, fact: &Fact| {
         way.facts
@@ -70,7 +72,7 @@ fn needed_unless_another_branch_passes(
         .map(|(way, _)| way)
         .partition(|way| always(way, fact));
     let mut none_of_them_passes = Vec::new();
-    let mut depends_on_a_call = false;
+    let mut cannot_be_told = false;
     for way in without {
         let own_requirements: Vec<&Fact> = way
             .facts
@@ -81,17 +83,24 @@ fn needed_unless_another_branch_passes(
                     && !with.iter().all(|other| always(other, own))
             })
             .collect();
-        if own_requirements.is_empty() {
+        let requires_it_of_each = way.facts.iter().any(|(own, info)| {
+            let of_each = matches!(&info.enforcement, Enforcement::Sometimes { condition, .. } if condition == FOR_EVERY_ELEMENT);
+            of_each && !with.iter().any(|other| other.facts.contains_key(own))
+        });
+        if own_requirements.is_empty() && !requires_it_of_each {
             return None;
         }
-        depends_on_a_call |= own_requirements
+        cannot_be_told |= requires_it_of_each;
+        let may_be_about_one_round = |own: &Fact| in_a_loop && own.text().contains(ANY_ELEMENT);
+        cannot_be_told |= own_requirements
             .iter()
-            .any(|own| matches!(own, Fact::Callee { .. }));
+            .any(|own| matches!(own, Fact::Callee { .. }) || may_be_about_one_round(own));
         let own_requirements: Vec<String> = own_requirements
             .into_iter()
             .map(Fact::text)
             .map(|text| {
-                if text.contains(ANY_ELEMENT) {
+                let says_of_how_many = text.contains("any(") || text.contains("all(");
+                if text.contains(ANY_ELEMENT) && !says_of_how_many {
                     format!("any({text})")
                 } else {
                     text
@@ -104,7 +113,7 @@ fn needed_unless_another_branch_passes(
     }
     let text = super::value::all_of(&none_of_them_passes);
     Some(
-        if !depends_on_a_call && text.chars().count() <= LONGEST_CONDITION {
+        if !cannot_be_told && text.chars().count() <= LONGEST_CONDITION {
             text
         } else {
             "no other branch passes its own checks".to_string()
@@ -551,28 +560,38 @@ fn shorter_name(text: &str, name: &str) -> String {
     }
 }
 
+fn is_an_undeclared_account(text: &str) -> bool {
+    text.strip_prefix(ALL_REMAINING_ACCOUNTS)
+        .is_some_and(|rest| rest.starts_with('[') && rest.ends_with(']') && !rest.contains("]."))
+}
+
 fn holds_an_undeclared_account(text: &str) -> bool {
-    text.split("remaining_accounts").skip(1).any(|after| {
-        let mut rest = after;
-        while let Some(inside) = rest.strip_prefix('[') {
-            let Some(end) = inside.find(']') else {
-                return true;
-            };
-            rest = &inside[end + 1..];
-        }
-        let reads_one_part = [
-            ".data",
-            ".try_borrow",
-            ".key",
-            ".owner",
-            ".lamports",
-            ".len()",
-            ".is_empty()",
-            ".is_writable",
-            ".executable",
-        ];
-        !reads_one_part.iter().any(|part| rest.starts_with(part))
-    })
+    let owner_only = super::value::owning_program(ALL_REMAINING_ACCOUNTS);
+    let without_owners = text.replace(&owner_only, "");
+    without_owners
+        .split(ALL_REMAINING_ACCOUNTS)
+        .skip(1)
+        .any(|after| {
+            let mut rest = after;
+            while let Some(inside) = rest.strip_prefix('[') {
+                let Some(end) = inside.find(']') else {
+                    return true;
+                };
+                rest = &inside[end + 1..];
+            }
+            let reads_one_part = [
+                ".data",
+                ".try_borrow",
+                ".key",
+                ".owner",
+                ".lamports",
+                ".len()",
+                ".is_empty()",
+                ".is_writable",
+                ".executable",
+            ];
+            !reads_one_part.iter().any(|part| rest.starts_with(part))
+        })
 }
 
 fn hides_a_signature(val: &Val) -> bool {
@@ -952,6 +971,7 @@ impl<'a> Machine<'_, 'a> {
             mentions: vals.iter().flat_map(|v| mentions(v)).collect(),
             carries: vals.iter().flat_map(|v| self.carries(v)).collect(),
             may_need_a_signature: was_cut || self.may_need_a_signature(&others),
+            is_read_as_a_type: false,
         }
     }
 
@@ -1345,6 +1365,10 @@ impl<'a> Machine<'_, 'a> {
             let mut ways = Vec::new();
             let mut vals = Vec::new();
             let mut certain = !may_fail;
+            let asked = match exits.as_slice() {
+                [only] if !may_fail => question_in(&only.val),
+                _ => None,
+            };
             for exit in exits {
                 let (val, facts) = match exit.val {
                     Val::Success {
@@ -1371,7 +1395,7 @@ impl<'a> Machine<'_, 'a> {
                     value: Box::new(value),
                     when_ok: merge(ways),
                     certain,
-                    asked: None,
+                    asked,
                 }),
             };
         }
@@ -1773,6 +1797,7 @@ impl<'a> Machine<'_, 'a> {
                         mentions,
                         carries,
                         may_need_a_signature,
+                        is_read_as_a_type,
                     } if text.chars().count() > 40
                         || text.contains(['(', ' '])
                         || text.replace(ANY_ELEMENT, "").contains("..") =>
@@ -1784,6 +1809,7 @@ impl<'a> Machine<'_, 'a> {
                             text: shorter_name(&text, &name),
                             mentions,
                             carries,
+                            is_read_as_a_type,
                         }
                     }
                     other => other,
@@ -2111,7 +2137,7 @@ impl<'a> Machine<'_, 'a> {
                 );
                 let holds_otherwise = match &val {
                     Val::Success { when_ok, .. } if is_any_error(&e.pat) => when_ok.clone(),
-                    val => when_not_matched(&e.pat, val),
+                    val => when_not_matched(&e.pat, val, &self.info(span.clone(), frame)),
                 };
                 let mut inside = path.clone();
                 let matched = self.bind(&e.pat, val, &mut inside, frame);
@@ -2219,7 +2245,10 @@ impl<'a> Machine<'_, 'a> {
                 let every_branch_goes_on = survivors == alive;
                 Some(fact)
                     .filter(|fact| every_branch_goes_on && fact.says_what_an_account_is())
-                    .and_then(|fact| needed_unless_another_branch_passes(fact, &ways, &selections))
+                    .and_then(|fact| {
+                        let in_a_loop = frame.loops.iter().any(|one| !one.is_a_block);
+                        needed_unless_another_branch_passes(fact, &ways, &selections, in_a_loop)
+                    })
                     .unwrap_or_else(|| SELECTS_A_BRANCH.to_string())
             })
             .collect();
@@ -2341,7 +2370,8 @@ impl<'a> Machine<'_, 'a> {
             };
             let span = self.span(&arm.pat, frame);
             let mut own = matched;
-            let mut refused = when_not_matched(&arm.pat, &val);
+            let info = self.info(span.clone(), frame);
+            let mut refused = when_not_matched(&arm.pat, &val, &info);
             if let Some((_, guard)) = &arm.guard {
                 let Some(answer) = self.eval(guard, &mut inside, frame) else {
                     continue;
@@ -2972,6 +3002,7 @@ impl<'a> Machine<'_, 'a> {
                             mentions: Names::from([name.clone()]),
                             carries: Names::new(),
                             may_need_a_signature: false,
+                            is_read_as_a_type: false,
                         };
                     }
                     _ => {}
@@ -3006,6 +3037,13 @@ impl<'a> Machine<'_, 'a> {
                 .and_then(|i| items.get(i).cloned())
                 .unwrap_or_else(|| Val::opaque(format!("{}.{member}", base.text()))),
             Val::Success { value, .. } => self.field(value, member, path, frame),
+            Val::Opaque {
+                text,
+                is_read_as_a_type: false,
+                ..
+            } if member == "owner" && is_an_undeclared_account(text) => {
+                self.blend(super::value::owning_program(text), &[base])
+            }
             Val::Opaque { .. } if member == "is_signer" => {
                 let info = self.info(Span::new(frame.file.clone(), 1, 1), frame);
                 let fact = Fact::Signer(base.text());
@@ -3493,6 +3531,7 @@ impl<'a> Machine<'_, 'a> {
                     mentions,
                     carries,
                     may_need_a_signature,
+                    is_read_as_a_type,
                 } if text.chars().count() > 40 => Val::Opaque {
                     may_need_a_signature: may_need_a_signature
                         || !starts_with_undeclared_accounts(&text)
@@ -3500,6 +3539,7 @@ impl<'a> Machine<'_, 'a> {
                     text: shorter_name(&text, name),
                     mentions,
                     carries,
+                    is_read_as_a_type,
                 },
                 other => other,
             };
@@ -3617,9 +3657,11 @@ fn chosen_by(val: Val, choice: &Choice) -> Val {
             mentions,
             carries,
             may_need_a_signature,
+            is_read_as_a_type,
         } => Val::Opaque {
             text,
             mentions,
+            is_read_as_a_type,
             carries: carries.union(&choice.accounts).cloned().collect(),
             may_need_a_signature: may_need_a_signature || choice.is_about_a_signature,
         },
@@ -3726,7 +3768,7 @@ fn with_type(val: Val, ty: Option<String>) -> Val {
             value,
             when_ok,
             certain,
-            ..
+            asked,
         } => {
             let inner = ["Result<", "Option<"]
                 .iter()
@@ -3736,7 +3778,7 @@ fn with_type(val: Val, ty: Option<String>) -> Val {
                 value: Box::new(with_type(*value, inner)),
                 when_ok,
                 certain,
-                asked: None,
+                asked,
             }
         }
         other => other,
@@ -3857,18 +3899,11 @@ fn name_of_value(val: &Val, from: &Expr) -> String {
 }
 
 fn question_of(pat: &syn::Pat, val: &Val, from: &Expr) -> String {
-    let is_any_value = |pat: &syn::Pat| match pat {
-        syn::Pat::TupleStruct(p) => {
-            let names_success = p.path.is_ident("Some") || p.path.is_ident("Ok");
-            names_success && p.elems.iter().all(matches_everything)
-        }
-        _ => false,
-    };
     match val {
         Val::Success {
             asked: Some(question),
             ..
-        } if is_any_value(pat) => question.clone(),
+        } if is_any_success(pat) => question.clone(),
         Val::Success {
             asked: Some(question),
             ..
@@ -3878,6 +3913,13 @@ fn question_of(pat: &syn::Pat, val: &Val, from: &Expr) -> String {
             name_of_value(val, from),
             tokens_text(pat)
         )),
+    }
+}
+
+fn question_in(val: &Val) -> Option<String> {
+    match val {
+        Val::Success { asked, .. } => asked.clone(),
+        _ => None,
     }
 }
 
@@ -3947,14 +3989,27 @@ fn side_by_side<'p, 'v>(pats: &'p Patterns, val: &'v Val) -> Option<Vec<(&'p syn
     Some(first.chain(last).collect())
 }
 
-fn when_not_matched(pat: &syn::Pat, val: &Val) -> Facts {
+fn refusal(asked: &str, when_it_holds: &Facts, info: Info) -> Facts {
+    if when_it_holds.is_empty() {
+        return Facts::new();
+    }
+    let fact = Fact::Holds {
+        text: super::value::opposite(asked),
+        mentions: when_it_holds.keys().flat_map(Fact::mentions).collect(),
+        carries: Names::new(),
+        may_need_a_signature: false,
+    };
+    Facts::from([(fact, info)])
+}
+
+fn when_not_matched(pat: &syn::Pat, val: &Val, info: &Info) -> Facts {
     match (pat, val) {
-        (syn::Pat::Paren(inner), _) => when_not_matched(&inner.pat, val),
+        (syn::Pat::Paren(inner), _) => when_not_matched(&inner.pat, val, info),
         (syn::Pat::Tuple(p), Val::Items(_)) => side_by_side(&p.elems, val)
             .unwrap_or_default()
             .into_iter()
             .filter(|(pat, _)| !matches_everything(pat))
-            .map(|(pat, val)| when_not_matched(pat, val))
+            .map(|(pat, val)| when_not_matched(pat, val, info))
             .reduce(super::value::either)
             .unwrap_or_default(),
         (_, Val::Bool(cond)) => {
@@ -3965,12 +4020,31 @@ fn when_not_matched(pat: &syn::Pat, val: &Val) -> Facts {
             };
             refused.unwrap_or_default()
         }
+        (_, Val::Success { when_ok, .. }) if is_none(pat) => when_ok.clone(),
+        (
+            _,
+            Val::Success {
+                asked: Some(question),
+                when_ok,
+                ..
+            },
+        ) if is_any_success(pat) => refusal(question, when_ok, info.clone()),
         _ => Facts::new(),
     }
 }
 
 fn is_none(pat: &syn::Pat) -> bool {
     matches!(pat, syn::Pat::Ident(p) if p.ident == "None")
+}
+
+fn is_any_success(pat: &syn::Pat) -> bool {
+    match pat {
+        syn::Pat::TupleStruct(p) => {
+            let names_success = p.path.is_ident("Some") || p.path.is_ident("Ok");
+            names_success && p.elems.iter().all(matches_everything)
+        }
+        _ => false,
+    }
 }
 
 fn is_any_error(pat: &syn::Pat) -> bool {

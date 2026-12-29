@@ -266,6 +266,289 @@ only the type of these accounts is checked
 These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
 json go: vault TypeOnly, a0 Unbound, a1 Unbound, a2 Unbound, a3 Unbound, a4 Unbound, a5 Unbound, a6 Unbound, a7 Unbound, a8 Unbound
 
+== 8 instructions with an unchecked account
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 8 instructions; 8 accounts; 8 unbound; 62 LOC
+bodies read: 8 of 8; places that could not be followed: 0
+
+no check found for these accounts
+  i0: who [src/lib.rs:3-6]
+  i1: who [src/lib.rs:7-10]
+  i2: who [src/lib.rs:11-14]
+  i3: who [src/lib.rs:15-18]
+  i4: who [src/lib.rs:19-22]
+  i5: who [src/lib.rs:23-26]
+  i6: who [src/lib.rs:27-30]
+  i7: who [src/lib.rs:31-34]
+
+These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
+json i0: who Unbound
+json i1: who Unbound
+json i2: who Unbound
+json i3: who Unbound
+json i4: who Unbound
+json i5: who Unbound
+json i6: who Unbound
+json i7: who Unbound
+
+== 10 instructions with an unchecked account
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 10 instructions; 10 accounts; 10 unbound; 76 LOC
+bodies read: 10 of 10; places that could not be followed: 0
+
+no check found for these accounts
+  i0: who [src/lib.rs:3-6]
+  i1: who [src/lib.rs:7-10]
+  i2: who [src/lib.rs:11-14]
+  i3: who [src/lib.rs:15-18]
+  i4: who [src/lib.rs:19-22]
+  i5: who [src/lib.rs:23-26]
+  i6: who [src/lib.rs:27-30]
+  i7: who [src/lib.rs:31-34]
+  and 2 more
+
+These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
+json i0: who Unbound
+json i1: who Unbound
+json i2: who Unbound
+json i3: who Unbound
+json i4: who Unbound
+json i5: who Unbound
+json i6: who Unbound
+json i7: who Unbound
+json i8: who Unbound
+json i9: who Unbound
+
+== accounts named by an address derived from both
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 1 instructions; 3 accounts; 0 unbound; 14 LOC
+
+instruction go [src/lib.rs:3-6]
+  vault                    Account<Vault>               writable  [src/lib.rs:9]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:9] at attribute
+      bound to:   who (PDA seeds, declared on who)
+  other                    UncheckedAccount             read-only  [src/lib.rs:10]
+      bound to:   who (PDA seeds, declared on who)
+  who                      UncheckedAccount             read-only  [src/lib.rs:10]
+      constraint: seeds = [vault.key().as_ref (), other.key().as_ref ()], bump = canonical [src/lib.rs:10] at attribute
+      bound to:   other (PDA seeds); vault (PDA seeds)
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 1 of 1; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json go: vault Bound, other Bound, who Bound
+
+== two relations of one pair on one line, sometimes
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 1 instructions; 2 accounts; 0 unbound; 14 LOC
+
+instruction go [src/lib.rs:3-6]
+  vault                    Account<Vault>               writable  [src/lib.rs:9]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:9] at attribute
+      guard:      vault.admin == who.key()                 [src/lib.rs:4] at handler; sometimes: n == 1 [src/lib.rs:4]
+      guard:      vault.owner == who.key()                 [src/lib.rs:4] at handler; sometimes: n == 1 [src/lib.rs:4]
+      bound to:   who (field equality) at src/lib.rs:4; sometimes: n == 1 [src/lib.rs:4]
+  who                      UncheckedAccount             read-only  [src/lib.rs:10]
+      guard:      vault.admin == who.key()                 [src/lib.rs:4] at handler; sometimes: n == 1 [src/lib.rs:4]
+      guard:      vault.owner == who.key()                 [src/lib.rs:4] at handler; sometimes: n == 1 [src/lib.rs:4]
+      bound to:   vault (field equality) at src/lib.rs:4; sometimes: n == 1 [src/lib.rs:4]
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 1 of 1; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json go: vault Sometimes, who Sometimes
+
+== typed accounts that only pick a branch
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 1 instructions; 3 accounts; 0 unbound; 17 LOC
+
+instruction go [src/lib.rs:3-9]
+  vault                    Account<Vault>               writable  [src/lib.rs:12]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:12] at attribute
+      compared:   vault.key() == ADMIN                     [src/lib.rs:4]; it only picks a branch and rejects nothing by itself
+      compared:   config.verifier == vault.owner           [src/lib.rs:7]; it only picks a branch and rejects nothing by itself
+      bound to:   nothing; only its type is checked
+  config                   Account<Config>              read-only  [src/lib.rs:13]
+      by type:    owned by the program that declares `Config`, with its discriminator
+      compared:   config.key() == ADMIN || n == 1          [src/lib.rs:5]; it only picks a branch and rejects nothing by itself
+      compared:   config.admin == payer.key() || n == 2    [src/lib.rs:6]; it only picks a branch and rejects nothing by itself
+      compared:   config.verifier == vault.owner           [src/lib.rs:7]; it only picks a branch and rejects nothing by itself
+      bound to:   nothing; only its type is checked
+  payer                    Signer                       read-only, signer  [src/lib.rs:13]
+      compared:   config.admin == payer.key() || n == 2    [src/lib.rs:6]; it only picks a branch and rejects nothing by itself
+  required signer: payer [src/lib.rs:13] at attribute
+  examined: src/lib.rs:3-9, src/lib.rs:11-14
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 1 of 1; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json go: vault TypeOnly, config TypeOnly, payer Checked
+
+== a tied account that also picks a branch, in short
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 1 instructions; 2 accounts; 0 unbound; 14 LOC
+bodies read: 1 of 1; places that could not be followed: 0
+
+These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
+json go: vault Bound, who Bound
+
+== an optional account that is created if needed
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 1 instructions; 3 accounts; 1 unbound; 13 LOC
+
+instruction go [src/lib.rs:3-6]
+  item                     Account<Vault>               writable, optional  [src/lib.rs:9]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: init_if_needed                           [src/lib.rs:9] at attribute
+      constraint: payer = who                              [src/lib.rs:9] at attribute
+      constraint: space = 8                                [src/lib.rs:9] at attribute
+      bound to:   nothing
+  who                      UncheckedAccount             writable  [src/lib.rs:9]
+      constraint: mut                                      [src/lib.rs:9] at attribute
+      bound to:   nothing
+  system_program           Program<System>              read-only  [src/lib.rs:9]
+      by type:    address is the `System` program, and it is executable
+  accounts with no binding to anything: who
+  examined: src/lib.rs:3-6, src/lib.rs:8-10
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 1 of 1; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json go: item TypeOnly, who Unbound, system_program Checked
+
+== a field compared with the key of its own account
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 3 instructions; 3 accounts; 0 unbound; 27 LOC
+
+instruction one [src/lib.rs:3-6]
+  vault                    Account<Vault>               writable  [src/lib.rs:17]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:17] at attribute
+      guard:      vault.owner == vault.key()               [src/lib.rs:4] at handler
+      bound to:   nothing
+  examined: src/lib.rs:3-6, src/lib.rs:16-18
+
+instruction two [src/lib.rs:7-10]
+  vault                    Account<Vault>               writable  [src/lib.rs:20]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:20] at attribute
+      guard:      vault.owner == vault.key()               [src/lib.rs:8] at handler
+      bound to:   nothing
+  examined: src/lib.rs:7-10, src/lib.rs:19-21
+
+instruction three [src/lib.rs:11-14]
+  vault                    Account<Vault>               writable  [src/lib.rs:23]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:23] at attribute
+      bound to:   nothing; only its type is checked
+  examined: src/lib.rs:11-14, src/lib.rs:22-24
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 3 of 3; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json one: vault TypeOnly
+json two: vault TypeOnly
+json three: vault TypeOnly
+
+== a field compared with a field of its own account
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 3 instructions; 3 accounts; 0 unbound; 27 LOC
+
+instruction one [src/lib.rs:3-6]
+  vault                    Account<Vault>               writable  [src/lib.rs:17]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:17] at attribute
+      guard:      vault.admin == vault.owner               [src/lib.rs:4] at handler
+      bound to:   nothing
+  examined: src/lib.rs:3-6, src/lib.rs:16-18
+
+instruction two [src/lib.rs:7-10]
+  vault                    Account<Vault>               writable  [src/lib.rs:20]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:20] at attribute
+      guard:      vault.admin == vault.owner               [src/lib.rs:8] at handler
+      bound to:   nothing
+  examined: src/lib.rs:7-10, src/lib.rs:19-21
+
+instruction three [src/lib.rs:11-14]
+  vault                    Account<Vault>               writable  [src/lib.rs:23]
+      by type:    owned by the program that declares `Vault`, with its discriminator
+      constraint: mut                                      [src/lib.rs:23] at attribute
+      bound to:   nothing; only its type is checked
+  examined: src/lib.rs:11-14, src/lib.rs:22-24
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 3 of 3; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json one: vault TypeOnly
+json two: vault TypeOnly
+json three: vault TypeOnly
+
+== a native helper with an account that nothing checks
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: native (experimental: checks and gaps may be wrong); 1 instructions; 2 accounts; 1 unbound; 11 LOC
+
+instruction process_instruction [src/lib.rs:3-10]
+  vault                    AccountInfo                  read-only  [src/lib.rs:5]
+      bound to:   nothing
+  who                      AccountInfo                  read-only, signer  [src/lib.rs:6]
+      constraint: signer                                   [src/lib.rs:7] at handler
+      guard:      who.is_signer                            [src/lib.rs:7] at handler
+  accounts with no binding to anything: vault
+  required signer: who [src/lib.rs:6] at attribute
+  examined: src/lib.rs:3-10, src/lib.rs:11
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+
+bodies read: 1 of 1; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined
+json process_instruction: vault Unbound, who Checked
+
+== a macro and a file that were not read, in short
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 1 instructions; 1 accounts; 0 unbound; 16 LOC
+bodies read: 1 of 1; places that could not be followed: 2
+
+only the type of these accounts is checked
+  go: vault [src/lib.rs:3-6]
+
+source that was not read
+  the file of module `missing` was not found [src/lib.rs:15]
+  macro `make_checks!` is not expanded; it may declare instructions or accounts [src/lib.rs:16]
+
+These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
+json go: vault TypeOnly
+
 == six writers without a check
 suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: anchor; 12 instructions; 24 accounts; 6 unbound; 90 LOC
@@ -843,7 +1126,9 @@ instruction go [src/lib.rs:3-6]
 cross-instruction disagreements
   none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
 
-bodies read: 1 of 1; places that could not be followed: 0
+bodies read: 1 of 1; places that could not be followed: 2
+not read: the file of module `missing` was not found [src/lib.rs:15]
+not read: macro `make_checks!` is not expanded; it may declare instructions or accounts [src/lib.rs:16]
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
 blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
 blind spot: arithmetic, ordering and economic rules are not examined

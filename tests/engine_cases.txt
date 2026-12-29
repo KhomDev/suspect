@@ -480,7 +480,7 @@ Handler KeyEq: who.key() == LIST[..] | is who
 ## a list does not hold the key
 require!(!LIST.contains(&@who.key()), E);
 -- facts
-
+Handler Require: !(any(who.key() == LIST[..])) | reads the key of who
 
 ## a stored list holds the key
 require!(@vault.keys.contains(&@who.key()), E);
@@ -3597,3 +3597,131 @@ require!(@who.is_signer, E);
 -- facts
 Handler OneOf: m != 1 || x != 1 | if vault.price != 0 && n == 1 && inside a loop that may not run
 Handler Signer: who.is_signer | is who | signs who | if (n != 1 || vault.price == 0) && y != 1 && inside a loop that may not run
+
+## the owner of an undeclared account is the program that owns it
+let one = &ctx.remaining_accounts[0];
+require!(*one.owner == ID, E);
+require_keys_eq!(*ctx.remaining_accounts[1].owner, @vault.owner);
+for chunk in ctx.remaining_accounts.chunks_exact(5) { let a = &chunk[2]; require!(a.owner == &ID || a.owner == &OTHER, E); }
+-- facts
+Handler KeyEq: vault.owner == program that owns remaining_accounts[1] | is vault
+Handler OneOf: ID == program that owns remaining_accounts[..][2] || OTHER == program that owns remaining_accounts[..][2] | if inside a loop that may not run
+Handler Require: ID == program that owns remaining_accounts[0]
+
+## the owner of an undeclared account that was read as a type is a stored field
+let one = Account::<TokenAccount>::try_from(&ctx.remaining_accounts[0])?;
+require_keys_eq!(one.owner, @who.key());
+require!(*one.to_account_info().owner == ID, E);
+let two: Account<TokenAccount> = ctx.remaining_accounts[1].try_into()?;
+require_keys_eq!(two.owner, @who.key());
+-- facts
+Handler KeyEq: who.key() == remaining_accounts[0].owner | is who
+Handler KeyEq: who.key() == remaining_accounts[1].owner | is who
+Handler Require: ID == program that owns remaining_accounts[0]
+
+## one branch refuses an element of the list and the other needs a member
+for k in @vault.keys.iter() {
+if @vault.owner == @who.key() { @vault.total += 1; } else { require!(*k != @who.key(), E); }
+}
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality | if no other branch passes its own checks && inside a loop that may not run
+Handler KeyNeq: vault.keys[..] != who.key() | reads the key of who | if vault.owner != who.key() && inside a loop that may not run
+
+## one branch refuses a member of the list and the other needs the owner
+if @vault.owner == @who.key() { @vault.total += 1; } else { require!(!@vault.keys.iter().any(|k| *k == @who.key()), E); }
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality | if any(vault.keys[..] == who.key())
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who | if vault.owner != who.key()
+
+## one branch needs a member of the list and the other the owner
+if @vault.owner == @who.key() { @vault.total += 1; } else { require!(@vault.keys.contains(&@who.key()), E); }
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if vault.owner != who.key()
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality | if !(any(vault.keys[..] == who.key()))
+Handler OneOf: vault.keys[..] == who.key() || vault.owner == who.key() | is vault,who | vault~who field equality
+
+## one branch needs every element of the list and the other the owner
+if @vault.owner == @who.key() { @vault.total += 1; } else { require!(@vault.keys.iter().all(|k| *k == @who.key()), E); }
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality | if no other branch passes its own checks
+Helper KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if vault.owner != who.key() && for every element, and there may be none
+
+## an account that must not be in a list
+require!(!@vault.keys.contains(&@who.key()), E);
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## an account that no element of a list may be
+if @vault.keys.iter().any(|k| *k == @who.key()) { return Err(E.into()); }
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## not all elements of a list may be the account
+require!(!@vault.keys.iter().all(|k| *k == @who.key()), E);
+-- facts
+Handler Require: !(all(vault.keys[..] == who.key())) | reads the key of who
+
+## a member of a list picks a branch
+if @vault.keys.contains(&@who.key()) { @vault.total += 1; } else { require!(@other.is_signer, E); }
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if !other.is_signer
+Handler Signer: other.is_signer | is other | signs other | if !(any(vault.keys[..] == who.key()))
+
+## an account that is not found in a list
+require!(@vault.keys.iter().find(|k| **k == @who.key()).is_none(), E);
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## the place of an account in a list is refused
+if @vault.keys.iter().position(|k| *k == @who.key()).is_some() { return Err(E.into()); }
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## a found place is refused by a pattern
+if let Some(at) = @vault.keys.iter().position(|k| *k == @who.key()) { return Err(E.into()); }
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## a found element is refused by an arm
+match @vault.keys.iter().find(|k| **k == @who.key()) { Some(_) => return Err(E.into()), None => {} }
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## no found element is refused by a pattern
+if let None = @vault.keys.iter().find(|k| **k == @who.key()) { return Err(E.into()); }
+-- facts
+Helper KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a found element is refused only for some amounts
+match @vault.keys.iter().find(|k| **k == @who.key()) { Some(_) if n == 1 => return Err(E.into()), _ => {} }
+-- facts
+Handler OneOf: n != 1 || !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## an answer about one element that must be no
+require!(!@vault.keys.iter().map(|k| *k == @who.key()).next().unwrap_or(false), E);
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## a search that must fail
+require!(@vault.keys.binary_search(&@who.key()).is_err(), E);
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## an account that must be read as no signer in the list
+require!(!ctx.remaining_accounts.iter().any(|a| a.is_signer), E);
+-- facts
+Handler Require: !any(remaining_accounts[..].is_signer)
+
+## a helper that searches a list must find nothing
+require!(place_of(@vault.keys.clone(), @who.key()).is_none(), E);
+-- items
+fn place_of(keys: Vec<Pubkey>, wanted: Pubkey) -> Option<usize> { keys.into_iter().position(|k| k == wanted) }
+-- facts
+Handler Require: !(any(vault.keys[..] == who.key())) | reads the key of who
+
+## a helper that searches a list and can fail before that must not succeed
+require!(place_of(@vault.keys.clone(), @who.key(), n).is_err(), E);
+-- items
+fn place_of(keys: Vec<Pubkey>, wanted: Pubkey, n: u64) -> Result<usize> { require!(n > 5, E); keys.into_iter().position(|k| k == wanted).ok_or(E.into()) }
+-- facts
+Handler Require: !(a position.is_ok())

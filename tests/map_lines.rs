@@ -200,6 +200,105 @@ other::check(n)?;",
         &go("", &[VAULT, &many_accounts(9)]),
         map::summary,
     );
+    for count in [8, 10] {
+        let names: Vec<String> = (0..count).map(|i| format!("i{i}")).collect();
+        let all: Vec<(&str, &str, &str)> = names.iter().map(|n| (n.as_str(), "", WHO)).collect();
+        show(
+            &format!("{count} instructions with an unchecked account"),
+            &program(&all),
+            map::summary,
+        );
+    }
+    show(
+        "accounts named by an address derived from both",
+        &go(
+            "",
+            &[
+                VAULT,
+                "pub other: UncheckedAccount<'info>, #[account(seeds = [vault.key().as_ref(), other.key().as_ref()], bump)] pub who: UncheckedAccount<'info>,",
+            ],
+        ),
+        map::text,
+    );
+    show(
+        "two relations of one pair on one line, sometimes",
+        &go(
+            "if n == 1 { require!(ctx.accounts.vault.owner == ctx.accounts.who.key() && ctx.accounts.vault.admin == ctx.accounts.who.key(), E); }",
+            &[VAULT, WHO],
+        ),
+        map::text,
+    );
+    show(
+        "typed accounts that only pick a branch",
+        &go(
+            "if ctx.accounts.vault.key() == ADMIN { msg!(\"a\"); }
+if ctx.accounts.config.key() == ADMIN || n == 1 { msg!(\"b\"); }
+if ctx.accounts.config.admin == ctx.accounts.payer.key() || n == 2 { msg!(\"c\"); }
+if ctx.accounts.config.verifier == ctx.accounts.vault.owner { msg!(\"d\"); }",
+            &[
+                VAULT,
+                "pub config: Account<'info, Config>, pub payer: Signer<'info>,",
+            ],
+        ),
+        map::text,
+    );
+    show(
+        "a tied account that also picks a branch, in short",
+        &go(
+            "if ctx.accounts.who.key() == ADMIN { msg!(\"a\"); }",
+            &[
+                VAULT,
+                "#[account(address = vault.owner)] pub who: UncheckedAccount<'info>,",
+            ],
+        ),
+        map::summary,
+    );
+    show(
+        "an optional account that is created if needed",
+        &go(
+            "",
+            &[
+                "#[account(init_if_needed, payer = who, space = 8)] pub item: Option<Account<'info, Vault>>, #[account(mut)] pub who: UncheckedAccount<'info>, pub system_program: Program<'info, System>,",
+            ],
+        ),
+        map::text,
+    );
+    let compared_with_itself = |check: &str| {
+        let fields = "#[account(mut)] pub vault: Account<'info, Vault>,";
+        program(&[
+            ("one", check, fields),
+            ("two", check, fields),
+            ("three", "", fields),
+        ])
+    };
+    show(
+        "a field compared with the key of its own account",
+        &compared_with_itself("require!(ctx.accounts.vault.owner == ctx.accounts.vault.key(), E);"),
+        map::text,
+    );
+    show(
+        "a field compared with a field of its own account",
+        &compared_with_itself("require!(ctx.accounts.vault.owner == ctx.accounts.vault.admin, E);"),
+        map::text,
+    );
+    show(
+        "a native helper with an account that nothing checks",
+        &native(
+            "let it = &mut accounts.iter();
+let vault = next_account_info(it)?;
+let who = next_account_info(it)?;
+if !who.is_signer { return Err(ProgramError::MissingRequiredSignature); }
+helper(vault)?;
+Ok(())",
+            "fn helper(a: &AccountInfo) -> ProgramResult { msg!(\"a\"); Ok(()) }",
+        ),
+        map::text,
+    );
+    show(
+        "a macro and a file that were not read, in short",
+        &(go("", &[VAULT]) + "\nmod missing;\nmake_checks! { Accounts, b }\n"),
+        map::summary,
+    );
     show(
         "six writers without a check",
         &many_writers(6),
@@ -315,7 +414,7 @@ Ok(())",
     );
     show(
         "a macro and a file that were not read",
-        &(go("", &[VAULT]) + "\nmod missing;\nmake_checks! { a, b }\n"),
+        &(go("", &[VAULT]) + "\nmod missing;\nmake_checks! { Accounts, b }\n"),
         map::text,
     );
     if std::env::var("UPDATE_GOLDEN").is_ok() {

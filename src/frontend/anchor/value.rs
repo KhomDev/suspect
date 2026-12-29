@@ -119,6 +119,7 @@ pub(super) enum Val {
         mentions: Names,
         carries: Names,
         may_need_a_signature: bool,
+        is_read_as_a_type: bool,
     },
 }
 
@@ -1341,7 +1342,7 @@ fn names_the_key_of(text: &str, account: &str) -> bool {
         .any(|(at, _)| !text[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.'))
 }
 
-fn owning_program(account: &str) -> String {
+pub(super) fn owning_program(account: &str) -> String {
     format!("program that owns {account}")
 }
 
@@ -1385,7 +1386,18 @@ impl Val {
             mentions: Names::new(),
             carries: Names::new(),
             may_need_a_signature: false,
+            is_read_as_a_type: false,
         }
+    }
+
+    pub(super) fn read_as_a_type(mut self, yes: bool) -> Val {
+        if let Val::Opaque {
+            is_read_as_a_type, ..
+        } = &mut self
+        {
+            *is_read_as_a_type = yes;
+        }
+        self
     }
 
     pub(super) fn success(value: Val) -> Val {
