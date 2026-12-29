@@ -1,15 +1,26 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 const STATELESS: &str = "2026-07-28";
 
+const LONGEST_WAIT: Duration = Duration::from_secs(45);
+
 struct Client {
     server: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
+    input: Option<ChildStdin>,
+    answers: Receiver<String>,
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.server.kill();
+        let _ = self.server.wait();
+    }
 }
 
 impl Client {
@@ -31,22 +42,38 @@ impl Client {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
+        let output = BufReader::new(server.stdout.take().unwrap());
+        let (sender, answers) = channel();
+        std::thread::spawn(move || {
+            for line in output.lines().map_while(Result::ok) {
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
         Client {
-            input: server.stdin.take().unwrap(),
-            output: BufReader::new(server.stdout.take().unwrap()),
+            input: server.stdin.take(),
+            answers,
             server,
         }
     }
 
     fn send(&mut self, bytes: &[u8]) {
-        self.input.write_all(bytes).unwrap();
-        self.input.write_all(b"\n").unwrap();
-        self.input.flush().unwrap();
+        self.send_unfinished(bytes);
+        self.send_unfinished(b"\n");
+    }
+
+    fn send_unfinished(&mut self, bytes: &[u8]) {
+        let input = self.input.as_mut().unwrap();
+        input.write_all(bytes).unwrap();
+        input.flush().unwrap();
     }
 
     fn receive(&mut self) -> Value {
-        let mut line = String::new();
-        self.output.read_line(&mut line).unwrap();
+        let line = self
+            .answers
+            .recv_timeout(LONGEST_WAIT)
+            .expect("the server answers");
         serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line:?}"))
     }
 
@@ -81,8 +108,16 @@ impl Client {
     }
 
     fn finish(mut self) {
-        drop(self.input);
-        assert!(self.server.wait().unwrap().success());
+        self.input = None;
+        let start = Instant::now();
+        loop {
+            if let Some(status) = self.server.try_wait().unwrap() {
+                assert!(status.success());
+                return;
+            }
+            assert!(start.elapsed() < LONGEST_WAIT, "the server stops");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
@@ -308,6 +343,58 @@ fn malformed_messages_are_answered_and_the_server_keeps_serving() {
     client.finish();
 }
 
+const LARGEST_MESSAGE: usize = 4 * 1024 * 1024;
+
+fn ping_of(bytes: usize) -> Vec<u8> {
+    let (start, end) = (
+        r#"{"jsonrpc":"2.0","id":1,"method":"ping","params":{"padding":""#,
+        r#""}}"#,
+    );
+    let padding = "a".repeat(bytes - start.len() - end.len());
+    format!("{start}{padding}{end}").into_bytes()
+}
+
+#[test]
+fn a_message_may_be_as_large_as_the_limit_and_the_last_one_needs_no_line_break() {
+    for (bytes, answered) in [
+        (100, true),
+        (LARGEST_MESSAGE, true),
+        (LARGEST_MESSAGE + 1, false),
+    ] {
+        let mut client = Client::start(&[]);
+        client.send_unfinished(&ping_of(bytes));
+        client.input = None;
+        let answer = client.receive();
+        assert_eq!(
+            answer.get("result").is_some(),
+            answered,
+            "{bytes}: {answer}"
+        );
+        client.finish();
+    }
+    let mut client = Client::start(&[]);
+    client.send(&ping_of(LARGEST_MESSAGE));
+    assert_eq!(client.receive()["result"], json!({}));
+    client.send(&ping_of(LARGEST_MESSAGE + 1));
+    assert_eq!(client.receive()["error"]["code"], -32700);
+    assert_eq!(client.request("ping", json!({}))["result"], json!({}));
+    client.finish();
+}
+
+#[test]
+fn a_request_id_is_a_string_or_any_integer() {
+    let mut client = Client::start(&[]);
+    for id in [json!("a"), json!(0), json!(-5), json!(u64::MAX)] {
+        let answer = client.ask(&json!({ "jsonrpc": "2.0", "id": id, "method": "ping" }));
+        assert_eq!(answer, json!({ "jsonrpc": "2.0", "id": id, "result": {} }));
+    }
+    for id in [json!(1.5), json!(true), json!([1])] {
+        let answer = client.ask(&json!({ "jsonrpc": "2.0", "id": id, "method": "ping" }));
+        assert_eq!(answer["error"]["code"], -32600, "{answer}");
+    }
+    client.finish();
+}
+
 #[test]
 fn only_reading_tools_are_offered() {
     let mut client = Client::start(&[]);
@@ -392,6 +479,13 @@ fn a_diff_reads_two_paths_or_two_revisions() {
         assert!(text.contains("close"), "{text}");
         assert!(text.contains("removed"), "{text}");
     }
+    let as_json = client.text_of(
+        "suspect_diff",
+        json!({ "old": old, "new": new, "format": "json" }),
+    );
+    let as_json: Value = serde_json::from_str(&as_json).unwrap();
+    assert_eq!(as_json["schema"], "suspect.diff/v1", "{as_json}");
+    assert!(paths.starts_with("suspect diff"), "{paths}");
     let same = client.text_of("suspect_diff", json!({ "old": new, "new": new }));
     assert!(!same.contains("removed:"), "{same}");
     for incomplete in [
@@ -414,7 +508,11 @@ fn a_wrong_argument_is_refused_by_name() {
         (json!({}), "missing argument `target`"),
         (json!({ "target": 4 }), "`target` must be a string"),
         (json!({ "target": "" }), "`target` must hold"),
-        (json!({ "target": "a".repeat(5000) }), "`target` must hold"),
+        (json!({ "target": "a".repeat(4097) }), "`target` must hold"),
+        (
+            json!({ "target": "a".repeat(4096) }),
+            "`target`: cannot open",
+        ),
         (json!({ "target": "--sarif" }), "`target` must not start"),
         (json!({ "target": "a\nb" }), "`target` must not start"),
         (

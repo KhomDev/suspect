@@ -149,17 +149,7 @@ fn next_line(input: &mut dyn BufRead) -> Option<Line> {
         return None;
     }
     if bytes.len() > MAX_LINE_BYTES && bytes.last() != Some(&b'\n') {
-        loop {
-            let chunk = input.fill_buf().ok()?;
-            let (used, done) = match chunk.iter().position(|b| *b == b'\n') {
-                Some(end) => (end + 1, true),
-                None => (chunk.len(), chunk.is_empty()),
-            };
-            input.consume(used);
-            if done {
-                break;
-            }
-        }
+        input.skip_until(b'\n').ok()?;
         return Some(Line::Unreadable(format!(
             "a message may hold at most {MAX_LINE_BYTES} bytes"
         )));
@@ -184,10 +174,11 @@ fn serve(settings: &Settings, input: &mut dyn BufRead, output: &mut dyn Write) {
                 )),
             },
         };
-        if let Some(answer) = answer
-            && (writeln!(output, "{answer}").is_err() || output.flush().is_err())
-        {
-            return;
+        if let Some(answer) = answer {
+            let sent = writeln!(output, "{answer}").and_then(|()| output.flush());
+            if sent.is_err() {
+                return;
+            }
         }
     }
 }
@@ -641,10 +632,11 @@ fn run(settings: &Settings, arguments: &[String]) -> Result<Vec<String>, String>
     let stdout = child.stdout.take().map(collect);
     let stderr = child.stderr.take().map(collect);
     let started = Instant::now();
+    let time_left = || settings.timeout.saturating_sub(started.elapsed());
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() < settings.timeout => std::thread::sleep(POLL),
+            Ok(None) if !time_left().is_zero() => std::thread::sleep(POLL),
             outcome => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -670,13 +662,17 @@ fn run(settings: &Settings, arguments: &[String]) -> Result<Vec<String>, String>
             notes
         });
     }
+    blocks_of(&out, notes)
+}
+
+fn blocks_of(out: &[u8], notes: String) -> Result<Vec<String>, String> {
     if out.len() > MAX_RESULT_BYTES {
         return Err(format!(
             "the result is larger than {MAX_RESULT_BYTES} bytes. Ask for the summary first, then for one `instruction` \
              at a time, or pass a smaller target"
         ));
     }
-    let mut blocks = vec![String::from_utf8_lossy(&out).into_owned()];
+    let mut blocks = vec![String::from_utf8_lossy(out).into_owned()];
     if !notes.trim().is_empty() {
         blocks.push(notes);
     }
@@ -691,9 +687,38 @@ fn clip_to(text: &str, most: usize) -> String {
     if text.len() <= most {
         return text.to_string();
     }
-    let mut end = most;
-    while !text.is_char_boundary(end) {
-        end -= 1;
+    format!("{}...", &text[..text.floor_char_boundary(most)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_windows_path_loses_its_verbatim_prefix_but_a_network_path_keeps_it() {
+        assert_eq!(plain(Path::new(r"\\?\C:\code")), r"C:\code");
+        assert_eq!(
+            plain(Path::new(r"\\?\UNC\server\code")),
+            r"\\?\UNC\server\code"
+        );
+        assert_eq!(plain(Path::new("/home/code")), "/home/code");
     }
-    format!("{}...", &text[..end])
+
+    #[test]
+    fn a_result_may_be_as_large_as_the_limit_and_notes_come_second() {
+        let largest = vec![b'a'; MAX_RESULT_BYTES];
+        assert_eq!(blocks_of(&largest, String::new()).unwrap().len(), 1);
+        let too_large = vec![b'a'; MAX_RESULT_BYTES + 1];
+        assert!(blocks_of(&too_large, String::new()).is_err());
+        let with_notes = blocks_of(b"map", "warning".to_string());
+        assert_eq!(with_notes.unwrap(), ["map", "warning"]);
+        assert_eq!(blocks_of(b"map", " \n".to_string()).unwrap(), ["map"]);
+    }
+
+    #[test]
+    fn a_long_text_is_cut_between_characters() {
+        assert_eq!(clip_to("abc", 3), "abc");
+        assert_eq!(clip_to("abcd", 3), "abc...");
+        assert_eq!(clip_to("ab\u{e9}d", 3), "ab...");
+    }
 }
