@@ -1,0 +1,1560 @@
+{
+ "readers": "ai",
+ "note": "Two separate readers of the same model, so agreement does not show that they are right.",
+ "claims": 76,
+ "raw_agreement_before_adjudication": [
+  76,
+  76
+ ],
+ "correct": 75,
+ "strict_share": 0.9868,
+ "wilson_95_lower": 0.9292,
+ "by_type": {
+  "binding": {
+   "correct": 20
+  },
+  "unbound": {
+   "correct": 19,
+   "wrong": 1
+  },
+  "disagreement": {
+   "correct": 14
+  },
+  "no_signer": {
+   "correct": 2
+  },
+  "unknown": {
+   "correct": 20
+  }
+ },
+ "checks": {
+  "strict_share": true,
+  "wilson_95_lower": true,
+  "share_per_type": true,
+  "repositories": true
+ },
+ "passed": true,
+ "quotes_not_found_at_their_line": [],
+ "labels": [
+  {
+   "id": "r4-001",
+   "type": "unknown",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-001",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_order.rs:99",
+    "quote": "let remaining_accounts = &mut ctx.remaining_accounts.iter();",
+    "reason": "The create_order handler, called from the cited function, reads mint, token accounts and programs from remaining_accounts on the non-native path."
+   },
+   "reader_b": {
+    "id": "r4-001",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_order.rs:99",
+    "quote": "let remaining_accounts = &mut ctx.remaining_accounts.iter();",
+    "reason": "The instruction at lib.rs:47-53 delegates to a handler that takes six undeclared accounts from remaining_accounts in the non-native branch, so it does read them."
+   }
+  },
+  {
+   "id": "r4-002",
+   "type": "unbound",
+   "repo": "magicblock-labs/SOAR",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-002",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:664",
+    "quote": "pub new_master_edition: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; the handler passes it to create_master_edition_account, which builds the Metaplex CPI from its key without deriving or comparing it."
+   },
+   "reader_b": {
+    "id": "r4-002",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:664",
+    "quote": "pub new_master_edition: UncheckedAccount<'info>,",
+    "reason": "The field carries only mut; the handler passes it to create_master_edition_account, which puts its key into the Metaplex instruction without deriving or comparing it."
+   }
+  },
+  {
+   "id": "r4-003",
+   "type": "unbound",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-003",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/decrease_rewards.rs:36",
+    "quote": "pub deposit_mining: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; the handler passes it to the rewards CPI without comparing or deriving it, so nothing here says which account it is."
+   },
+   "reader_b": {
+    "id": "r4-003",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/decrease_rewards.rs:36",
+    "quote": "pub deposit_mining: UncheckedAccount<'info>,",
+    "reason": "deposit_mining carries only mut and the handler only forwards it to cpi_instructions::decrease_rewards, which uses its key in the account metas; the PDA check is left to the rewards program."
+   }
+  },
+  {
+   "id": "r4-004",
+   "type": "unknown",
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-004",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:357",
+    "quote": "sending::set_send_from_account(",
+    "reason": "The call takes program_sender and program_sender_wallet; the function lives in debridge_solana_sdk and has no body in the program's single file."
+   },
+   "reader_b": {
+    "id": "r4-004",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:357",
+    "quote": "sending::set_send_from_account(",
+    "reason": "The call receives program_sender and program_sender_wallet; the program directory holds only src/lib.rs, which has no body of this function (it is in the SDK crate outside it)."
+   }
+  },
+  {
+   "id": "r4-005",
+   "type": "unbound",
+   "repo": "magicblock-labs/SOAR",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-005",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:726",
+    "quote": "pub collection_metadata: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; the handler decodes metadata_to_verify, not this account, and just forwards it to the Metaplex CPI."
+   },
+   "reader_b": {
+    "id": "r4-005",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:726",
+    "quote": "pub collection_metadata: UncheckedAccount<'info>,",
+    "reason": "collection_metadata carries only mut; the handler decodes metadata_to_verify but not this account, which is only passed into the Metaplex CPI."
+   }
+  },
+  {
+   "id": "r4-006",
+   "type": "unknown",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-006",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_event.rs:153",
+    "quote": "let remaining_accounts = &mut ctx.remaining_accounts.iter();",
+    "reason": "The create_event handler, called from the cited function, reads token accounts and programs from remaining_accounts when initial liquidity is in a non-native mint."
+   },
+   "reader_b": {
+    "id": "r4-006",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_event.rs:153",
+    "quote": "let remaining_accounts = &mut ctx.remaining_accounts.iter();",
+    "reason": "create_event's handler takes four undeclared accounts (token accounts and programs) from remaining_accounts when liquidity is given in a non-native mint."
+   }
+  },
+  {
+   "id": "r4-007",
+   "type": "unknown",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-007",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:77",
+    "quote": "let mint_idx = registrar.voting_mint_config_index(ctx.accounts.deposit_token.mint)?;",
+    "reason": "The method is called on registrar with deposit_token.mint, and no fn voting_mint_config_index exists in the program's own files (Registrar comes from another crate)."
+   },
+   "reader_b": {
+    "id": "r4-007",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:77",
+    "quote": "let mint_idx = registrar.voting_mint_config_index(ctx.accounts.deposit_token.mint)?;",
+    "reason": "The line calls the method on registrar with deposit_token.mint and propagates its error; the .rs files under programs/mpl-staking only call it and define no fn of that name."
+   }
+  },
+  {
+   "id": "r4-008",
+   "type": "no_signer",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-008",
+    "label": "correct",
+    "deciding_line": "src/instructions/close_accounts.rs:20",
+    "quote": "pub authority: UncheckedAccount<'info>,",
+    "reason": "No account is a Signer and nothing tests is_signer; with an existing destination account the event PDA signs the token transfer and the event is closed, so it succeeds with nobody signing."
+   },
+   "reader_b": {
+    "id": "r4-008",
+    "label": "correct",
+    "deciding_line": "src/instructions/close_accounts.rs:20",
+    "quote": "pub authority: UncheckedAccount<'info>,",
+    "reason": "CloseAccounts has no Signer and no is_signer test; the token transfer at 118 is signed by the event PDA seeds, and authority's signature would be needed only if its token account had to be created."
+   }
+  },
+  {
+   "id": "r4-009",
+   "type": "binding",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-009",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/kill_folio.rs:22",
+    "quote": "seeds = [ACTOR_SEEDS, folio_owner.key().as_ref(), folio.key().as_ref()],",
+    "reason": "actor must be the PDA derived with folio's key."
+   },
+   "reader_b": {
+    "id": "r4-009",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/kill_folio.rs:22",
+    "quote": "seeds = [ACTOR_SEEDS, folio_owner.key().as_ref(), folio.key().as_ref()],",
+    "reason": "The actor PDA is derived from folio.key() and Anchor checks it on every kill_folio call."
+   }
+  },
+  {
+   "id": "r4-010",
+   "type": "disagreement",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-010",
+    "label": "correct",
+    "deciding_line": "src/account_validators.rs:61",
+    "quote": "self.admin_or_operator.key() == self.import_pool.pool_manager.admin",
+    "reason": "import_pool_as_operator accepts admin or operator, exactly the stated alternatives, on a mut pool_manager; set_operator and set_beneficiary have has_one = admin."
+   },
+   "reader_b": {
+    "id": "r4-010",
+    "label": "correct",
+    "deciding_line": "src/account_validators.rs:61",
+    "quote": "self.admin_or_operator.key() == self.import_pool.pool_manager.admin",
+    "reason": "The invariant accepts admin or operator, exactly the stated alternatives, on a pool_manager that is mut (lib.rs:273); set_operator and set_beneficiary both have has_one = admin."
+   }
+  },
+  {
+   "id": "r4-011",
+   "type": "disagreement",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/settle_event.rs:28",
+    "quote": "bump = event.bump[0],",
+    "reason": "SettleEvent takes event mut with seeds, bump and constraints on outcome and lock_price but no has_one = event_config or field comparison; the seeds use event_config's key, which is a different check."
+   },
+   "reader_b": {
+    "id": "r4-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/settle_event.rs:25",
+    "quote": "event_config.key().as_ref(),",
+    "reason": "settle_event's mut event is tied to event_config only by PDA seeds; the stored event.event_config field is never compared, while the four listed instructions carry has_one = event_config."
+   }
+  },
+  {
+   "id": "r4-012",
+   "type": "unbound",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-012",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:350",
+    "quote": "pub new_admin: UncheckedAccount<'info>,",
+    "reason": "CommitNewAdmin's validate checks admin, manager and swap only; new_admin is just forwarded to the stable swap CPI."
+   },
+   "reader_b": {
+    "id": "r4-012",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:350",
+    "quote": "pub new_admin: UncheckedAccount<'info>,",
+    "reason": "new_admin has no attribute, CommitNewAdmin::validate checks only pool_manager, admin, pool and swap, and the handler only passes it to the stable-swap CPI."
+   }
+  },
+  {
+   "id": "r4-013",
+   "type": "unknown",
+   "repo": "cascade-protocol/splits",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-013",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_split_config.rs:113",
+    "quote": "let ata_info = &ctx.remaining_accounts[i];",
+    "reason": "The update_split_config handler, called from the cited function, reads and checks recipient ATAs from remaining_accounts."
+   },
+   "reader_b": {
+    "id": "r4-013",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_split_config.rs:113",
+    "quote": "let ata_info = &ctx.remaining_accounts[i];",
+    "reason": "update_split_config's handler reads one undeclared recipient token account per new recipient from remaining_accounts and validates it there."
+   }
+  },
+  {
+   "id": "r4-014",
+   "type": "binding",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-014",
+    "label": "correct",
+    "deciding_line": "src/context.rs:189",
+    "quote": "#[account(mut, seeds = [STAKE_ACCOUNT_METADATA_SEED.as_bytes(), stake_account_positions.key().as_ref()], bump",
+    "reason": "stake_account_metadata in CreatePosition must be the PDA derived from stake_account_positions' key."
+   },
+   "reader_b": {
+    "id": "r4-014",
+    "label": "correct",
+    "deciding_line": "src/context.rs:189",
+    "quote": "seeds = [STAKE_ACCOUNT_METADATA_SEED.as_bytes(), stake_account_positions.key().as_ref()], bump = stake_account_metadata.metadata_bump",
+    "reason": "CreatePosition.stake_account_metadata must be the PDA derived from stake_account_positions.key(), checked on every call."
+   }
+  },
+  {
+   "id": "r4-015",
+   "type": "disagreement",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-015",
+    "label": "correct",
+    "deciding_line": "src/instructions/settle_expired_event.rs:30",
+    "quote": "bump = event.bump[0],",
+    "reason": "SettleExpiredEvent takes event mut with seeds, bump and an outcome constraint but no comparison of the event_config field; the listed instructions have has_one = event_config."
+   },
+   "reader_b": {
+    "id": "r4-015",
+    "label": "correct",
+    "deciding_line": "src/instructions/settle_expired_event.rs:27",
+    "quote": "event_config.key().as_ref(),",
+    "reason": "settle_expired_event's mut event is tied to event_config only by PDA seeds; the stored event.event_config field is never compared, while the four listed instructions carry has_one = event_config."
+   }
+  },
+  {
+   "id": "r4-016",
+   "type": "binding",
+   "repo": "magicblock-labs/SOAR",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-016",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:95",
+    "quote": "token::mint_to(cpi_ctx, 1)?;",
+    "reason": "The NFT branch always mints from new_mint to mint_to here (the other branch returns an error), and SPL Token rejects a destination of another mint."
+   },
+   "reader_b": {
+    "id": "r4-016",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:95",
+    "quote": "token::mint_to(cpi_ctx, 1)?;",
+    "reason": "The only succeeding match arm (NonFungibleToken) always calls mint_token with new_mint as mint and mint_to as destination, and SPL Token's mint_to requires the destination to be of that mint."
+   }
+  },
+  {
+   "id": "r4-017",
+   "type": "binding",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_lock_price.rs:17",
+    "quote": "has_one = pyth_feed,",
+    "reason": "has_one on event_config requires event_config.pyth_feed == pyth_feed.key() before the handler."
+   },
+   "reader_b": {
+    "id": "r4-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_lock_price.rs:17",
+    "quote": "has_one = pyth_feed,",
+    "reason": "has_one requires event_config.pyth_feed to equal the pyth_feed account's key on every call."
+   }
+  },
+  {
+   "id": "r4-018",
+   "type": "unknown",
+   "repo": "usedispatch/msg",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-018",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:154",
+    "quote": "ctx.remaining_accounts,",
+    "reason": "vote passes ctx.remaining_accounts to validate_post_interaction_is_allowed inside the cited range; those accounts are undeclared and are checked only by post_restrictions code."
+   },
+   "reader_b": {
+    "id": "r4-018",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:154",
+    "quote": "ctx.remaining_accounts,",
+    "reason": "Inside the cited vote body, remaining_accounts is passed to validate_post_interaction_is_allowed, which reads restriction token and metadata accounts from it."
+   }
+  },
+  {
+   "id": "r4-019",
+   "type": "binding",
+   "repo": "mayflower-systems/mayflower",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-019",
+    "label": "correct",
+    "deciding_line": "src/instructions/channel_epoch_add_to_reward_pot.rs:22",
+    "quote": "#[account(mut, has_one = reward_pot_escrow_token_account)]",
+    "reason": "has_one requires channel_epoch.reward_pot_escrow_token_account to equal that account's key before the handler."
+   },
+   "reader_b": {
+    "id": "r4-019",
+    "label": "correct",
+    "deciding_line": "src/instructions/channel_epoch_add_to_reward_pot.rs:22",
+    "quote": "#[account(mut, has_one = reward_pot_escrow_token_account)]",
+    "reason": "has_one on channel_epoch requires its stored reward_pot_escrow_token_account to equal that account's key on every call."
+   }
+  },
+  {
+   "id": "r4-020",
+   "type": "disagreement",
+   "repo": "yuribodo/zksettle",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-020",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:20",
+    "quote": "bump = treasury.bump,",
+    "reason": "RequestRedemption takes treasury mut with only seeds and bump and never reads pending_admin; accept_admin requires pending_admin == Some(new_admin.key())."
+   },
+   "reader_b": {
+    "id": "r4-020",
+    "label": "correct",
+    "deciding_line": "src/instructions/propose_accept_admin.rs:34",
+    "quote": "constraint = treasury.pending_admin == Some(new_admin.key()) @ StablecoinError::NotPendingAdmin,",
+    "reason": "accept_admin always requires pending_admin to be new_admin; request_redemption takes treasury as mut and never reads pending_admin."
+   }
+  },
+  {
+   "id": "r4-021",
+   "type": "unknown",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-021",
+    "label": "correct",
+    "deciding_line": "src/utils/accounts/auction.rs:368",
+    "quote": ".div(&Decimal::ONE_E18)?",
+    "reason": "get_bid, called by bid after the poke that uses the fee configs, calls div on shared::utils::Decimal; no fn div exists in the program's own files."
+   },
+   "reader_b": {
+    "id": "r4-021",
+    "label": "correct",
+    "deciding_line": "src/utils/accounts/auction.rs:368",
+    "quote": ".div(&Decimal::ONE_E18)?",
+    "reason": "bid reaches this through auction.get_bid after folio is poked with fee values from the two fee configs; no fn div exists under programs/folio (it is in the shared crate)."
+   }
+  },
+  {
+   "id": "r4-022",
+   "type": "disagreement",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-022",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/restrict_batch_minting.rs:15",
+    "quote": "let mut voter = ctx.accounts.voter.load_mut()?;",
+    "reason": "The handler loads and writes voter without comparing voter.registrar with the registrar account, and Penalty has no has_one; the listed instructions have has_one = registrar."
+   },
+   "reader_b": {
+    "id": "r4-022",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/mod.rs:25",
+    "quote": "#[account(mut)]",
+    "reason": "Penalty.voter is mut and nothing in restrict_batch_minting compares voter.registrar with registrar; the nine listed instructions all carry has_one = registrar on voter."
+   }
+  },
+  {
+   "id": "r4-023",
+   "type": "disagreement",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-023",
+    "label": "correct",
+    "deciding_line": "src/context.rs:125",
+    "quote": "#[account(mut, seeds = [STAKE_ACCOUNT_METADATA_SEED.as_bytes(), stake_account_positions.key().as_ref()], bump",
+    "reason": "CreateVoterRecord takes stake_account_metadata mut with seeds only, has no owner account, and the handler only reads owner; the listed instructions have has_one = owner."
+   },
+   "reader_b": {
+    "id": "r4-023",
+    "label": "correct",
+    "deciding_line": "src/context.rs:125",
+    "quote": "#[account(mut, seeds = [STAKE_ACCOUNT_METADATA_SEED.as_bytes(), stake_account_positions.key().as_ref()], bump = stake_account_metadata.metadata_bump)]",
+    "reason": "CreateVoterRecord takes the metadata as mut without has_one = owner (there is no owner account), and its handler only reads owner; the five listed instructions carry has_one = owner."
+   }
+  },
+  {
+   "id": "r4-024",
+   "type": "unbound",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-024",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/start_folio_migration.rs:86",
+    "quote": "pub new_actor: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; validate() checks the old actor, not new_actor, which is only forwarded to the new folio program."
+   },
+   "reader_b": {
+    "id": "r4-024",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/start_folio_migration.rs:86",
+    "quote": "pub new_actor: UncheckedAccount<'info>,",
+    "reason": "new_actor carries only mut, validate() never mentions it, and it is only forwarded into the CPI to the new folio program."
+   }
+  },
+  {
+   "id": "r4-025",
+   "type": "unbound",
+   "repo": "magicblock-labs/SOAR",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-025",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:728",
+    "quote": "pub collection_edition: UncheckedAccount<'info>,",
+    "reason": "No attribute, and the handler only forwards it to utils::verify_nft, which puts its key in the Metaplex CPI without comparing it."
+   },
+   "reader_b": {
+    "id": "r4-025",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:728",
+    "quote": "pub collection_edition: UncheckedAccount<'info>,",
+    "reason": "collection_edition has no attribute and is only passed by verify_nft into the Metaplex verify_sized_collection_item CPI; check_reward_collection looks at collection_mint alone."
+   }
+  },
+  {
+   "id": "r4-026",
+   "type": "unbound",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_registrar.rs:43",
+    "quote": "reward_pool: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; its key is stored into registrar.reward_pool and passed to the initialize_pool CPI without any comparison."
+   },
+   "reader_b": {
+    "id": "r4-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_registrar.rs:82",
+    "quote": "registrar.reward_pool = ctx.accounts.reward_pool.key();",
+    "reason": "reward_pool carries only mut; the handler stores its key and hands it to the rewards program CPI, with no comparison or derivation in this program."
+   }
+  },
+  {
+   "id": "r4-027",
+   "type": "unbound",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-027",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_event.rs:59",
+    "quote": "pub fee_account: UncheckedAccount<'info>,",
+    "reason": "fee_account has an empty account attribute; the handler only stores its key in event.fee_account and never compares it."
+   },
+   "reader_b": {
+    "id": "r4-027",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_event.rs:125",
+    "quote": "event.fee_account = ctx.accounts.fee_account.key();",
+    "reason": "fee_account is an UncheckedAccount with an empty #[account()]; the handler's only uses are storing its key in the new event and emitting it, and no helper receives it."
+   }
+  },
+  {
+   "id": "r4-028",
+   "type": "disagreement",
+   "repo": "yuribodo/zksettle",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-028",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:20",
+    "quote": "bump = treasury.bump,",
+    "reason": "RequestRedemption takes treasury mut with only seeds and bump; no operator account exists there and the handler does not read treasury.operator, while mint_tokens and approve_redemption have has_one = operator."
+   },
+   "reader_b": {
+    "id": "r4-028",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:18",
+    "quote": "mut,",
+    "reason": "request_redemption's treasury is mut with only seeds and bump, and operator is neither an account nor read there; mint_tokens and approve_redemption both carry has_one = operator."
+   }
+  },
+  {
+   "id": "r4-029",
+   "type": "disagreement",
+   "repo": "yuribodo/zksettle",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:20",
+    "quote": "bump = treasury.bump,",
+    "reason": "RequestRedemption takes treasury mut with only seeds and bump, no admin account and no comparison; the listed instructions have has_one = admin."
+   },
+   "reader_b": {
+    "id": "r4-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:19",
+    "quote": "seeds = [TREASURY_SEED, treasury.mint.as_ref()],",
+    "reason": "RequestRedemption.treasury is mut with only seeds and bump, has no admin account and its handler never reads admin; all six listed instructions carry has_one = admin."
+   }
+  },
+  {
+   "id": "r4-030",
+   "type": "binding",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/create_folio_from_old_program.rs:49",
+    "quote": "seeds = [ACTOR_SEEDS, owner.key().as_ref(), new_folio.key().as_ref()],",
+    "reason": "actor is an init PDA with new_folio's key in its seeds, checked by Anchor even when the handler is compiled to return Ok."
+   },
+   "reader_b": {
+    "id": "r4-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/create_folio_from_old_program.rs:49",
+    "quote": "seeds = [ACTOR_SEEDS, owner.key().as_ref(), new_folio.key().as_ref()],",
+    "reason": "actor is init at a PDA whose seeds contain new_folio.key(); the accounts are validated even in the build where the instruction body returns Ok at once."
+   }
+  },
+  {
+   "id": "r4-031",
+   "type": "unknown",
+   "repo": "plutoniansgame/canvas",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-031",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:280",
+    "quote": "if !metadata_collection.verified",
+    "reason": "metadata_collection is metadata.collection unwrapped from the metadata account, and the line rejects when verified is false, as described."
+   },
+   "reader_b": {
+    "id": "r4-031",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:280",
+    "quote": "if !metadata_collection.verified",
+    "reason": "metadata_collection is the unwrapped collection of the struct deserialised from the metadata account, so the line tests metadata.collection.verified and returns InvalidCollection when it is false."
+   }
+  },
+  {
+   "id": "r4-032",
+   "type": "unknown",
+   "repo": "plutoniansgame/canvas",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-032",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:331",
+    "quote": "if collection.key != canvas_model.collection_mint {",
+    "reason": "collection is metadata.collection deserialized from metadata_account, and the line rejects unless its key equals canvas_model.collection_mint, as described."
+   },
+   "reader_b": {
+    "id": "r4-032",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:331",
+    "quote": "if collection.key != canvas_model.collection_mint {",
+    "reason": "collection comes from the metadata deserialised out of metadata_account, so the line returns an error unless metadata.collection.key equals canvas_model.collection_mint, as described."
+   }
+  },
+  {
+   "id": "r4-033",
+   "type": "binding",
+   "repo": "cascade-protocol/splits",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_protocol_config.rs:11",
+    "quote": "constraint = protocol_config.load()?.authority == authority.key() @ ErrorCode::Unauthorized",
+    "reason": "The constraint on protocol_config requires its authority field to equal the authority account's key."
+   },
+   "reader_b": {
+    "id": "r4-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_protocol_config.rs:11",
+    "quote": "constraint = protocol_config.load()?.authority == authority.key() @ ErrorCode::Unauthorized",
+    "reason": "The constraint on protocol_config compares its authority field with the authority account on every update_protocol_config call."
+   }
+  },
+  {
+   "id": "r4-034",
+   "type": "unbound",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-034",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:375",
+    "quote": "pub operator: UncheckedAccount<'info>,",
+    "reason": "SetOperator's validate only compares admin; operator's key is stored with no check."
+   },
+   "reader_b": {
+    "id": "r4-034",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:215",
+    "quote": "pool_manager.operator = ctx.accounts.operator.key();",
+    "reason": "operator is an UncheckedAccount with no attribute; SetOperator::validate only compares pool_manager.admin with admin, and the handler only stores operator's key."
+   }
+  },
+  {
+   "id": "r4-035",
+   "type": "binding",
+   "repo": "yuribodo/zksettle",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-035",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint_tokens.rs:29",
+    "quote": "seeds = [MINT_AUTHORITY_SEED, treasury.key().as_ref()],",
+    "reason": "mint_authority must equal the PDA derived from treasury's key, checked by Anchor before the handler."
+   },
+   "reader_b": {
+    "id": "r4-035",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint_tokens.rs:29",
+    "quote": "seeds = [MINT_AUTHORITY_SEED, treasury.key().as_ref()],",
+    "reason": "mint_authority must be the PDA derived from treasury.key(), checked on every call."
+   }
+  },
+  {
+   "id": "r4-036",
+   "type": "unknown",
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-036",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:73",
+    "quote": "ctx.remaining_accounts,",
+    "reason": "send_via_debridge forwards ctx.remaining_accounts to the SDK inside the cited range, and SendViaDebridge declares no accounts."
+   },
+   "reader_b": {
+    "id": "r4-036",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:73",
+    "quote": "ctx.remaining_accounts,",
+    "reason": "send_via_debridge declares no accounts at all (SendViaDebridge is empty) and passes ctx.remaining_accounts to invoke_debridge_send."
+   }
+  },
+  {
+   "id": "r4-037",
+   "type": "disagreement",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-037",
+    "label": "correct",
+    "deciding_line": "src/context.rs:464",
+    "quote": "bump = stake_account_metadata.metadata_bump,",
+    "reason": "TransferAccount takes stake_account_metadata mut with only seeds and bump, no owner account and no owner comparison in the handler (it overwrites owner); the listed instructions all have has_one = owner."
+   },
+   "reader_b": {
+    "id": "r4-037",
+    "label": "correct",
+    "deciding_line": "src/context.rs:464",
+    "quote": "bump = stake_account_metadata.metadata_bump,",
+    "reason": "TransferAccount.stake_account_metadata is mut with only seeds and bump, and the handler overwrites owner without comparing it; all five listed instructions carry has_one = owner."
+   }
+  },
+  {
+   "id": "r4-038",
+   "type": "disagreement",
+   "repo": "usedispatch/msg",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-038",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:542",
+    "quote": "if self.poster == editor.key() { return true; }",
+    "reason": "user_can_edit_settings accepts either poster == editor or a valid moderator token account held by editor, which are the two alternatives stated; the others all have has_one = poster."
+   },
+   "reader_b": {
+    "id": "r4-038",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:542",
+    "quote": "if self.poster == editor.key() { return true; }",
+    "reason": "post is mut and the editor constraint calls user_can_edit_settings, which succeeds only for the poster or, failing that, for a holder of a deserialisable token account of moderator_mint owned by editor with amount > 0, as stated."
+   }
+  },
+  {
+   "id": "r4-039",
+   "type": "unknown",
+   "repo": "yuribodo/zksettle",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-039",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:82",
+    "quote": "!ctx.accounts.holder_token_account.is_frozen(),",
+    "reason": "The require! holds exactly this call on holder_token_account; is_frozen has no body in the program, so the line alone does not show what is tested."
+   },
+   "reader_b": {
+    "id": "r4-039",
+    "label": "correct",
+    "deciding_line": "src/instructions/request_redemption.rs:82",
+    "quote": "!ctx.accounts.holder_token_account.is_frozen(),",
+    "reason": "The line is the condition of a require! on holder_token_account through is_frozen(), a method whose meaning is not on the line and which this program does not define."
+   }
+  },
+  {
+   "id": "r4-040",
+   "type": "binding",
+   "repo": "usedispatch/msg",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-040",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:427",
+    "quote": "seeds = [PROTOCOL_SEED.as_bytes(), VOTE_TRACK_SEED.as_bytes(), postbox.key().as_ref(), voter.key().as_ref()],",
+    "reason": "vote_tracker is an init PDA with voter's key in its seeds."
+   },
+   "reader_b": {
+    "id": "r4-040",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:427",
+    "quote": "seeds = [PROTOCOL_SEED.as_bytes(), VOTE_TRACK_SEED.as_bytes(), postbox.key().as_ref(), voter.key().as_ref()],",
+    "reason": "vote_tracker is init at a PDA whose seeds contain voter.key(), so its address is always derived from voter."
+   }
+  },
+  {
+   "id": "r4-041",
+   "type": "unknown",
+   "repo": "usedispatch/msg",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-041",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:499",
+    "quote": "SettingsData::PostRestriction{ post_restriction } => post_restriction.validate_reply_allowed(",
+    "reason": "create_post passes the poster key as interactor_key into this call; the files hold a body named validate_reply_allowed (src/post_restrictions.rs:112), a method whose receiver type is not on the cited lines."
+   },
+   "reader_b": {
+    "id": "r4-041",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:499",
+    "quote": "SettingsData::PostRestriction{ post_restriction } => post_restriction.validate_reply_allowed(",
+    "reason": "create_post reaches this call with poster's key as interactor_key; one body of that name exists (src/post_restrictions.rs:112) and the receiver's type is not visible on the cited lines."
+   }
+  },
+  {
+   "id": "r4-042",
+   "type": "binding",
+   "repo": "meditatingsloth/solora-anchor",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-042",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_event_config.rs:17",
+    "quote": "currency_mint.key().as_ref()",
+    "reason": "event_config is an init PDA whose seeds (lines 13-18) contain currency_mint's key, so its address is fixed by that account on every path."
+   },
+   "reader_b": {
+    "id": "r4-042",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_event_config.rs:17",
+    "quote": "currency_mint.key().as_ref()",
+    "reason": "event_config is init at a PDA whose seeds (13-18) contain currency_mint.key()."
+   }
+  },
+  {
+   "id": "r4-043",
+   "type": "binding",
+   "repo": "usedispatch/msg",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-043",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:384",
+    "quote": "associated_token::authority = new_moderator,",
+    "reason": "moderator_ata is created with init as the ATA whose authority is new_moderator, so the two are tied on every path."
+   },
+   "reader_b": {
+    "id": "r4-043",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:384",
+    "quote": "associated_token::authority = new_moderator,",
+    "reason": "moderator_ata is init (not init_if_needed) as the associated token account of new_moderator, so every success leaves its token authority equal to new_moderator."
+   }
+  },
+  {
+   "id": "r4-044",
+   "type": "unbound",
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-044",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:463",
+    "quote": "submission_authority: AccountInfo<'info>,",
+    "reason": "No attribute, and check_claiming's handler uses only instructions and submission; submission_authority is never read."
+   },
+   "reader_b": {
+    "id": "r4-044",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:463",
+    "quote": "submission_authority: AccountInfo<'info>,",
+    "reason": "The field has no attribute and the check_claiming handler uses only instructions and submission, never submission_authority."
+   }
+  },
+  {
+   "id": "r4-045",
+   "type": "unknown",
+   "repo": "mayflower-systems/mayflower",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-045",
+    "label": "correct",
+    "deciding_line": "src/instructions/bidder_position_withdraw.rs:89",
+    "quote": "let receipt = withdraw_credits(WithdrawCreditsArgs {",
+    "reason": "withdraw_credits is imported from mayf_reward_clearing and has no body in the program's files; its arguments are built from the five accounts named."
+   },
+   "reader_b": {
+    "id": "r4-045",
+    "label": "correct",
+    "deciding_line": "src/instructions/bidder_position_withdraw.rs:89",
+    "quote": "let receipt = withdraw_credits(WithdrawCreditsArgs {",
+    "reason": "The call is fed from all five named accounts and its error is propagated; the program directory only imports and calls withdraw_credits, with no body of that name."
+   }
+  },
+  {
+   "id": "r4-046",
+   "type": "disagreement",
+   "repo": "usedispatch/msg",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-046",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:339",
+    "quote": "mut,",
+    "reason": "Vote takes post mut with only seeds and bump; neither the handler nor validate_post_interaction_is_allowed reads post.poster, while the listed instructions have has_one = poster."
+   },
+   "reader_b": {
+    "id": "r4-046",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:340",
+    "quote": "seeds = [PROTOCOL_SEED.as_bytes(), POST_SEED.as_bytes(), postbox.key().as_ref(), &post_id.to_le_bytes()],",
+    "reason": "Vote.post is mut with only PDA seeds and the vote handler never compares post.poster; DeleteOwnPost (304), DeletePostByModerator (317) and EditPost (406) all carry has_one=poster."
+   }
+  },
+  {
+   "id": "r4-047",
+   "type": "binding",
+   "repo": "mayflower-systems/mayflower",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/channel_create.rs:87",
+    "quote": "seeds = [CHANNEL_EPOCH_REWARD_POT_ESCROW_SEED, channel.key().as_ref(), current_epoch.epoch_counter.to_le_bytes().as_ref()],",
+    "reason": "reward_pot_escrow_account is an init PDA with channel's key in its seeds."
+   },
+   "reader_b": {
+    "id": "r4-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/channel_create.rs:87",
+    "quote": "seeds = [CHANNEL_EPOCH_REWARD_POT_ESCROW_SEED, channel.key().as_ref(), current_epoch.epoch_counter.to_le_bytes().as_ref()],",
+    "reason": "reward_pot_escrow_account is init at a PDA whose seeds contain channel.key()."
+   }
+  },
+  {
+   "id": "r4-048",
+   "type": "binding",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-048",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:285",
+    "quote": "swap.sorted_mints().0.to_bytes().as_ref(),",
+    "reason": "pool is an init PDA whose seeds are taken from swap's sorted mints, so pool's address is derived from data of the swap account on every path."
+   },
+   "reader_b": {
+    "id": "r4-048",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:285",
+    "quote": "swap.sorted_mints().0.to_bytes().as_ref(),",
+    "reason": "pool is init at a PDA whose seeds include both sorted mints read from the swap account, so its address always depends on swap's data."
+   }
+  },
+  {
+   "id": "r4-049",
+   "type": "unbound",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-049",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/start_folio_migration.rs:63",
+    "quote": "pub new_folio: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; although the comment in validate() promises an owner check, the code checks only new_folio_program, and new_folio is used just as new authority and CPI account."
+   },
+   "reader_b": {
+    "id": "r4-049",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/start_folio_migration.rs:63",
+    "quote": "pub new_folio: UncheckedAccount<'info>,",
+    "reason": "Only mut is declared; the doc comment promises an owner check but validate() tests new_folio_program and never new_folio, which the handler uses only as the new authority and as a CPI account."
+   }
+  },
+  {
+   "id": "r4-050",
+   "type": "unbound",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-050",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/start_folio_migration.rs:82",
+    "quote": "pub new_folio_basket: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; validate() and the handler never compare it, it is only forwarded to the new folio program, whose checks are its own."
+   },
+   "reader_b": {
+    "id": "r4-050",
+    "label": "correct",
+    "deciding_line": "src/instructions/owner/migration/start_folio_migration.rs:82",
+    "quote": "pub new_folio_basket: UncheckedAccount<'info>,",
+    "reason": "new_folio_basket carries only mut, validate() never mentions it, and it is only forwarded into the CPI to the new folio program."
+   }
+  },
+  {
+   "id": "r4-051",
+   "type": "unknown",
+   "repo": "mayflower-systems/mayflower",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_channel_group.rs:75",
+    "quote": "let receipt = create_channel_group(LibCreateChannelGroupArgs {",
+    "reason": "The call takes channel_group's key and is imported from the mayf_reward_clearing crate; the program's files hold one body with that name, the instruction at src/lib.rs:23, which is not shown to be the one run."
+   },
+   "reader_b": {
+    "id": "r4-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_channel_group.rs:75",
+    "quote": "let receipt = create_channel_group(LibCreateChannelGroupArgs {",
+    "reason": "The call receives channel_group's key; the program directory does hold a body of that name (the instruction at src/lib.rs:23), while the callee is imported from mayf_reward_clearing, so the body found is rightly not taken as proven."
+   }
+  },
+  {
+   "id": "r4-052",
+   "type": "unknown",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-052",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:888",
+    "quote": "} = stake_account_positions.slash_positions(",
+    "reason": "The call takes current_epoch (from config), publisher.key and governance_target_account; one body of that name exists (src/state/positions.rs:277), a method whose receiver type is not on the cited lines."
+   },
+   "reader_b": {
+    "id": "r4-052",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:888",
+    "quote": "} = stake_account_positions.slash_positions(",
+    "reason": "The call receives values from all four named accounts and propagates its error; one body of that name exists (src/state/positions.rs:277) and the receiver's type is not shown on the cited lines."
+   }
+  },
+  {
+   "id": "r4-053",
+   "type": "unknown",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-053",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:348",
+    "quote": ".read_position(i)?",
+    "reason": "The cited lines call read_position on the positions array; the program has one body of it (src/state/positions.rs:192) and the call line does not show the receiver type or the check."
+   },
+   "reader_b": {
+    "id": "r4-053",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:348",
+    "quote": ".read_position(i)?",
+    "reason": "The call is a method on the array loaded from stake_account_positions; one body of that name exists (src/state/positions.rs:192) and the receiver's type is not shown on the cited lines."
+   }
+  },
+  {
+   "id": "r4-054",
+   "type": "binding",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-054",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_deposit_entry.rs:22",
+    "quote": "has_one = registrar,",
+    "reason": "has_one makes Anchor require voter.registrar == registrar.key() before the handler runs."
+   },
+   "reader_b": {
+    "id": "r4-054",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_deposit_entry.rs:22",
+    "quote": "has_one = registrar,",
+    "reason": "has_one on voter requires its stored registrar to equal the registrar account's key on every call."
+   }
+  },
+  {
+   "id": "r4-055",
+   "type": "disagreement",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-055",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/mod.rs:25",
+    "quote": "#[account(mut)]",
+    "reason": "Penalty takes voter mut with no has_one or seeds, and restrict_batch_minting only compares realm_authority; the listed instructions have has_one = voter_authority."
+   },
+   "reader_b": {
+    "id": "r4-055",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/mod.rs:25",
+    "quote": "#[account(mut)]",
+    "reason": "Penalty.voter is a mut AccountLoader<Voter> with no relation, and restrict_batch_minting checks only registrar.realm_authority; all ten listed instructions carry has_one = voter_authority on voter."
+   }
+  },
+  {
+   "id": "r4-056",
+   "type": "unknown",
+   "repo": "cascade-protocol/splits",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-056",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_split_config.rs:120",
+    "quote": "let ata_info = &ctx.remaining_accounts[i];",
+    "reason": "The create_split_config handler, called from the cited function, reads recipient ATAs out of remaining_accounts and checks them there."
+   },
+   "reader_b": {
+    "id": "r4-056",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_split_config.rs:120",
+    "quote": "let ata_info = &ctx.remaining_accounts[i];",
+    "reason": "create_split_config's handler reads one undeclared token account per recipient from remaining_accounts and validates it there."
+   }
+  },
+  {
+   "id": "r4-057",
+   "type": "binding",
+   "repo": "plutoniansgame/canvas",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-057",
+    "label": "correct",
+    "deciding_line": "src/program_accounts.rs:137",
+    "quote": "canvas_model.key().as_ref(),",
+    "reason": "The association is an init PDA whose seeds (134-140) contain canvas_model's key."
+   },
+   "reader_b": {
+    "id": "r4-057",
+    "label": "correct",
+    "deciding_line": "src/program_accounts.rs:137",
+    "quote": "canvas_model.key().as_ref(),",
+    "reason": "The association account is init at a PDA whose seeds (134-140) contain canvas_model.key()."
+   }
+  },
+  {
+   "id": "r4-058",
+   "type": "unbound",
+   "repo": "magicblock-labs/SOAR",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-058",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:661",
+    "quote": "pub new_metadata: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; it goes to the create_metadata_account and create_master_edition_account CPIs with no derivation or comparison in this program."
+   },
+   "reader_b": {
+    "id": "r4-058",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:661",
+    "quote": "pub new_metadata: UncheckedAccount<'info>,",
+    "reason": "new_metadata carries only mut and is only passed into the two Metaplex CPIs in utils.rs, with no derivation or comparison in this program."
+   }
+  },
+  {
+   "id": "r4-059",
+   "type": "unknown",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-059",
+    "label": "correct",
+    "deciding_line": "src/utils/accounts/folio.rs:168",
+    "quote": ".div(&Decimal::ONE_E18)?;",
+    "reason": "The chain computed from the DAO fee floor ends in div on shared::utils::Decimal; no fn div exists in the program's own files."
+   },
+   "reader_b": {
+    "id": "r4-059",
+    "label": "correct",
+    "deciding_line": "src/utils/accounts/folio.rs:168",
+    "quote": ".div(&Decimal::ONE_E18)?;",
+    "reason": "mint_folio_token reaches this through calculate_fees_for_minting with the fee floor from the two fee configs; no fn div exists under programs/folio."
+   }
+  },
+  {
+   "id": "r4-060",
+   "type": "unbound",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-060",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/decrease_rewards.rs:30",
+    "quote": "pub reward_pool: UncheckedAccount<'info>,",
+    "reason": "reward_pool has no attribute and the handler never compares it with registrar.reward_pool (unlike stake or unlock_tokens); it is only forwarded to the rewards CPI."
+   },
+   "reader_b": {
+    "id": "r4-060",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/decrease_rewards.rs:30",
+    "quote": "pub reward_pool: UncheckedAccount<'info>,",
+    "reason": "Unlike unlock_tokens and claim, decrease_rewards never compares reward_pool with registrar.reward_pool; it has no attribute and is only forwarded to the CPI."
+   }
+  },
+  {
+   "id": "r4-061",
+   "type": "unbound",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-061",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:252",
+    "quote": "#[account(executable)]",
+    "reason": "executable is the only attribute; unlock_tokens compares reward_pool and delegate but uses rewards_program only as the CPI program id."
+   },
+   "reader_b": {
+    "id": "r4-061",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:252",
+    "quote": "#[account(executable)]",
+    "reason": "In Stake, executable is the only test on rewards_program; unlock_tokens checks reward_pool and delegate but only passes rewards_program on as the CPI program id."
+   }
+  },
+  {
+   "id": "r4-062",
+   "type": "unbound",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r4-062",
+    "label": "wrong",
+    "deciding_line": "src/instructions/crank/crank_fee_distribution.rs:95",
+    "quote": "self.cranker.key() == fee_distribution.cranker,",
+    "reason": "validate(), called by the handler at line 129, has check_condition! that returns InvalidCranker unless cranker equals the key stored in fee_distribution, so a check does exist."
+   },
+   "reader_b": {
+    "id": "r4-062",
+    "label": "wrong",
+    "deciding_line": "src/instructions/crank/crank_fee_distribution.rs:95",
+    "quote": "self.cranker.key() == fee_distribution.cranker,",
+    "reason": "validate(), called unconditionally by the handler at line 129, wraps this comparison in check_condition! and returns InvalidCranker when it is false, so cranker is checked against the fee distribution account."
+   }
+  },
+  {
+   "id": "r4-063",
+   "type": "no_signer",
+   "repo": "cascade-protocol/splits",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-063",
+    "label": "correct",
+    "deciding_line": "src/instructions/execute_split.rs:49",
+    "quote": "pub executor: AccountInfo<'info>,",
+    "reason": "No Signer, signer attribute or is_signer test exists; the split_config PDA signs transfer_checked, so tokens leave the vault without any account signing."
+   },
+   "reader_b": {
+    "id": "r4-063",
+    "label": "correct",
+    "deciding_line": "src/instructions/execute_split.rs:253",
+    "quote": "token_interface::transfer_checked(cpi_ctx, protocol_fee, ctx.accounts.mint.decimals)?;",
+    "reason": "ExecuteSplit has no Signer (executor is a plain AccountInfo), no is_signer test exists in the handler or helpers, and the vault transfer is signed only by the split_config PDA seeds."
+   }
+  },
+  {
+   "id": "r4-064",
+   "type": "binding",
+   "repo": "magicblock-labs/SOAR",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-064",
+    "label": "correct",
+    "deciding_line": "src/instructions/verify_reward.rs:10",
+    "quote": "require_keys_eq!(decoded.mint, mint.key());",
+    "reason": "decoded is the Metadata deserialized from metadata_to_verify, and its mint field must equal mint's key on every path."
+   },
+   "reader_b": {
+    "id": "r4-064",
+    "label": "correct",
+    "deciding_line": "src/instructions/verify_reward.rs:10",
+    "quote": "require_keys_eq!(decoded.mint, mint.key());",
+    "reason": "decoded is the Metaplex metadata read from metadata_to_verify, and this unconditional comparison ties its mint field to the mint account."
+   }
+  },
+  {
+   "id": "r4-065",
+   "type": "unbound",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-065",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:385",
+    "quote": "pub beneficiary: UncheckedAccount<'info>,",
+    "reason": "SetBeneficiary's validate only compares admin; beneficiary's key is stored into pool_manager with no check."
+   },
+   "reader_b": {
+    "id": "r4-065",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:224",
+    "quote": "pool_manager.beneficiary = ctx.accounts.beneficiary.key();",
+    "reason": "beneficiary is an UncheckedAccount with no attribute; SetBeneficiary::validate looks only at admin and the handler only stores the beneficiary key."
+   }
+  },
+  {
+   "id": "r4-066",
+   "type": "unknown",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-066",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:196",
+    "quote": "let seeds: &[&[&[u8]]] = gen_pool_signer_seeds!(ctx.accounts.pool);",
+    "reason": "The cited line invokes the macro on pool, and the line alone does not show what the macro does."
+   },
+   "reader_b": {
+    "id": "r4-066",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:196",
+    "quote": "let seeds: &[&[&[u8]]] = gen_pool_signer_seeds!(ctx.accounts.pool);",
+    "reason": "In send_fees_to_beneficiary this line invokes the named macro on ctx.accounts.pool, and what it expands to (src/macros.rs) is not visible on the line."
+   }
+  },
+  {
+   "id": "r4-067",
+   "type": "binding",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-067",
+    "label": "correct",
+    "deciding_line": "src/context.rs:158",
+    "quote": "#[account(seeds = [AUTHORITY_SEED.as_bytes(), stake_account_positions.key().as_ref()], bump = stake_account_metadata.authority_bump)]",
+    "reason": "custody_authority must be the PDA derived from stake_account_positions' key."
+   },
+   "reader_b": {
+    "id": "r4-067",
+    "label": "correct",
+    "deciding_line": "src/context.rs:158",
+    "quote": "#[account(seeds = [AUTHORITY_SEED.as_bytes(), stake_account_positions.key().as_ref()], bump = stake_account_metadata.authority_bump)]",
+    "reason": "WithdrawStake.custody_authority must be the PDA derived from stake_account_positions.key(), checked on every call."
+   }
+  },
+  {
+   "id": "r4-068",
+   "type": "unknown",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-068",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:136",
+    "quote": "let seeds: &[&[&[u8]]] = gen_pool_signer_seeds!(ctx.accounts.pool);",
+    "reason": "unpause_swap invokes the macro on pool at the cited line, and the line alone does not show what the macro does."
+   },
+   "reader_b": {
+    "id": "r4-068",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:136",
+    "quote": "let seeds: &[&[&[u8]]] = gen_pool_signer_seeds!(ctx.accounts.pool);",
+    "reason": "In unpause_swap this line invokes the named macro on ctx.accounts.pool, and its expansion is not visible on the line."
+   }
+  },
+  {
+   "id": "r4-069",
+   "type": "unbound",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-069",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/slash.rs:43",
+    "quote": "pub deposit_mining: UncheckedAccount<'info>,",
+    "reason": "Only `mut`; the handler forwards it to the rewards CPI, and mining_owner is a plain argument never compared with it."
+   },
+   "reader_b": {
+    "id": "r4-069",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/slash.rs:43",
+    "quote": "pub deposit_mining: UncheckedAccount<'info>,",
+    "reason": "deposit_mining carries only mut and is only forwarded through cpi_instructions::slash; mining_owner is an instruction argument that is never compared with it."
+   }
+  },
+  {
+   "id": "r4-070",
+   "type": "binding",
+   "repo": "cascade-protocol/splits",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-070",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_protocol_authority.rs:11",
+    "quote": "constraint = protocol_config.load()?.authority == authority.key() @ ErrorCode::Unauthorized",
+    "reason": "The constraint requires protocol_config's authority field to equal the authority account's key."
+   },
+   "reader_b": {
+    "id": "r4-070",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_protocol_authority.rs:11",
+    "quote": "constraint = protocol_config.load()?.authority == authority.key() @ ErrorCode::Unauthorized",
+    "reason": "The constraint compares the stored authority field with the authority account and runs on every call before the handler."
+   }
+  },
+  {
+   "id": "r4-071",
+   "type": "unbound",
+   "repo": "cascade-protocol/splits",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-071",
+    "label": "correct",
+    "deciding_line": "src/instructions/execute_split.rs:49",
+    "quote": "pub executor: AccountInfo<'info>,",
+    "reason": "executor is a bare AccountInfo used only for its key in the SplitExecuted event."
+   },
+   "reader_b": {
+    "id": "r4-071",
+    "label": "correct",
+    "deciding_line": "src/instructions/execute_split.rs:49",
+    "quote": "pub executor: AccountInfo<'info>,",
+    "reason": "executor has no attribute and its only use in the handler is its key in the SplitExecuted event."
+   }
+  },
+  {
+   "id": "r4-072",
+   "type": "binding",
+   "repo": "saber-hq/pool-manager",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-072",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:201",
+    "quote": "from: ctx.accounts.fee_account.to_account_info(),",
+    "reason": "The handler always runs token::transfer from fee_account to beneficiary_account, and the SPL Token transfer fails unless both have the same mint."
+   },
+   "reader_b": {
+    "id": "r4-072",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:197",
+    "quote": "token::transfer(",
+    "reason": "The handler's only path is this transfer from fee_account to beneficiary_account through Program<Token>, and SPL Token rejects a transfer between accounts of different mints."
+   }
+  },
+  {
+   "id": "r4-073",
+   "type": "binding",
+   "repo": "plutoniansgame/canvas",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-073",
+    "label": "correct",
+    "deciding_line": "src/program_accounts.rs:18",
+    "quote": "collection_mint.key().as_ref()",
+    "reason": "canvas_model is an init PDA with collection_mint's key in its seeds."
+   },
+   "reader_b": {
+    "id": "r4-073",
+    "label": "correct",
+    "deciding_line": "src/program_accounts.rs:18",
+    "quote": "collection_mint.key().as_ref()",
+    "reason": "canvas_model is init at a PDA whose seeds (14-19) contain collection_mint.key()."
+   }
+  },
+  {
+   "id": "r4-074",
+   "type": "unbound",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-074",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/slash.rs:46",
+    "quote": "#[account(executable)]",
+    "reason": "executable is the only attribute on rewards_program; slash uses it only as the CPI program id and never compares its key."
+   },
+   "reader_b": {
+    "id": "r4-074",
+    "label": "correct",
+    "deciding_line": "src/instructions/penalties/slash.rs:46",
+    "quote": "#[account(executable)]",
+    "reason": "executable is the only test on rewards_program; the handler and cpi_instructions::slash use its key as the program to call without comparing it to any id."
+   }
+  },
+  {
+   "id": "r4-075",
+   "type": "disagreement",
+   "repo": "plutoniansgame/canvas",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-075",
+    "label": "correct",
+    "deciding_line": "src/program_accounts.rs:242",
+    "quote": "#[account(mut)]",
+    "reason": "canvas is mut with no has_one, and transfer_token_from_canvas_to_account never compares canvas.creator with any account; commit_mint has has_one = creator."
+   },
+   "reader_b": {
+    "id": "r4-075",
+    "label": "correct",
+    "deciding_line": "src/program_accounts.rs:242",
+    "quote": "#[account(mut)]",
+    "reason": "TransferTokenFromCanvasToAccount.canvas has no constraint besides mut and the handler never compares canvas.creator with an account (it only uses it in signer seeds); CommitMint.canvas has has_one = creator."
+   }
+  },
+  {
+   "id": "r4-076",
+   "type": "disagreement",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r4-076",
+    "label": "correct",
+    "deciding_line": "src/utils/accounts/folio_basket.rs:148",
+    "quote": ".find(|ta| ta.mint == mint)",
+    "reason": "remove_from_basket passes token_mint's key here and errors when no basket entry has it; update_basket_in_new_folio_program takes new_folio_basket mut and adds the mint when absent, so it does not require it."
+   },
+   "reader_b": {
+    "id": "r4-076",
+    "label": "correct",
+    "deciding_line": "src/utils/accounts/folio_basket.rs:148",
+    "quote": ".find(|ta| ta.mint == mint)",
+    "reason": "remove_from_basket always calls this with token_mint and errors when no entry matches; update_basket_in_new_folio_program takes new_folio_basket as mut and either returns Ok at once or adds the mint, never requiring it to be present."
+   }
+  }
+ ]
+}
