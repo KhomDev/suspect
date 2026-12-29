@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: vyper (experimental: checks and gaps may be wrong); 5 instructions; 10 accounts; 0 unbound; 52 LOC
 
 instruction deposit [src/vault.vy:24-28]
@@ -30,10 +30,9 @@ instruction sweep [src/vault.vy:36-39]
 instruction withdraw [src/vault.vy:41-46]
   self                     Account<Vault>               writable  [src/vault.vy:41-46]
       constraint: mut                                      [src/vault.vy:41-46] at attribute
-      constraint: constraint = self.balances == msg_sender.key() [src/vault.vy:41-46] at attribute
       guard:      self.balances[msg_sender] >= amount      [src/vault.vy:43] at handler
       guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:45] at handler
-      bound to:   msg_sender (field equality); msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
   msg_sender               Signer                       read-only, signer  [src/vault.vy:41-46]
       constraint: signer                                   [src/vault.vy:41-46] at attribute
       guard:      self.balances[msg_sender] >= amount      [src/vault.vy:43] at handler
@@ -56,7 +55,7 @@ instruction set_fee_bps [src/vault.vy:48-52]
 
 cross-instruction disagreements
   none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
-  2 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
+  1 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
 
 bodies read: 5 of 5; places that could not be followed: 1
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

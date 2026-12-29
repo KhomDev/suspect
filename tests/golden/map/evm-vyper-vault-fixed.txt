@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: vyper (experimental: checks and gaps may be wrong); 5 instructions; 12 accounts; 0 unbound; 55 LOC
 
 instruction deposit [src/vault.vy:24-28]
@@ -44,12 +44,11 @@ instruction sweep [src/vault.vy:37-41]
 instruction withdraw [src/vault.vy:43-49]
   self                     Account<Vault>               writable  [src/vault.vy:43-49]
       constraint: mut                                      [src/vault.vy:43-49] at attribute
-      constraint: constraint = self.balances == msg_sender.key() [src/vault.vy:43-49] at attribute
       constraint: constraint = nonreentrant(self)          [src/vault.vy:43-49] at attribute
       guard:      self.balances[msg_sender] >= amount      [src/vault.vy:46] at handler
       guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:47] at handler
       guard:      @nonreentrant (self)                     [src/vault.vy:44] at handler
-      bound to:   msg_sender (field equality); msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
   msg_sender               Signer                       read-only, signer  [src/vault.vy:43-49]
       constraint: signer                                   [src/vault.vy:43-49] at attribute
       guard:      self.balances[msg_sender] >= amount      [src/vault.vy:46] at handler
@@ -78,7 +77,6 @@ cross-instruction disagreements
     missing in:   deposit (self) [src/vault.vy:24-28]
     missing in:   withdraw (self) [src/vault.vy:43-49]
     at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
-  1 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
 
 bodies read: 5 of 5; places that could not be followed: 1
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing

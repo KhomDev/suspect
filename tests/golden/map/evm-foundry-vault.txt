@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: solidity (experimental: checks and gaps may be wrong); 7 instructions; 15 accounts; 1 unbound; 72 LOC
 
 instruction receive [src/Vault.sol:32-35]

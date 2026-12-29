@@ -21,7 +21,7 @@ you use a line from them.
    MCP: `suspect_map` with `target`. CLI: `suspect map <path>`.
 3. **Take one instruction at a time.** Ask for it in full instead of asking for the whole map.
    MCP: `suspect_map` with `target` and `instruction`. CLI: `suspect map --instruction <name> <path>`.
-4. **Treat each line as a question.** "No check was found for `vault`" means: go and see whether anything ties `vault` to
+4. **Treat each line as a question.** "No check found" for `vault` means: go and see whether anything ties `vault` to
    the rest of the instruction, and whether it matters.
 5. **Open the cited file and line before you repeat a claim.** Quote the source, not the tool. If the source disagrees with
    the tool, the source is right: drop the line and tell the user that the tool was wrong there.
@@ -35,10 +35,13 @@ you use a line from them.
 | no qualifier | the check runs on every path that succeeds |
 | `sometimes: <condition>` | the check runs only when the condition holds; ask what happens when it does not |
 | `unknown: <reason>` | the tool could not decide; read the source |
-| `no check was found` | nothing in the lines listed after `examined` binds the account |
+| `no check found` | nothing in the lines listed after `examined` looks at the account |
+| `tested only to pick a branch` | the account is compared, but the comparison rejects nothing by itself; ask what each branch allows |
+| `program that owns x` | the program that owns the account; `x.owner` is the `owner` field stored in it |
 | `no signer` | the instruction moves value or changes an authority and no signer was found |
 | `only its type is checked` | any account of that type is accepted; ask whether that is intended |
-| `enforced in ...; not in: ...` | instructions that write the same type do not agree; ask why |
+| `always enforced in ...; not in: ...` | instructions that take the same state type do not agree; ask why |
+| `experimental: a native entry point` | read by an experimental engine; check every line yourself |
 
 ## Do not
 

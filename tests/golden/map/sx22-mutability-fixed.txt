@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: anchor; 3 instructions; 11 accounts; 1 unbound; 110 LOC
 
 instruction initialize [programs/pool/src/lib.rs:19-24]
@@ -20,35 +20,35 @@ instruction deploy [programs/pool/src/lib.rs:26-40]
       bound to:   nothing; only its type is checked
   vault                    UncheckedAccount             writable  [programs/pool/src/lib.rs:63]
       constraint: mut                                      [programs/pool/src/lib.rs:63] at attribute
-      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:33]
+      unknown:    the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:33]
   yield_state              Account<YieldState>          writable  [programs/pool/src/lib.rs:66]
       by type:    owned by the program that declares `YieldState`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:66] at attribute
-      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:31]
+      unknown:    the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:31]
   yield_position           UncheckedAccount             writable  [programs/pool/src/lib.rs:68]
       constraint: mut                                      [programs/pool/src/lib.rs:68] at attribute
-      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:32]
+      unknown:    the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:32]
   yield_vault              UncheckedAccount             writable  [programs/pool/src/lib.rs:71]
       constraint: mut                                      [programs/pool/src/lib.rs:71] at attribute
-      unknown:    the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:34]
+      unknown:    the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:34]
   yield_program            UncheckedAccount             read-only  [programs/pool/src/lib.rs:74]
       bound to:   nothing; it is passed to cpi::deposit [programs/pool/src/lib.rs:37]
   accounts with no binding to anything: yield_program
-  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:31]
-  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:32]
-  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:33]
-  not followed: the body of method `cpi_handle_mut` is not in this source tree [programs/pool/src/lib.rs:34]
+  not followed: the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:31]
+  not followed: the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:32]
+  not followed: the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:33]
+  not followed: the files read hold no body of method `cpi_handle_mut` [programs/pool/src/lib.rs:34]
   examined: programs/pool/src/lib.rs:26-40, programs/pool/src/lib.rs:60-76
 
 instruction set_limit [programs/pool/src/lib.rs:42-47]
   config                   Account<Config>              writable  [programs/pool/src/lib.rs:80]
       by type:    owned by the program that declares `Config`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:80] at attribute
-      unknown:    the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:45]
+      unknown:    the files read hold no body of `token::transfer` [programs/pool/src/lib.rs:45]
   user                     Signer                       writable, signer  [programs/pool/src/lib.rs:82]
       constraint: mut                                      [programs/pool/src/lib.rs:82] at attribute
   required signer: user [programs/pool/src/lib.rs:82] at attribute
-  not followed: the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:45]
+  not followed: the files read hold no body of `token::transfer` [programs/pool/src/lib.rs:45]
 
 cross-instruction disagreements
   none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another

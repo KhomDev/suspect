@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: cosmwasm (experimental: checks and gaps may be wrong); 6 instructions; 13 accounts; 2 unbound; 195 LOC
 
 instruction instantiate [src/contract.rs:24-45]

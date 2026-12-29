@@ -3,6 +3,40 @@
 All notable changes to `suspect`. The format follows Keep a Changelog; the
 version is the crate version.
 
+## [1.0.0] - unreleased
+
+`suspect` is now two commands for Anchor programs: `map` and `diff`. How to move from 0.4.0 is in `docs/migration-1.0.md`.
+What was measured, with sample sizes and failed rounds, is in the README and in `eval/v1/`.
+
+### Added
+
+- `suspect diff <old> <new>` and `suspect diff --git <old>..<new>`: which account checks a change removes, weakens or adds,
+  per instruction. `--fail-on` sets the exit code, `--sarif` feeds code scanning, and `docs/github-action/` has a workflow.
+- Every check in the map says when it runs: always, only under a named condition, or unknown with the reason.
+- An account without a tie says why: no check, only its type, only a check that names no identity, only a test that picks a
+  branch, or undecided. Every absence lists the lines that were examined.
+- `suspect map` prints a one-screen summary. `--full`, `--instruction <name>` and `--unresolved` print the rest.
+- MCP tools `suspect_diff` and `suspect_coverage`; `SUSPECT_MCP_ROOT` limits the server to one directory and
+  `SUSPECT_MCP_TIMEOUT_SECS` ends a long run. The server speaks MCP 2026-07-28 and the versions before it.
+
+### Changed
+
+- Output contract `suspect.map/v2`; the diff is `suspect.diff/v1`.
+- Only Anchor is supported. Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm are marked experimental in every
+  format. `scan`, `explain`, `falsify`, `confirm`, `card` and `coverage` are frozen and hidden from `--help`.
+- MCP: `suspect_scan` and `suspect_confirm` are gone. `format` is `summary`, `full` or `json`. The registry name is
+  `io.github.KhomDev/suspect`.
+- The round-by-round research reports moved to `docs/history/`.
+
+### Fixed
+
+- The map claimed things that were not so. The Anchor engine now follows each path through an instruction instead of
+  collecting conditions. `tests/false_claims.rs`, `tests/round_one_claims.rs` and `tests/round_two_claims.rs` hold one test
+  and one counter-test per kind: a check inside a branch or after an early return printed as if it always ran, a comparison
+  that rejects nothing printed as a check, inverted conditions, checks in helpers, macros and constraints that were missed,
+  a type that already fixes the owner called unchecked, a lookup by the caller printed as an equality, and a body called
+  missing although it is in the files.
+
 ## [0.4.0] - 2026-12-28
 
 Multi-ecosystem precision fixes (R11), audit remediation (PR #39 & #40), honest
@@ -11,8 +45,8 @@ boolean combinator fixes (R12).
 
 ### Changed
 
-- **Cross-frontend guard polarity & boolean combinators (R12):** Enforced De Morgan polarity (`!(A || B) = !A && !B`, `!(A && B)` enforces neither side alone), top-level `&&`/`||` (`and`/`or`) splitting, unary `!`/`not` negation, and direct sender-exclusion (`!=`) filtering across Foundry, Vyper (`if ...: raise` regression fixed), Move, and CosmWasm (`syn::Expr` AST traversal). Passes all 40 cases in the targeted guard-polarity panel R12 was built to fix (up from 22/40 on R11; this 40-case count is a targeted regression panel, not a real-world accuracy figure). See `docs/research-r12.md`.
-- **Multi-ecosystem precision & audit remediation (R11, PR #38/#39/#40):** Removed fabricated Solidity `only*` checks, emitted honest `Unknown`s across all four non-Solana frontends, added matched replay auditing, and corrected R7–R10 reader provenance wording. See `docs/research-r11.md` and `docs/audit-remediation.md`.
+- **Cross-frontend guard polarity & boolean combinators (R12):** Enforced De Morgan polarity (`!(A || B) = !A && !B`, `!(A && B)` enforces neither side alone), top-level `&&`/`||` (`and`/`or`) splitting, unary `!`/`not` negation, and direct sender-exclusion (`!=`) filtering across Foundry, Vyper (`if ...: raise` regression fixed), Move, and CosmWasm (`syn::Expr` AST traversal). Passes all 40 cases in the targeted guard-polarity panel R12 was built to fix (up from 22/40 on R11; this 40-case count is a targeted regression panel, not a real-world accuracy figure). See `docs/history/research-r12.md`.
+- **Multi-ecosystem precision & audit remediation (R11, PR #38/#39/#40):** Removed fabricated Solidity `only*` checks, emitted honest `Unknown`s across all four non-Solana frontends, added matched replay auditing, and corrected R7–R10 reader provenance wording. See `docs/history/research-r11.md` and `docs/history/audit-remediation.md`.
 
 - **`suspect map` states what holds once a check has passed.** `if a != b { return Err }` was printed as an inequality and
   `if a == b { return Err }` as an equality; an `if` that rejects nothing was printed as a check. Conditions with `||`
@@ -34,7 +68,7 @@ The map is still the product, now across five ecosystems: Solana (Anchor, Native
 Pinocchio), Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos),
 and CosmWasm. It still gives no severity and no verdict. No held-out test has been
 run, so no recall number is claimed, and every generator stays off by default.
-The rounds below are measured in `docs/research-r7.md` to `docs/research-r10.md`.
+The rounds below are measured in `docs/history/research-r7.md` to `docs/history/research-r10.md`.
 
 ### Added
 
@@ -95,7 +129,7 @@ V1/V2/FINAL round has run and no held-out number is claimed.
 - E2 callee contracts for CPI (`data/cpi_contracts.json`, `eval/tools/cpi_contracts_build.py`) and E3 field-binding
   provenance in the map ("declared on X", no self-binding); goldens and 63 public pins updated.
 - Seven production planting operators, `plant_scale.py --jobs`, a production panel, and `peer_lattice.py` (a measurement
-  prototype). T1 baseline 10/320 (3.1%); `SUSPECT_CEILING_R5.md` records the stop rule.
+  prototype). T1 baseline 10/320 (3.1%); `docs/history/SUSPECT_CEILING_R5.md` records the stop rule.
 - Mutation-kill tests for `anchor.rs`, `native.rs`, `relations.rs`, `map.rs`; `.cargo/mutants.toml` pins each equivalent
   mutant with its reason.
 - DEV recall with the v5 production units (`eval/results/dev-r5-v5.json`), GATE-candidate emission counts, the labeller
@@ -120,7 +154,7 @@ V1/V2/FINAL round has run and no held-out number is claimed.
 - `eval/PREREGISTRATION_AMENDMENT_4.md`: `gt-unmapped` units are misses in the
   primary number; one global cluster cap on the primary unit set; an exposed
   repository's unit is DEV.
-- `docs/d3-ci-design.md`: the public-repo-only D3 design (D3 itself is not run).
+- `docs/history/d3-ci-design.md`: the public-repo-only D3 design (D3 itself is not run).
 - `measure.py --allow-subset`: a run that measures fewer than every sealed corpus
   is an error unless the flag is given, and the flag is recorded in the output.
 

@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: move (experimental: checks and gaps may be wrong); 4 instructions; 9 accounts; 0 unbound; 78 LOC
 
 instruction deposit [sources/vault.move:41-44]

@@ -1,47 +1,36 @@
 # suspect
 
-**Lists every account or access-control check in a smart contract, and shows where the contract's own entry points disagree about one.**
+**Shows which checks bind each account in a Solana Anchor program, and which checks a change removes.**
 
-`suspect map` reads the source of a Solana (Anchor, Native, Pinocchio), Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos), or CosmWasm project. For each instruction or entry point it prints every account or state item, what checks it, and the ones nothing checks. Then it compares entry points: if one enforces a relation on a state type and another that writes the same type does not, it names both. It gives no severity and no verdict. You decide whether the difference matters.
+- `suspect map` lists, for each instruction, every account, what checks it, on which paths, and the accounts it found no
+  check for.
+- `suspect diff` compares two versions and lists the checks that were removed, weakened or added.
 
-It works offline and does not run the program.
+It reads source files, works offline, builds nothing and runs nothing. It gives no severity and no verdict: every line is a
+question for the person who reviews the code.
+
+## Limits first
+
+- **It is wrong sometimes.** The measured rates are [below](#measured-accuracy). Open the cited line before you rely on one.
+- **An empty map or diff does not mean the program is safe.** Two instructions that are both wrong agree with each other.
+- **It sees source only.** Deployed state, the client, the upgrade authority and the code of other programs are invisible.
+- **It does not judge arithmetic, amounts, times or the order of operations.** The diff does not compare conditions on them.
+- **What it cannot follow it lists as unknown**, for example macros that generate code, trait objects and bodies in other
+  crates. `suspect map --unresolved` prints those places.
+- **Only Anchor is supported.** Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm are experimental: no accuracy
+  was measured for them in this version, and the output says so.
+
+All known gaps are in [docs/limitations.md](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md).
 
 ## Install
 
 ```bash
-cargo install suspect --locked   # Rust 1.95 or newer (published on crates.io; or use --git https://github.com/KhomDev/suspect)
-suspect map path/to/program
+cargo install suspect --locked   # Rust 1.95 or newer
 ```
 
-## MCP server
+## A map
 
-The same install also puts `suspect-mcp` on your `PATH`. It speaks MCP over stdio and exposes three tools: `suspect_map`, `suspect_scan`, and `suspect_confirm`. Point your MCP client at it:
-
-```json
-{
-  "mcpServers": {
-    "suspect": {
-      "command": "suspect-mcp",
-      "args": []
-    }
-  }
-}
-```
-
-Its MCP Registry name is `io.github.khomdev/suspect` ([server.json](https://github.com/KhomDev/suspect/blob/main/server.json)).
-
-## AI skill
-
-[skills/suspect/SKILL.md](https://github.com/KhomDev/suspect/blob/main/skills/suspect/SKILL.md) tells an AI agent how to run `suspect`, which frontend flags exist, and how to read the output. Copy that folder into your agent's skills directory, for example:
-
-```bash
-mkdir -p ~/.claude/skills/suspect
-curl -fsSL https://raw.githubusercontent.com/KhomDev/suspect/main/skills/suspect/SKILL.md -o ~/.claude/skills/suspect/SKILL.md
-```
-
-## Example
-
-A Solana Anchor example. Both instructions pay out of the same vault. Only the first checks who owns it:
+Both instructions pay out of the same vault. Only the first one checks who owns it:
 
 <!-- BEGIN GENERATED MAP SOURCE -->
 ```rust
@@ -63,60 +52,112 @@ pub struct WithdrawFees<'info> {
 ```
 <!-- END GENERATED MAP SOURCE -->
 
-The end of what `suspect map examples/two-withdraws` prints:
+`suspect map examples/two-withdraws` prints:
 
 <!-- BEGIN GENERATED MAP EXAMPLE -->
 ```text
-cross-instruction disagreements
-  Vault: authority == authority.key()
-    enforced in:  withdraw (vault) [src/lib.rs:29]
-    missing in:   withdraw_fees (vault) [src/lib.rs:37]
-    at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
-
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 2 instructions; 4 accounts; 0 unbound; 46 LOC
 bodies read: 2 of 2; places that could not be followed: 0
-blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: arithmetic, ordering and economic rules are not examined
+
+only the type of these accounts is checked
+  withdraw_fees: vault [src/lib.rs:16-18]
+
+instructions that disagree
+  Vault: `authority == authority.key()` is always enforced in 1 place(s); not in: withdraw_fees
+
+These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
 ```
 <!-- END GENERATED MAP EXAMPLE -->
 
-## What the map cannot tell you
+`suspect map --instruction withdraw_fees` prints one instruction in full, and `--full` prints all of them.
 
-- **It is not a bug list.** A difference can be intended, and two instructions that are both wrong agree with each other.
-- **A short map is not a clean result.** Code the parser could not follow is counted at the end of the output. Zero-copy programs with no `#[account(...)]` checks give a short map.
-- **It cannot see deployed state:** admin settings, oracle accounts, upgrade authority.
-- **Map accuracy is being re-measured after audit fixes.** Earlier AI-adjudicated Solana packets reported 148/162 (91.4%) strict accuracy, but a subsequent audit found 11 native cells that printed the rejection condition inverted as if it were the enforced check (bringing that set to 84.6% overall and 48.3% on native), alongside fabricated `msg_sender` checks on unresolved Solidity `only*` modifiers. Those defects are now fixed; independent re-labeling on unseen repositories with human review is tracked separately before claiming a headline accuracy rate.
+## A diff
 
-More in [docs/limitations.md](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md) and [docs/map.md](https://github.com/KhomDev/suspect/blob/main/docs/map.md).
+Someone moves `skim` to a new accounts struct and the `has_one = authority` does not come along.
+`suspect diff examples/vault-anchor-fixed examples/vault-anchor` prints:
 
-## Experimental: generators, off by default
+<!-- BEGIN GENERATED DIFF EXAMPLE -->
+```text
+suspect diff - what changed in the account checks (suspect 1.0.0-rc.1)
+framework: anchor
+old: examples/vault-anchor-fixed; 5 instructions
+new: examples/vault-anchor; 5 instructions
 
-`suspect scan --experimental` also guesses where a bug might be. **The guesses do not work**, so every generator is off by default:
+checks removed
+  vault.authority == authority.key()
+      in: skim
+      old [programs/vault/src/lib.rs:64]  new [programs/vault/src/lib.rs:71]
 
-| Test (all on data used during development) | suspect | plain checklist |
-|---|---|---|
-| Known bugs found in the top 25 guesses, 39 cases | 5 of 39 | 6 of 39 |
-| The same, production programs only, 17 cases | 0 of 17 | 3 of 17 |
-| Planted bugs found in production code, 320 cases | 10 of 320 (3.1%) | not recorded |
+accounts no longer tied to anything, or new with no check
+  vault: was bound to authority; only its type is checked
+      in: skim
+      old [programs/vault/src/lib.rs:64]  new [programs/vault/src/lib.rs:71]
 
-The full tables and every earlier round are in [docs/benchmark.md](https://github.com/KhomDev/suspect/blob/main/docs/benchmark.md). Why the work stopped is in [SUSPECT_CEILING_R5.md](https://github.com/KhomDev/suspect/blob/main/SUSPECT_CEILING_R5.md).
+places that could not be followed: 0 before, 0 now; bodies read: 5 of 5 before, 5 of 5 now
+```
+<!-- END GENERATED DIFF EXAMPLE -->
+
+In a repository, compare two revisions without touching the working tree:
+
+```bash
+suspect diff --git main..HEAD
+suspect diff --git main..HEAD --fail-on removed,weakened   # exit code 3 when a check went away
+```
+
+[docs/github-action/suspect-diff.yml](https://github.com/KhomDev/suspect/blob/main/docs/github-action/suspect-diff.yml) runs
+it on every pull request.
+
+## Measured accuracy
+
+@@RESULTS@@
 
 ## Commands
 
-| command | what it does |
+| Command | What it does |
 |---|---|
-| `suspect map <target> [--json] [--sarif] [--framework <name>]` | the account map ([output contract](https://github.com/KhomDev/suspect/blob/main/docs/map.md), [JSON schema](https://github.com/KhomDev/suspect/blob/main/schemas/suspect.map.v1.schema.json)) |
-| `suspect coverage <target>` | which instructions could be read, and why not |
-| `suspect scan <target> --experimental` | the generators above; without the flag it prints no guesses |
-| `suspect explain <SXnn>` | why a generator exists and how it can be wrong |
-| `suspect falsify <id> --emit <dir>` | the test that would disprove a guess, as files for [realism-gate](https://github.com/KhomDev/realism-gate) and [priorart](https://github.com/KhomDev/priorart) |
-| `suspect confirm <id> --program <dir> --emit <dir> --location local` | runs that test for one kind of guess; [very narrow](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md) |
+| `suspect map [path]` | one-screen summary; `--full`, `--instruction <name>`, `--unresolved`, `--json`, `--sarif` |
+| `suspect diff <old> <new>` or `suspect diff --git <old>..<new> [repository]` | what changed in the checks; `--fail-on <kind>`, `--json`, `--sarif` |
 
-How the three tools fit together is in [docs/pipeline.md](https://github.com/KhomDev/suspect/blob/main/docs/pipeline.md).
+The output formats are described in [docs/map.md](https://github.com/KhomDev/suspect/blob/main/docs/map.md), with schemas for
+[the map](https://github.com/KhomDev/suspect/blob/main/schemas/suspect.map.v2.schema.json) and
+[the diff](https://github.com/KhomDev/suspect/blob/main/schemas/suspect.diff.v1.schema.json). Coming from 0.4.0? Read
+[docs/migration-1.0.md](https://github.com/KhomDev/suspect/blob/main/docs/migration-1.0.md).
 
-## Status
+## MCP server and agent skill
 
-**0.4.0.** The map is the product, across Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui and Aptos), and CosmWasm. No held-out test has been run, so no recall number is claimed. Changes are in [CHANGELOG.md](https://github.com/KhomDev/suspect/blob/main/CHANGELOG.md).
+The same install puts `suspect-mcp` on your `PATH`. It speaks MCP over stdio and has three tools: `suspect_map`,
+`suspect_diff` and `suspect_coverage`.
+
+```json
+{
+  "mcpServers": {
+    "suspect": {
+      "command": "suspect-mcp",
+      "env": { "SUSPECT_MCP_ROOT": "/path/to/your/code" }
+    }
+  }
+}
+```
+
+With `SUSPECT_MCP_ROOT` set, the server refuses every path outside that directory. [skills/suspect/SKILL.md](https://github.com/KhomDev/suspect/blob/main/skills/suspect/SKILL.md)
+tells an agent how to run it and how to read a line.
+
+mcp-name: io.github.KhomDev/suspect
+
+## Related tools
+
+None of these was run against `suspect`, so there is no comparison here, only links:
+[Slither `vars-and-auth`](https://github.com/crytic/slither/wiki/Printer-documentation#variables-written-and-authorization)
+(Solidity), [Trail of Bits `entry-point-analyzer`](https://github.com/trailofbits/skills),
+[Radar](https://github.com/Auditware/radar) and [Sec3 X-ray](https://github.com/sec3-product/x-ray) (Solana).
+
+## History
+
+`suspect` began as a bug guesser. That part did not work: on known production bugs it found 0 of 17 where a plain checklist
+found 3. It is frozen, hidden from `--help`, and needs `--experimental`. The measurements are in
+[docs/benchmark.md](https://github.com/KhomDev/suspect/blob/main/docs/benchmark.md) and the round-by-round reports in
+[docs/history](https://github.com/KhomDev/suspect/tree/main/docs/history).
 
 ## Licence
 

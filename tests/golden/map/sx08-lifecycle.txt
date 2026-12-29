@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: anchor; 4 instructions; 12 accounts; 0 unbound; 84 LOC
 
 instruction deposit [programs/pool/src/lib.rs:10-13]

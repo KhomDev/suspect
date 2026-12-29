@@ -1,4 +1,4 @@
-suspect map - account-constraint map (suspect 0.4.0)
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: anchor; 2 instructions; 6 accounts; 0 unbound; 97 LOC
 
 instruction initialize [programs/pool/src/lib.rs:27-32]
@@ -17,15 +17,15 @@ instruction stake [programs/pool/src/lib.rs:36-43]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:73]
       by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:73] at attribute
-      unknown:    the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
+      unknown:    the files read hold no body of `token::transfer` [programs/pool/src/lib.rs:41]
   user                     Signer                       writable, signer  [programs/pool/src/lib.rs:75]
       constraint: mut                                      [programs/pool/src/lib.rs:75] at attribute
   vault                    SystemAccount                writable  [programs/pool/src/lib.rs:77]
       by type:    owned by the system program
       constraint: mut                                      [programs/pool/src/lib.rs:77] at attribute
-      unknown:    the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
+      unknown:    the files read hold no body of `token::transfer` [programs/pool/src/lib.rs:41]
   required signer: user [programs/pool/src/lib.rs:75] at attribute
-  not followed: the body of `token::transfer` is not in this source tree [programs/pool/src/lib.rs:41]
+  not followed: the files read hold no body of `token::transfer` [programs/pool/src/lib.rs:41]
 
 cross-instruction disagreements
   none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another

@@ -33,24 +33,34 @@ fn readme_map_example_matches_fixture() {
     let src = std::fs::read_to_string(dir.join("src/lib.rs"))
         .unwrap()
         .replace("\r\n", "\n");
-    // The two `Accounts` structs: the only difference between the instructions.
     let from = src.find("#[derive(Accounts)]").expect("first struct");
     let to = src.find("#[account]\n").expect("state type");
     block("README.md", "GENERATED MAP SOURCE", "rust", &src[from..to]);
 
-    let (program, _w) = load_program(&dir, FrameworkChoice::Auto).expect("parse");
-    let text = map::text(&map::build(&program));
-    let tail = text
-        .find("cross-instruction disagreements")
-        .expect("section");
-    let shown = &text[tail..];
-    // What the README says the example shows.
-    assert!(shown.contains("enforced in:  withdraw (vault)"), "{shown}");
+    let (program, _) = load_program(&dir, FrameworkChoice::Auto).expect("parse");
+    let shown = map::summary(&map::build(&program));
     assert!(
-        shown.contains("missing in:   withdraw_fees (vault)"),
+        shown.contains("is always enforced in 1 place(s); not in: withdraw_fees"),
         "{shown}"
     );
-    block("README.md", "GENERATED MAP EXAMPLE", "text", shown);
+    block("README.md", "GENERATED MAP EXAMPLE", "text", &shown);
+}
+
+#[test]
+fn readme_diff_example_matches_the_command() {
+    let run = std::process::Command::new(env!("CARGO_BIN_EXE_suspect"))
+        .current_dir(root())
+        .args([
+            "diff",
+            "examples/vault-anchor-fixed",
+            "examples/vault-anchor",
+        ])
+        .output()
+        .unwrap();
+    let shown = String::from_utf8(run.stdout).unwrap().replace("\r\n", "\n");
+    let shown = &shown[..shown.find("blind spot:").expect("blind spots")];
+    assert!(shown.contains("checks removed"), "{shown}");
+    block("README.md", "GENERATED DIFF EXAMPLE", "text", shown);
 }
 
 #[test]
