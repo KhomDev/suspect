@@ -172,3 +172,18 @@ counted nowhere.
 
 `fix_pairs.py` first treated a rate limit as "no result", which emptied six of the eight searches. It now waits and
 repeats, or stops with an error. The candidate list was made again, before anyone had read it.
+
+## After G2 round 4: what the engine says since then
+
+G2 passed on the engine of commit `342371b` with one later fix. The engine was changed after that, because mutation testing (G7) and the cases written for
+it showed false conditions that no reader of round 4 had met. Two things are therefore measured on the later engine. Neither
+replaces a gate, and no threshold changes.
+
+- `still_printed.py` compares every claim labelled in rounds 1 to 4 with what the later engine prints for the same
+  repositories (`g2_still_printed.json`).
+- `new_claims.py` draws from what the later engine prints for the 62 repositories and the engine of round 4 did not: up to 20
+  each of `binding`, `disagreement` and `unknown`, with the claim texts of G2, and up to 20 of a further type, `condition`: a check
+  printed with "sometimes" and its condition. A `condition` claim is correct when the check exists at the place named and,
+  on every path that succeeds and on which the condition holds, the check has passed. A condition that repeats the check, that
+  can never hold or that is written the wrong way round makes it wrong. Two separate AI readers label the sample, as in G2, and the numbers of G2
+  (90% correct, lower bound 80%) are used to say whether it is good enough. This text was written before the draw.

@@ -66,6 +66,7 @@ def main() -> None:
         "not_fetched": [row["program"] for row in rows if not row["fetched"]],
         "failed": [row["program"] for row in fetched if not row["passed"]],
         "speed": {"program": nearest["program"], "lines": nearest["lines"], "median_seconds": round(median, 3), "seconds_for_25000_lines": round(scaled, 3)},
+        "slowest": max(fetched, key=lambda row: row["seconds"]),
         "rows": rows,
     }
     result["passed_without_fuzzing"] = not result["failed"] and scaled < gate["max_seconds_for_25000_lines"]

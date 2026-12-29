@@ -72,7 +72,7 @@
    "repo": "mithraiclabs/spl-token-staking",
    "commit": "d431c9cf0a693b925bc209c2ad1775b2aaa3c452",
    "instructions": 9,
-   "changes": 4,
+   "changes": 3,
    "reader": "Changes the stake pool key condition before InvalidStakePool from or to and."
   },
   {
