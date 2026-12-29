@@ -1,13 +1,13 @@
 {
- "suspect_commit": "d0e4437532ebdbf45b065a26832c5751fc91b925",
- "programs": 77,
+ "suspect_commit": "571e6ac57c9a5a09d4002a25306522b2a1095fce",
+ "programs": 89,
  "not_fetched": [],
  "failed": [],
  "speed": {
   "program": "Phat1911/Tributary",
   "lines": 22322,
-  "median_seconds": 0.235,
-  "seconds_for_25000_lines": 0.263
+  "median_seconds": 0.234,
+  "seconds_for_25000_lines": 0.262
  },
  "rows": [
   {
@@ -15,7 +15,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1927,
-   "seconds": 0.2,
+   "seconds": 0.08,
    "passed": true
   },
   {
@@ -23,7 +23,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 762,
-   "seconds": 0.12,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -31,7 +31,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 4461,
-   "seconds": 0.38,
+   "seconds": 0.19,
    "passed": true
   },
   {
@@ -39,7 +39,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 13993,
-   "seconds": 2.58,
+   "seconds": 2.19,
    "passed": true
   },
   {
@@ -47,7 +47,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 22322,
-   "seconds": 0.45,
+   "seconds": 0.33,
    "passed": true
   },
   {
@@ -55,7 +55,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 9567,
-   "seconds": 0.69,
+   "seconds": 0.55,
    "passed": true
   },
   {
@@ -63,7 +63,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 10112,
-   "seconds": 0.27,
+   "seconds": 0.2,
    "passed": true
   },
   {
@@ -71,7 +71,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1769,
-   "seconds": 0.09,
+   "seconds": 0.08,
    "passed": true
   },
   {
@@ -79,7 +79,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 11798,
-   "seconds": 1.19,
+   "seconds": 1.0,
    "passed": true
   },
   {
@@ -87,7 +87,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 3422,
-   "seconds": 0.12,
+   "seconds": 0.11,
    "passed": true
   },
   {
@@ -103,7 +103,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 12980,
-   "seconds": 0.49,
+   "seconds": 0.41,
    "passed": true
   },
   {
@@ -111,7 +111,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2645,
-   "seconds": 0.16,
+   "seconds": 0.12,
    "passed": true
   },
   {
@@ -119,7 +119,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 4396,
-   "seconds": 0.3,
+   "seconds": 0.22,
    "passed": true
   },
   {
@@ -135,7 +135,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1419,
-   "seconds": 0.08,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -143,7 +143,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 9755,
-   "seconds": 0.44,
+   "seconds": 0.34,
    "passed": true
   },
   {
@@ -151,7 +151,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2777,
-   "seconds": 0.16,
+   "seconds": 0.11,
    "passed": true
   },
   {
@@ -159,7 +159,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 7877,
-   "seconds": 0.7,
+   "seconds": 0.56,
    "passed": true
   },
   {
@@ -167,7 +167,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1949,
-   "seconds": 0.09,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -175,7 +175,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 4138,
-   "seconds": 0.22,
+   "seconds": 0.19,
    "passed": true
   },
   {
@@ -183,7 +183,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 4776,
-   "seconds": 0.2,
+   "seconds": 0.17,
    "passed": true
   },
   {
@@ -199,7 +199,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2958,
-   "seconds": 0.17,
+   "seconds": 0.12,
    "passed": true
   },
   {
@@ -207,7 +207,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1224,
-   "seconds": 0.08,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -215,7 +215,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 948,
-   "seconds": 0.09,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -223,7 +223,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 14496,
-   "seconds": 0.56,
+   "seconds": 0.42,
    "passed": true
   },
   {
@@ -231,7 +231,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1289,
-   "seconds": 0.08,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -239,7 +239,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1118,
-   "seconds": 0.08,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -247,7 +247,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2805,
-   "seconds": 0.14,
+   "seconds": 0.11,
    "passed": true
   },
   {
@@ -255,7 +255,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 5249,
-   "seconds": 0.14,
+   "seconds": 0.09,
    "passed": true
   },
   {
@@ -263,7 +263,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 11114,
-   "seconds": 0.58,
+   "seconds": 0.41,
    "passed": true
   },
   {
@@ -271,7 +271,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1298,
-   "seconds": 0.08,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -279,7 +279,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 8263,
-   "seconds": 0.24,
+   "seconds": 0.16,
    "passed": true
   },
   {
@@ -295,7 +295,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1437,
-   "seconds": 0.08,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -303,7 +303,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1664,
-   "seconds": 0.09,
+   "seconds": 0.08,
    "passed": true
   },
   {
@@ -311,7 +311,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 3803,
-   "seconds": 0.17,
+   "seconds": 0.12,
    "passed": true
   },
   {
@@ -319,7 +319,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 3733,
-   "seconds": 0.2,
+   "seconds": 0.16,
    "passed": true
   },
   {
@@ -327,7 +327,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1510,
-   "seconds": 0.08,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -335,7 +335,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 855,
-   "seconds": 0.06,
+   "seconds": 0.05,
    "passed": true
   },
   {
@@ -343,7 +343,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 1314,
-   "seconds": 0.08,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -359,7 +359,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 3044,
-   "seconds": 0.09,
+   "seconds": 0.08,
    "passed": true
   },
   {
@@ -367,7 +367,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2382,
-   "seconds": 0.11,
+   "seconds": 0.09,
    "passed": true
   },
   {
@@ -375,7 +375,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2068,
-   "seconds": 0.08,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -391,7 +391,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 2901,
-   "seconds": 0.09,
+   "seconds": 0.06,
    "passed": true
   },
   {
@@ -399,7 +399,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 3664,
-   "seconds": 0.17,
+   "seconds": 0.12,
    "passed": true
   },
   {
@@ -407,7 +407,103 @@
    "fetched": true,
    "exit": 0,
    "lines": 6302,
-   "seconds": 0.27,
+   "seconds": 0.22,
+   "passed": true
+  },
+  {
+   "program": "usedispatch/msg",
+   "fetched": true,
+   "exit": 0,
+   "lines": 947,
+   "seconds": 0.06,
+   "passed": true
+  },
+  {
+   "program": "yuribodo/zksettle",
+   "fetched": true,
+   "exit": 0,
+   "lines": 2880,
+   "seconds": 0.09,
+   "passed": true
+  },
+  {
+   "program": "plutoniansgame/canvas",
+   "fetched": true,
+   "exit": 0,
+   "lines": 792,
+   "seconds": 0.03,
+   "passed": true
+  },
+  {
+   "program": "pyth-network/governance",
+   "fetched": true,
+   "exit": 0,
+   "lines": 5309,
+   "seconds": 0.14,
+   "passed": true
+  },
+  {
+   "program": "debridge-finance/debridge-solana-sdk",
+   "fetched": true,
+   "exit": 0,
+   "lines": 466,
+   "seconds": 0.03,
+   "passed": true
+  },
+  {
+   "program": "magicblock-labs/SOAR",
+   "fetched": true,
+   "exit": 0,
+   "lines": 2716,
+   "seconds": 0.08,
+   "passed": true
+  },
+  {
+   "program": "metaplex-foundation/aura-staking",
+   "fetched": true,
+   "exit": 0,
+   "lines": 11210,
+   "seconds": 0.2,
+   "passed": true
+  },
+  {
+   "program": "cascade-protocol/splits",
+   "fetched": true,
+   "exit": 0,
+   "lines": 8014,
+   "seconds": 0.14,
+   "passed": true
+  },
+  {
+   "program": "saber-hq/pool-manager",
+   "fetched": true,
+   "exit": 0,
+   "lines": 755,
+   "seconds": 0.05,
+   "passed": true
+  },
+  {
+   "program": "reserve-protocol/reserve-index-dtfs-solana",
+   "fetched": true,
+   "exit": 0,
+   "lines": 9254,
+   "seconds": 0.31,
+   "passed": true
+  },
+  {
+   "program": "meditatingsloth/solora-anchor",
+   "fetched": true,
+   "exit": 0,
+   "lines": 2100,
+   "seconds": 0.11,
+   "passed": true
+  },
+  {
+   "program": "mayflower-systems/mayflower",
+   "fetched": true,
+   "exit": 0,
+   "lines": 1844,
+   "seconds": 0.08,
    "passed": true
   },
   {
@@ -415,7 +511,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 5475,
-   "seconds": 0.41,
+   "seconds": 0.3,
    "passed": true
   },
   {
@@ -423,7 +519,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 48365,
-   "seconds": 1.2,
+   "seconds": 0.89,
    "passed": true
   },
   {
@@ -431,7 +527,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 83987,
-   "seconds": 6.03,
+   "seconds": 4.72,
    "passed": true
   },
   {
@@ -439,7 +535,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 3523,
-   "seconds": 0.19,
+   "seconds": 0.12,
    "passed": true
   },
   {
@@ -447,7 +543,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 4280,
-   "seconds": 0.23,
+   "seconds": 0.22,
    "passed": true
   },
   {
@@ -455,7 +551,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 53070,
-   "seconds": 4.05,
+   "seconds": 3.97,
    "passed": true
   },
   {
@@ -463,7 +559,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 111072,
-   "seconds": 6.61,
+   "seconds": 5.84,
    "passed": true
   },
   {
@@ -471,7 +567,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 27681,
-   "seconds": 2.14,
+   "seconds": 1.55,
    "passed": true
   },
   {
@@ -479,7 +575,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 32457,
-   "seconds": 2.09,
+   "seconds": 1.61,
    "passed": true
   },
   {
@@ -487,7 +583,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 91534,
-   "seconds": 13.03,
+   "seconds": 9.94,
    "passed": true
   },
   {
@@ -495,7 +591,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 148919,
-   "seconds": 20.95,
+   "seconds": 16.84,
    "passed": true
   },
   {
@@ -503,7 +599,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 5792,
-   "seconds": 0.22,
+   "seconds": 0.2,
    "passed": true
   },
   {
@@ -511,7 +607,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 11725,
-   "seconds": 0.38,
+   "seconds": 0.31,
    "passed": true
   },
   {
@@ -519,7 +615,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 7977,
-   "seconds": 0.33,
+   "seconds": 0.27,
    "passed": true
   },
   {
@@ -527,7 +623,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 7977,
-   "seconds": 0.33,
+   "seconds": 0.23,
    "passed": true
   },
   {
@@ -535,7 +631,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 29830,
-   "seconds": 2.83,
+   "seconds": 2.22,
    "passed": true
   },
   {
@@ -543,7 +639,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 40314,
-   "seconds": 3.53,
+   "seconds": 2.56,
    "passed": true
   },
   {
@@ -551,7 +647,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 9805,
-   "seconds": 0.66,
+   "seconds": 0.53,
    "passed": true
   },
   {
@@ -559,7 +655,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 47351,
-   "seconds": 1.89,
+   "seconds": 1.64,
    "passed": true
   },
   {
@@ -567,7 +663,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 15508,
-   "seconds": 0.7,
+   "seconds": 0.67,
    "passed": true
   },
   {
@@ -575,7 +671,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 16379,
-   "seconds": 0.7,
+   "seconds": 0.69,
    "passed": true
   },
   {
@@ -583,7 +679,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 11521,
-   "seconds": 0.3,
+   "seconds": 0.28,
    "passed": true
   },
   {
@@ -591,7 +687,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 79880,
-   "seconds": 2.84,
+   "seconds": 2.72,
    "passed": true
   },
   {
@@ -607,7 +703,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 79880,
-   "seconds": 2.69,
+   "seconds": 2.58,
    "passed": true
   },
   {
@@ -615,7 +711,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 10809,
-   "seconds": 0.25,
+   "seconds": 0.23,
    "passed": true
   },
   {
@@ -623,7 +719,7 @@
    "fetched": true,
    "exit": 0,
    "lines": 29825,
-   "seconds": 0.73,
+   "seconds": 0.58,
    "passed": true
   }
  ],

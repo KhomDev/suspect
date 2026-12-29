@@ -184,7 +184,7 @@
    "repo": "sunrise-stake/app",
    "commit": "1c9df729314e53af655f64c0c86a1ef24e6488cc",
    "instructions": 23,
-   "changes": 7,
+   "changes": 8,
    "reader": "Adds the init_impact_nft_state instruction, NFT accounts in LockGSol and a mint_nft call."
   },
   {
