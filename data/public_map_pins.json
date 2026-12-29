@@ -673,7 +673,7 @@
       "instructions": 1,
       "path": "basics/create-account/anchor/programs/create-system-account",
       "repo": "program-examples",
-      "sha256": "0b49958d5a757ed810315da4b5a763a2f7655efea1a0f3c3b3d76a3e012e92c1",
+      "sha256": "4bfac0197ca9409dc0ca77f83175c4a11651df4db82f9d6df0d42eca78e49f98",
       "unbound_accounts": 0
     },
     {
@@ -682,7 +682,7 @@
       "instructions": 1,
       "path": "basics/cross-program-invocation/anchor/programs/hand",
       "repo": "program-examples",
-      "sha256": "45e0dfbbf9ee027f8d57b834c51d0f5a70823c644164ced0f7ddbd7d536eeebf",
+      "sha256": "963ce5ecb989eb4d2397b8b8786aea0edf2baa3fed028a11e17e45e809f74b40",
       "unbound_accounts": 0
     },
     {
@@ -772,7 +772,7 @@
       "instructions": 1,
       "path": "compression/cnft-burn/anchor/programs/cnft-burn",
       "repo": "program-examples",
-      "sha256": "24c6d7db95527e1275f22e7b403a7129f9a0345293df50a4edc6dca3f67393c7",
+      "sha256": "4fe2f998e5e3c8d599f231c356514a683eb77c01d824b281438a55df6a91c0aa",
       "unbound_accounts": 1
     },
     {
@@ -781,7 +781,7 @@
       "instructions": 2,
       "path": "compression/cnft-vault/anchor/programs/cnft-vault",
       "repo": "program-examples",
-      "sha256": "1ab759e6e8dd8e288fec8c302f75aab53fd9e6b7a38850fbad5009d40d5f2fd7",
+      "sha256": "9b5040356a836c42570cc1f5883f72aef3b12ee614cba40ed69dfe05269e7827",
       "unbound_accounts": 5
     },
     {
@@ -835,7 +835,7 @@
       "instructions": 3,
       "path": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer",
       "repo": "program-examples",
-      "sha256": "ec302a5ddf03354720fc0f6bc82e8b3d65a408e5f6a61116ccb4ded5e953a03a",
+      "sha256": "d6b54e0ebd8fdb79b0abbea2273183eefb276c10b05b557ca14ece05338064ef",
       "unbound_accounts": 0
     },
     {
@@ -871,7 +871,7 @@
       "instructions": 5,
       "path": "tokens/token-swap/anchor/programs/token-swap",
       "repo": "program-examples",
-      "sha256": "861c9554fec9db7138c093df8aee141a5b5a4cbdd29af5063fd0eb4e048b3918",
+      "sha256": "af8daa272d053af961d86920e1adb639f36d82969f931501efc31f601d6a0cd7",
       "unbound_accounts": 1
     },
     {

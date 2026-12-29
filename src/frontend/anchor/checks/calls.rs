@@ -2,6 +2,7 @@ use super::*;
 
 const ITERATOR: &str = "Iterator";
 const CPI_CONTEXT: &str = "CpiContext";
+const CHOSEN_BY: &str = "chosen by";
 const ONLY_WHEN_PRESENT: &str = "only when the value is present";
 
 fn iterator(item: Val) -> Val {
@@ -11,7 +12,42 @@ fn iterator(item: Val) -> Val {
     }
 }
 
-fn iterated(val: &Val) -> Option<&Val> {
+fn number_of(recv: &Val, blended: &Val, name: &str) -> Val {
+    let number = Val::Opaque {
+        text: blended.text(),
+        mentions: mentions(recv),
+        carries: Names::new(),
+        may_need_a_signature: false,
+    };
+    let can_fail = matches!(name, "add_lamports" | "sub_lamports") || name.starts_with("try_");
+    if can_fail {
+        Val::fallible(number)
+    } else {
+        number
+    }
+}
+
+fn only_those(items: Val, cond: Cond) -> Val {
+    match items {
+        Val::Struct { name, mut fields } if name == ITERATOR => {
+            fields.insert(CHOSEN_BY.to_string(), Val::Bool(cond));
+            Val::Struct { name, fields }
+        }
+        other => other,
+    }
+}
+
+fn choice(val: &Val) -> Option<&Cond> {
+    match val {
+        Val::Struct { name, fields } if name == ITERATOR => match fields.get(CHOSEN_BY) {
+            Some(Val::Bool(cond)) => Some(cond),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+pub(super) fn iterated(val: &Val) -> Option<&Val> {
     match val {
         Val::Struct { name, fields } if name == ITERATOR => fields.get("item"),
         _ => None,
@@ -338,7 +374,7 @@ impl<'a> Machine<'_, 'a> {
                         "associated token address of {}",
                         args.iter().map(Val::text).collect::<Vec<_>>().join(", ")
                     )),
-                    accounts: accounts(&args[..args.len().min(2)]),
+                    accounts: accounts(args),
                 })
             }
             _ => None,
@@ -353,17 +389,24 @@ impl<'a> Machine<'_, 'a> {
         span: &Span,
         frame: &Frame,
     ) -> Option<Val> {
-        let account = args.iter().find_map(|arg| match inner_value(arg) {
-            Val::Bytes(name) => Some((name.clone(), false)),
-            Val::Account { name, .. } => Some((name.clone(), true)),
-            _ => None,
-        })?;
-        let (account, whole) = account;
-        let generic = generic_argument(func);
         let wrapper = matches!(
             owner,
             Some("Account" | "AccountLoader" | "InterfaceAccount" | "Program" | "Interface")
         );
+        let account = args.iter().find_map(|arg| match inner_value(arg) {
+            Val::Bytes(name) => Some((name.clone(), false)),
+            Val::Account { name, .. } => Some((name.clone(), true)),
+            _ => None,
+        });
+        let Some((account, whole)) = account else {
+            let undeclared = args.iter().map(inner_value).find(
+                |arg| matches!(arg, Val::Opaque { text, .. } if super::holds_an_undeclared_account(text)),
+            );
+            return undeclared
+                .filter(|_| wrapper)
+                .map(|account| Val::fallible(account.clone()));
+        };
+        let generic = generic_argument(func);
         let ty = if wrapper {
             generic
         } else {
@@ -635,16 +678,10 @@ impl<'a> Machine<'_, 'a> {
             | "data_is_empty"
             | "is_writable"
             | "executable" => {
-                let number = Val::Opaque {
-                    text: blended(self).text(),
-                    mentions: mentions(&recv),
-                    carries: Names::new(),
-                };
-                return Some(match name {
-                    "add_lamports" | "sub_lamports" => Val::fallible(number),
-                    _ if name.starts_with("try_") => Val::fallible(number),
-                    _ => number,
-                });
+                return Some(number_of(&recv, &blended(self), name));
+            }
+            "len" | "is_empty" if matches!(inner_value(&recv), Val::Bytes(_)) => {
+                return Some(number_of(&recv, &blended(self), name));
             }
             "is_signer" => {
                 if let Val::Account { name, .. } = &recv {
@@ -686,7 +723,8 @@ impl<'a> Machine<'_, 'a> {
                         let fact = |text: String| Fact::Holds {
                             text,
                             mentions: mentions(&other),
-                            carries: Names::new(),
+                            carries: super::hidden_in(&other),
+                            may_need_a_signature: super::hides_a_signature(&other),
                         };
                         let info = self.info(span, frame);
                         let positive = text
@@ -948,10 +986,28 @@ impl<'a> Machine<'_, 'a> {
             }
         }
         if let Some(item) = item {
-            return Some(Some(match (name, closure) {
-                ("next" | "last" | "nth" | "peek" | "min" | "max", _) => Val::fallible(item),
+            let chosen = choice(recv).cloned();
+            let holds = chosen.as_ref().and_then(|cond| cond.yes.clone());
+            let holds = holds.unwrap_or_default();
+            let result = match (name, closure) {
+                ("next" | "last" | "nth" | "peek" | "min" | "max", _) => Val::Success {
+                    value: Box::new(item),
+                    when_ok: holds,
+                    certain: false,
+                },
+                ("filter", Some(at)) => {
+                    let cond = self.answer(at, item.clone(), path, frame, span);
+                    let cond = match chosen.clone() {
+                        Some(earlier) => earlier.and(cond),
+                        None => cond,
+                    };
+                    only_those(iterator(item), cond)
+                }
                 ("any", Some(at)) => {
                     let mut cond = self.answer(at, item, path, frame, span);
+                    cond.yes = cond
+                        .yes
+                        .map(|facts| super::super::value::both(facts, holds));
                     cond.no = Some(Facts::new());
                     Val::Bool(cond)
                 }
@@ -971,7 +1027,7 @@ impl<'a> Machine<'_, 'a> {
                         } else {
                             Val::opaque("a position")
                         }),
-                        when_ok: cond.yes.unwrap_or_default(),
+                        when_ok: super::super::value::both(cond.yes.unwrap_or_default(), holds),
                         certain: false,
                     }
                 }
@@ -1002,11 +1058,20 @@ impl<'a> Machine<'_, 'a> {
                     iterator(Val::Items(vec![item, other]))
                 }
                 (
-                    "filter" | "rev" | "skip" | "take" | "peekable" | "step_by" | "chain" | "fuse"
+                    "rev" | "skip" | "take" | "peekable" | "step_by" | "chain" | "fuse"
                     | "skip_while" | "take_while",
                     _,
                 ) => iterator(item),
-                _ => self.blend(format!("{}.{name}(..)", item.text()), &[&item]),
+                _ => {
+                    let asked = Val::Bool(chosen.clone().unwrap_or(Cond::constant(true)));
+                    let decided_by = Choice::made_by(super::facts_inside(&asked).into_iter());
+                    let val = self.blend(format!("{}.{name}(..)", item.text()), &[&item]);
+                    super::chosen_by(val, &decided_by)
+                }
+            };
+            return Some(Some(match (choice(&result), chosen) {
+                (None, Some(cond)) => only_those(result, cond),
+                _ => result,
             }));
         }
         match (name, closure) {

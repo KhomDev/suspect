@@ -23,6 +23,7 @@ use crate::span::Span;
 
 const LONGEST_CONDITION: usize = 160;
 const IN_A_LOOP: &str = "inside a loop that may not run";
+const ANY_ELEMENT: &str = "[..]";
 const ALL_REMAINING_ACCOUNTS: &str = "remaining_accounts";
 const EACH_REMAINING_ACCOUNT: &str = "remaining_accounts[..]";
 const MAX_CALL_DEPTH: usize = 16;
@@ -38,8 +39,19 @@ pub(super) struct Resolver<'a> {
     expander: Expander<'a>,
     functions: RefCell<BTreeMap<FunctionKey, Option<usize>>>,
     methods: RefCell<BTreeMap<MethodKey, Option<usize>>>,
+    imported: RefCell<BTreeMap<Wanted, Option<Vec<String>>>>,
+    modules: BTreeSet<Vec<String>>,
     module_names: Names,
 }
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Wanted {
+    by: Vec<String>,
+    name: String,
+    is_module: bool,
+}
+
+const ALWAYS_FAILS: &str = "this instruction always returns an error";
 
 fn needed_unless_another_branch_passes(
     fact: &Fact,
@@ -94,7 +106,8 @@ fn needed_unless_another_branch_passes(
 impl<'a> Resolver<'a> {
     pub(super) fn new(model: &'a Model) -> Self {
         let expander = Expander::new(model);
-        let mut module_names: Names = expander.known_modules().into_iter().flatten().collect();
+        let modules = expander.known_modules();
+        let mut module_names: Names = modules.iter().flatten().cloned().collect();
         for file in &model.files {
             let root = crate_prefix(file).trim_end_matches("/src/");
             if let Some(name) = root.rsplit('/').next().filter(|n| !n.is_empty()) {
@@ -106,6 +119,8 @@ impl<'a> Resolver<'a> {
             expander,
             functions: RefCell::default(),
             methods: RefCell::default(),
+            imported: RefCell::default(),
+            modules,
             module_names,
         }
     }
@@ -141,22 +156,63 @@ impl<'a> Resolver<'a> {
         let Some(first) = path.first() else {
             return Vec::new();
         };
-        for import in &self.model.imports {
-            if import.module != module || import.glob {
-                continue;
-            }
-            if import.alias.as_deref().or(import.name.as_deref()) == Some(first.as_str()) {
-                let mut full = import.target.clone();
-                if let Some(name) = &import.name
-                    && name != "self"
-                {
-                    full.push(name.clone());
-                }
+        let wanted = Wanted {
+            by: module.to_vec(),
+            name: first.clone(),
+            is_module: path.len() > 1,
+        };
+        let known = self.imported.borrow().get(&wanted).cloned();
+        let imported = known.unwrap_or_else(|| {
+            let found = self.import_seen_from(module, &wanted, &mut BTreeSet::new());
+            self.imported.borrow_mut().insert(wanted, found.clone());
+            found
+        });
+        match imported {
+            Some(mut full) => {
                 full.extend(path[1..].iter().cloned());
-                return full;
+                full
             }
+            None => path.to_vec(),
         }
-        path.to_vec()
+    }
+
+    fn import_seen_from(
+        &self,
+        module: &[String],
+        wanted: &Wanted,
+        seen: &mut BTreeSet<Vec<String>>,
+    ) -> Option<Vec<String>> {
+        if !seen.insert(module.to_vec()) {
+            return None;
+        }
+        let sees_private = wanted.by.starts_with(module);
+        let here = || {
+            let visible = |i: &&super::Import| i.module == module && (i.public || sees_private);
+            self.model.imports.iter().filter(visible)
+        };
+        let by_name = here()
+            .filter(|i| !i.glob)
+            .find(|i| i.alias.as_ref().or(i.name.as_ref()) == Some(&wanted.name));
+        if let Some(import) = by_name {
+            let mut full = import.target.clone();
+            full.extend(import.name.clone().filter(|name| name != "self"));
+            return Some(full);
+        }
+        let declared_here = if wanted.is_module {
+            let mut inside = module.to_vec();
+            inside.push(wanted.name.clone());
+            self.modules.contains(&inside)
+        } else {
+            let is_it = |f: &FnDef| f.module == module && f.name == wanted.name;
+            self.model.free.iter().any(is_it)
+        };
+        if declared_here {
+            return None;
+        }
+        here().filter(|i| i.glob).find_map(|i| {
+            let target = super::resolve_use_target(module, &i.target)?;
+            self.import_seen_from(&target, wanted, seen)
+        })
     }
 
     fn is_foreign(&self, full: &[String]) -> bool {
@@ -224,6 +280,7 @@ struct Exit {
 
 struct Frame {
     file: String,
+    span: Span,
     module: Vec<String>,
     ctx_type: Option<String>,
     impl_ty: Option<String>,
@@ -233,13 +290,20 @@ struct Frame {
     answers: bool,
     exits: Vec<Exit>,
     failed: Option<Facts>,
-    loops: Vec<Vec<Path>>,
+    loops: Vec<LoopEnds>,
+}
+
+#[derive(Default)]
+struct LoopEnds {
+    stopped: Vec<(Path, Val)>,
+    went_on: Vec<Path>,
 }
 
 impl Frame {
     fn of(def: &FnDef, depth: usize) -> Frame {
         Frame {
             file: def.file.clone(),
+            span: def.span.clone(),
             module: def.module.clone(),
             ctx_type: def.ctx_type.clone(),
             impl_ty: def.impl_ty.clone(),
@@ -325,6 +389,106 @@ fn facts_inside(val: &Val) -> Vec<&Fact> {
     }
 }
 
+fn name_of_place(account: &str, at: &str) -> String {
+    let dot = if at.is_empty() || at.starts_with('[') {
+        ""
+    } else {
+        "."
+    };
+    format!("{account}{dot}{at}")
+}
+
+fn is_inside(place: &str, outer: &str) -> bool {
+    outer.is_empty()
+        || place
+            .strip_prefix(outer)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+}
+
+fn steps_of(place: &str) -> Vec<&str> {
+    let mut steps = Vec::new();
+    let (mut start, mut depth) = (0, 0);
+    for (at, c) in place.char_indices() {
+        if depth == 0 && matches!(c, '.' | '[') {
+            steps.push(&place[start..at]);
+            start = if c == '.' { at + 1 } else { at };
+        }
+        match c {
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            _ => {}
+        }
+    }
+    steps.push(&place[start..]);
+    steps
+}
+
+fn may_be_the_same_element(one: &str, other: &str) -> bool {
+    if one == other || !one.contains('[') || !other.contains('[') {
+        return false;
+    }
+    let is_an_index = |step: &str| step.starts_with('[');
+    let is_a_number = |step: &str| step[1..].trim_end_matches(']').parse::<usize>().is_ok();
+    let may_be_equal = |(x, y): (&&str, &&str)| {
+        x == y || is_an_index(x) && is_an_index(y) && !(is_a_number(x) && is_a_number(y))
+    };
+    let (a, b) = (steps_of(one), steps_of(other));
+    a.len() == b.len() && a.iter().zip(&b).all(may_be_equal)
+}
+
+fn starts_with_undeclared_accounts(text: &str) -> bool {
+    text.starts_with(ALL_REMAINING_ACCOUNTS) && holds_an_undeclared_account(text)
+}
+
+fn shorter_name(text: &str, name: &str) -> String {
+    if starts_with_undeclared_accounts(text) {
+        EACH_REMAINING_ACCOUNT.to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+fn holds_an_undeclared_account(text: &str) -> bool {
+    text.split("remaining_accounts").skip(1).any(|after| {
+        let mut rest = after;
+        while let Some(inside) = rest.strip_prefix('[') {
+            let Some(end) = inside.find(']') else {
+                return true;
+            };
+            rest = &inside[end + 1..];
+        }
+        let reads_one_part = [
+            ".data",
+            ".try_borrow",
+            ".key",
+            ".owner",
+            ".lamports",
+            ".len()",
+            ".is_empty()",
+            ".is_writable",
+            ".executable",
+        ];
+        !reads_one_part.iter().any(|part| rest.starts_with(part))
+    })
+}
+
+fn hides_a_signature(val: &Val) -> bool {
+    matches!(
+        inner_value(val),
+        Val::Opaque {
+            may_need_a_signature: true,
+            ..
+        }
+    )
+}
+
+fn hidden_in(val: &Val) -> Names {
+    match inner_value(val) {
+        Val::Opaque { carries, .. } => carries.clone(),
+        _ => Names::new(),
+    }
+}
+
 fn deriving_program(program: Option<&Val>) -> String {
     let named: Vec<String> = program
         .into_iter()
@@ -394,6 +558,14 @@ fn is_key_type(ty: Option<&str>) -> Option<bool> {
         && base[1..].chars().all(|c| c.is_ascii_digit());
     (number || matches!(base, "bool" | "String" | "usize" | "isize" | "str" | "char"))
         .then_some(false)
+}
+
+fn key_type_of(val: &Val) -> Option<bool> {
+    match val {
+        Val::Data { ty, .. } => is_key_type(ty.as_deref()),
+        Val::Key(_) | Val::Account { .. } | Val::Owner(_) | Val::Derived { .. } => Some(true),
+        _ => None,
+    }
 }
 
 fn known_field_type(ty: &str, field: &str) -> Option<&'static str> {
@@ -474,7 +646,7 @@ impl<'a> Machine<'_, 'a> {
                 facts = super::value::both(facts, when_ok);
             }
             Some(Val::Failure) | None => {
-                self.note_all("this instruction always returns an error", &def.span);
+                self.note_all(ALWAYS_FAILS, &def.span);
             }
             Some(_) => {}
         }
@@ -493,15 +665,14 @@ impl<'a> Machine<'_, 'a> {
         let mut checks = Vec::new();
         for (fact, info) in facts {
             let hidden = fact.hidden_identities();
-            if !hidden.is_empty() && !super::value::selects(&info.enforcement) {
+            let hides_a_signature = fact.hides_a_signature();
+            let hides_something = !hidden.is_empty() || hides_a_signature;
+            if hides_something && !super::value::selects(&info.enforcement) {
                 self.unresolved.insert(Unresolved {
-                    reason: format!(
-                        "checked in a form this tool does not follow: `{}`",
-                        fact.text()
-                    ),
+                    reason: format!("{}: `{}`", crate::checks::FORM_NOT_FOLLOWED, fact.text()),
                     span: info.span.clone(),
                     accounts: hidden,
-                    may_check_signer: false,
+                    may_check_signer: hides_a_signature,
                 });
             }
             let only_with = info
@@ -546,10 +717,17 @@ impl<'a> Machine<'_, 'a> {
         let Some(raw) = self.resolver.model.account_for(ty, file) else {
             return;
         };
-        self.examined.insert(raw.span.clone());
         if depth > super::MAX_COMPOSITE_DEPTH {
+            let reason = "it is nested too deep to be read; it may hold the signer";
+            self.note(
+                format!("`{prefix}{ty}`: {reason}"),
+                raw.span.clone(),
+                Names::new(),
+                true,
+            );
             return;
         }
+        self.examined.insert(raw.span.clone());
         for field in &raw.params {
             if let AccountKind::Other { ty } = &field.kind
                 && self.resolver.model.accounts.contains_key(ty)
@@ -585,7 +763,9 @@ impl<'a> Machine<'_, 'a> {
                 .iter()
                 .flat_map(|fact| fact.identities_it_could_settle()),
         );
-        if accounts.is_empty() {
+        let signer = vals.iter().any(|v| self.carries_account_info(v))
+            || conditions.iter().any(|fact| fact.is_about_a_signature());
+        if accounts.is_empty() && !signer {
             return;
         }
         for val in vals {
@@ -595,18 +775,16 @@ impl<'a> Machine<'_, 'a> {
                 accounts.extend(mentions(val));
             }
         }
-        let signer = vals.iter().any(|v| self.carries_account_info(v))
-            || conditions.iter().any(|fact| fact.is_about_a_signature());
         self.note(reason, span, accounts, signer);
     }
 
     fn carries_account_info(&self, val: &Val) -> bool {
         match val {
-            Val::Context | Val::Accounts { .. } | Val::Account { .. } => true,
+            Val::Context | Val::Accounts { .. } | Val::Account { .. } | Val::Closure(_) => true,
             Val::Struct { fields, .. } => fields.values().any(|v| self.carries_account_info(v)),
             Val::Items(items) => items.iter().any(|v| self.carries_account_info(v)),
             Val::Success { value, .. } => self.carries_account_info(value),
-            Val::Opaque { text, .. } => text.contains("remaining_accounts"),
+            Val::Opaque { text, .. } => holds_an_undeclared_account(text),
             _ => false,
         }
     }
@@ -641,12 +819,36 @@ impl<'a> Machine<'_, 'a> {
         }
     }
 
+    fn tied_if_equal(&self, side: &Val) -> Names {
+        match side {
+            Val::Derived { accounts, .. } => accounts.clone(),
+            Val::Data { .. } if key_type_of(side) != Some(false) => mentions(side),
+            other => self.carries(other),
+        }
+    }
+
     fn blend(&self, text: impl Into<String>, vals: &[&Val]) -> Val {
+        let whole = text.into();
+        let text = clip(whole.clone());
+        let still_named = |val: &Val| matches!(val, Val::Opaque { text, may_need_a_signature: false, .. } if whole.contains(text.as_str()));
+        let others: Vec<&Val> = vals.iter().copied().filter(|v| !still_named(v)).collect();
+        let was_cut = holds_an_undeclared_account(&whole) && !holds_an_undeclared_account(&text);
         Val::Opaque {
-            text: clip(text.into()),
+            text,
             mentions: vals.iter().flat_map(|v| mentions(v)).collect(),
             carries: vals.iter().flat_map(|v| self.carries(v)).collect(),
+            may_need_a_signature: was_cut || self.may_need_a_signature(&others),
         }
+    }
+
+    fn may_need_a_signature(&self, vals: &[&Val]) -> bool {
+        vals.iter().any(|val| {
+            self.carries_account_info(val)
+                || hides_a_signature(val)
+                || facts_inside(val)
+                    .into_iter()
+                    .any(Fact::is_about_a_signature)
+        })
     }
 
     fn attributes(&mut self, prefix: &str, ty: &str, file: &str, path: &mut Path, depth: usize) {
@@ -662,6 +864,7 @@ impl<'a> Machine<'_, 'a> {
         };
         let mut frame = Frame {
             file: raw.span.file.clone(),
+            span: raw.span.clone(),
             module: raw.module.clone(),
             ctx_type: Some(ty.to_string()),
             impl_ty: Some(ty.to_string()),
@@ -815,7 +1018,12 @@ impl<'a> Machine<'_, 'a> {
                 self.declare(&mut path.facts, fact, CheckKind::Signer, name, span);
             }
             ("init", _) => {
-                let fact = property(CheckKind::Init, "created by this instruction".to_string());
+                let text = if item.may_exist_already {
+                    super::value::CREATED_IF_NEEDED
+                } else {
+                    super::value::CREATED
+                };
+                let fact = property(CheckKind::Init, text.to_string());
                 self.declare(&mut path.facts, fact, CheckKind::Init, name, span);
             }
             ("zero", _) => {
@@ -853,7 +1061,7 @@ impl<'a> Machine<'_, 'a> {
             ("constraint", Some(val)) => {
                 let cond = self.truth(val, &span, frame);
                 let Some(facts) = cond.yes else {
-                    path.facts = Facts::new();
+                    self.note_all(ALWAYS_FAILS, &span);
                     return;
                 };
                 for (fact, mut info) in facts {
@@ -990,7 +1198,12 @@ impl<'a> Machine<'_, 'a> {
     }
 
     fn finish(&mut self, returns: Returns, path: &mut Path, frame: Frame) -> Outcome {
-        let Frame { exits, failed, .. } = frame;
+        let Frame {
+            exits,
+            failed,
+            span: whole,
+            ..
+        } = frame;
         let may_fail = failed.is_some();
         if exits.is_empty() {
             return Outcome {
@@ -1055,7 +1268,7 @@ impl<'a> Machine<'_, 'a> {
                 let span = always
                     .values()
                     .next()
-                    .map_or_else(|| Span::new("", 0, 0), |i| i.span.clone());
+                    .map_or_else(|| whole.clone(), |i| i.span.clone());
                 let cond = match exit.val {
                     Val::Bool(cond) => cond,
                     other => self.opaque_cond(&other, &span),
@@ -1158,10 +1371,7 @@ impl<'a> Machine<'_, 'a> {
         let texts: BTreeSet<String> = vals.iter().map(Val::text).collect();
         let says_nothing_alone = ["true", "false", name].iter().any(|t| texts.contains(*t));
         let text = if name.is_empty() || texts.len() <= 2 && !says_nothing_alone {
-            match texts.len() {
-                1 => texts.into_iter().collect(),
-                _ => format!("({})", texts.into_iter().collect::<Vec<_>>().join(" or ")),
-            }
+            super::value::one_value_of(texts)
         } else {
             name.to_string()
         };
@@ -1206,21 +1416,6 @@ impl<'a> Machine<'_, 'a> {
             self.join_stores(ways.iter().map(|(w, _)| &w.store).collect())
         };
         path.version = if same { version } else { self.next_version() };
-        let names: Vec<String> = ways[0]
-            .0
-            .vars
-            .keys()
-            .filter(|name| ways.iter().all(|(w, _)| w.vars.contains_key(*name)))
-            .cloned()
-            .collect();
-        path.vars = names
-            .into_iter()
-            .map(|name| {
-                let vals = ways.iter().map(|(w, _)| w.vars[&name].clone()).collect();
-                let val = self.join_vals(&name, vals);
-                (name, val)
-            })
-            .collect();
         let learned: Vec<Facts> = ways
             .iter()
             .map(|(way, _)| {
@@ -1233,7 +1428,31 @@ impl<'a> Machine<'_, 'a> {
                     .collect()
             })
             .collect();
-        let answer = answer_of(&ways, &learned);
+        let decided_by = Choice::made_by(learned.iter().flat_map(Facts::keys));
+        let labels = || ways.iter().map(|(way, _)| way.label.as_ref());
+        let names: Vec<String> = ways[0]
+            .0
+            .vars
+            .keys()
+            .filter(|name| ways.iter().all(|(w, _)| w.vars.contains_key(*name)))
+            .cloned()
+            .collect();
+        path.vars = names
+            .into_iter()
+            .map(|name| {
+                let vals: Vec<Val> = ways.iter().map(|(w, _)| w.vars[&name].clone()).collect();
+                if vals.iter().all(|val| *val == vals[0]) {
+                    let same = vals[0].clone();
+                    return (name, same);
+                }
+                let val = match answer_of(labels().zip(&vals), &learned) {
+                    Some(cond) => Val::Bool(cond),
+                    None => chosen_by(self.join_vals(&name, vals), &decided_by),
+                };
+                (name, val)
+            })
+            .collect();
+        let answer = answer_of(labels().zip(ways.iter().map(|(_, val)| val)), &learned);
         let on_success = ways
             .iter()
             .zip(&learned)
@@ -1251,7 +1470,12 @@ impl<'a> Machine<'_, 'a> {
         if let Some(cond) = answer {
             return Some(Val::Bool(cond));
         }
-        Some(match self.join_vals("", vals) {
+        let differ = vals.iter().any(|val| *val != vals[0]);
+        let joined = self.join_vals("", vals);
+        if differ && matches!(joined, Val::Opaque { .. }) {
+            return Some(chosen_by(joined, &decided_by));
+        }
+        Some(match joined {
             Val::Success {
                 value,
                 when_ok,
@@ -1357,6 +1581,9 @@ impl<'a> Machine<'_, 'a> {
                     return Some(unit);
                 };
                 let val = self.eval(&init.expr, path, frame)?;
+                if matches!(&local.pat, syn::Pat::Wild(_)) {
+                    self.dropped(&val, path, frame, &init.expr);
+                }
                 let val = with_type(val, annotated_type(&local.pat));
                 if let Some((_, otherwise)) = &init.diverge {
                     let mut missed = path.clone();
@@ -1406,15 +1633,19 @@ impl<'a> Machine<'_, 'a> {
                     };
                 }
                 if is_constant_name(&name) && name.len() > 1 || is_type_name(&name) {
-                    return Some(Facts::new());
+                    return self.is_the_constant(val, name, pat, frame);
                 }
                 let val = match val {
                     Val::Opaque {
                         text,
                         mentions,
                         carries,
+                        may_need_a_signature,
                     } if text.chars().count() > 40 || text.contains(['(', ' ']) => Val::Opaque {
-                        text: name.clone(),
+                        may_need_a_signature: may_need_a_signature
+                            || !starts_with_undeclared_accounts(&text)
+                                && holds_an_undeclared_account(&text),
+                        text: shorter_name(&text, &name),
                         mentions,
                         carries,
                     },
@@ -1471,15 +1702,38 @@ impl<'a> Machine<'_, 'a> {
                 }
                 _ => Some(Facts::new()),
             },
+            Pat::Path(p) => {
+                let name = path_segments(&p.path).join("::");
+                self.is_the_constant(val, name, pat, frame)
+            }
             Pat::Or(p) => {
-                let mut any = false;
+                let mut matched: Option<Facts> = None;
                 for case in &p.cases {
-                    any |= self.bind(case, val.clone(), path, frame).is_some();
+                    if let Some(facts) = self.bind(case, val.clone(), path, frame) {
+                        matched = Some(match matched {
+                            Some(known) => super::value::either(known, facts),
+                            None => facts,
+                        });
+                    }
                 }
-                any.then(Facts::new)
+                matched
             }
             _ => Some(Facts::new()),
         }
+    }
+
+    fn is_the_constant(
+        &self,
+        val: Val,
+        name: String,
+        pat: &syn::Pat,
+        frame: &Frame,
+    ) -> Option<Facts> {
+        if key_type_of(inner_value(&val)) != Some(true) {
+            return Some(Facts::new());
+        }
+        let span = self.span(pat, frame);
+        self.compare(val, Val::opaque(name), true, &span, frame).yes
     }
 
     fn bind_each(
@@ -1588,20 +1842,15 @@ impl<'a> Machine<'_, 'a> {
             return Fact::Holds {
                 text: clip(format!("{} {op} {}", left.text(), right.text())),
                 mentions: mentions(left).union(&mentions(right)).cloned().collect(),
-                carries: self
-                    .carries(left)
-                    .union(&self.carries(right))
-                    .cloned()
+                carries: [left, right]
+                    .into_iter()
+                    .flat_map(|side| self.tied_if_equal(side))
                     .collect(),
+                may_need_a_signature: self.may_need_a_signature(&[left, right]),
             };
         }
-        let key_type = |v: &Val| match v {
-            Val::Data { ty, .. } => is_key_type(ty.as_deref()),
-            Val::Key(_) | Val::Account { .. } | Val::Owner(_) | Val::Derived { .. } => Some(true),
-            _ => None,
-        };
         let both_stored = matches!(left, Val::Data { .. }) && matches!(right, Val::Data { .. });
-        let (a, b) = (key_type(left), key_type(right));
+        let (a, b) = (key_type_of(left), key_type_of(right));
         let identity = known_keys
             || a == Some(true)
             || b == Some(true)
@@ -1615,6 +1864,7 @@ impl<'a> Machine<'_, 'a> {
             text: compared.text(),
             mentions: known,
             carries: Names::new(),
+            may_need_a_signature: false,
         }
     }
 
@@ -1637,9 +1887,23 @@ impl<'a> Machine<'_, 'a> {
         let info = self.info(span.clone(), frame);
         let yes = self.compared(&left, &right, true, keys);
         let no = self.compared(&left, &right, false, keys);
+        let text = yes.text();
+        let mut both_sides = mentions(&left);
+        both_sides.extend(mentions(&right));
+        let behind_a_name: Names = both_sides.difference(&yes.mentions()).cloned().collect();
+        let mut holds = Facts::from([(yes, info.clone())]);
+        if !behind_a_name.is_empty() {
+            let fact = Fact::Holds {
+                text: text.clone(),
+                mentions: behind_a_name.clone(),
+                carries: behind_a_name,
+                may_need_a_signature: self.may_need_a_signature(&[&left, &right]),
+            };
+            holds.insert(fact, info.clone());
+        }
         Cond {
-            text: yes.text(),
-            yes: Some(Facts::from([(yes, info.clone())])),
+            text,
+            yes: Some(holds),
             no: Some(Facts::from([(no, info)])),
         }
     }
@@ -1650,6 +1914,7 @@ impl<'a> Machine<'_, 'a> {
             text,
             mentions: mentions(val),
             carries: self.carries(val),
+            may_need_a_signature: self.may_need_a_signature(&[val]),
         };
         let info = Info {
             kind: None,
@@ -1900,7 +2165,7 @@ impl<'a> Machine<'_, 'a> {
                     continue;
                 };
                 let cond = self.truth(answer, &span, frame);
-                text = clip(format!("{text} && {}", cond.text));
+                text = clip(super::value::all_of(&[text, cond.text.clone()]));
                 let Some(facts) = cond.yes else { continue };
                 guard_facts = facts;
             }
@@ -1950,14 +2215,30 @@ impl<'a> Machine<'_, 'a> {
         }
         let before = path.clone();
         let mut inside = path.clone();
-        frame.loops.push(Vec::new());
+        frame.loops.push(LoopEnds::default());
         let mut ended = Vec::new();
         if enter(self, &mut inside, frame).is_some()
             && self.block(body, &mut inside, frame).is_some()
         {
             ended.push(inside);
         }
-        ended.extend(frame.loops.pop().unwrap_or_default());
+        let LoopEnds { stopped, went_on } = frame.loops.pop().unwrap_or_default();
+        if endless {
+            let seen_on_other_turns: Facts = went_on
+                .iter()
+                .chain(&ended)
+                .flat_map(|way| way.facts.iter())
+                .filter(|(fact, _)| !before.facts.contains_key(*fact))
+                .map(|(fact, info)| (fact.clone(), info.clone()))
+                .collect();
+            let result = self.join(stopped, path)?;
+            for (fact, info) in under(seen_on_other_turns, IN_A_LOOP, &span) {
+                path.facts.entry(fact).or_insert(info);
+            }
+            return Some(result);
+        }
+        ended.extend(went_on);
+        ended.extend(stopped.into_iter().map(|(way, _)| way));
         let mut ways: Vec<(Path, Val)> = ended
             .into_iter()
             .map(|mut way| {
@@ -1973,9 +2254,7 @@ impl<'a> Machine<'_, 'a> {
                 (way, Val::Items(Vec::new()))
             })
             .collect();
-        if !endless {
-            ways.push((before, Val::Items(Vec::new())));
-        }
+        ways.push((before, Val::Items(Vec::new())));
         self.join(ways, path)
     }
 
@@ -1998,7 +2277,14 @@ impl<'a> Machine<'_, 'a> {
             }
             return Some(Val::Items(Vec::new()));
         }
-        let item = self.element(&over);
+        let item = match self.element(&over) {
+            Val::Data {
+                account,
+                path: at,
+                ty,
+            } => self.data(&account, at, ty, path),
+            other => other,
+        };
         self.repeat(path, frame, span, false, &node.body, |me, inside, frame| {
             me.bind(&node.pat, item, inside, frame).map(|_| ())
         })
@@ -2013,6 +2299,7 @@ impl<'a> Machine<'_, 'a> {
             },
             Val::Items(items) => self.join_vals("an element", items.clone()),
             Val::Success { value, .. } => self.element(value),
+            _ if let Some(item) = calls::iterated(over) => item.clone(),
             other => self.blend(format!("{}[..]", other.text()), &[other]),
         }
     }
@@ -2061,7 +2348,7 @@ impl<'a> Machine<'_, 'a> {
             Expr::Index(e) => {
                 let base = self.eval(&e.expr, path, frame)?;
                 let at = self.eval(&e.index, path, frame)?;
-                Some(self.indexed(base, &at, peel(&e.index)))
+                Some(self.indexed(base, &at, peel(&e.index), path))
             }
             Expr::Array(e) => self.items(&e.elems, path, frame),
             Expr::Tuple(e) => self.items(&e.elems, path, frame),
@@ -2126,9 +2413,19 @@ impl<'a> Machine<'_, 'a> {
                 let span = self.span(e, frame);
                 self.repeat(path, frame, span, true, &e.body, |_, _, _| Some(()))
             }
-            Expr::Break(_) | Expr::Continue(_) => {
+            Expr::Break(e) => {
+                let val = match &e.expr {
+                    Some(value) => self.eval(value, path, frame)?,
+                    None => Val::Items(Vec::new()),
+                };
                 if let Some(ends) = frame.loops.last_mut() {
-                    ends.push(path.clone());
+                    ends.stopped.push((path.clone(), val));
+                }
+                None
+            }
+            Expr::Continue(_) => {
+                if let Some(ends) = frame.loops.last_mut() {
+                    ends.went_on.push(path.clone());
                 }
                 None
             }
@@ -2214,14 +2511,20 @@ impl<'a> Machine<'_, 'a> {
     }
 
     fn data(&self, account: &str, at: String, ty: Option<String>, path: &Path) -> Val {
-        if let Some(val) = path.store.get(&(account.to_string(), at.clone())) {
-            return val.clone();
-        }
-        Val::Data {
+        let written = path.store.get(&(account.to_string(), at.clone()));
+        let maybe_the_same = path
+            .store
+            .iter()
+            .filter(|((a, p), _)| a == account && may_be_the_same_element(p, &at))
+            .map(|(_, val)| val.clone());
+        let unwritten = || Val::Data {
             account: account.to_string(),
-            path: at,
-            ty,
-        }
+            path: at.clone(),
+            ty: ty.clone(),
+        };
+        let mut vals = vec![written.cloned().unwrap_or_else(unwritten)];
+        vals.extend(maybe_the_same);
+        self.join_vals(&name_of_place(account, &at), vals)
     }
 
     fn is_worth_showing_as_a_branch(&self, fact: &Fact) -> bool {
@@ -2313,6 +2616,7 @@ impl<'a> Machine<'_, 'a> {
                             text: format!("{name}.{member}"),
                             mentions: Names::from([name.clone()]),
                             carries: Names::new(),
+                            may_need_a_signature: false,
                         };
                     }
                     _ => {}
@@ -2370,6 +2674,7 @@ impl<'a> Machine<'_, 'a> {
                     text: format!("!{text}"),
                     mentions: Names::from([account.to_string()]),
                     carries: Names::new(),
+                    may_need_a_signature: false,
                 },
                 info.clone(),
             )])),
@@ -2391,7 +2696,7 @@ impl<'a> Machine<'_, 'a> {
         }
     }
 
-    fn indexed(&self, base: Val, at: &Val, index: &Expr) -> Val {
+    fn indexed(&self, base: Val, at: &Val, index: &Expr, path: &Path) -> Val {
         if matches!(index, Expr::Range(_)) {
             return match base {
                 Val::Items(_) => self.blend(format!("{}[..]", base.text()), &[&base]),
@@ -2405,11 +2710,16 @@ impl<'a> Machine<'_, 'a> {
                 .ok()
                 .and_then(|i| items.get(i).cloned())
                 .unwrap_or_else(|| self.element(&base)),
-            Val::Data { account, path, ty } => Val::Data {
-                account: account.clone(),
-                path: format!("{path}[{}]", at.text()),
-                ty: ty.as_deref().map(element_type),
-            },
+            Val::Data {
+                account,
+                path: list,
+                ty,
+            } => self.data(
+                account,
+                format!("{list}[{}]", at.text()),
+                ty.as_deref().map(element_type),
+                path,
+            ),
             Val::Bytes(_) => base,
             other => self.blend(format!("{}[{}]", other.text(), at.text()), &[other]),
         }
@@ -2423,6 +2733,29 @@ impl<'a> Machine<'_, 'a> {
     ) -> Option<Val> {
         use syn::BinOp;
         let span = self.span(node, frame);
+        if let Some(name) = changed_in_place(node)
+            && !matches!(
+                path.vars.get(&name),
+                Some(Val::Account { .. } | Val::Data { .. })
+            )
+        {
+            let left = self.eval(&node.left, path, frame)?;
+            let right = self.eval(&node.right, path, frame)?;
+            let val = match (&node.op, left, right) {
+                (BinOp::BitOrAssign(_), Val::Bool(a), Val::Bool(b)) => Val::Bool(a.or(b)),
+                (BinOp::BitAndAssign(_), Val::Bool(a), Val::Bool(b)) => Val::Bool(a.and(b)),
+                (op, left, right) => {
+                    let op = quote::ToTokens::to_token_stream(op).to_string();
+                    let op = op.trim_end_matches('=');
+                    self.blend(
+                        format!("{} {op} {}", left.text(), right.text()),
+                        &[&left, &right],
+                    )
+                }
+            };
+            path.vars.insert(name, val);
+            return Some(Val::Items(Vec::new()));
+        }
         if matches!(node.op, BinOp::And(_) | BinOp::Or(_)) {
             let left = self.eval(&node.left, path, frame)?;
             let left = self.truth(left, &span, frame);
@@ -2452,7 +2785,11 @@ impl<'a> Machine<'_, 'a> {
             let holds = |text: String| Fact::Holds {
                 text: clip(text),
                 mentions: mentions(&left).union(&mentions(&right)).cloned().collect(),
-                carries: Names::new(),
+                carries: hidden_in(&left)
+                    .union(&hidden_in(&right))
+                    .cloned()
+                    .collect(),
+                may_need_a_signature: hides_a_signature(&left) || hides_a_signature(&right),
             };
             let info = self.info(span.clone(), frame);
             let text = clip(format!("{} {op} {}", left.text(), right.text()));
@@ -2506,44 +2843,91 @@ impl<'a> Machine<'_, 'a> {
             }
             return Some(());
         }
-        if let Expr::Field(field) = target {
-            if let Expr::Path(p) = peel_reference(&field.base)
-                && let Some(ident) = p.path.get_ident()
-                && let Some(Val::Struct { fields, .. }) = path.vars.get_mut(&ident.to_string())
-            {
-                fields.insert(member_name(&field.member), val);
-                return Some(());
-            }
-            let base = self.eval(&field.base, path, frame)?;
-            let (account, at) = match base {
-                Val::Account { name, .. } => (name, member_name(&field.member)),
-                Val::Data { account, path, .. } if path.is_empty() => {
-                    (account, member_name(&field.member))
-                }
-                Val::Data { account, path, .. } => {
-                    (account, format!("{path}.{}", member_name(&field.member)))
-                }
-                _ => return Some(()),
-            };
-            self.write(account, at, val, path);
+        if let Expr::Field(field) = target
+            && let Expr::Path(p) = peel_reference(&field.base)
+            && let Some(ident) = p.path.get_ident()
+            && let Some(Val::Struct { fields, .. }) = path.vars.get_mut(&ident.to_string())
+        {
+            fields.insert(member_name(&field.member), val);
             return Some(());
         }
-        match self.eval(target, path, frame)? {
-            Val::Account { name, .. } => self.write(name, String::new(), val, path),
-            Val::Data {
-                account, path: at, ..
-            } => self.write(account, at, val, path),
-            _ => {}
+        if let Some((account, at)) = self.place(target, path, frame)? {
+            self.write(account, at, val, path);
         }
         Some(())
     }
 
+    fn place(
+        &mut self,
+        expr: &Expr,
+        path: &mut Path,
+        frame: &mut Frame,
+    ) -> Option<Option<(String, String)>> {
+        let expr = peel_reference(expr);
+        if let Expr::Field(field) = expr
+            && let Some((account, at)) = self.place(&field.base, path, frame)?
+        {
+            let member = member_name(&field.member);
+            let dot = if at.is_empty() { "" } else { "." };
+            return Some(Some((account, format!("{at}{dot}{member}"))));
+        }
+        if let Expr::Index(index) = expr
+            && !matches!(peel(&index.index), Expr::Range(_))
+            && let Some((account, list)) = self.place(&index.expr, path, frame)?
+        {
+            let at = self.eval(&index.index, path, frame)?;
+            return Some(Some((account, format!("{list}[{}]", at.text()))));
+        }
+        Some(match self.eval(expr, path, frame)? {
+            Val::Account { name, .. } => Some((name, String::new())),
+            Val::Data { account, path, .. } => Some((account, path)),
+            _ => None,
+        })
+    }
+
     fn write(&mut self, account: String, at: String, val: Val, path: &mut Path) {
-        let inside = format!("{at}.");
+        let val = if at.contains(ANY_ELEMENT) {
+            let old = self.data(&account, at.clone(), None, path);
+            self.join_vals(&name_of_place(&account, &at), vec![old, val])
+        } else {
+            val
+        };
         path.store
-            .retain(|(a, p), _| *a != account || !(at.is_empty() || p.starts_with(&inside)));
-        path.store.insert((account, at), val);
+            .retain(|(a, p), _| *a != account || p.is_empty() || !is_inside(p, &at));
+        let holder = path
+            .store
+            .iter_mut()
+            .filter(|((a, p), _)| *a == account && *p != at && is_inside(&at, p))
+            .max_by_key(|((_, p), _)| p.len());
+        match holder {
+            Some(((_, outer), stored)) => {
+                let steps = at[outer.len()..].trim_start_matches('.');
+                *stored = self.with_part(stored, steps, val);
+            }
+            None => {
+                path.store.insert((account, at), val);
+            }
+        }
         path.version = self.next_version();
+    }
+
+    fn with_part(&self, whole: &Val, steps: &str, val: Val) -> Val {
+        let (first, rest) = steps.split_once('.').unwrap_or((steps, ""));
+        match whole {
+            Val::Struct { name, fields } if !first.contains('[') => {
+                let mut fields = fields.clone();
+                let new = match fields.get(first) {
+                    Some(part) if !rest.is_empty() => self.with_part(part, rest, val),
+                    _ => val,
+                };
+                fields.insert(first.to_string(), new);
+                Val::Struct {
+                    name: name.clone(),
+                    fields,
+                }
+            }
+            other => self.blend(other.text(), &[other, &val]),
+        }
     }
 
     fn assume(&mut self, facts: Option<Facts>, path: &mut Path) -> Option<()> {
@@ -2588,7 +2972,11 @@ impl<'a> Machine<'_, 'a> {
                     let fact = Fact::Holds {
                         text: clip(format!("{} {op} {}", left.text(), right.text())),
                         mentions: mentions(&left).union(&mentions(&right)).cloned().collect(),
-                        carries: Names::new(),
+                        carries: hidden_in(&left)
+                            .union(&hidden_in(&right))
+                            .cloned()
+                            .collect(),
+                        may_need_a_signature: hides_a_signature(&left) || hides_a_signature(&right),
                     };
                     Some(Facts::from([(fact, self.info(span, frame))]))
                 } else {
@@ -2620,7 +3008,8 @@ impl<'a> Machine<'_, 'a> {
                 let holds = |text: String| Fact::Holds {
                     text,
                     mentions: mentions(&val),
-                    carries: Names::new(),
+                    carries: self.carries(&val),
+                    may_need_a_signature: self.may_need_a_signature(&[&val]),
                 };
                 let text = format!("matches!({text})");
                 Some(Val::Bool(Cond {
@@ -2728,8 +3117,12 @@ impl<'a> Machine<'_, 'a> {
                     text,
                     mentions,
                     carries,
+                    may_need_a_signature,
                 } if text.chars().count() > 40 => Val::Opaque {
-                    text: name.clone(),
+                    may_need_a_signature: may_need_a_signature
+                        || !starts_with_undeclared_accounts(&text)
+                            && holds_an_undeclared_account(&text),
+                    text: shorter_name(&text, name),
                     mentions,
                     carries,
                 },
@@ -2781,6 +3174,7 @@ impl<'a> Machine<'_, 'a> {
         };
         let mut body = Frame {
             file: frame.file.clone(),
+            span: self.span(&node, frame),
             module: frame.module.clone(),
             ctx_type: frame.ctx_type.clone(),
             impl_ty: frame.impl_ty.clone(),
@@ -2817,14 +3211,52 @@ struct Branches {
     exits_before: usize,
 }
 
-fn answer_of(ways: &[(Path, Val)], learned: &[Facts]) -> Option<Cond> {
+struct Choice {
+    accounts: Names,
+    is_about_a_signature: bool,
+}
+
+impl Choice {
+    fn made_by<'f>(facts: impl Iterator<Item = &'f Fact>) -> Choice {
+        let facts: Vec<&Fact> = facts.collect();
+        Choice {
+            accounts: facts
+                .iter()
+                .flat_map(|fact| fact.identities_it_could_settle())
+                .collect(),
+            is_about_a_signature: facts.iter().any(|fact| fact.is_about_a_signature()),
+        }
+    }
+}
+
+fn chosen_by(val: Val, choice: &Choice) -> Val {
+    match val {
+        Val::Opaque {
+            text,
+            mentions,
+            carries,
+            may_need_a_signature,
+        } => Val::Opaque {
+            text,
+            mentions,
+            carries: carries.union(&choice.accounts).cloned().collect(),
+            may_need_a_signature: may_need_a_signature || choice.is_about_a_signature,
+        },
+        other => other,
+    }
+}
+
+fn answer_of<'l, 'v>(
+    ways: impl Iterator<Item = (Option<&'l Label>, &'v Val)>,
+    learned: &[Facts],
+) -> Option<Cond> {
     let mut answer = Cond {
         yes: None,
         no: None,
         text: String::new(),
     };
     let mut yes_when = BTreeSet::new();
-    for ((way, val), facts) in ways.iter().zip(learned) {
+    for ((label, val), facts) in ways.zip(learned) {
         let Val::Bool(cond) = val else { return None };
         for (total, here) in [(&mut answer.yes, &cond.yes), (&mut answer.no, &cond.no)] {
             if let Some(here) = here {
@@ -2836,11 +3268,11 @@ fn answer_of(ways: &[(Path, Val)], learned: &[Facts]) -> Option<Cond> {
             }
         }
         if cond.yes.is_some() {
-            let label = way.label.as_ref().map_or("", |l| l.text.as_str());
+            let label = label.map_or("", |l| l.text.as_str());
             yes_when.insert(match (label, cond.no.is_some()) {
                 ("", _) => cond.text.clone(),
                 (label, false) => label.to_string(),
-                (label, true) => format!("{label} && {}", cond.text),
+                (label, true) => super::value::all_of(&[label.to_string(), cond.text.clone()]),
             });
         }
     }
@@ -2923,6 +3355,27 @@ fn peel_reference(mut expr: &Expr) -> &Expr {
             Expr::Unary(e) if matches!(e.op, syn::UnOp::Deref(_)) => &e.expr,
             _ => return expr,
         };
+    }
+}
+
+fn changed_in_place(node: &syn::ExprBinary) -> Option<String> {
+    use syn::BinOp;
+    let changes = matches!(
+        node.op,
+        BinOp::AddAssign(_)
+            | BinOp::SubAssign(_)
+            | BinOp::MulAssign(_)
+            | BinOp::DivAssign(_)
+            | BinOp::RemAssign(_)
+            | BinOp::BitXorAssign(_)
+            | BinOp::BitAndAssign(_)
+            | BinOp::BitOrAssign(_)
+            | BinOp::ShlAssign(_)
+            | BinOp::ShrAssign(_)
+    );
+    match peel_reference(&node.left) {
+        Expr::Path(p) if changes => p.path.get_ident().map(ToString::to_string),
+        _ => None,
     }
 }
 
@@ -3065,6 +3518,11 @@ impl<'ast> syn::visit::Visit<'ast> for AssignedIn<'_> {
             self.0.insert(ident.to_string());
         }
         syn::visit::visit_expr_assign(self, node);
+    }
+
+    fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
+        self.0.extend(changed_in_place(node));
+        syn::visit::visit_expr_binary(self, node);
     }
 }
 

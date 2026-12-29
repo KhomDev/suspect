@@ -26,6 +26,12 @@ pub const NO_SIGNER_MOVES: &str = "this instruction moves tokens or lamports, an
 pub const NO_SIGNER_CALLS: &str = "this instruction calls another program, which may move tokens \
      or lamports, and no account is declared or checked as a signer";
 
+pub const SOMETIMES_SIGNER_MOVES: &str = "this instruction moves tokens or lamports, and no \
+     account was found that has to sign every time";
+
+pub const SOMETIMES_SIGNER_CALLS: &str = "this instruction calls another program, which may move \
+     tokens or lamports, and no account was found that has to sign every time";
+
 const REMAINING_ACCOUNTS: &str = "it reads `remaining_accounts`; those accounts are not declared, \
      so they are not listed here and neither are their checks";
 
@@ -480,15 +486,26 @@ fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
                 .any(|why| u.reason.starts_with(why))
         }),
     };
-    let checked = signers(ep).iter().any(|s| s.enforcement.is_always())
+    let signers = signers(ep);
+    let checked = signers.iter().any(|s| s.enforcement.is_always())
         || ep.checks.is_none() && ep.guards.iter().any(|g| g.detail.contains("is_signer"));
     if checked || unresolved {
         return None;
     }
-    let (sink, note) = match ep.sinks.iter().find(|s| moves_value(s)) {
-        Some(s) => (s, NO_SIGNER_MOVES),
+    let (sink, moves) = match ep.sinks.iter().find(|s| moves_value(s)) {
+        Some(s) => (s, true),
         None if every_call_gets_only_read_only_accounts(ep) => return None,
-        None => (ep.sinks.first()?, NO_SIGNER_CALLS),
+        None => (ep.sinks.first()?, false),
+    };
+    let reads_a_signature = ep
+        .checks
+        .as_ref()
+        .is_some_and(|report| report.checks.iter().any(|c| c.text.contains("is_signer")));
+    let note = match (moves, signers.is_empty() && !reads_a_signature) {
+        (true, true) => NO_SIGNER_MOVES,
+        (false, true) => NO_SIGNER_CALLS,
+        (true, false) => SOMETIMES_SIGNER_MOVES,
+        (false, false) => SOMETIMES_SIGNER_CALLS,
     };
     Some(NoSigner {
         sink: sink_name(&sink.kind).to_string(),
@@ -500,7 +517,10 @@ fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
 
 fn every_call_gets_only_read_only_accounts(ep: &EntryPoint) -> bool {
     ep.checks.as_ref().is_some_and(|report| {
-        report.unresolved.is_empty()
+        !report
+            .unresolved
+            .iter()
+            .any(crate::checks::Unresolved::is_code_not_entered)
             && !ep.sinks.is_empty()
             && ep.sinks.len() <= report.calls_with_only_read_only_accounts
     })

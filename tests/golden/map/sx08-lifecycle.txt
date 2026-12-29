@@ -7,11 +7,13 @@ instruction deposit [programs/pool/src/lib.rs:10-13]
       constraint: init_if_needed                           [programs/pool/src/lib.rs:34] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:34] at attribute
       constraint: space = 8 + Vault::LEN                   [programs/pool/src/lib.rs:34] at attribute
+      bound to:   nothing
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:36]
       constraint: mut                                      [programs/pool/src/lib.rs:36] at attribute
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:38]
       by type:    address is the `System` program, and it is executable
   required signer: payer [programs/pool/src/lib.rs:36] at attribute
+  examined: programs/pool/src/lib.rs:10-13, programs/pool/src/lib.rs:33-39
 
 instruction create_pool [programs/pool/src/lib.rs:16-19]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:43]

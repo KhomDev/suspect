@@ -123,6 +123,14 @@ pub struct Unresolved {
     pub may_check_signer: bool,
 }
 
+pub(crate) const FORM_NOT_FOLLOWED: &str = "checked in a form this tool does not follow";
+
+impl Unresolved {
+    pub(crate) fn is_code_not_entered(&self) -> bool {
+        !self.reason.starts_with(FORM_NOT_FOLLOWED)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PassedTo {
     pub account: String,

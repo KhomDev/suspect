@@ -7,7 +7,10 @@ pub(super) type Names = BTreeSet<String>;
 pub(super) type Facts = BTreeMap<Fact, Info>;
 
 const MAX_TEXT: usize = 2000;
+pub(super) const CREATED: &str = "created by this instruction";
+pub(super) const CREATED_IF_NEEDED: &str = "created by this instruction if it does not exist yet";
 const MAX_ALTERNATIVES: usize = 64;
+const MAX_VALUES_SHOWN: usize = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Fact {
@@ -23,6 +26,7 @@ pub(super) enum Fact {
         text: String,
         mentions: Names,
         carries: Names,
+        may_need_a_signature: bool,
     },
     Property {
         account: String,
@@ -109,6 +113,7 @@ pub(super) enum Val {
         text: String,
         mentions: Names,
         carries: Names,
+        may_need_a_signature: bool,
     },
 }
 
@@ -142,7 +147,7 @@ pub(super) fn opposite(text: &str) -> String {
             return if other == " && " {
                 all_of(&parts)
             } else {
-                parts.join(other)
+                one_of(parts)
             };
         }
     }
@@ -169,10 +174,7 @@ pub(super) fn opposite(text: &str) -> String {
 
 pub(super) fn all_of(parts: &[String]) -> String {
     let mut terms: Vec<&str> = Vec::new();
-    for term in parts
-        .iter()
-        .flat_map(|part| split_outside_brackets(part, " && "))
-    {
+    for term in parts.iter().flat_map(|part| terms_of(part)) {
         if !terms.contains(&term) {
             terms.push(term);
         }
@@ -192,9 +194,14 @@ pub(super) fn all_of(parts: &[String]) -> String {
         .join(" && ")
 }
 
-fn any_of(alternatives: &BTreeSet<String>) -> String {
+fn any_of(conditions: &BTreeSet<String>) -> String {
+    let alternatives: Vec<String> = conditions
+        .iter()
+        .flat_map(|condition| split_outside_brackets(condition, " || "))
+        .map(str::to_string)
+        .collect();
     let without_what_is_implied = |alternative: &String| -> String {
-        let needed: Vec<String> = split_outside_brackets(alternative, " && ")
+        let needed: Vec<String> = terms_of(alternative)
             .into_iter()
             .filter(|term| !alternatives.contains(&opposite(term)))
             .map(str::to_string)
@@ -206,19 +213,79 @@ fn any_of(alternatives: &BTreeSet<String>) -> String {
         }
     };
     let shortened: BTreeSet<String> = alternatives.iter().map(without_what_is_implied).collect();
-    shortened.into_iter().collect::<Vec<_>>().join(" || ")
+    one_of(shortened)
+}
+
+fn one_of(alternatives: impl IntoIterator<Item = String>) -> String {
+    let mut different: Vec<String> = Vec::new();
+    for alternative in alternatives {
+        if !different.contains(&alternative) {
+            different.push(alternative);
+        }
+    }
+    let needs_more_than_another = |alternative: &String| {
+        let needed = BTreeSet::from_iter(terms_of(alternative));
+        different.iter().any(|other| {
+            let less = BTreeSet::from_iter(terms_of(other));
+            less.len() < needed.len() && less.is_subset(&needed)
+        })
+    };
+    let kept: Vec<&str> = different
+        .iter()
+        .filter(|alternative| !needs_more_than_another(alternative))
+        .map(String::as_str)
+        .collect();
+    kept.join(" || ")
+}
+
+pub(super) fn one_value_of(texts: BTreeSet<String>) -> String {
+    let different: BTreeSet<String> = texts
+        .iter()
+        .flat_map(|text| match in_parentheses(text) {
+            Some(inner) => split_outside_brackets(inner, " or "),
+            None => vec![text.as_str()],
+        })
+        .map(str::to_string)
+        .collect();
+    match different.len() {
+        1 => different.into_iter().collect(),
+        2..=MAX_VALUES_SHOWN => format!("({})", Vec::from_iter(different).join(" or ")),
+        many => format!("one of {many} values"),
+    }
 }
 
 fn in_parentheses(text: &str) -> Option<&str> {
     let inner = text.strip_prefix('(')?.strip_suffix(')')?;
-    let mut depth = 0_i32;
-    for c in inner.chars() {
+    let (mut depth, mut quoted_until) = (0_i32, 0);
+    for (at, c) in inner.char_indices() {
+        if at < quoted_until {
+            continue;
+        }
+        if let Some(length) = length_of_a_literal(&inner[at..]) {
+            quoted_until = at + length;
+            continue;
+        }
         depth += bracket(c);
         if depth < 0 {
             return None;
         }
     }
     (depth == 0).then_some(inner)
+}
+
+fn length_of_a_literal(text: &str) -> Option<usize> {
+    let quote = text.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    let mut is_escaped = false;
+    for (count, (at, c)) in text.char_indices().skip(1).enumerate() {
+        match c {
+            _ if is_escaped => is_escaped = false,
+            '\\' => is_escaped = true,
+            _ if c == quote && (quote == '"' || count > 0) => return Some(at + c.len_utf8()),
+            _ if quote == '\'' && count > 0 && !text.starts_with("'\\") => return None,
+            _ => {}
+        }
+    }
+    None
 }
 
 fn bracket(c: char) -> i32 {
@@ -229,13 +296,25 @@ fn bracket(c: char) -> i32 {
     }
 }
 
-fn split_outside_brackets<'t>(text: &'t str, operator: &str) -> Vec<&'t str> {
-    if text.contains(['"', '\'']) {
-        return vec![text];
+fn terms_of(text: &str) -> Vec<&str> {
+    if split_outside_brackets(text, " || ").len() > 1 {
+        vec![text]
+    } else {
+        split_outside_brackets(text, " && ")
     }
+}
+
+fn split_outside_brackets<'t>(text: &'t str, operator: &str) -> Vec<&'t str> {
     let mut parts = Vec::new();
-    let (mut start, mut depth) = (0, 0_i32);
+    let (mut start, mut depth, mut quoted_until) = (0, 0_i32, 0);
     for (at, c) in text.char_indices() {
+        if at < quoted_until {
+            continue;
+        }
+        if let Some(length) = length_of_a_literal(&text[at..]) {
+            quoted_until = at + length;
+            continue;
+        }
         depth += bracket(c);
         if depth == 0 && at >= start && text[at..].starts_with(operator) {
             parts.push(&text[start..at]);
@@ -281,7 +360,7 @@ impl Cond {
                 (Some(a), Some(b)) => Some(either(a, b)),
                 (a, b) => a.or(b),
             },
-            text: clip(format!("{} && {}", self.text, other.text)),
+            text: clip(all_of(&[self.text, other.text])),
         }
     }
 
@@ -426,6 +505,9 @@ pub(super) fn merge(ways: Vec<(Facts, Option<Label>)>) -> Facts {
     for (fact, info) in alternatives_across(&ways) {
         add(&mut out, fact, info);
     }
+    if let Some((fact, info)) = signer_of_each_way(&ways, &out) {
+        add(&mut out, fact, info);
+    }
     out
 }
 
@@ -441,7 +523,7 @@ fn assumes(condition: &str, statement: &str) -> bool {
             .collect()
     };
     split_outside_brackets(condition, " || ").iter().all(|way| {
-        split_outside_brackets(way, " && ").iter().any(|part| {
+        terms_of(way).iter().any(|part| {
             *part == statement || sides(part).len() > 1 && sides(part) == sides(statement)
         })
     })
@@ -541,18 +623,20 @@ fn across_ways(fact: &Fact, ways: &[(Facts, Option<Label>)]) -> Info {
 }
 
 fn without_alternatives_that_assume(condition: &str, statement: &str) -> String {
-    let others: Vec<&str> = split_outside_brackets(condition, " || ")
+    let others = split_outside_brackets(condition, " || ")
         .into_iter()
         .filter(|alternative| !assumes(alternative, statement))
-        .collect();
-    others.join(" || ")
+        .map(str::to_string);
+    one_of(others)
 }
 
 fn contradicts_itself(condition: &str) -> bool {
-    let terms = split_outside_brackets(condition, " && ");
-    terms
-        .iter()
-        .any(|term| terms.contains(&opposite(term).as_str()))
+    split_outside_brackets(condition, " || ").iter().all(|way| {
+        let terms = terms_of(way);
+        terms
+            .iter()
+            .any(|term| terms.contains(&opposite(term).as_str()))
+    })
 }
 
 fn alternatives_across(ways: &[(Facts, Option<Label>)]) -> Vec<(Fact, Info)> {
@@ -614,6 +698,31 @@ fn alternatives_across(ways: &[(Facts, Option<Label>)]) -> Vec<(Fact, Info)> {
     out
 }
 
+fn signer_of_each_way(ways: &[(Facts, Option<Label>)], merged: &Facts) -> Option<(Fact, Info)> {
+    let must_sign = |(fact, info): &(&Fact, &Info)| {
+        info.enforcement.is_always() && fact.required_signer().is_some()
+    };
+    if merged.iter().any(|entry| must_sign(&entry)) {
+        return None;
+    }
+    let mut alternatives: BTreeSet<Vec<Fact>> = BTreeSet::new();
+    let mut first: Option<Info> = None;
+    for (facts, _) in ways {
+        let (fact, info) = facts.iter().find(must_sign)?;
+        first = first.or_else(|| Some(info.clone()));
+        match fact {
+            Fact::AnyOf(nested) => alternatives.extend(nested.iter().cloned()),
+            other => {
+                alternatives.insert(vec![other.clone()]);
+            }
+        }
+    }
+    if alternatives.len() > MAX_ALTERNATIVES {
+        return None;
+    }
+    Some((Fact::AnyOf(alternatives.into_iter().collect()), first?))
+}
+
 pub(super) fn common(a: Option<Facts>, b: &Facts) -> Facts {
     match a {
         None => b.clone(),
@@ -643,16 +752,31 @@ impl Fact {
             Fact::AnyOf(alternatives) => alternatives
                 .iter()
                 .map(|facts| {
-                    facts
-                        .iter()
-                        .map(Fact::text)
-                        .collect::<Vec<_>>()
-                        .join(" && ")
+                    let mut terms: Vec<String> =
+                        facts.iter().map(Fact::text_among_others).collect();
+                    let mut seen = Names::new();
+                    terms.retain(|term| seen.insert(term.clone()));
+                    terms.join(" && ")
                 })
                 .collect::<Vec<_>>()
                 .join(" || "),
             Fact::Holds { text, .. } | Fact::Property { text, .. } => text.clone(),
             Fact::Callee { callee, text, .. } => format!("{callee}: {text}"),
+        }
+    }
+
+    fn text_among_others(&self) -> String {
+        match self {
+            Fact::Callee {
+                callee,
+                text,
+                accounts,
+                ..
+            } => {
+                let names: Vec<&str> = accounts.iter().map(String::as_str).collect();
+                format!("{callee} with {}: {text}", names.join(", "))
+            }
+            other => other.text(),
         }
     }
 
@@ -709,6 +833,17 @@ impl Fact {
                 .iter()
                 .flatten()
                 .any(Fact::is_about_a_signature),
+            _ => self.hides_a_signature(),
+        }
+    }
+
+    pub(super) fn hides_a_signature(&self) -> bool {
+        match self {
+            Fact::Holds {
+                may_need_a_signature,
+                ..
+            } => *may_need_a_signature,
+            Fact::AnyOf(alternatives) => alternatives.iter().flatten().any(Fact::hides_a_signature),
             _ => false,
         }
     }
@@ -716,6 +851,7 @@ impl Fact {
     pub(super) fn identifies(&self) -> Names {
         match self {
             Fact::Signer(account) => Names::from([account.clone()]),
+            Fact::Property { text, .. } if text == CREATED_IF_NEEDED => Names::new(),
             Fact::Property { account, kind, .. } => match kind {
                 CheckKind::Type | CheckKind::Owner | CheckKind::Address | CheckKind::Init => {
                     Names::from([account.clone()])
@@ -1010,6 +1146,7 @@ impl Val {
             text: clip(text.into()),
             mentions: Names::new(),
             carries: Names::new(),
+            may_need_a_signature: false,
         }
     }
 
@@ -1087,7 +1224,79 @@ mod tests {
     }
 
     #[test]
-    fn text_with_a_quoted_string_is_never_taken_apart() {
-        assert_eq!(opposite("name == \" || \""), "!(name == \" || \")");
+    fn operators_and_brackets_inside_quotes_are_not_operators() {
+        for (text, expected) in [
+            ("name == \" || \"", "name != \" || \""),
+            ("name == \"(\" || b", "name != \"(\" && !b"),
+            ("c == '(' && b", "c != '(' || !b"),
+            ("c == '\\'' && b", "c != '\\'' || !b"),
+            ("name == \"\\\" && \" || b", "name != \"\\\" && \" && !b"),
+            ("a::<'info>(x) && b", "!a::<'info>(x) || !b"),
+        ] {
+            assert_eq!(opposite(text), expected, "{text}");
+        }
+    }
+
+    fn is_true(expr: &syn::Expr, values: usize) -> bool {
+        match expr {
+            syn::Expr::Paren(inner) => is_true(&inner.expr, values),
+            syn::Expr::Unary(not) => !is_true(&not.expr, values),
+            syn::Expr::Path(name) => {
+                let name = name.path.get_ident().unwrap().to_string();
+                values & (1 << (name.as_bytes()[0] - b'a')) != 0
+            }
+            syn::Expr::Binary(pair) => {
+                let (left, right) = (is_true(&pair.left, values), is_true(&pair.right, values));
+                match pair.op {
+                    syn::BinOp::And(_) => left && right,
+                    syn::BinOp::Or(_) => left || right,
+                    _ => panic!("not a condition of this test"),
+                }
+            }
+            _ => panic!("not a condition of this test"),
+        }
+    }
+
+    fn truth_table(text: &str) -> Vec<bool> {
+        let expr = syn::parse_str(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+        (0..16).map(|values| is_true(&expr, values)).collect()
+    }
+
+    fn conditions() -> impl proptest::strategy::Strategy<Value = String> {
+        use proptest::prelude::*;
+        let name = proptest::sample::select(vec!["a", "b", "c", "d", "!a", "!b", "!c", "!d"]);
+        name.prop_map(str::to_string)
+            .prop_recursive(3, 12, 2, |inner| {
+                (inner.clone(), inner, 0..4_u8).prop_map(|(x, y, shape)| match shape {
+                    0 => format!("({x}) && ({y})"),
+                    1 => format!("{x} || {y}"),
+                    2 => all_of(&[x, y]),
+                    _ => format!("!({x}) || {y}"),
+                })
+            })
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(4000))]
+
+        #[test]
+        fn joined_conditions_mean_what_was_joined(one in conditions(), other in conditions()) {
+            let (a, b) = (truth_table(&one), truth_table(&other));
+            let pairs = || a.iter().copied().zip(b.iter().copied());
+            let both: Vec<bool> = pairs().map(|(x, y)| x && y).collect();
+            let either: Vec<bool> = pairs().map(|(x, y)| x || y).collect();
+            let neither: Vec<bool> = a.iter().map(|x| !x).collect();
+
+            let joined = all_of(&[one.clone(), other.clone()]);
+            assert_eq!(truth_table(&joined), both, "{joined}");
+            let joined = any_of(&BTreeSet::from([one.clone(), other.clone()]));
+            assert_eq!(truth_table(&joined), either, "{joined}");
+            let joined = one_of([one.clone(), other.clone()]);
+            assert_eq!(truth_table(&joined), either, "{joined}");
+            assert_eq!(truth_table(&opposite(&one)), neither, "{one}");
+            if contradicts_itself(&one) {
+                assert!(!a.contains(&true), "{one}");
+            }
+        }
     }
 }

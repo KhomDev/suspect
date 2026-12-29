@@ -450,7 +450,12 @@ fn a_call_that_gets_only_accounts_checked_to_be_read_only_moves_nothing() {
     let rejecting_the_opposite =
         "for account in ctx.remaining_accounts { require!(account.is_writable, Bad::Bad) }";
     let all_of_them = ".with_remaining_accounts(ctx.remaining_accounts.to_vec())";
-    for (before, call_with) in [("", ""), (rejecting, all_of_them)] {
+    let compares_a_picked_key = "let wanted = if n > 1 { ctx.accounts.vault.key() } else { ctx.accounts.library.key() }; require!(wanted == ADMIN, Bad::Bad);";
+    for (before, call_with) in [
+        ("", ""),
+        (rejecting, all_of_them),
+        (compares_a_picked_key, ""),
+    ] {
         let summary = calls(before, call_with, read_only);
         assert!(
             !summary.contains("no signer is required"),
@@ -458,6 +463,7 @@ fn a_call_that_gets_only_accounts_checked_to_be_read_only_moves_nothing() {
         );
     }
     let another_call = "invoke_signed(&ix, &infos, seeds)?;";
+    let enters_unread_code = "outside::send(&ctx.accounts.vault.key())?;";
     for (before, call_with, vault) in [
         ("", "", ""),
         ("", "", "#[account(mut)]"),
@@ -466,6 +472,7 @@ fn a_call_that_gets_only_accounts_checked_to_be_read_only_moves_nothing() {
         (rejecting_the_opposite, all_of_them, read_only),
         (rejecting, all_of_them, ""),
         (another_call, "", read_only),
+        (enters_unread_code, "", read_only),
     ] {
         let summary = calls(before, call_with, vault);
         assert!(

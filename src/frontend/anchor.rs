@@ -242,6 +242,7 @@ struct Import {
     module: Vec<String>,
     target: Vec<String>,
     glob: bool,
+    public: bool,
     name: Option<String>,
     alias: Option<String>,
 }
@@ -302,6 +303,7 @@ struct RawAccounts {
 #[derive(Clone)]
 struct AttributeItem {
     key: String,
+    may_exist_already: bool,
     target: Option<String>,
     value: Option<Expr>,
     text: String,
@@ -332,7 +334,7 @@ fn module_prefix(path: &str) -> Vec<String> {
     parts
 }
 
-fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
+fn collect_use(module: &[String], item: &syn::ItemUse, out: &mut Vec<Import>) {
     fn walk(
         module: &[String],
         tree: &syn::UseTree,
@@ -349,6 +351,7 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
                 module: module.to_vec(),
                 target: prefix.clone(),
                 glob: true,
+                public: false,
                 name: None,
                 alias: None,
             }),
@@ -356,6 +359,7 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
                 module: module.to_vec(),
                 target: prefix.clone(),
                 glob: false,
+                public: false,
                 name: Some(n.ident.to_string()),
                 alias: None,
             }),
@@ -363,6 +367,7 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
                 module: module.to_vec(),
                 target: prefix.clone(),
                 glob: false,
+                public: false,
                 name: Some(r.ident.to_string()),
                 alias: Some(r.rename.to_string()),
             }),
@@ -373,7 +378,12 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
             }
         }
     }
-    walk(module, tree, &mut Vec::new(), out);
+    let known = out.len();
+    walk(module, &item.tree, &mut Vec::new(), out);
+    let public = !matches!(item.vis, syn::Visibility::Inherited);
+    for import in &mut out[known..] {
+        import.public = public;
+    }
 }
 
 fn resolve_use_target(from: &[String], target: &[String]) -> Option<Vec<String>> {
@@ -488,7 +498,7 @@ fn collect_items(
                     .or_insert_with(|| (*t.ty).clone());
             }
             Item::Use(u) => {
-                collect_use(module, &u.tree, &mut model.imports);
+                collect_use(module, u, &mut model.imports);
             }
             Item::Mod(m) => {
                 if let Some((_, sub)) = &m.content {
@@ -2767,12 +2777,16 @@ fn attribute_items(path: &str, f: &Field) -> Vec<AttributeItem> {
                 Some((key, value)) => (key.to_string(), Some(value)),
                 None => (tokens_before_at(part).to_string(), None),
             };
-            let key = match key.replace(' ', "").as_str() {
-                "init_if_needed" => "init".to_string(),
-                other => other.to_string(),
+            let key = key.replace(' ', "");
+            let may_exist_already = key == "init_if_needed";
+            let key = if may_exist_already {
+                "init".to_string()
+            } else {
+                key
             };
             let value = value.map(tokens_before_at);
             out.push(AttributeItem {
+                may_exist_already,
                 target: value.clone().and_then(first_ident_before_at),
                 text: value.as_ref().map(ToString::to_string).unwrap_or_default(),
                 value: value.and_then(|tokens| syn::parse2(tokens).ok()),
