@@ -1,11 +1,11 @@
 {
- "suspect_commit": "cf8730afa33ab58355d4f6dbfd3d367513e58a2b",
+ "suspect_commit": "2d9ba54beb2f08a780307955eedf01404db3e6e5",
  "rounds": {
   "1": {
    "tally": {
     "ambiguous, no longer printed": 2,
-    "correct, no longer printed": 35,
-    "correct, still printed": 39,
+    "correct, no longer printed": 38,
+    "correct, still printed": 36,
     "wrong, no longer printed": 9
    },
    "correct_but_gone_or_wrong_but_there": [
@@ -20,6 +20,12 @@
      "repo": "circlefin/solana-cctp-contracts",
      "label": "correct",
      "claim": "State type `TokenMinter`, relation `pauser == pauser.key()`. Always enforced in `pause` (account `token_minter`, src/token_minter_v2/instructions/pause.rs:35); `unpause` (account `token_minter`, src/token_minter_v2/instructions/unpause.rs:35). Instruction `update_pauser` also writes this state type (account `token_minter`, src/token_minter_v2/instructions/update_pauser.rs:41) and does not enforce it."
+    },
+    {
+     "id": "r1-008",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "In instruction `migrate_validator_account` (src/lib.rs:1753-1799), the tool could not follow this place, which may hold a check on `validator_account`: checked in a form this tool does not follow: `validator_account.data == ValidatorAccount::DISCRIMINATOR` (src/lib.rs:1763)."
     },
     {
      "id": "r1-010",
@@ -106,6 +112,12 @@
      "claim": "In instruction `withdraw_charity` (src/lib.rs:298-302), tokens or lamports move (other at src/instructions/withdraw_charity.rs:42) and no account is declared or checked as a signer."
     },
     {
+     "id": "r1-035",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "In instruction `reset_validator_registry` (src/lib.rs:1492-1623), the tool could not follow this place, which may hold a check on `validator_registry`: checked in a form this tool does not follow: `validator_registry.data == ValidatorRegistry::DISCRIMINATOR` (src/lib.rs:1516)."
+    },
+    {
      "id": "r1-036",
      "repo": "kai-builds-ai/perk-protocol-public",
      "label": "correct",
@@ -152,6 +164,12 @@
      "repo": "StockpileLabs/stockpile",
      "label": "correct",
      "claim": "In instruction `withdraw_individual` (src/lib.rs:310-314), tokens or lamports move (other at src/instructions/withdraw_individual.rs:42) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r1-053",
+     "repo": "Phat1911/Tributary",
+     "label": "correct",
+     "claim": "In instruction `initialize` (src/lib.rs:208-349), the tool could not follow this place, which may hold a check on `program_data`: checked in a form this tool does not follow: `program_data.data == [3, 0, 0, 0]` (src/lib.rs:247)."
     },
     {
      "id": "r1-054",
@@ -224,11 +242,23 @@
   "2": {
    "tally": {
     "ambiguous, no longer printed": 1,
-    "correct, no longer printed": 7,
-    "correct, still printed": 67,
+    "correct, no longer printed": 9,
+    "correct, still printed": 65,
     "wrong, no longer printed": 6
    },
    "correct_but_gone_or_wrong_but_there": [
+    {
+     "id": "r2-009",
+     "repo": "raindrops-protocol/raindrops",
+     "label": "correct",
+     "claim": "In instruction `create_item_class` (src/lib.rs:299-465), the tool could not follow this place, which may hold a check on `item_class`: checked in a form this tool does not follow: `key == remaining_accounts[2].key` (src/utils.rs:1171)."
+    },
+    {
+     "id": "r2-019",
+     "repo": "solana-foundation/vault",
+     "label": "correct",
+     "claim": "In instruction `initialize_deposit_fee` (src/lib.rs:89-94), the tool could not follow this place, which may hold a check on `vault`: checked in a form this tool does not follow: `entry_type != 0` (src/extensions/tlv.rs:145)."
+    },
     {
      "id": "r2-028",
      "repo": "bucket-dao/bucket-program",

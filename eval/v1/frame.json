@@ -2,6 +2,8 @@
   "seed": "suspect-1.0-gates",
   "candidates_after_metadata": 158,
   "looked_at": 154,
+  "second_pool_candidates_after_metadata": 117,
+  "second_pool_looked_at": 24,
   "accepted": [
     {
       "repo": "NadirAliOfficial/Char-Coin",
@@ -374,6 +376,78 @@
       "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
       "root": "reward-clearing/sol-programs/reward-clearing/prog",
       "instructions": 13
+    },
+    {
+      "repo": "tnywlf/x-nft",
+      "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+      "root": "programs/xnft",
+      "instructions": 16
+    },
+    {
+      "repo": "SolCharms/xAndria",
+      "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+      "root": "programs/forum",
+      "instructions": 74
+    },
+    {
+      "repo": "skew-labs/skewarchive",
+      "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+      "root": "skew/skew-master/programs/skew-master",
+      "instructions": 126
+    },
+    {
+      "repo": "Dijo-404/axios",
+      "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+      "root": "programs/axios",
+      "instructions": 18
+    },
+    {
+      "repo": "smartcontractkit/chainlink-ccip-solana",
+      "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+      "root": "contracts/programs/cctp-token-pool",
+      "instructions": 59
+    },
+    {
+      "repo": "Nakshatra480/SolFit",
+      "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+      "root": "onchain/programs/locked_in",
+      "instructions": 16
+    },
+    {
+      "repo": "Trong-Tra/TwoPeek",
+      "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+      "root": "program/programs/twopeek",
+      "instructions": 8
+    },
+    {
+      "repo": "unwindfi/unwind-protocol",
+      "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+      "root": "programs/unwind",
+      "instructions": 52
+    },
+    {
+      "repo": "Spkap/Permit402",
+      "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+      "root": "programs/permit402",
+      "instructions": 10
+    },
+    {
+      "repo": "Jayant818/perpPrime",
+      "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+      "root": "programs/perp-prime",
+      "instructions": 10
+    },
+    {
+      "repo": "kmazanec/meridian",
+      "commit": "bf628e5de755e07f36325a0dafc9cb5a860ee364",
+      "root": "programs/meridian",
+      "instructions": 14
+    },
+    {
+      "repo": "Micoh18/x402Warden-Solana",
+      "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+      "root": "programs/x402warden",
+      "instructions": 14
     }
   ]
 }

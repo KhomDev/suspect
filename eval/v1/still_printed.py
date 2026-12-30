@@ -22,7 +22,8 @@ def main() -> None:
     binary = args.binary.resolve()
 
     rounds = {}
-    for number in ROUNDS:
+    labelled = [number for number in ROUNDS if (HERE / f"g2_round{number}_result.json").exists()]
+    for number in labelled:
         sample = json.loads((HERE / f"g2_round{number}_sample.json").read_text(encoding="utf-8"))["claims"]
         labels = json.loads((HERE / f"g2_round{number}_result.json").read_text(encoding="utf-8"))["labels"]
         roots = {c["repo"]: args.clones / c["repo"].replace("/", "__") / c["root"] for c in sample}

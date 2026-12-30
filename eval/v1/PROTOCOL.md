@@ -235,3 +235,7 @@ The first pool has 4 repositories left. Round 5 therefore takes repositories wit
 otherwise, the same seed and order, the first 12 that pass (`candidates.py --extend 12 --second-pool`). `copies.py` is run before
 any sample is drawn, and a copy is replaced by the next one in the order. Types, 20 claims per type, definitions, two readers
 and thresholds are those of rounds 1 to 4. The engine is not changed between the draw and the result.
+
+The draw first gave three copies of the Whirlpool program with renamed or changed files, which the comparison of whole files does not
+find, and an early version of the MetaDAO program. All four programs were used before. They were taken out, with the reason in
+`candidates.py`, before the tool was run on any of the 12. `copies.py` now also compares line by line; it finds no copy among the 74.

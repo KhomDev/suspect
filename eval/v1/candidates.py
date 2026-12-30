@@ -35,6 +35,10 @@ COPIES_OF_USED_OR_COLLECTED_CODE = {
     "hkirat/raydium-clmm": "copy of raydium-io/raydium-clmm, already used",
     "streamflow-finance/rust-sdk": "stub: every instruction body is Ok(())",
     "sham789/solend-liquidator": "the program found is a vendored copy of Anchor's own crates",
+    "staccdotsol/top-secret-tx-hook-ui": "94% of its lines are in orca-so/whirlpools, already used",
+    "renec-chain/nemo-swap": "86% of its lines are in orca-so/whirlpools, already used",
+    "timg512372/solana-dex": "90% of its lines are in orca-so/whirlpools, already used",
+    "joebuild/autocrat": "early version of the program of metaDAOproject/programs, already used",
 }
 STUB_BODY = re.compile(r"Context\s*<[^{;]*\{\s*(?:Ok\(\(\)\)|unimplemented!\(\)|todo!\(\))\s*\}")
 MAX_STUB_SHARE = 0.5
