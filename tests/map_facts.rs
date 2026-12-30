@@ -240,7 +240,11 @@ fn two_facts_of_one_account_are_no_relation_that_another_writer_leaves_out() {
         let one_vault = "#[account(mut)] pub vault: Account<'info, Vault>,";
         let m = map_of(&anchor(
             &writers,
-            &(accounts("A", one_vault) + &accounts("B", one_vault)),
+            &(accounts("A", one_vault)
+                + &accounts(
+                    "B",
+                    &format!("{one_vault} pub admin: Signer<'info>, pub authority: Signer<'info>,"),
+                )),
         ));
         assert!(!guard_lines(&m, "a", "vault").is_empty(), "{one_account}");
         assert_eq!(m["disagreements"].as_array().unwrap().len(), 0, "{m}");

@@ -188,79 +188,79 @@ exclude_re = [
     '^src/frontend/foundry\.rs:1103:19: replace \+= with [-*]= in tokenize$',
     '^src/frontend/foundry\.rs:1135:19: replace \+= with [-*]= in tokenize$',
     '^src/frontend/foundry\.rs:1143:11: replace \+= with [-*]= in tokenize$',
-    '^src/frontend/foundry\.rs:1198:15: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1205:15: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1208:15: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1216:11: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1208:15: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1224:23: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1242:23: replace \+= with [-*]= in parse_contracts$',
-    '^src/frontend/foundry\.rs:1314:19: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1316:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1325:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1344:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1346:19: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1351:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1357:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1365:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1421:7: replace \+= with [-*]= in parse_modifier$',
-    '^src/frontend/foundry\.rs:1429:11: replace \+= with [-*]= in parse_modifier$',
-    '^src/frontend/foundry\.rs:1459:15: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1490:19: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1494:19: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1497:19: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1494:19: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1518:23: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1527:23: replace \+= with [-*]= in parse_function$',
-    '^src/frontend/foundry\.rs:1872:15: replace \+= with [-*]= in analyze_body$',
-    '^src/frontend/foundry\.rs:2130:11: replace \+= with [-*]= in analyze_body$',
-    '^src/frontend/foundry\.rs:2485:15: replace \+= with [-*]= in inspect_state_access$',
-    '^src/frontend/foundry\.rs:2985:15: replace \+= with [-*]= in format_cond$',
-    '^src/frontend/foundry\.rs:2990:15: replace \+= with [-*]= in format_cond$',
-    '^src/frontend/foundry\.rs:2992:19: replace \+= with [-*]= in format_cond$',
-    '^src/frontend/foundry\.rs:3002:11: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:1203:15: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1210:15: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1213:15: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1221:11: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1213:15: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1229:23: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1247:23: replace \+= with [-*]= in parse_contracts$',
+    '^src/frontend/foundry\.rs:1319:19: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1321:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1330:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1349:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1351:19: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1356:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1362:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1370:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1426:7: replace \+= with [-*]= in parse_modifier$',
+    '^src/frontend/foundry\.rs:1434:11: replace \+= with [-*]= in parse_modifier$',
+    '^src/frontend/foundry\.rs:1464:15: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1495:19: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1499:19: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1502:19: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1499:19: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1523:23: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1532:23: replace \+= with [-*]= in parse_function$',
+    '^src/frontend/foundry\.rs:1877:15: replace \+= with [-*]= in analyze_body$',
+    '^src/frontend/foundry\.rs:2135:11: replace \+= with [-*]= in analyze_body$',
+    '^src/frontend/foundry\.rs:2488:15: replace \+= with [-*]= in inspect_state_access$',
+    '^src/frontend/foundry\.rs:2988:15: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:2993:15: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:2995:19: replace \+= with [-*]= in format_cond$',
+    '^src/frontend/foundry\.rs:3005:11: replace \+= with [-*]= in format_cond$',
 
     # R9 foundry.rs residual: after skipping a base constructor argument list,
     # `i = close + 1` -> `close` lands on `)`, which the inheritance loop's
     # non-identifier branch steps over, reaching the same token.
-    '^src/frontend/foundry\.rs:1238:35: replace \+ with \* in parse_contracts$',
+    '^src/frontend/foundry\.rs:1243:35: replace \+ with \* in parse_contracts$',
 
     # R9 foundry.rs residual: after a contract body, `i = close_brace + 1` ->
     # `close_brace` lands on `}` and `close_brace - 1` on the last body token;
     # neither is `contract`/`interface`/`library`/`abstract contract` followed by
     # an identifier (the next token is `}`), so the outer loop just steps past.
-    '^src/frontend/foundry\.rs:1277:25: replace \+ with [-*] in parse_contracts$',
+    '^src/frontend/foundry\.rs:1282:25: replace \+ with [-*] in parse_contracts$',
 
     # R9 foundry.rs residual: parse_function/parse_modifier always return an index
     # greater than their `start`, so `next_i.max(i + 1)` -> `next_i.max(i)` is the same.
-    '^src/frontend/foundry\.rs:1304:34: replace \+ with \* in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1311:34: replace \+ with \* in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1309:34: replace \+ with \* in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1316:34: replace \+ with \* in parse_contract_body$',
 
     # R9 foundry.rs residual: a struct/enum header is one name token before `{` or
     # `;`; not scanning it leaves `i` on the name, the `{` check fails, and the
     # else branch steps onto `{`/`;`, the same position the scan stops at.
-    '^src/frontend/foundry\.rs:1315:25: replace < with (==|>) in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1315:58: replace != with == in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1315:83: replace != with == in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1320:25: replace < with (==|>) in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1320:58: replace != with == in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1320:83: replace != with == in parse_contract_body$',
 
     # R9 foundry.rs residual: modifier parameter lists are skipped either by the
     # explicit paren skip or by the following scan up to `{`/`;`.
-    '^src/frontend/foundry\.rs:1422:10: replace < with > in parse_modifier$',
-    '^src/frontend/foundry\.rs:1423:27: replace == with != in parse_modifier$',
-    '^src/frontend/foundry\.rs:1426:19: replace \+ with [-*] in parse_modifier$',
+    '^src/frontend/foundry\.rs:1427:10: replace < with > in parse_modifier$',
+    '^src/frontend/foundry\.rs:1428:27: replace == with != in parse_modifier$',
+    '^src/frontend/foundry\.rs:1431:19: replace \+ with [-*] in parse_modifier$',
 
     # R9 foundry.rs residual: landing on the `)` of a skipped parameter/override/
     # returns/modifier-argument list is followed by the header scan, which steps
     # over the non-identifier `)`.
-    '^src/frontend/foundry\.rs:1474:19: replace \+ with \* in parse_function$',
-    '^src/frontend/foundry\.rs:1502:31: replace \+ with \* in parse_function$',
-    '^src/frontend/foundry\.rs:1511:31: replace \+ with \* in parse_function$',
-    '^src/frontend/foundry\.rs:1523:35: replace \+ with \* in parse_function$',
+    '^src/frontend/foundry\.rs:1479:19: replace \+ with \* in parse_function$',
+    '^src/frontend/foundry\.rs:1507:31: replace \+ with \* in parse_function$',
+    '^src/frontend/foundry\.rs:1516:31: replace \+ with \* in parse_function$',
+    '^src/frontend/foundry\.rs:1528:35: replace \+ with \* in parse_function$',
 
     # R9 foundry.rs residual: a `;`-terminated declaration returns `i + 1`; `i`
     # points at `;` and `i - 1` at the token before it, and the body loop treats
     # both as an empty/one-token statement ending at the same `;`.
-    '^src/frontend/foundry\.rs:1546:15: replace \+ with [-*] in parse_function$',
+    '^src/frontend/foundry\.rs:1551:15: replace \+ with [-*] in parse_function$',
 
     # R9 vyper.rs residual: `i += 2` on the `==`/`!=`/`<=`/`>=` skip path -> `-=`
     # moves back to the same `=`, and the loop counter `i += 1` -> `*=` leaves `i`
@@ -271,31 +271,31 @@ exclude_re = [
 
     # R9 foundry.rs residual: after a `require`/`assert` condition, `i = close + 1`
     # -> `close` lands on `)`, which the body loop steps over without effect.
-    '^src/frontend/foundry\.rs:1717:23: replace \+ with \* in analyze_body$',
+    '^src/frontend/foundry\.rs:1722:23: replace \+ with \* in analyze_body$',
 
     # R11 foundry.rs: i + 2 < tokens.len() -> <= only differs when the body ends
     # exactly at 'ident =' (i + 2 == len). The block then computes
     # find_stmt_end(tokens, len) == len, so rhs is the empty slice and
     # plain_param_copy, is_plain_sender_copy, has_msg_sender_or_alias and the
     # storage-alias lookup all see no tokens and record nothing: equivalent.
-    '^src/frontend/foundry\.rs:1644:22: replace < with <= in analyze_body$',
+    '^src/frontend/foundry\.rs:1649:22: replace < with <= in analyze_body$',
 
     # R9 foundry.rs residual: the slices `start + 1..close` of a `{ ... }` branch or
     # call-options group -> `start..close` additionally include the opening `{`,
     # which is never `revert` or `value`.
-    '^src/frontend/foundry\.rs:2444:29: replace \+ with \* in has_call_value$',
+    '^src/frontend/foundry\.rs:2447:29: replace \+ with \* in has_call_value$',
 
     # R9 foundry.rs residual: the index slice `j + 1..close` -> `j..close` or
     # `j - 1..close` adds `[` (never part of `msg.sender`) or the indexed state
     # variable / `]` / `.member` before it, none of which is `msg`, `.`, `sender`
     # in sequence with the index contents or `_msgSender`.
-    '^src/frontend/foundry\.rs:2478:41: replace \+ with [-*] in inspect_state_access$',
+    '^src/frontend/foundry\.rs:2481:41: replace \+ with [-*] in inspect_state_access$',
 
     # R9 foundry.rs residual: `j + 1 < tokens.len()` guards `j += 2` past a `.`;
     # when the `.` is the last token, `<=`, `j - 1 < len` and `j < len` all let
     # `j` move past the end, and the loop then exits exactly as the original does.
-    '^src/frontend/foundry\.rs:2484:43: replace < with <= in inspect_state_access$',
-    '^src/frontend/foundry\.rs:2484:39: replace \+ with [-*] in inspect_state_access$',
+    '^src/frontend/foundry\.rs:2487:43: replace < with <= in inspect_state_access$',
+    '^src/frontend/foundry\.rs:2487:39: replace \+ with [-*] in inspect_state_access$',
 
     # R9 vyper.rs residual: `i += 2` -> `i *= 2` on the comparison-skip path keeps
     # `i` at 0 when the line starts with `=`, so the scan never terminates (TIMEOUT).
@@ -330,8 +330,8 @@ exclude_re = [
     # PR 39 (39.9): infinite-loop TIMEOUT and proven equivalent mutants in newly
     # added frontend helpers (foundry using-skip, move cross-module scan, vyper
     # import/interface/split_vy_top_level_kw loop counters).
-    '^src/frontend/foundry\.rs:1338:23: replace \+= with [-*]= in parse_contract_body$',
-    '^src/frontend/foundry\.rs:1340:19: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1343:23: replace \+= with [-*]= in parse_contract_body$',
+    '^src/frontend/foundry\.rs:1345:19: replace \+= with [-*]= in parse_contract_body$',
     '^src/frontend/vyper\.rs:510:15: replace \+= with [-*]= in parse_vyper_file$',
     '^src/frontend/vyper\.rs:527:15: replace \+= with [-*]= in parse_vyper_file$',
 

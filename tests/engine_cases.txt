@@ -4286,3 +4286,52 @@ pub mod helpers { pub use outside::check; }
 pub mod deep { pub mod check { use super::super::*; pub fn run(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } } }
 -- facts
 ? the files read hold a body named `run`, but not proof that it is the one that runs here | who or signer
+
+## an annotation that leaves the type open does not change the value
+let mut by: _ = ctx.accounts.vault.mystery; if n == 1 { by = ctx.accounts.vault.mystery; } require!(by == ADMIN, E);
+-- facts
+Handler Require: vault.mystery == ADMIN
+
+## the opposite of a value that is one of two
+if !(if m == 1 { n == 1 } else { ctx.accounts.vault.open }) { require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(n == 1 or vault.open)
+
+## a test that picks a branch and a check of the same in a helper on the other
+if m == 1 { if @who.is_signer { msg!("a"); } } else { check(&@who)?; }
+-- items
+fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) }
+-- facts
+Helper Signer: who.is_signer | is who | signs who | if m != 1
+
+## a check behind its own opposite on one of two ways
+if m == 1 && !@who.is_signer { require!(@who.is_signer, E); } else if n == 5 { require!(@who.is_signer, E); }
+-- facts
+Handler OneOf: who.is_signer || m != 1 | may be who | if !who.is_signer
+Handler Signer: who.is_signer | is who | signs who | if m == 1 || n == 5
+
+## a function of another crate through a glob, beside a module that holds one of its name
+check(&@who)?;
+-- items
+use helpers::*;
+pub mod check { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+pub mod helpers { pub use outside::check; }
+-- facts
+? the files read hold a body named `check`, but not proof that it is the one that runs here | who or signer
+
+## a function that gives back any type does not give its value one
+let mut by = held(&ctx.accounts.vault); if n == 1 { by = ctx.accounts.vault.mystery; } require!(by == ADMIN, E);
+-- items
+fn held<T>(v: &Account<Vault>) -> Option<T> { v.mystery }
+-- facts
+Handler Require: vault.mystery == ADMIN
+
+## a branch that always runs and may leave
+if true { if n == 1 { return Ok(()); } } require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n != 1
+
+## a test in the second guard of a match picks its way
+match n { i if ctx.accounts.vault.total == i => return Ok(()), i if !@who.is_signer => return Ok(()), _ => {} }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if it only picks a branch; it rejects nothing by itself

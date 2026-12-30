@@ -2323,7 +2323,7 @@ impl<'a> Machine<'_, 'a> {
                     .unwrap_or_else(|| SELECTS_A_BRANCH.to_string())
             })
             .collect();
-        let another_way_left = alive > 1 && frame.has_left_since(&left_before);
+        let another_way_left = frame.has_left_since(&left_before);
         let stays_when = Label::of_any(ways.iter().map(|(way, _)| way.label.as_ref()), &path.label);
         let val = self.join(ways, path)?;
         if another_way_left {

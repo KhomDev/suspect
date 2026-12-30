@@ -45,6 +45,8 @@ What was measured, with sample sizes and failed rounds, is in the README and in 
 - A condition that ends the instruction inside a block with a name (`'a: { .. }`) was not carried to the checks after it.
 - Solidity (experimental): a `try` that hands the caller to another contract, or whose blocks test the caller on every way
   out, no longer gives "no signer"; it is listed as not resolved.
+- Solidity (experimental): in `try x.f{gas: 1}(..) { .. }` the options in braces were read as the block, so a check that runs
+  only on success was printed as if it always ran.
 
 ## [0.4.0] - 2026-12-28
 

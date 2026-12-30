@@ -654,3 +654,17 @@ that depends on the caller was printed as "no signer". Both are fixed. One simpl
 `tests/map_facts.rs` now holds that shape.
 
 The 52 exclusions in `src/frontend/foundry.rs` moved with their lines. Their proofs are unchanged.
+
+# 1.0: the diff run of `52772319881` (commit `465f7f3`)
+
+2,374 mutants of the lines changed since `main`: 2,339 were caught, 29 were not, and 6 made a loop that never ended. None of
+the 35 was excluded.
+
+| where | count | what was done |
+|---|---|---|
+| Anchor engine and map | 11 | nine by new cases in `tests/engine_cases.txt` and a stricter test in `tests/map_facts.rs`; one condition removed and one index sum written without arithmetic, because neither could matter |
+| Solidity frontend | 24 | the search for the block of a `try` has no loop and no arithmetic now; new cases in `tests/caller_checks.rs` |
+
+Rewriting that search showed a defect: the options in `try x.f{gas: 1}(..)` were read as the block. The 10-minute fuzz run on
+the same commit (`52772986740`) found another: a program with two instructions of one name differed from itself in
+`suspect diff`. Both are fixed, with tests in `tests/caller_checks.rs` and `tests/diff.rs`.

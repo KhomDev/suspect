@@ -215,21 +215,15 @@ pub(super) fn all_of(parts: &[String]) -> String {
 }
 
 fn without_what_other_terms_decide(terms: &[&str]) -> Option<Vec<String>> {
-    let joined = (0..terms.len()).find_map(|at| {
-        let one = split_outside_brackets(terms[at], " || ");
-        terms[at + 1..]
-            .iter()
-            .enumerate()
-            .find_map(|(after, other)| {
-                let other = split_outside_brackets(other, " || ");
-                let shared = joined_when_one_term_is_opposite(&one, &other)?;
-                Some((at, at + 1 + after, shared.join(" || ")))
-            })
-    });
+    let alternatives: Vec<Vec<&str>> = terms
+        .iter()
+        .map(|term| split_outside_brackets(term, " || "))
+        .collect();
+    let joined = first_two_that_differ_in_one_opposite(&alternatives);
     if let Some((at, other, shared)) = joined {
         let mut shorter: Vec<String> = terms.iter().map(|term| term.to_string()).collect();
         shorter.remove(other);
-        shorter[at] = shared;
+        shorter[at] = shared.join(" || ");
         return Some(shorter);
     }
     let refused: Vec<String> = terms.iter().map(|term| opposite(term)).collect();
@@ -287,6 +281,15 @@ pub(super) fn any_of(conditions: &BTreeSet<String>) -> String {
     one_of(shortened)
 }
 
+fn first_two_that_differ_in_one_opposite(all: &[Vec<&str>]) -> Option<(usize, usize, Vec<String>)> {
+    all.iter().enumerate().find_map(|(at, one)| {
+        let later = all.iter().enumerate().skip(at);
+        later.into_iter().find_map(|(other_at, other)| {
+            Some((at, other_at, joined_when_one_term_is_opposite(one, other)?))
+        })
+    })
+}
+
 fn joined_when_one_term_is_opposite(one: &[&str], other: &[&str]) -> Option<Vec<String>> {
     let extra: Vec<&str> = one.iter().copied().filter(|t| !other.contains(t)).collect();
     let missing: Vec<&str> = other.iter().copied().filter(|t| !one.contains(t)).collect();
@@ -306,19 +309,11 @@ fn one_of(alternatives: impl IntoIterator<Item = String>) -> String {
             different.push(alternative);
         }
     }
-    let joined = (0..different.len()).find_map(|at| {
-        let one = terms_of(&different[at]);
-        different[at + 1..]
-            .iter()
-            .enumerate()
-            .find_map(|(after, other)| {
-                let shared = joined_when_one_term_is_opposite(&one, &terms_of(other))?;
-                Some((at, at + 1 + after, all_of(&shared)))
-            })
-    });
+    let terms: Vec<Vec<&str>> = different.iter().map(|one| terms_of(one)).collect();
+    let joined = first_two_that_differ_in_one_opposite(&terms);
     if let Some((at, other, shared)) = joined {
         different.remove(other);
-        different[at] = shared;
+        different[at] = all_of(&shared);
         return one_of(different);
     }
     let needed: Vec<BTreeSet<&str>> = different
