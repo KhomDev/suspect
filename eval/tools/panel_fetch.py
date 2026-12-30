@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Clone the pinned panel programs into the gitignored .corpus/panel/ (CI too).
-
-    panel_fetch.py [--pins eval/panel/pins.json] [--dest .corpus/panel]
-
-Shallow clones the default-branch HEAD, then checks out the pin. The pin must
-already be the resolved commit (pins.json records it). Never vendors code.
-"""
 from __future__ import annotations
 
 import argparse
@@ -33,6 +26,9 @@ def main() -> int:
         dest = dest_root / name
         if (dest / ".git").is_dir():
             print(f"{name}: exists")
+            continue
+        if gone := p.get("not_on_github_since"):
+            print(f"::warning::{name}: {p['repo']} is not on GitHub since {gone}; it is not measured here")
             continue
         try:
             subprocess.check_call(
