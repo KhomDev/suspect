@@ -668,3 +668,6 @@ the 35 was excluded.
 Rewriting that search showed a defect: the options in `try x.f{gas: 1}(..)` were read as the block. The 10-minute fuzz run on
 the same commit (`52772986740`) found another: a program with two instructions of one name differed from itself in
 `suspect diff`. Both are fixed, with tests in `tests/caller_checks.rs` and `tests/diff.rs`.
+
+The run after it (`52789488799`, commit `823bd06`) caught 2,364 of 2,368. Two of the last four only made the diff slower, so the
+comparison they changed is gone; the other two are now caught by a test in `tests/map_facts.rs`.

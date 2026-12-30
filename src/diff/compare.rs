@@ -338,7 +338,8 @@ fn pairs_in_one_place(
     let mut pairs = Vec::new();
     for (place, mut before) in by_place(olds) {
         let mut after = news_by_place.remove(&place).unwrap_or_default();
-        if before.len() > 1 || after.len() > 1 {
+        let is_one_to_one = matches!((&before[..], &after[..]), ([_], [_]));
+        if !is_one_to_one {
             before.retain(|i| {
                 let same = after
                     .iter()

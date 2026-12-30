@@ -252,6 +252,35 @@ fn two_facts_of_one_account_are_no_relation_that_another_writer_leaves_out() {
 }
 
 #[test]
+fn an_alternative_that_compares_an_account_with_itself_is_not_the_relation_of_the_others() {
+    for (relation, with_itself) in [
+        (
+            "ctx.accounts.vault.admin == ctx.accounts.other.key()",
+            "ctx.accounts.vault.admin == ctx.accounts.vault.key()",
+        ),
+        (
+            "ctx.accounts.vault.admin == ctx.accounts.other.authority",
+            "ctx.accounts.vault.admin == ctx.accounts.vault.authority",
+        ),
+    ] {
+        let writers = format!(
+            "pub fn a(ctx: Context<A>) -> Result<()> {{ require!({relation}, E); ctx.accounts.vault.total = 1; Ok(()) }}
+             pub fn b(ctx: Context<B>, n: u64) -> Result<()> {{ require!({with_itself} || n == 1, E); ctx.accounts.vault.total = 2; Ok(()) }}"
+        );
+        let both =
+            "#[account(mut)] pub vault: Account<'info, Vault>, pub other: Account<'info, Vault>,";
+        let m = map_of(&anchor(
+            &writers,
+            &(accounts("A", both) + &accounts("B", both)),
+        ));
+        let found = m["disagreements"].as_array().unwrap();
+        assert_eq!(found.len(), 1, "{m}");
+        assert_eq!(found[0]["missing_in"][0]["instruction"], "b", "{relation}");
+        assert_eq!(found[0]["sometimes_in"].as_array().map_or(0, Vec::len), 0);
+    }
+}
+
+#[test]
 fn an_optional_signer_keeps_the_condition_that_its_constraint_states() {
     let helpers = "
 pub fn may(who: &UncheckedAccount, total: u64) -> Result<bool> { if total == 1 { require!(who.is_signer, E); } Ok(true) }
