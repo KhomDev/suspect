@@ -253,6 +253,79 @@ fn instructions_of_one_name_in_two_programs_are_compared_each_with_its_own() {
     );
 }
 
+fn twice(first: &str, second: &str) -> String {
+    let go = "pub fn go(ctx: Context<GO>) -> Result<()> { BODY Ok(()) }";
+    let variant = |cfg: &str, accounts: &str| {
+        format!(
+            "#[cfg({cfg})] {}",
+            go.replace("GO", accounts).replace("BODY", PAY)
+        )
+    };
+    anchor(
+        &(variant("feature = \"dev\"", "Dev") + &variant("not(feature = \"dev\")", "Main")),
+        &(accounts("Dev", first) + &accounts("Main", second)),
+    )
+}
+
+const MINE: &str =
+    "#[account(mut)] pub vault: Account<'info, Vault>, pub config: Account<'info, Config>,
+    pub operator: Signer<'info>,";
+
+#[test]
+fn a_program_with_two_instructions_of_one_name_does_not_differ_from_itself() {
+    let source = twice(VAULT, VAULT_WITHOUT_LINK);
+    assert_eq!(diff_of(&source, &source).changes, []);
+    let same = twice(VAULT, VAULT);
+    assert_eq!(diff_of(&same, &same).changes, []);
+}
+
+#[test]
+fn two_instructions_of_one_name_may_change_places() {
+    let (one, other) = (twice(VAULT, MINE), twice(MINE, VAULT));
+    assert_eq!(diff_of(&one, &other).changes, []);
+}
+
+#[test]
+fn a_check_lost_in_one_of_two_instructions_of_one_name_is_the_only_change() {
+    let whole = twice(VAULT, MINE);
+    for (weaker, comment) in [
+        (twice(VAULT_WITHOUT_LINK, MINE), "in place"),
+        (twice(MINE, VAULT_WITHOUT_LINK), "moved"),
+    ] {
+        let diff = diff_of(&whole, &weaker);
+        assert_eq!(
+            was(&diff, ChangeKind::Removed),
+            ["vault.authority == authority.key()"],
+            "{comment}: {:?}",
+            diff.changes
+        );
+        let of_instructions = [ChangeKind::InstructionRemoved, ChangeKind::InstructionAdded];
+        assert!(
+            !diff
+                .changes
+                .iter()
+                .any(|c| of_instructions.contains(&c.kind)),
+            "{comment}: {:?}",
+            diff.changes
+        );
+    }
+}
+
+#[test]
+fn when_one_of_two_instructions_of_one_name_goes_the_other_is_not_compared_with_it() {
+    let (both, one) = (
+        twice(VAULT, MINE),
+        program(PAY, MINE).replace("withdraw", "go"),
+    );
+    let removed = diff_of(&both, &one);
+    assert_eq!(was(&removed, ChangeKind::Removed), Vec::<&str>::new());
+    assert_eq!(was(&removed, ChangeKind::InstructionRemoved).len(), 1);
+    assert_eq!(was(&removed, ChangeKind::InstructionAdded).len(), 0);
+    let added = diff_of(&one, &both);
+    assert_eq!(was(&added, ChangeKind::InstructionRemoved).len(), 0);
+    assert_eq!(was(&added, ChangeKind::InstructionAdded).len(), 1);
+}
+
 #[test]
 fn a_new_instruction_that_pays_without_a_signer_is_reported() {
     let old = program(PAY, VAULT);

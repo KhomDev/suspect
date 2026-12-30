@@ -289,7 +289,10 @@ fn pair_instructions(
 ) -> BTreeMap<usize, usize> {
     let mut pairs = BTreeMap::new();
     let mut taken = BTreeSet::new();
-    let same_place = |a: &Instruction, b: &Instruction| a.name == b.name && a.root == b.root;
+    for (i, j) in pairs_in_one_place(olds, news, ids) {
+        pairs.insert(i, j);
+        taken.insert(j);
+    }
     let same_name = |a: &Instruction, b: &Instruction| {
         a.name == b.name
             && olds.iter().filter(|o| o.name == a.name).count() == 1
@@ -300,7 +303,7 @@ fn pair_instructions(
             && !olds.iter().any(|o| o.name == b.name)
             && likeness(a, b, ids) >= SAME_INSTRUCTION
     };
-    let is_same: [SameInstruction; 3] = [&same_place, &same_name, &same_rules];
+    let is_same: [SameInstruction; 2] = [&same_name, &same_rules];
     for is_same in is_same {
         for (i, a) in olds.iter().enumerate() {
             if pairs.contains_key(&i) {
@@ -316,6 +319,47 @@ fn pair_instructions(
         }
     }
     pairs
+}
+
+fn pairs_in_one_place(
+    olds: &[Instruction],
+    news: &[Instruction],
+    ids: &Identifiers,
+) -> Vec<(usize, usize)> {
+    let by_place = |all: &[Instruction]| {
+        let mut places: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
+        for (i, ins) in all.iter().enumerate() {
+            let place = (ins.root.clone(), ins.name.clone());
+            places.entry(place).or_default().push(i);
+        }
+        places
+    };
+    let mut news_by_place = by_place(news);
+    let mut pairs = Vec::new();
+    for (place, mut before) in by_place(olds) {
+        let mut after = news_by_place.remove(&place).unwrap_or_default();
+        if before.len() > 1 || after.len() > 1 {
+            before.retain(|i| {
+                let same = after
+                    .iter()
+                    .position(|j| is_unchanged(&olds[*i], &news[*j], ids));
+                pairs.extend(same.map(|at| (*i, after.remove(at))));
+                same.is_none()
+            });
+        }
+        if before.len() == after.len() {
+            pairs.extend(before.into_iter().zip(after));
+        }
+    }
+    pairs
+}
+
+fn is_unchanged(a: &Instruction, b: &Instruction, ids: &Identifiers) -> bool {
+    [(a, b), (b, a)].into_iter().all(|(before, after)| {
+        let (mut changes, mut renames) = (Vec::new(), Vec::new());
+        compare(before, after, ids, &mut changes, &mut renames);
+        changes.is_empty() && renames.is_empty()
+    })
 }
 
 fn likeness(a: &Instruction, b: &Instruction, ids: &Identifiers) -> f64 {
