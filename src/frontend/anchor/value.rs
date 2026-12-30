@@ -668,20 +668,14 @@ impl Label {
 }
 
 fn with_the_rest_named(ways: &mut [(Facts, Option<Label>)]) {
-    let named: Vec<&Label> = ways
-        .iter()
-        .filter_map(|(_, label)| label.as_ref())
-        .collect();
-    if named.is_empty() || named.len() + 1 != ways.len() {
-        return;
-    }
-    let others = named.iter().map(|label| label.text.clone()).collect();
-    let rest = Label {
-        text: clip_condition(opposite(&any_of(&others))),
-        span: named[0].span.clone(),
-    };
-    for (_, label) in ways {
-        label.get_or_insert_with(|| rest.clone());
+    let named: Vec<Label> = ways.iter().filter_map(|(_, label)| label.clone()).collect();
+    let mut unnamed = ways.iter_mut().filter(|(_, label)| label.is_none());
+    if let (Some((_, rest)), None, Some(first)) = (unnamed.next(), unnamed.next(), named.first()) {
+        let others = named.iter().map(|label| label.text.clone()).collect();
+        *rest = Some(Label {
+            text: clip_condition(opposite(&any_of(&others))),
+            span: first.span.clone(),
+        });
     }
 }
 
@@ -859,10 +853,9 @@ fn without_alternatives_that_assume(condition: &str, statement: &str) -> String 
 fn contradicts_itself(condition: &str) -> bool {
     split_outside_brackets(condition, " || ").iter().all(|way| {
         let terms = terms_of(way);
-        terms.len() > 1
-            && terms
-                .iter()
-                .any(|term| terms.contains(&opposite(term).as_str()))
+        terms
+            .iter()
+            .any(|term| terms.contains(&opposite(term).as_str()))
     })
 }
 

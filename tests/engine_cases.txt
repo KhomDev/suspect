@@ -3945,3 +3945,344 @@ require_keys_eq!(by, @who.key());
 -- facts
 Handler KeyEq: vault.by == who.key() | is vault,who | vault~who field equality
 Handler Require: vault.by is `Some (by)`
+
+## a helper of another crate that comes through a public import
+check(&@who)?;
+-- items
+pub use front::*;
+pub mod front { pub use other_crate::check; }
+pub mod right { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+-- facts
+? the files read hold a body named `check`, but not proof that it is the one that runs here | who or signer
+
+## a private import of another crate does not hide the helper
+check(&@who)?;
+-- items
+pub use front::*;
+pub use right::*;
+pub mod front { use other_crate::check; pub fn other() { check(); } }
+pub mod right { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+-- facts
+Helper Signer: who.is_signer | is who | signs who
+
+## a generic helper with an underscore in the name of its type
+same_one(@vault.inner).check(&@who)?;
+-- items
+fn same_one<T_A>(a: T_A) -> T_A { a }
+pub struct Inner { pub n: u64 }
+impl Inner { pub fn check(&self, a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+pub struct Else { pub n: u64 }
+impl Else { pub fn check(&self, a: &AccountInfo) -> Result<()> { Ok(()) } }
+-- facts
+Helper Signer: who.is_signer | is who | signs who
+
+## one check made under two conditions
+if n == 1 { require!(@who.is_signer, E); }
+if m == 2 { require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if m == 2 || n == 1
+
+## a test that picks a branch, then the same check under a condition
+if @who.key() == ADMIN { msg!("a"); }
+if n == 1 { require_keys_eq!(@who.key(), ADMIN); }
+-- facts
+Handler KeyEq: who.key() == ADMIN | is who | if n == 1
+
+## a check under a condition, then the same test picking a branch
+if n == 1 { require_keys_eq!(@who.key(), ADMIN); }
+if @who.key() == ADMIN { msg!("a"); }
+-- facts
+Handler KeyEq: who.key() == ADMIN | is who | if n == 1
+
+## a check on some paths only, then under a condition
+let r: Result<()> = if n == 1 { (@who.key() == ADMIN).then_some(()).ok_or(E) } else { Ok(()) };
+r?;
+if m == 2 { require_keys_eq!(@who.key(), ADMIN); }
+-- facts
+Handler KeyEq: who.key() == ADMIN | is who | if on some paths only
+
+## a check under a condition, then on some paths only
+if m == 2 { require_keys_eq!(@who.key(), ADMIN); }
+let r: Result<()> = if n == 1 { (@who.key() == ADMIN).then_some(()).ok_or(E) } else { Ok(()) };
+r?;
+-- facts
+Handler KeyEq: who.key() == ADMIN | is who | if on some paths only
+
+## a helper that is told which half of it to run
+check(&@who, true, n)?;
+-- items
+fn check(a: &AccountInfo, up: bool, n: u64) -> Result<()> {
+if up { if n == 0 { return Ok(()); } if n == 5 { return Ok(()); } require!(a.is_signer, E); Ok(()) } else { Ok(()) }
+}
+-- facts
+Helper Signer: who.is_signer | is who | signs who | if n != 0 && n != 5
+
+## a build setting that ends the instruction
+#[cfg(not(feature = "test"))]
+return Ok(());
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(cfg(not (feature = "test")))
+
+## the owner field of an account in an old wrapper
+require!(@old.owner == @who.key(), E);
+-- accounts
+pub old: CpiAccount<'info, TokenAccount>,
+pub who: UncheckedAccount<'info>,
+-- facts
+? `CpiAccount` is a type this tool does not know; it may check the account | old or signer
+Handler KeyEq: old.owner == who.key() | is old,who | old~who field equality
+
+## a flag set through a reference to it
+let mut ok = false;
+let flag = &mut ok;
+*flag = @who.is_signer;
+require!(*flag, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## a flag set in parentheses
+let mut ok = false;
+(ok) = @who.is_signer;
+require!(ok, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## a wrapped struct given in parentheses
+@check()?;
+-- accounts
+pub inner: Two<'info>,
+-- items
+#[derive(Accounts)] pub struct Two<'info> { pub who: UncheckedAccount<'info> }
+impl<'info> Two<'info> { pub fn check(&self) -> Result<()> { require!(self.who.is_signer, E); Ok(()) } }
+impl<'info> std::ops::Deref for Go<'info> { type Target = Two<'info>; fn deref(&self) -> &Self::Target { &(self.inner) } }
+-- facts
+Helper Signer: inner.who.is_signer | is inner.who | signs inner.who
+
+## a pattern in parentheses that picks a branch
+match n == 1 { (true) => { require!(@who.is_signer, E); } (false) => {} }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n == 1
+
+## a place in a list that picks a branch
+match @vault.keys.iter().position(|k| *k == @other.key()) { Some(3) => { require!(@who.is_signer, E); } _ => {} }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if a position is `Some (3)`
+Helper KeyEq: vault.keys[..] == other.key() | is other,vault | other~vault field equality | if it only picks a branch; it rejects nothing by itself
+
+## a state that is known to be the first one named
+let k = Kind::Full;
+match k { Kind::Full => { require!(@who.is_signer, E); } _ => {} }
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## the rest of a match on two values
+match (n, m) { (1, 2) => {} (a, b) => { require!(@who.is_signer, E); } }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !([n, m] is `(1, 2)`)
+
+## a number changed by its bits
+let mut k = n;
+k &= m;
+if k == 3 { require!(@who.is_signer, E); }
+let mut j = n;
+j |= m;
+if j == 4 { require!(@other.is_signer, E); }
+-- facts
+Handler Signer: other.is_signer | is other | signs other | if n | m == 4
+Handler Signer: who.is_signer | is who | signs who | if n & m == 3
+
+## a flag that starts true and that any other key clears
+let mut ok = true;
+for k in @vault.keys.iter() { if *k != @who.key() { ok = false; } }
+require!(ok, E);
+-- facts
+? checked in a form this tool does not follow: `ok` | vault,who
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality | if it only picks a branch; it rejects nothing by itself
+Handler Require: ok
+
+## a field of an unknown type under a type left to the compiler
+let by: _ = @vault.mystery;
+require!(by == @who.key(), E);
+-- facts
+Handler KeyEq: vault.mystery == who.key() | is vault,who | vault~who field equality
+
+## a flag that starts true and that the forbidden key clears
+let mut fresh = true;
+for k in @vault.keys.iter() { if *k == @who.key() { fresh = false; } }
+require!(!fresh, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a loop whose first round ends the instruction
+for i in 0..n { return Ok(()); }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(a loop makes at least one round)
+
+## an endless loop whose first round ends the instruction
+if m == 1 { loop { return Ok(()); } }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if m != 1
+
+## waiting for a signature, with another way out
+while !@who.is_signer { if n == 1 { break; } }
+-- facts
+
+
+## a block that may end the instruction
+{ if n == 1 { return Ok(()); } }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n != 1
+
+## a break inside a block belongs to the loop around it
+for i in 0..n { { if i == 1 { break; } } require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if i != 1 && inside a loop that may not run
+
+## a break inside a block with a name belongs to the loop around it
+for i in 0..n { 'a: { if i == 1 { break; } if i == 2 { break 'a; } require!(@other.is_signer, E); } require!(@who.is_signer, E); }
+-- facts
+Handler Signer: other.is_signer | is other | signs other | if i != 1 && i != 2 && inside a loop that may not run
+Handler Signer: who.is_signer | is who | signs who | if i != 1 && inside a loop that may not run
+
+## a block in a branch that may end the instruction
+match m { 1 => { if n == 1 { return Ok(()); } } _ => {} }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if !(m is `1`) || n != 1
+
+## a check after a break in a branch of a loop
+loop { if m == 1 { if n == 1 { break; } require!(@who.is_signer, E); } else { if n == 2 { break; } } }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if m == 1 && n != 1 && inside a loop that may not run
+
+## a check after a break inside a block with a name
+loop { 'a: { if n == 1 { break; } } require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if inside a loop that may not run
+
+## a check after a block with a name that is left in one way
+'a: { if n == 1 { break 'a; } return Ok(()); }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n == 1
+
+## a check after a block with a name that is left in two ways
+'a: { if n == 1 { return Ok(()); } if n == 3 { break 'a; } require!(@other.is_signer, E); }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: other.is_signer | is other | signs other | if n != 1 && n != 3
+Handler Signer: who.is_signer | is who | signs who | if n != 1
+
+## a branch that is known to run may end the instruction
+let k = Kind::Full;
+match k { Kind::Full => { if n == 1 { return Ok(()); } } Kind::Empty => {} }
+require!(@who.is_signer, E);
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n != 1
+
+## a check on some paths is made again in a loop
+if n == 1 { require!(@who.is_signer, E); }
+for i in 0..m { require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if inside a loop that may not run || n == 1
+
+## a flag that is set to a difference and must end false
+let mut ok = true;
+for k in @vault.keys.iter() { ok = *k != @who.key(); }
+require!(!ok, E);
+-- facts
+Handler KeyEq: vault.keys[..] == who.key() | is vault,who | vault~who field equality
+
+## a flag that needs two keys at once
+let mut ok = false;
+for k in @vault.keys.iter() { ok = ok || *k == @who.key() && *k == @other.key(); }
+require!(ok, E);
+-- facts
+Handler OneOf: vault.keys[..] == other.key() && vault.keys[..] == who.key() | is other,vault,who | other~vault field equality | vault~who field equality
+
+## a flag assigned in a closure inside a loop
+let mut ok = false;
+for i in 0..m { @vault.keys.iter().for_each(|k| { ok = *k == @who.key(); }); if i == 7 { ok = true; } }
+require!(ok, E);
+-- facts
+? checked in a form this tool does not follow: `ok` | config,mint,other,token,vault,who or signer
+Handler Require: ok
+
+## one side only tests what the other side requires
+if m == 1 { if @who.is_signer { msg!("a"); } } else { require!(@who.is_signer, E); }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if m != 1
+
+## a match that lets one signature through
+match @who.is_signer { true => {} false => return Err(E.into()) }
+-- facts
+Handler Signer: who.is_signer | is who | signs who
+
+## a match that lets one stored key through
+match @vault.owner { ADMIN => {} _ => return Err(E.into()) }
+-- facts
+Handler KeyEq: vault.owner == ADMIN | is vault
+
+## two conditions decide one term, with another between them
+if n == 1 || m == 1 { if @vault.total == 7 { if n == 1 || m != 1 { require!(@who.is_signer, E); } } }
+-- facts
+Handler Signer: who.is_signer | is who | signs who | if n == 1 && vault.total == 7
+
+## the owner of a value read from an account that is not declared
+require!(ctx.remaining_accounts[0].data.borrow()[1].owner == @who.key(), E);
+-- facts
+Handler KeyEq: who.key() == remaining_accounts[0].data[1].owner | is who
+
+## the program that owns an account that is not declared
+require_keys_eq!(*ctx.remaining_accounts[0].owner, *@who.owner);
+-- facts
+Handler Owner: program that owns who == program that owns remaining_accounts[0] | is who
+
+## an optional account signs under a condition of its own
+-- accounts
+pub vault: Account<'info, Vault>,
+#[account(constraint = if vault.total == 1 { who.is_signer } else { true })] pub who: Option<UncheckedAccount<'info>>,
+-- facts
+Attribute OneOf: who.is_signer && vault.total == 1 || vault.total != 1 @who | may be who
+Attribute Type: owned by the program that declares `Vault`, with its discriminator @vault | is vault
+
+## a helper with a condition on a number it is given from an account
+may(&@who, @vault.total)?;
+-- items
+fn may(who: &UncheckedAccount, limit: u64) -> Result<()> { if limit == 1 { require!(who.is_signer, E); } Ok(()) }
+-- facts
+Helper Signer: who.is_signer | is who | signs who | if vault.total == 1
+
+## a constraint that calls a helper with a condition on a number it is given
+-- accounts
+pub vault: Account<'info, Vault>,
+#[account(constraint = may(&who, vault.total)?)] pub who: UncheckedAccount<'info>,
+-- items
+fn may(who: &UncheckedAccount, limit: u64) -> Result<bool> { if limit == 1 { require!(who.is_signer, E); } Ok(true) }
+-- facts
+Attribute Signer: who.is_signer @who | is who | signs who | if vault.total == 1
+Attribute Type: owned by the program that declares `Vault`, with its discriminator @vault | is vault
+
+## a function of another crate through a glob, beside a module of its name
+check(&@who)?;
+-- items
+use helpers::*;
+pub mod check { }
+pub mod helpers { pub use outside::check; }
+pub mod deep { use super::*; pub fn check(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } }
+-- facts
+? the files read hold a body named `check`, but not proof that it is the one that runs here | who or signer
+
+## a module of another crate through a glob, beside a function of its name
+check::run(&@who)?;
+-- items
+use helpers::*;
+pub fn check() { }
+pub mod helpers { pub use outside::check; }
+pub mod deep { pub mod check { use super::super::*; pub fn run(a: &AccountInfo) -> Result<()> { require!(a.is_signer, E); Ok(()) } } }
+-- facts
+? the files read hold a body named `run`, but not proof that it is the one that runs here | who or signer

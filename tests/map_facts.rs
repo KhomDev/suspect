@@ -135,6 +135,10 @@ fn a_module_whose_file_is_not_there_is_listed() {
         Vec::<String>::new()
     );
     assert_eq!(
+        not_read(&[("src/lib.rs", "#[cfg(feature = \"more\")] mod missing;")]),
+        [missing]
+    );
+    assert_eq!(
         not_read(&[("lib.rs", "mod x;")]),
         ["the file of module `x` was not found [lib.rs:1]"]
     );
@@ -172,4 +176,101 @@ fn a_macro_that_may_declare_a_program_is_listed() {
     assert!(!listed(
         "macro_rules! make { () => { #[program] mod p {} } }"
     ));
+}
+
+#[test]
+fn an_account_tied_only_by_a_transfer_under_a_condition_is_checked_sometimes() {
+    let transfer = "token::transfer(CpiContext::new(ctx.accounts.program.to_account_info(), Transfer { from: ctx.accounts.from.to_account_info(), to: ctx.accounts.to.to_account_info(), authority: ctx.accounts.owner.to_account_info() }), 1)?;";
+    let fields = "#[account(mut)] pub from: Account<'info, TokenAccount>, #[account(mut)] pub to: UncheckedAccount<'info>, pub owner: Signer<'info>, pub program: Program<'info, Token>,";
+    for (body, status) in [
+        (transfer.to_string(), "bound"),
+        (format!("if n != 0 {{ {transfer} }}"), "sometimes"),
+    ] {
+        let m = map_of(&anchor_go(&body, fields));
+        assert_eq!(account(&m, "go", "to")["status"], status, "{body}");
+    }
+}
+
+fn compared(map: &serde_json::Value, account_name: &str) -> Vec<String> {
+    account(map, "go", account_name)["compared"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|test| test["detail"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_test_that_picks_a_branch_is_listed_with_the_accounts_whose_key_it_reads() {
+    let m = map_of(&anchor_go(
+        "if ctx.accounts.vault.key() < ctx.accounts.other.key() { msg!(\"a\"); }",
+        "pub vault: Account<'info, Vault>, pub other: Account<'info, Vault>, pub third: Account<'info, Vault>,",
+    ));
+    for one_of_the_two in ["vault", "other"] {
+        let tests = compared(&m, one_of_the_two);
+        assert!(
+            tests.contains(&"vault.key() < other.key()".to_string()),
+            "{tests:?}"
+        );
+    }
+    assert_eq!(compared(&m, "third"), Vec::<String>::new());
+}
+
+#[test]
+fn a_test_on_a_raw_account_is_not_listed_with_a_typed_account_it_only_reads() {
+    let m = map_of(&anchor_go(
+        "if ctx.accounts.raw.lamports() > ctx.accounts.vault.total { msg!(\"a\"); }",
+        "pub vault: Account<'info, Vault>, pub raw: UncheckedAccount<'info>,",
+    ));
+    assert!(!compared(&m, "raw").is_empty());
+    assert_eq!(compared(&m, "vault"), Vec::<String>::new());
+}
+
+#[test]
+fn two_facts_of_one_account_are_no_relation_that_another_writer_leaves_out() {
+    for one_account in [
+        "require_keys_eq!(ctx.accounts.vault.admin, ctx.accounts.vault.key());",
+        "require_keys_eq!(ctx.accounts.vault.admin, ctx.accounts.vault.authority);",
+    ] {
+        let writers = WRITERS_A_AND_B.replacen(
+            "ctx.accounts.vault",
+            &format!("{one_account} ctx.accounts.vault"),
+            1,
+        );
+        let one_vault = "#[account(mut)] pub vault: Account<'info, Vault>,";
+        let m = map_of(&anchor(
+            &writers,
+            &(accounts("A", one_vault) + &accounts("B", one_vault)),
+        ));
+        assert!(!guard_lines(&m, "a", "vault").is_empty(), "{one_account}");
+        assert_eq!(m["disagreements"].as_array().unwrap().len(), 0, "{m}");
+    }
+}
+
+#[test]
+fn an_optional_signer_keeps_the_condition_that_its_constraint_states() {
+    let helpers = "
+pub fn may(who: &UncheckedAccount, total: u64) -> Result<bool> { if total == 1 { require!(who.is_signer, E); } Ok(true) }
+pub fn must(who: &UncheckedAccount) -> Result<bool> { require!(who.is_signer, E); Ok(true) }";
+    let go = "pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }";
+    let condition_of = |constraint: &str| {
+        let fields = format!(
+            "pub vault: Account<'info, Vault>, #[account(constraint = {constraint})] pub who: Option<UncheckedAccount<'info>>,"
+        );
+        let m = map_of(&anchor(
+            go,
+            &format!("{helpers}{}", accounts("Go", &fields)),
+        ));
+        let signer = &m["instructions"][0]["signers"][0];
+        assert_eq!(signer["account"], "who", "{m}");
+        signer["enforcement"]["condition"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(condition_of("may(&who, vault.total)?"), "vault.total == 1");
+    assert_eq!(
+        condition_of("must(&who)?"),
+        "the optional account `who` is given"
+    );
 }

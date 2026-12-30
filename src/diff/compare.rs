@@ -51,24 +51,6 @@ impl Rule {
             ..self.clone()
         }
     }
-
-    fn is_renamed_to(&self, new: &Rule, ids: &Identifiers) -> bool {
-        if ids.is_a_rename(&self.text, &new.text) {
-            return true;
-        }
-        match (&self.subject, &new.subject) {
-            (
-                Subject::Sides { equal, sides },
-                Subject::Sides {
-                    equal: new_equal, ..
-                },
-            ) => {
-                let turned: Vec<&str> = sides.iter().rev().map(|(_, text)| text.as_str()).collect();
-                equal == new_equal && ids.is_a_rename(&turned.join(operator(*equal)), &new.text)
-            }
-            _ => false,
-        }
-    }
 }
 
 fn operator(equal: bool) -> &'static str {
@@ -444,7 +426,7 @@ fn compare(
     gone.retain(|old| {
         let candidates: Vec<String> = fresh
             .values()
-            .filter(|new| old.is_renamed_to(new, ids))
+            .filter(|new| ids.is_a_rename(&old.text, &new.text))
             .map(|new| new.text.clone())
             .collect();
         match &candidates[..] {

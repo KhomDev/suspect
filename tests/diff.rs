@@ -5,6 +5,7 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 use support::{accounts, anchor, validate};
+use suspect::checks::{CheckKind, Enforcement};
 use suspect::diff::{self, ChangeKind, Diff, Source};
 use suspect::scan::{FrameworkChoice, load_program};
 
@@ -585,4 +586,31 @@ fn only_source_files_and_manifests_are_taken_out_of_git() {
     for path in ["sub.rs", "link.rs"] {
         assert!(!out.path().join(path).exists(), "{path}");
     }
+}
+
+#[test]
+fn a_check_that_can_no_longer_be_decided_is_unclear_with_its_reason() {
+    let source = support::anchor_go(
+        "require_keys_eq!(ctx.accounts.vault.owner, ctx.accounts.who.key());",
+        "pub vault: Account<'info, Vault>, pub who: UncheckedAccount<'info>,",
+    );
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), source).unwrap();
+    let load = || load_program(dir.path(), FrameworkChoice::Auto).unwrap().0;
+    let (old, mut new) = (load(), load());
+    for check in &mut new.entry_points[0].checks.as_mut().unwrap().checks {
+        if check.kind == CheckKind::KeyEq {
+            check.enforcement = Enforcement::Unknown {
+                reason: "a macro decides it".into(),
+            };
+        }
+    }
+    let source_of = |label, program| Source { label, program };
+    let diff = diff::build(&source_of("old", &old), &source_of("new", &new)).unwrap();
+    let [change] = &diff.changes[..] else {
+        panic!("{:?}", diff.changes);
+    };
+    assert_eq!(change.kind, ChangeKind::Unclear);
+    assert_eq!(change.reason.as_deref(), Some("a macro decides it"));
 }

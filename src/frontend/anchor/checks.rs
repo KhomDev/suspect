@@ -1935,7 +1935,6 @@ impl<'a> Machine<'_, 'a> {
             self.fits(&arm.pat, val, text, &self.span(&arm.pat, frame), frame)
         };
         match through.as_slice() {
-            [] => Facts::new(),
             [first, ..] if !through.iter().any(|arm| matches_everything(&arm.pat)) => {
                 let patterns: Vec<String> =
                     through.iter().map(|arm| tokens_text(&arm.pat)).collect();
@@ -2781,7 +2780,7 @@ impl<'a> Machine<'_, 'a> {
             }
             Expr::If(e) => self.if_expr(e, path, frame),
             Expr::Match(e) => self.match_expr(e, path, frame),
-            Expr::Block(e) if e.label.is_some() => {
+            Expr::Block(e) => {
                 frame.loops.push(LoopEnds {
                     name: name_of(e.label.as_ref()),
                     is_a_block: true,
@@ -2791,9 +2790,13 @@ impl<'a> Machine<'_, 'a> {
                 let last = self.block(&e.block, &mut inside, frame);
                 let mut ways = frame.loops.pop().unwrap_or_default().stopped;
                 ways.extend(last.map(|val| (inside, val)));
+                if ways.len() == 1 {
+                    let (only, val) = ways.remove(0);
+                    *path = only;
+                    return Some(val);
+                }
                 self.join(ways, path)
             }
-            Expr::Block(e) => self.block(&e.block, path, frame),
             Expr::Unsafe(e) => self.block(&e.block, path, frame),
             Expr::Return(e) => {
                 let val = match &e.expr {
@@ -4212,11 +4215,6 @@ fn only_assigned(name: &str, block: &syn::Block) -> bool {
     impl<'ast> syn::visit::Visit<'ast> for Others<'_> {
         fn visit_pat_ident(&mut self, node: &'ast syn::PatIdent) {
             self.found |= node.ident == self.name;
-        }
-        fn visit_expr_closure(&mut self, node: &'ast syn::ExprClosure) {
-            let mut assigned = Names::new();
-            syn::visit::Visit::visit_expr(&mut AssignedIn(&mut assigned), &node.body);
-            self.found |= assigned.contains(self.name);
         }
     }
     let mut others = Others { name, found: false };

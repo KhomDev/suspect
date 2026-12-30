@@ -212,7 +212,6 @@ fn account_map(ep: &EntryPoint, report: &CheckReport, a: &AccountParam) -> Accou
             .filter(|c| {
                 c.identifies.contains(&a.name)
                     || c.identifies_in_some.contains(&a.name)
-                    || !c.bonds.is_empty()
                     || c.compares_the_key_of.contains(&a.name)
                     || a.kind.says_nothing_about_the_account()
             })

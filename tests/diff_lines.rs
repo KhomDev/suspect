@@ -471,7 +471,7 @@ fn every_change_is_reported_as_pinned_in_both_directions() {
         ),
     );
     show(
-        "a renamed field sorts after the field it is compared with",
+        "a renamed field is only compared with another field of its own account",
         go(
             "require!(ctx.accounts.vault.admin == ctx.accounts.vault.owner, E);\nOk(())",
             &[VAULT],
@@ -520,6 +520,36 @@ fn every_change_is_reported_as_pinned_in_both_directions() {
         go(
             &format!("if n == 1 {{ require!(ctx.accounts.who.is_signer, E); }}\n{ALWAYS}\nOk(())")
                 .replace("accounts.who", "accounts.boss"),
+            &[VAULT, "pub boss: UncheckedAccount<'info>,"],
+        ),
+    );
+    show(
+        "one account goes and another of its kind comes with another check",
+        go(&format!("{ALWAYS}\nOk(())"), &[VAULT, WHO]),
+        go(
+            "require_keys_eq!(ctx.accounts.boss.key(), ADMIN);\nOk(())",
+            &[
+                VAULT,
+                "pub boss: UncheckedAccount<'info>, pub who_else: Signer<'info>,",
+            ],
+        ),
+    );
+    show(
+        "a renamed signer need not sign any more",
+        go(&format!("{ALWAYS}\nOk(())"), &[VAULT, signer]),
+        go(
+            &format!("{ALWAYS}\nOk(())").replace("accounts.who", "accounts.boss"),
+            &[VAULT, "pub boss: UncheckedAccount<'info>,"],
+        ),
+    );
+    show(
+        "a renamed account loses one of two checks",
+        go(
+            &format!("{ALWAYS}\nrequire_keys_neq!(ctx.accounts.who.key(), ADMIN);\nOk(())"),
+            &[VAULT, WHO],
+        ),
+        go(
+            &format!("{ALWAYS}\nOk(())").replace("accounts.who", "accounts.boss"),
             &[VAULT, "pub boss: UncheckedAccount<'info>,"],
         ),
     );

@@ -189,8 +189,8 @@ renamed account in go: right > two
 renamed account in go: one > left
 == a read-only account gets a new name and becomes writable, back
 renamed account in go: left > one
-== a renamed field sorts after the field it is compared with, there
-== a renamed field sorts after the field it is compared with, back
+== a renamed field is only compared with another field of its own account, there
+== a renamed field is only compared with another field of its own account, back
 == an account of another type has the same check, there
 renamed account in go: who > boss
 == an account of another type has the same check, back
@@ -214,6 +214,25 @@ weakened go 4>4 | on boss | was boss must sign | now boss must sign | why now on
 renamed account in go: who > boss
 == a renamed signer that must sign sometimes, back
 strengthened go 4>4 | on who | was who must sign | now who must sign | why before, only when n == 1
+renamed account in go: boss > who
+== one account goes and another of its kind comes with another check, there
+removed go 4>9 | was vault.owner == who.key()
+unbound go 9>9 | on vault | was bound to who | now only its type is checked
+== one account goes and another of its kind comes with another check, back
+removed go 10>3 | on who_else | was who_else must sign
+changed go 4>4 | on who | was who.key() == ADMIN | now vault.owner == who.key()
+renamed account in go: boss > who
+== a renamed signer need not sign any more, there
+removed go 10>10 | on boss | was boss must sign
+renamed account in go: who > boss
+== a renamed signer need not sign any more, back
+added go ->10 | on who | now who must sign
+renamed account in go: boss > who
+== a renamed account loses one of two checks, there
+removed go 5>10 | on boss | was boss.key() != ADMIN
+renamed account in go: who > boss
+== a renamed account loses one of two checks, back
+added go ->5 | on who | now who.key() != ADMIN
 renamed account in go: boss > who
 == a native program loses its checks, there
 removed process_instruction 7>3 | was who.is_signer
