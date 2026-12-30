@@ -42,6 +42,9 @@ What was measured, with sample sizes and failed rounds, is in the README and in 
 - The program that owns an account of `remaining_accounts` was printed like a field stored in it.
 - A module whose file is missing, and a macro that may declare instructions or accounts, are listed as not read.
 - A `match`, `if let` or `let .. else` that refuses some states of an account is listed as a check. Before, such an account could be shown as "only its type is checked".
+- A condition that ends the instruction inside a block with a name (`'a: { .. }`) was not carried to the checks after it.
+- Solidity (experimental): a `try` that hands the caller to another contract, or whose blocks test the caller on every way
+  out, no longer gives "no signer"; it is listed as not resolved.
 
 ## [0.4.0] - 2026-12-28
 

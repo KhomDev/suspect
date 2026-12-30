@@ -638,3 +638,19 @@ The engineering condition "zero unexplained mutants" (Â§11, base prompt) is **
 met** at `17afb7e`, and this document no longer claims otherwise. The R4 head
 adds `src/map.rs`, `tests/map.rs` and the two rank features, which carry their own
 new mutants; the next mutants run must be read at the same granularity.
+
+# 1.0: the diff run of `52763578127` (commit `c66c190`)
+
+2,349 mutants of the lines changed since `main`: 2,278 were caught and 71 were not. None of the 71 was excluded.
+
+| what was done | count |
+|---|---|
+| a new case in `tests/engine_cases.txt`, `tests/map_facts.rs`, `tests/caller_checks.rs`, `tests/diff_lines.rs` or `tests/diff.rs` | 58 |
+| the code could not matter, or was written more simply, so it is gone | 13 |
+
+Two of the cases showed defects, not only missing tests: a condition was lost after a block with a name, and a Solidity `try`
+that depends on the caller was printed as "no signer". Both are fixed. One simplification that looked safe
+(`partly` in `status`) changed 24 accounts of a public program from "sometimes" to "unbound"; it was taken back and
+`tests/map_facts.rs` now holds that shape.
+
+The 52 exclusions in `src/frontend/foundry.rs` moved with their lines. Their proofs are unchanged.

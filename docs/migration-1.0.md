@@ -15,7 +15,7 @@ Frontends other than Anchor print `experimental` in text, JSON (`"support": "exp
 
 | v1 | v2 |
 |---|---|
-| a check was listed or not | each constraint, guard and binding has `enforcement`: `always`, `sometimes` with a `condition`, or `unknown` with a `reason` |
+| a check was listed or not | each constraint, guard and binding has `enforcement`: `always`, `sometimes` with a `condition`, or `unknown` with a `reason`. 1.0 prints only the first two: what it cannot decide is in `unresolved[]`, not on a check |
 | `bound_to[]`: `account`, `via` | also `span`, `enforcement` and `also_at` (other places that make the same check) |
 | `unbound`: true or false | kept, and `status`: `bound`, `checked`, `sometimes`, `type-only`, `unknown` or `unbound` |
 | | `compared`: tests that only pick a branch; `examined`: the lines behind "no check was found"; `passed_to`: calls that receive the account |
