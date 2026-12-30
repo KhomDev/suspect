@@ -110,6 +110,16 @@ try registry.get(owner) { c = true; } catch { c = false; } require(msg.sender ==
     undecided: 
 try registry.get(owner) { c = true; } catch { c = false; } emit paid(msg.sender);
     no signer: 
+try registry.get(owner) { emit paid(msg.sender); return; } catch { revert(); }
+    no signer: 
+try registry.get{gas: 9}(owner) { require(msg.sender == owner); } catch { c = false; }
+    no signer: 
+try registry.get{gas: 9}(owner) { c = true; } catch { require(msg.sender == owner); }
+    no signer: 
+try registry.get{gas: 9}(owner) { require(msg.sender == owner); } catch { revert(); }
+    undecided: a `try` whose blocks test the caller
+try registry.get{gas: 9}(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
+    undecided: 
 try token.transfer(msg.sender, 1) { c = true; } catch { c = false; }
     no signer: 
 if (c) { try registry.check(msg.sender) {} catch { revert(); } }
@@ -143,4 +153,6 @@ later
 fixedOne
     no signer: 
 noBody
+    no signer: 
+bothSidesThenBody
     no signer: 

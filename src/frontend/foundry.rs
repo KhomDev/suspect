@@ -1173,14 +1173,19 @@ fn find_matching(tokens: &[Tok], open_idx: usize, open: &str, close: &str) -> Op
 }
 
 fn block_after(tokens: &[Tok], word: usize) -> Option<(usize, usize)> {
-    let mut at = word + 1;
-    loop {
-        at = match tokens.get(at)?.text.as_str() {
-            "{" => return Some((at, find_matching(tokens, at, "{", "}")?)),
-            ";" => return None,
-            "(" => find_matching(tokens, at, "(", ")")? + 1,
-            _ => at + 1,
-        };
+    let ends_a_header = |i: &usize| matches!(tokens[*i].text.as_str(), "(" | "{" | ";");
+    let at = (word..tokens.len()).find(ends_a_header)?;
+    match tokens[at].text.as_str() {
+        "(" => block_after(tokens, find_matching(tokens, at, "(", ")")?),
+        "{" => {
+            let close = find_matching(tokens, at, "{", "}")?;
+            if tokens.get(at + 2).is_some_and(|t| t.text == ":") {
+                block_after(tokens, close)
+            } else {
+                Some((at, close))
+            }
+        }
+        _ => None,
     }
 }
 
@@ -1813,7 +1818,7 @@ fn analyze_body(
         if matches!(t, "try" | "catch")
             && let Some((_, close)) = block_after(tokens, i)
         {
-            cond_end_stack.push(close + 1);
+            cond_end_stack.push(close);
         }
 
         if (t == "for" || t == "while")
@@ -2221,8 +2226,7 @@ fn slice_has_top_level_revert(tokens: &[Tok]) -> bool {
         if matches!(t, "try" | "catch")
             && let Some((_, close)) = block_after(tokens, i)
         {
-            i = close + 1;
-            continue;
+            i = i.max(close);
         }
         if t == "{"
             && let Some(close) = find_matching(tokens, i, "{", "}")
@@ -2322,8 +2326,7 @@ fn extract_sol_branch(
         if matches!(t, "try" | "catch")
             && let Some((_, close)) = block_after(slice, j)
         {
-            j = close + 1;
-            continue;
+            j = j.max(close);
         }
         j += 1;
     }

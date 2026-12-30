@@ -292,18 +292,19 @@ pub(super) fn in_a_try(
     };
     while let Some(&(_, end)) = blocks.last()
         && tokens.get(end + 1).is_some_and(|t| t.text == "catch")
-        && let Some(next) = block_after(tokens, end + 1)
+        && let Some(next) = block_after(tokens, end)
     {
         blocks.push(next);
     }
-    let calls = (at + 1..first)
+    let calls = (at..first)
+        .skip(1)
         .filter_map(|i| call_at(file, tokens, i, callers, false))
         .collect();
     let tests_the_caller = |&(open, close): &(usize, usize)| {
         (open..close).any(|i| {
             matches!(tokens[i].text.as_str(), "if" | "require" | "assert")
                 && find_matching(tokens, i + 1, "(", ")")
-                    .is_some_and(|end| has_msg_sender_or_alias(&tokens[i + 1..end], callers))
+                    .is_some_and(|end| has_msg_sender_or_alias(&tokens[i..end], callers))
         })
     };
     let may_stop = |&(open, close): &(usize, usize)| {

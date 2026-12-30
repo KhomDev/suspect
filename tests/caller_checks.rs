@@ -312,6 +312,7 @@ const HELPERS: &str = "
     modifier later() { require(c()); if (msg.sender == owner) { _; } }
     modifier fixedOne() { if (tx.origin == owner) { _; } }
     modifier noBody() { if (msg.sender == owner) { balances[owner] = 1; } _; }
+    modifier bothSidesThenBody() { if (msg.sender == owner) { balances[owner] = 1; } else { balances[owner] = 2; } _; }
 ";
 
 const CALLS: &str = "
@@ -371,6 +372,11 @@ try registry.get(owner) returns (address a) { require(a == msg.sender); } catch 
 try registry.get(owner) returns (address a) { require(a == owner); } catch Error(string memory) { revert(); } catch { c = false; }
 try registry.get(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
 try registry.get(owner) { c = true; } catch { c = false; } emit paid(msg.sender);
+try registry.get(owner) { emit paid(msg.sender); return; } catch { revert(); }
+try registry.get{gas: 9}(owner) { require(msg.sender == owner); } catch { c = false; }
+try registry.get{gas: 9}(owner) { c = true; } catch { require(msg.sender == owner); }
+try registry.get{gas: 9}(owner) { require(msg.sender == owner); } catch { revert(); }
+try registry.get{gas: 9}(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
 try token.transfer(msg.sender, 1) { c = true; } catch { c = false; }
 if (c) { try registry.check(msg.sender) {} catch { revert(); } }
 return registry.check(msg.sender);
@@ -381,7 +387,7 @@ assembly { mstore(0, 1) } emit paid(caller);
 if (c) { assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } } }
 ";
 
-const MODIFIERS: [&str; 9] = [
+const MODIFIERS: [&str; 10] = [
     "either",
     "both",
     "short",
@@ -391,6 +397,7 @@ const MODIFIERS: [&str; 9] = [
     "later",
     "fixedOne",
     "noBody",
+    "bothSidesThenBody",
 ];
 
 #[test]
