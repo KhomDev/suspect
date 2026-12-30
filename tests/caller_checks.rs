@@ -302,6 +302,7 @@ const HELPERS: &str = "
     function _given(address who) internal view { require(who == owner); }
     function _kept(address who) internal view returns (bool) { return balances[who] == 1; }
     function _keeps(address who) internal { balances[who] = 1; }
+    function _shadowed() internal view returns (bool) { uint256 reads = 1; return reads == 1; }
     modifier either() { if (msg.sender == owner) { _; } else { revert(); } }
     modifier both() { if (msg.sender == owner) { _; } else { _; } }
     modifier short() { if (msg.sender == owner) _; }
@@ -328,6 +329,8 @@ if (!_kept(msg.sender)) revert();
 missing();
 missing(); missing();
 missing(); absent();
+missing(msg.sender); rejects();
+require(_shadowed());
 super.missing();
 Missing(owner);
 new missing();
@@ -355,6 +358,22 @@ require(registry.check(msg.sender));
 require(registry.check(msg.sender) || c);
 missing(); registry.check(msg.sender);
 address me = msg.sender; registry.check(me);
+try registry.check(msg.sender) {} catch {}
+try registry.check(msg.sender) {} catch { revert(); }
+try registry.check(msg.sender) returns (bool ok) { require(ok); } catch {}
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { revert(); }
+try registry.get(owner) returns (address a) { c = true; } catch { if (owner != msg.sender) { revert(); } }
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch Error(string memory) { require(owner == msg.sender); }
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch Error(string memory) { revert(); } catch { c = false; }
+try registry.get(owner) returns (address a) { if (a == msg.sender) token.transfer(a, 2); } catch { c = false; }
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { token.transfer(owner, 2); }
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { return; }
+try registry.get(owner) returns (address a) { require(a == owner); } catch Error(string memory) { revert(); } catch { c = false; }
+try registry.get(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
+try registry.get(owner) { c = true; } catch { c = false; } emit paid(msg.sender);
+try token.transfer(msg.sender, 1) { c = true; } catch { c = false; }
+if (c) { try registry.check(msg.sender) {} catch { revert(); } }
+return registry.check(msg.sender);
 assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
 assembly (\"memory-safe\") { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
 assembly { mstore(0, 1) }

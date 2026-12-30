@@ -26,6 +26,10 @@ missing(); missing();
     undecided: missing()
 missing(); absent();
     undecided: absent() ; missing()
+missing(msg.sender); rejects();
+    undecided: missing(msg.sender)
+require(_shadowed());
+    no signer: 
 super.missing();
     undecided: missing()
 Missing(owner);
@@ -80,6 +84,38 @@ missing(); registry.check(msg.sender);
     undecided: registry.check(msg.sender)
 address me = msg.sender; registry.check(me);
     undecided: registry.check(me)
+try registry.check(msg.sender) {} catch {}
+    undecided: registry.check(msg.sender)
+try registry.check(msg.sender) {} catch { revert(); }
+    undecided: registry.check(msg.sender)
+try registry.check(msg.sender) returns (bool ok) { require(ok); } catch {}
+    undecided: registry.check(msg.sender)
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { revert(); }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { c = true; } catch { if (owner != msg.sender) { revert(); } }
+    no signer: 
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch Error(string memory) { require(owner == msg.sender); }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch Error(string memory) { revert(); } catch { c = false; }
+    no signer: 
+try registry.get(owner) returns (address a) { if (a == msg.sender) token.transfer(a, 2); } catch { c = false; }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { token.transfer(owner, 2); }
+    no signer: 
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { return; }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { require(a == owner); } catch Error(string memory) { revert(); } catch { c = false; }
+    no signer: 
+try registry.get(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
+    undecided: 
+try registry.get(owner) { c = true; } catch { c = false; } emit paid(msg.sender);
+    no signer: 
+try token.transfer(msg.sender, 1) { c = true; } catch { c = false; }
+    no signer: 
+if (c) { try registry.check(msg.sender) {} catch { revert(); } }
+    no signer: 
+return registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
 assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
     undecided: inline assembly that reads the caller
 assembly ("memory-safe") { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }

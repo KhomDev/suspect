@@ -1172,6 +1172,18 @@ fn find_matching(tokens: &[Tok], open_idx: usize, open: &str, close: &str) -> Op
     None
 }
 
+fn block_after(tokens: &[Tok], word: usize) -> Option<(usize, usize)> {
+    let mut at = word + 1;
+    loop {
+        at = match tokens.get(at)?.text.as_str() {
+            "{" => return Some((at, find_matching(tokens, at, "{", "}")?)),
+            ";" => return None,
+            "(" => find_matching(tokens, at, "(", ")")? + 1,
+            _ => at + 1,
+        };
+    }
+}
+
 fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unknown>) {
     let mut out = Vec::new();
     let mut unknowns = Vec::new();
@@ -1792,23 +1804,16 @@ fn analyze_body(
             cond_end_stack.push(branch_end);
         }
 
-        if t == "try" || t == "catch" {
-            let mut j = i + 1;
-            while j < tokens.len() && tokens[j].text != "{" && tokens[j].text != ";" {
-                if tokens[j].text == "("
-                    && let Some(c) = find_matching(tokens, j, "(", ")")
-                {
-                    j = c + 1;
-                } else {
-                    j += 1;
-                }
-            }
-            if j < tokens.len()
-                && tokens[j].text == "{"
-                && let Some(close) = find_matching(tokens, j, "{", "}")
-            {
-                cond_end_stack.push((close + 1).min(tokens.len()));
-            }
+        if t == "try" && !in_cond {
+            let (calls, unknown) = callers::in_a_try(file, tokens, i, &local_sender_aliases);
+            res.unconditional_calls.extend(calls);
+            res.unknowns.extend(unknown);
+        }
+
+        if matches!(t, "try" | "catch")
+            && let Some((_, close)) = block_after(tokens, i)
+        {
+            cond_end_stack.push(close + 1);
         }
 
         if (t == "for" || t == "while")
@@ -2213,24 +2218,11 @@ fn slice_has_top_level_revert(tokens: &[Tok]) -> bool {
             i = find_branch_end(tokens, i + 1);
             continue;
         }
-        if t == "try" || t == "catch" {
-            let mut j = i + 1;
-            while j < tokens.len() && tokens[j].text != "{" && tokens[j].text != ";" {
-                if tokens[j].text == "("
-                    && let Some(c) = find_matching(tokens, j, "(", ")")
-                {
-                    j = c + 1;
-                } else {
-                    j += 1;
-                }
-            }
-            if j < tokens.len()
-                && tokens[j].text == "{"
-                && let Some(close) = find_matching(tokens, j, "{", "}")
-            {
-                i = close + 1;
-                continue;
-            }
+        if matches!(t, "try" | "catch")
+            && let Some((_, close)) = block_after(tokens, i)
+        {
+            i = close + 1;
+            continue;
         }
         if t == "{"
             && let Some(close) = find_matching(tokens, i, "{", "}")
@@ -2327,24 +2319,11 @@ fn extract_sol_branch(
             j = find_branch_end(slice, j + 1);
             continue;
         }
-        if t == "try" || t == "catch" {
-            let mut k = j + 1;
-            while k < slice.len() && slice[k].text != "{" && slice[k].text != ";" {
-                if slice[k].text == "("
-                    && let Some(c) = find_matching(slice, k, "(", ")")
-                {
-                    k = c + 1;
-                } else {
-                    k += 1;
-                }
-            }
-            if k < slice.len()
-                && slice[k].text == "{"
-                && let Some(close) = find_matching(slice, k, "{", "}")
-            {
-                j = close + 1;
-                continue;
-            }
+        if matches!(t, "try" | "catch")
+            && let Some((_, close)) = block_after(slice, j)
+        {
+            j = close + 1;
+            continue;
         }
         j += 1;
     }

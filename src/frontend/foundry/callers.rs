@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    ParsedContract, ParsedFunction, ParsedModifier, Tok, find_branch_end, find_matching,
-    has_msg_sender, has_msg_sender_or_alias, is_ident_word, is_revert_token, split_top_level_op,
-    strip_outer_parens, tokens_to_expr_str,
+    ParsedContract, ParsedFunction, ParsedModifier, Tok, block_after, branch_has_sink_tokens,
+    find_branch_end, find_matching, has_msg_sender, has_msg_sender_or_alias, is_ident_word,
+    is_revert_token, split_top_level_op, strip_outer_parens, tokens_to_expr_str,
 };
 use crate::ir::Unknown;
 use crate::span::Span;
@@ -278,6 +278,53 @@ pub(super) fn call_at(
         given_the_caller,
         in_a_check,
     })
+}
+
+pub(super) fn in_a_try(
+    file: &str,
+    tokens: &[Tok],
+    at: usize,
+    callers: &BTreeSet<String>,
+) -> (Vec<Call>, Option<Unknown>) {
+    let mut blocks = Vec::from_iter(block_after(tokens, at));
+    let Some(&(first, _)) = blocks.first() else {
+        return (Vec::new(), None);
+    };
+    while let Some(&(_, end)) = blocks.last()
+        && tokens.get(end + 1).is_some_and(|t| t.text == "catch")
+        && let Some(next) = block_after(tokens, end + 1)
+    {
+        blocks.push(next);
+    }
+    let calls = (at + 1..first)
+        .filter_map(|i| call_at(file, tokens, i, callers, false))
+        .collect();
+    let tests_the_caller = |&(open, close): &(usize, usize)| {
+        (open..close).any(|i| {
+            matches!(tokens[i].text.as_str(), "if" | "require" | "assert")
+                && find_matching(tokens, i + 1, "(", ")")
+                    .is_some_and(|end| has_msg_sender_or_alias(&tokens[i + 1..end], callers))
+        })
+    };
+    let may_stop = |&(open, close): &(usize, usize)| {
+        let stops = |t: &Tok| t.text == "return" || is_revert_token(&t.text);
+        tokens[open..close].iter().any(stops)
+    };
+    let pays = |&(open, close): &(usize, usize)| branch_has_sink_tokens(tokens, open, close);
+    let is_tested = blocks.iter().any(tests_the_caller)
+        && blocks
+            .iter()
+            .all(|block| tests_the_caller(block) || may_stop(block))
+        || blocks
+            .iter()
+            .any(|block| tests_the_caller(block) && pays(block));
+    let unknown = is_tested.then(|| {
+        Unknown::at(
+            format!("{CALLER_CHECK_NOT_RESOLVED}a `try` whose blocks test the caller"),
+            Span::new(file, tokens[at].line, tokens[at].line),
+        )
+    });
+    (calls, unknown)
 }
 
 fn start_of_receiver(tokens: &[Tok], method: usize) -> usize {

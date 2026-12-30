@@ -990,11 +990,9 @@ contract ExtraSol {
             .no_signer
             .is_some()
     );
-    assert!(
-        find_ins(&sm, "try_returns_and_catch_error")
-            .no_signer
-            .is_some()
-    );
+    let every_way_out_tests_the_caller = find_ins(&sm, "try_returns_and_catch_error");
+    assert!(every_way_out_tests_the_caller.no_signer.is_none());
+    assert!(!has_any_constraint(every_way_out_tests_the_caller, "owner"));
     let uh = find_ins(&sm, "unconditional_helper_still_binds");
     assert!(uh.no_signer.is_none());
     assert!(has_any_constraint(uh, "self.owner == msg_sender.key()"));
