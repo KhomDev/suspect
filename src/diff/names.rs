@@ -213,6 +213,44 @@ pub(super) fn names_account(text: &str, account: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_name_is_a_key_when_every_declaration_that_is_a_number_or_a_key_is_a_key() {
+        let mut program = Program::empty(crate::ir::Framework::Anchor);
+        program.sources = vec![
+            (
+                "a.rs".into(),
+                "struct A { count: u64, voter: Pubkey, many: Vec<Pubkey>, maybe: Option<Pubkey>, both: Pubkey, kind: Kind }
+                 const LIMIT: u64 = of(Pubkey::new()); const HOME: Pubkey = at(1u64);
+                 fn f(to: &Pubkey, paid: bool) { let held: Held; let x: Pubkey = y; }"
+                    .into(),
+            ),
+            ("b.rs".into(), "struct B { both: u8 } enum E { Other = 1 }".into()),
+            ("c.rs".into(), "fn (".into()),
+        ];
+        let keys = Keys::of(&program);
+        assert_eq!(
+            keys.names.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["HOME", "many", "maybe", "to", "voter", "x"]
+        );
+        for (comparison, compares) in [
+            ("a.voter == b", true),
+            ("b != a.voter", true),
+            ("a.many[i] == b", true),
+            ("a.many[a.count] == 1", true),
+            ("a.list[a.voter] == 1", false),
+            ("a.count == 1", false),
+            ("a.voter < b", false),
+            ("a.voter", false),
+            ("a.voter.len() == 1", false),
+            ("x.y.key() == b", true),
+            ("b == system_program::ID", true),
+            ("b == token::id()", true),
+            ("a.valid() == b", false),
+        ] {
+            assert_eq!(keys.are_compared_in(comparison), compares, "{comparison}");
+        }
+    }
+
     fn ids(old: &[&str], new: &[&str]) -> Identifiers {
         let names = |words: &[&str]| {
             let words: BTreeSet<String> = words.iter().map(|w| w.to_string()).collect();
