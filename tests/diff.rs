@@ -792,6 +792,36 @@ fn a_removed_limit_that_ties_no_two_accounts_is_still_not_listed() {
     }
 }
 
+#[test]
+fn an_amount_limit_on_the_line_of_a_check_that_is_not_followed_is_not_an_access_change() {
+    let key = "let held = ctx.accounts.other.delegation(); require_keys_eq!(held.voter, ctx.accounts.vault.admin);";
+    let limit = "require!(ctx.accounts.vault.total == 5, E);";
+    let both = program(&format!("{key} {limit} {PAY}"), TWO_VAULTS);
+    let one = program(&format!("{key} {PAY}"), TWO_VAULTS);
+    let diff = diff_of(&both, &one);
+    assert!(diff.changes.is_empty(), "{diff:#?}");
+}
+
+#[test]
+fn a_gap_on_the_same_line_as_an_unchanged_check_still_makes_a_lost_check_unclear() {
+    let kept = "let held = ctx.accounts.peer.delegation(); require_keys_eq!(held.voter, ctx.accounts.vault.admin);";
+    let lost = "require_keys_eq!(ctx.accounts.vault.owner, ctx.accounts.other.key());";
+    let rewritten =
+        "require_keys_eq!(ctx.accounts.vault.owner, pack(ctx.accounts.other.delegation()).voter);";
+    let with = |check: &str| program(&format!("{kept} {check} {PAY}"), TWO_VAULTS);
+    let diff = diff_of(&with(lost), &with(rewritten));
+    let unclear = diff
+        .changes
+        .iter()
+        .find(|c| c.was.as_deref() == Some("vault.owner == other.key()"))
+        .unwrap();
+    assert_eq!(unclear.kind, ChangeKind::Unclear);
+    assert!(
+        unclear.reason.as_deref().unwrap().contains("pack("),
+        "{unclear:#?}"
+    );
+}
+
 fn broken(source: &str) -> String {
     source.replacen("pub fn withdraw", "fn ( pub fn withdraw", 1)
 }
@@ -812,6 +842,7 @@ fn a_file_that_cannot_be_parsed_is_named_and_its_instructions_are_not_called_rem
     assert_eq!(unclear.len(), 1, "{:?}", diff.changes);
     assert_eq!(unclear[0].instructions, ["withdraw"]);
     assert!(unclear[0].reason.as_deref().unwrap().contains("not read"));
+    assert_eq!(unclear[0].old_span.as_ref().unwrap().file, "src/lib.rs");
     let named = "src/lib.rs";
     assert_eq!(diff.new.files_not_read[0].file, named);
     assert!(diff.old.files_not_read.is_empty());
@@ -847,6 +878,10 @@ fn a_check_declared_in_a_file_that_was_not_read_is_unclear_and_not_removed() {
     for change in &diff.changes {
         let reason = change.reason.as_deref().unwrap();
         assert!(reason.starts_with("src/accs.rs was not read"), "{reason}");
+        assert_eq!(change.old_span.as_ref().unwrap().file, "src/accs.rs");
+        assert_eq!(change.new_span.as_ref().unwrap().file, "src/lib.rs");
+        let signs = change.was.as_deref() == Some("admin must sign");
+        assert!(!signs || change.account.as_deref() == Some("admin"));
     }
     let signer_gone: &'static str = accounts
         .replace("Signer<'info>", "UncheckedAccount<'info>")

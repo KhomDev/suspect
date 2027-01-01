@@ -125,6 +125,10 @@ pub struct Unresolved {
 
 pub(crate) const FORM_NOT_FOLLOWED: &str = "checked in a form this tool does not follow";
 
+pub(crate) fn not_followed(check: &str) -> String {
+    format!("{FORM_NOT_FOLLOWED}: `{check}`")
+}
+
 impl Unresolved {
     pub(crate) fn is_code_not_entered(&self) -> bool {
         !self.reason.starts_with(FORM_NOT_FOLLOWED)

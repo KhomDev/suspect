@@ -802,7 +802,7 @@ impl<'a> Machine<'_, 'a> {
             let hides_something = !hidden.is_empty() || hides_a_signature;
             if hides_something && !super::value::selects(&info.enforcement) {
                 self.unresolved.insert(Unresolved {
-                    reason: format!("{}: `{}`", crate::checks::FORM_NOT_FOLLOWED, fact.text()),
+                    reason: crate::checks::not_followed(&fact.text()),
                     span: info.span.clone(),
                     accounts: hidden,
                     may_check_signer: hides_a_signature,

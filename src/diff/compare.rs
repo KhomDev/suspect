@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::names::{Identifiers, names_account, with_accounts_renamed};
 use super::{Change, ChangeKind, Rename};
 use crate::checks::{
-    Check, CheckKind, CheckReport, EnforcedAt, Enforcement, FORM_NOT_FOLLOWED, SELECTS_A_BRANCH,
-    Side, Statement,
+    Check, CheckKind, CheckReport, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Statement,
+    not_followed,
 };
 use crate::ir::{EntryPoint, Program};
 use crate::map::{AccountMap, AccountStatus, Gap, InstructionMap, Map};
@@ -70,10 +70,8 @@ impl Rule {
 }
 
 fn names_an_identity(check: &Check, report: &CheckReport) -> bool {
-    report
-        .unresolved
-        .iter()
-        .any(|gap| gap.span == check.span && gap.reason.starts_with(FORM_NOT_FOLLOWED))
+    let reason = not_followed(&check.text);
+    report.unresolved.iter().any(|gap| gap.reason == reason)
 }
 
 fn operator(equal: bool) -> &'static str {
@@ -778,11 +776,10 @@ fn gap_about<'a>(
     accounts: &BTreeSet<String>,
     fresh: &BTreeMap<String, Rule>,
 ) -> Option<&'a Gap> {
-    let is_at = |gap: &Gap, rule: &Rule| rule.span == gap.span;
+    let is_about = |gap: &Gap, rule: &Rule| gap.reason == not_followed(&rule.checked);
     let was_there_before = |gap: &Gap| {
-        gap.reason.starts_with(FORM_NOT_FOLLOWED)
-            && after.rules.values().any(|rule| is_at(gap, rule))
-            && !fresh.values().any(|rule| is_at(gap, rule))
+        after.rules.values().any(|rule| is_about(gap, rule))
+            && !fresh.values().any(|rule| is_about(gap, rule))
     };
     after.map.unresolved.iter().find(|gap| {
         gap.leaves_a_question
