@@ -1,5 +1,6 @@
+use std::collections::BTreeSet;
 use std::io::{self, BufRead, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -25,11 +26,20 @@ const DEFAULT_TIMEOUT_SECS: u64 = 120;
 const MAX_TIMEOUT_SECS: u64 = 3600;
 const POLL: Duration = Duration::from_millis(10);
 
+const GIT_PLACES: [&str; 4] = [
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+];
+const NOT_READ_BY_A_DIFF: [&str; 3] = ["hooks", "lfs", "modules"];
+const READ_THROUGH_A_LINK: [&str; 2] = ["remappings.txt", "foundry.toml"];
+
 const USAGE: &str = "suspect-mcp: MCP server for suspect, over stdio
 
 Settings (environment variables):
   SUSPECT_BIN               the suspect program to run (default: next to this program, then PATH)
-  SUSPECT_MCP_ROOT          refuse any path that resolves outside this directory
+  SUSPECT_MCP_ROOT          refuse a path, or the git data of a repository, that leads outside this directory
   SUSPECT_MCP_TIMEOUT_SECS  stop a run after this many seconds (1 to 3600, default 120)";
 
 const INSTRUCTIONS: &str = "suspect lists which checks bind each account in a smart contract, and what a change does \
@@ -494,7 +504,7 @@ fn path_inside(settings: &Settings, name: &str, value: &str) -> Result<String, S
         .canonicalize()
         .map_err(|e| format!("`{name}`: cannot open {}: {e}", clip(value)))?;
     if let Some(root) = &settings.root
-        && !resolved.starts_with(root)
+        && (!resolved.starts_with(root) || has_settings_outside(root, &resolved))
     {
         return Err(format!(
             "`{name}`: {} is outside SUSPECT_MCP_ROOT; nothing was read",
@@ -502,6 +512,15 @@ fn path_inside(settings: &Settings, name: &str, value: &str) -> Result<String, S
         ));
     }
     Ok(plain(&resolved))
+}
+
+fn has_settings_outside(root: &Path, target: &Path) -> bool {
+    READ_THROUGH_A_LINK.iter().any(|file| {
+        target
+            .join(file)
+            .canonicalize()
+            .is_ok_and(|file| !file.starts_with(root))
+    })
 }
 
 fn plain(path: &Path) -> String {
@@ -512,12 +531,19 @@ fn plain(path: &Path) -> String {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum GitPart {
+    Repository,
+    ObjectStore,
+    Other,
+}
+
 fn git_data_inside(root: &Path, repository: &str) -> Result<(), String> {
-    let found = Command::new("git")
+    let mut git = Command::new("git");
+    let found = confined(&mut git, root)
         .args(["-C", repository, "-c", "core.fsmonitor=false"])
         .args(["rev-parse", "--path-format=absolute"])
         .args(["--git-dir", "--git-common-dir"])
-        .env("GIT_CEILING_DIRECTORIES", ceiling(root))
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("cannot run git: {e}"))?;
@@ -527,16 +553,91 @@ fn git_data_inside(root: &Path, repository: &str) -> Result<(), String> {
             clip(repository)
         ));
     }
-    let inside = String::from_utf8_lossy(&found.stdout).lines().all(|dir| {
-        Path::new(dir)
-            .canonicalize()
-            .is_ok_and(|dir| dir.starts_with(root))
-    });
-    if inside {
+    let repositories = String::from_utf8_lossy(&found.stdout)
+        .lines()
+        .map(|dir| (PathBuf::from(dir), GitPart::Repository))
+        .collect();
+    if all_inside(root, repositories).is_some() {
         Ok(())
     } else {
-        Err("`repository`: its git data is outside SUSPECT_MCP_ROOT; nothing was read".to_string())
+        Err(
+            "`repository`: its git data is outside SUSPECT_MCP_ROOT, or it names a place that is \
+             outside or cannot be opened; nothing was read"
+                .to_string(),
+        )
     }
+}
+
+fn all_inside(root: &Path, mut left: Vec<(PathBuf, GitPart)>) -> Option<()> {
+    let mut seen = BTreeSet::new();
+    while let Some((path, part)) = left.pop() {
+        let path = path.canonicalize().ok()?;
+        if !path.starts_with(root) {
+            return None;
+        }
+        if !path.is_dir() || !seen.insert((path.clone(), part)) {
+            continue;
+        }
+        for entry in path.read_dir().ok()? {
+            let entry = entry.ok()?;
+            let name = entry.file_name();
+            let is_repository = part == GitPart::Repository;
+            if entry.file_type().ok()?.is_file()
+                || is_repository && NOT_READ_BY_A_DIFF.iter().any(|unread| name == *unread)
+            {
+                continue;
+            }
+            let is_store = is_repository && name == "objects";
+            left.push((
+                entry.path(),
+                if is_store {
+                    GitPart::ObjectStore
+                } else {
+                    GitPart::Other
+                },
+            ));
+        }
+        if part == GitPart::ObjectStore {
+            left.extend(alternates(root, &path)?);
+        }
+    }
+    Some(())
+}
+
+fn alternates(root: &Path, store: &Path) -> Option<Vec<(PathBuf, GitPart)>> {
+    let Ok(list) = store.join("info").join("alternates").canonicalize() else {
+        return Some(Vec::new());
+    };
+    if !list.starts_with(root) {
+        return None;
+    }
+    String::from_utf8(std::fs::read(list).ok()?)
+        .ok()?
+        .split('\n')
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| Some((alternate(store, line)?, GitPart::ObjectStore)))
+        .collect()
+}
+
+fn alternate(store: &Path, line: &str) -> Option<PathBuf> {
+    let path = Path::new(line);
+    let is_quoted = line.starts_with('"');
+    let may_depend_on_the_current_folder = line.contains(':') && !path.is_absolute();
+    let may_climb_out_of_a_link = path
+        .components()
+        .skip_while(|part| *part == Component::ParentDir)
+        .any(|part| part == Component::ParentDir);
+    if is_quoted || may_depend_on_the_current_folder || may_climb_out_of_a_link {
+        return None;
+    }
+    Some(store.join(path))
+}
+
+fn confined<'a>(command: &'a mut Command, root: &Path) -> &'a mut Command {
+    for name in GIT_PLACES {
+        command.env_remove(name);
+    }
+    command.env("GIT_CEILING_DIRECTORIES", ceiling(root))
 }
 
 fn ceiling(root: &Path) -> String {
@@ -619,7 +720,7 @@ fn collect(mut from: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
 fn run(settings: &Settings, arguments: &[String]) -> Result<Vec<String>, String> {
     let mut command = Command::new(&settings.program);
     if let Some(root) = &settings.root {
-        command.env("GIT_CEILING_DIRECTORIES", ceiling(root));
+        confined(&mut command, root);
     }
     let mut child = command
         .args(arguments)
@@ -701,6 +802,31 @@ mod tests {
             r"\\?\UNC\server\code"
         );
         assert_eq!(plain(Path::new("/home/code")), "/home/code");
+    }
+
+    #[test]
+    fn an_alternate_that_git_may_read_as_another_place_is_not_followed() {
+        let store = std::env::temp_dir().join("store");
+        for (line, place) in [
+            ("../x", Some("../x")),
+            ("../../x/y", Some("../../x/y")),
+            ("x", Some("x")),
+            ("\"x\"", None),
+            ("x:y", None),
+            ("x/../y", None),
+            ("../x/../y", None),
+        ] {
+            assert_eq!(
+                alternate(&store, line),
+                place.map(|place| store.join(place)),
+                "{line}"
+            );
+        }
+        let absolute = store.join("x");
+        assert_eq!(
+            alternate(&store, absolute.to_str().unwrap()),
+            Some(absolute)
+        );
     }
 
     #[test]

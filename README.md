@@ -199,7 +199,10 @@ tools: `suspect_map`, `suspect_diff` and `suspect_coverage`.
 }
 ```
 
-With `SUSPECT_MCP_ROOT` set, the server refuses every path outside that directory. [skills/suspect/SKILL.md](https://github.com/KhomDev/suspect/blob/main/skills/suspect/SKILL.md)
+With `SUSPECT_MCP_ROOT` set, the server refuses a path that resolves outside that directory, and a repository whose git data
+leads outside it. It is not a sandbox:
+[what it does not stop](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md#what-suspect_mcp_root-does-not-stop).
+[skills/suspect/SKILL.md](https://github.com/KhomDev/suspect/blob/main/skills/suspect/SKILL.md)
 tells an agent how to run it and how to read a line.
 
 mcp-name: io.github.KhomDev/suspect

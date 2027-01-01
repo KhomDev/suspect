@@ -26,7 +26,7 @@
       "environmentVariables": [
         {
           "name": "SUSPECT_MCP_ROOT",
-          "description": "Refuse any path that resolves outside this directory.",
+          "description": "Refuse a path, or the git data of a repository, that leads outside this directory.",
           "isRequired": false,
           "isSecret": false,
           "format": "filepath"

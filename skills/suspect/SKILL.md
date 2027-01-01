@@ -60,6 +60,6 @@ claude mcp add suspect -- suspect-mcp
 
 | Variable | Default | Effect |
 |---|---|---|
-| `SUSPECT_MCP_ROOT` | not set | refuse any path that resolves outside this directory |
+| `SUSPECT_MCP_ROOT` | not set | refuse a path, or the git data of a repository, that leads outside this directory |
 | `SUSPECT_MCP_TIMEOUT_SECS` | 120 | stop a run after this many seconds (1 to 3600) |
 | `SUSPECT_BIN` | `suspect` next to `suspect-mcp`, then `PATH` | the program to run |

@@ -598,6 +598,265 @@ fn a_root_also_holds_for_the_git_data_of_a_repository() {
     client.finish();
 }
 
+#[cfg(unix)]
+fn link_folder(from: &Path, to: &Path) {
+    std::os::unix::fs::symlink(to, from).unwrap();
+}
+
+#[cfg(windows)]
+fn link_folder(from: &Path, to: &Path) {
+    let made = Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .args([from, to].map(|path| path.display().to_string().replace('/', "\\")))
+        .stdout(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(made.success());
+}
+
+#[cfg(unix)]
+fn link_file(from: &Path, to: &Path) {
+    std::os::unix::fs::symlink(to, from).unwrap();
+}
+
+#[cfg(windows)]
+fn link_file(from: &Path, to: &Path) {
+    std::os::windows::fs::symlink_file(to, from).unwrap();
+}
+
+struct Shared {
+    place: tempfile::TempDir,
+    added: String,
+}
+
+impl Shared {
+    fn new() -> Shared {
+        let place = tempfile::tempdir().unwrap();
+        let root = place.path().join("root");
+        let own = root.join("own");
+        repository_that_drops_has_one(&own);
+        let clone_to = |to: &Path| {
+            git(
+                place.path(),
+                &[
+                    "clone",
+                    "-q",
+                    "--no-hardlinks",
+                    own.to_str().unwrap(),
+                    to.to_str().unwrap(),
+                ],
+            );
+        };
+        let outside = place.path().join("outside");
+        clone_to(&outside);
+        let only_outside = program("").replace("pub fn close", "pub fn only_outside");
+        std::fs::write(outside.join("src/lib.rs"), only_outside).unwrap();
+        git(&outside, &["commit", "-q", "-a", "-m", "version"]);
+        let head = Command::new("git")
+            .arg("-C")
+            .arg(&outside)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap();
+        clone_to(&root.join("middle"));
+        Shared {
+            added: String::from_utf8(head.stdout).unwrap().trim().to_string(),
+            place,
+        }
+    }
+
+    fn root(&self) -> PathBuf {
+        self.place.path().join("root")
+    }
+
+    fn objects(&self, repository: &str) -> PathBuf {
+        self.place.path().join(repository).join(".git/objects")
+    }
+
+    fn share(&self, repository: &str, line: &str) {
+        let file = self.objects(repository).join("info/alternates");
+        std::fs::write(file, format!("# shared\n\n{line}\n")).unwrap();
+    }
+
+    fn ask(&self, settings: &[(&str, &str)], revisions: &str) -> Result<String, String> {
+        let root = self.root();
+        let mut settings = settings.to_vec();
+        settings.push(("SUSPECT_MCP_ROOT", root.to_str().unwrap()));
+        let mut client = Client::start(&settings);
+        let result = client.call(
+            "suspect_diff",
+            json!({ "repository": "own", "revisions": revisions }),
+        );
+        client.finish();
+        let text = result["content"][0]["text"].as_str().unwrap().to_string();
+        if result["isError"] == true {
+            Err(text)
+        } else {
+            Ok(text)
+        }
+    }
+
+    fn assert_refused(&self, case: &str) {
+        for revisions in [format!("HEAD..{}", self.added), "HEAD~1..HEAD".to_string()] {
+            let why = self.ask(&[], &revisions).expect_err(case);
+            assert!(
+                why.contains("git data is outside SUSPECT_MCP_ROOT"),
+                "{case}: {why}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_object_store_outside_the_root_is_refused_however_it_is_named() {
+    let absolute = |shared: &Shared| shared.objects("outside").display().to_string();
+    for case in ["absolute", "relative", "quoted"] {
+        let shared = Shared::new();
+        let line = match case {
+            "absolute" => absolute(&shared),
+            "relative" => "../../../../outside/.git/objects".to_string(),
+            _ => format!("\"{}\"", absolute(&shared).replace('\\', "/")),
+        };
+        shared.share("root/own", &line);
+        shared.assert_refused(case);
+    }
+
+    let shared = Shared::new();
+    shared.share("root/own", "../../../middle/.git/objects");
+    shared.share("root/middle", &absolute(&shared));
+    shared.assert_refused("an alternate of an alternate");
+}
+
+#[test]
+fn a_link_from_the_git_data_to_the_outside_is_refused() {
+    let shared = Shared::new();
+    let (own, outside) = (shared.objects("root/own"), shared.objects("outside"));
+    std::fs::rename(&own, own.with_file_name("kept")).unwrap();
+    link_folder(&own, &outside);
+    shared.assert_refused("objects");
+
+    let shared = Shared::new();
+    let (own, outside) = (shared.objects("root/own"), shared.objects("outside"));
+    git(
+        &shared.place.path().join("outside"),
+        &["repack", "-a", "-d", "-q"],
+    );
+    std::fs::remove_dir_all(own.join("pack")).unwrap();
+    link_folder(&own.join("pack"), &outside.join("pack"));
+    shared.assert_refused("objects/pack");
+
+    let shared = Shared::new();
+    let (own, outside) = (shared.objects("root/own"), shared.objects("outside"));
+    let (folder, file) = shared.added.split_at(2);
+    std::fs::create_dir_all(own.join(folder)).unwrap();
+    link_file(
+        &own.join(folder).join(file),
+        &outside.join(folder).join(file),
+    );
+    shared.assert_refused("one object");
+
+    let shared = Shared::new();
+    let (own, outside) = (shared.objects("root/own"), shared.objects("outside"));
+    shared.share("outside", outside.to_str().unwrap());
+    link_file(
+        &own.join("info/alternates"),
+        &outside.join("info/alternates"),
+    );
+    shared.assert_refused("info/alternates");
+}
+
+#[test]
+fn a_line_of_a_file_outside_the_root_is_not_repeated_in_an_error_of_git() {
+    let shared = Shared::new();
+    let secret = shared.place.path().join("secret.txt");
+    std::fs::write(&secret, "a secret line\n").unwrap();
+    link_file(&shared.root().join("own/.git/packed-refs"), &secret);
+    let why = shared.ask(&[], "HEAD~1..no-such-branch").unwrap_err();
+    assert!(!why.contains("a secret line"), "{why}");
+    shared.assert_refused("packed-refs");
+}
+
+#[test]
+fn the_environment_of_the_server_does_not_add_an_object_store() {
+    let shared = Shared::new();
+    let outside = shared.objects("outside").display().to_string();
+    let git_dir = outside.replace("objects", "");
+    for (name, value) in [
+        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", &outside),
+        ("GIT_OBJECT_DIRECTORY", &outside),
+        ("GIT_COMMON_DIR", &git_dir),
+        ("GIT_DIR", &git_dir),
+    ] {
+        let setting = [(name, value.as_str())];
+        let why = shared
+            .ask(&setting, &format!("HEAD..{}", shared.added))
+            .expect_err(name);
+        assert!(why.contains("no commit named"), "{name}: {why}");
+        let text = shared.ask(&setting, "HEAD~1..HEAD").expect(name);
+        assert!(text.contains("checks removed"), "{name}: {text}");
+    }
+}
+
+#[test]
+fn an_object_store_inside_the_root_still_works() {
+    let shared = Shared::new();
+    let inside = shared.root().join("store");
+    std::fs::rename(shared.place.path().join("outside"), &inside).unwrap();
+    let store = inside.join(".git/objects");
+    let revisions = format!("HEAD..{}", shared.added);
+    assert!(shared.ask(&[], &revisions).is_err());
+    let works = |case: &str| {
+        let text = shared.ask(&[], &revisions).expect(case);
+        assert!(text.contains("only_outside"), "{case}: {text}");
+    };
+
+    shared.share("root/own", store.to_str().unwrap());
+    works("absolute");
+    shared.share("root/own", "../../../middle/.git/objects");
+    shared.share("root/middle", "../../../store/.git/objects");
+    shared.share("root/store", "../../../own/.git/objects");
+    works("a circle of relative alternates");
+
+    git(
+        &shared.root().join("own"),
+        &["update-ref", "refs/info/alternates", "HEAD"],
+    );
+    works("a name in refs that looks like a list of alternates");
+
+    std::fs::remove_file(shared.objects("root/own").join("info/alternates")).unwrap();
+    let (folder, file) = shared.added.split_at(2);
+    let own = shared.objects("root/own").join(folder);
+    std::fs::create_dir_all(&own).unwrap();
+    link_file(&own.join(file), &store.join(folder).join(file));
+    assert!(!shared.ask(&[], "HEAD~1..HEAD").unwrap().is_empty());
+
+    let elsewhere = shared.place.path().join("elsewhere");
+    std::fs::create_dir(&elsewhere).unwrap();
+    let hooks = shared.root().join("own/.git/hooks");
+    std::fs::remove_dir_all(&hooks).unwrap();
+    link_folder(&hooks, &elsewhere);
+    assert!(!shared.ask(&[], "HEAD~1..HEAD").unwrap().is_empty());
+}
+
+#[test]
+fn a_linked_settings_file_outside_the_root_is_refused() {
+    let shared = Shared::new();
+    let outside = shared.place.path().join("outside");
+    let root = shared.root();
+    for file in ["remappings.txt", "foundry.toml"] {
+        std::fs::write(outside.join(file), "a/=b/\n").unwrap();
+        let link = root.join("own").join(file);
+        link_file(&link, &outside.join(file));
+        let mut client = Client::start(&[("SUSPECT_MCP_ROOT", root.to_str().unwrap())]);
+        let why = client.refusal_of("suspect_map", json!({ "target": "own" }));
+        assert!(why.contains("is outside SUSPECT_MCP_ROOT"), "{file}: {why}");
+        std::fs::remove_file(&link).unwrap();
+        std::fs::write(&link, "a/=b/\n").unwrap();
+        client.text_of("suspect_map", json!({ "target": "own" }));
+        client.finish();
+    }
+}
+
 #[test]
 fn a_very_large_program_gets_a_short_answer_or_a_time_limit() {
     let place = tempfile::tempdir().unwrap();

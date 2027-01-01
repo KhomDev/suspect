@@ -63,6 +63,9 @@ Each of these is listed as `not followed` with its place, and an account it may 
 
 - A change to a condition that limits only amounts, times or flags. An equality between values of two different accounts is
   compared; a `<`, `>` or `!=` between them is not.
+- A removed check that an account is still empty, such as `constraint = x.try_borrow_data()?[..8] == [0u8; 8]`. The map lists it; the
+  diff does not, because neither side is a key or a value of a second account. Without it, an account that is already in use may be
+  set up again, so look for it by hand.
 - A changed condition around a check, unless the check stops or starts to run on every path. So when two branches make the same
   check and one of them loses it, nothing is listed.
 - A new account that is already tied to something.
@@ -78,6 +81,21 @@ check, such as the accounts passed to another program.
 108 `require_keys_eq!` statements were deleted one at a time from 32 real programs, and the diff listed 98. Of the other ten, nine
 were at places that are not in the map either, and one was the case with two branches above. Of 97 deleted `require_gt!` and
 `require_gte!` statements it listed one, which compares two keys (`eval/v1/delete_checks_result.json`).
+
+## What `SUSPECT_MCP_ROOT` does not stop
+
+Before a repository is read, the server follows its git folder, every link in it and every alternate object store, also alternates of
+alternates. If one of them leads outside the directory or cannot be opened, the repository is refused. So is an alternate that is
+written in quotes, or with `..` after a folder name. Links in `hooks`, `lfs` and `modules` are allowed, because a diff does not read
+them. `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` are not passed on to git.
+
+It is a check of paths, not a sandbox. It does not stop:
+
+- A program that changes the files between the check and the read.
+- A hard link, or a folder that is mounted inside the directory. Both look like ordinary files there.
+- Git reading its own configuration, which can lie outside the directory, and files that this configuration includes.
+
+To keep the server away from other files for certain, run it as a user that cannot read them.
 
 ## Repository checks
 
