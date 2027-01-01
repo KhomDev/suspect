@@ -56,7 +56,8 @@ pub enum Cmd {
 
 const DIFF_EXIT_CODES: &str = "Exit codes:
   0  the two versions were compared
-  2  an error: a path, a revision or an argument was wrong, and nothing was compared
+  2  an error: a path, a revision or an argument was wrong, and nothing was compared; or --fail-on was
+     given and a file of the new version that is not the same in the old one could not be read
   3  --fail-on was given and the diff holds a change of one of those kinds";
 const FOUND_WHAT_FAIL_ON_NAMES: u8 = 3;
 
@@ -344,6 +345,17 @@ fn cmd_diff(args: DiffArgs) -> Result<ExitCode> {
         print!("{}", render::sarif::diff_sarif(&diff)?);
     } else {
         print!("{}", diff::text(&diff));
+    }
+    let not_compared: Vec<String> = diff
+        .new_files_not_compared()
+        .iter()
+        .map(|file| format!("{} ({})", file.file, file.reason))
+        .collect();
+    if !args.fail_on.is_empty() && !not_compared.is_empty() {
+        bail!(
+            "--fail-on cannot be decided, because these files of the new version were not read: {}",
+            not_compared.join(", ")
+        );
     }
     Ok(if diff.has_any(&args.fail_on) {
         ExitCode::from(FOUND_WHAT_FAIL_ON_NAMES)

@@ -135,6 +135,11 @@ pub(super) fn with_accounts_renamed(text: &str, renames: &BTreeMap<String, Strin
     out
 }
 
+pub(super) fn names_account(text: &str, account: &str) -> bool {
+    let without = BTreeMap::from([(account.to_string(), String::new())]);
+    with_accounts_renamed(text, &without) != text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

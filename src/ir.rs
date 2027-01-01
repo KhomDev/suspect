@@ -33,6 +33,16 @@ pub struct Program {
     pub unknowns: Vec<Unknown>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chain_invoked: Vec<String>,
+    #[serde(skip)]
+    pub files_not_read: Vec<FileNotRead>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct FileNotRead {
+    pub file: String,
+    pub reason: String,
+    #[serde(skip)]
+    pub sha256: String,
 }
 
 impl Program {
@@ -50,6 +60,7 @@ impl Program {
             state_types: Vec::new(),
             unknowns: Vec::new(),
             chain_invoked: Vec::new(),
+            files_not_read: Vec::new(),
         }
     }
 

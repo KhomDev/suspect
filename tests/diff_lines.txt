@@ -4,9 +4,9 @@ no-signer go 3>4 | now this instruction moves tokens or lamports, and no account
 == optional signer, back
 strengthened go 10>10 | on who | was who must sign | now who must sign | why before, only when the optional account `who` is given
 == sysvar, there
-changed go 8>8 | on who | was address is the `Rent` sysvar | now address is the `Clock` sysvar
+changed go 8>8 | on who | was address is the `Rent` sysvar (about who) | now address is the `Clock` sysvar (about who)
 == sysvar, back
-changed go 8>8 | on who | was address is the `Clock` sysvar | now address is the `Rent` sysvar
+changed go 8>8 | on who | was address is the `Clock` sysvar (about who) | now address is the `Rent` sysvar (about who)
 == own constant, there
 renamed check in go: who.key() == ADMIN > who.key() == TREASURY
 == own constant, back
@@ -190,7 +190,9 @@ renamed account in go: one > left
 == a read-only account gets a new name and becomes writable, back
 renamed account in go: left > one
 == a renamed field is only compared with another field of its own account, there
+renamed check in go: vault.admin == vault.owner > vault.owner == vault.zone
 == a renamed field is only compared with another field of its own account, back
+renamed check in go: vault.owner == vault.zone > vault.admin == vault.owner
 == an account of another type has the same check, there
 renamed account in go: who > boss
 == an account of another type has the same check, back

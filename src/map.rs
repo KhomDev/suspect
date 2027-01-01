@@ -285,7 +285,7 @@ pub fn build(program: &Program) -> Map {
                 .map(|s| sink_name(&s.kind).to_string())
                 .collect(),
             signers: signers(ep),
-            no_signer: no_signer(ep, called_by_chain),
+            no_signer: no_signer(ep, called_by_chain).filter(|_| !lacks_its_accounts(program, ep)),
             called_by_chain,
             experimental: program.framework == Framework::Anchor && ep.checks.is_none(),
             unresolved,
@@ -473,6 +473,15 @@ const MAY_HIDE_A_CALLER_CHECK: [&str; 3] = [
     "unresolved modifier",
     crate::frontend::foundry::callers::CALLER_CHECK_NOT_RESOLVED,
 ];
+
+fn lacks_its_accounts(program: &Program, ep: &EntryPoint) -> bool {
+    let is_known = |name: &String| program.accounts_structs.iter().any(|a| a.name == *name);
+    ep.checks.is_some()
+        && ep
+            .accounts_type
+            .as_ref()
+            .is_some_and(|name| !is_known(name))
+}
 
 fn no_signer(ep: &EntryPoint, called_by_chain: bool) -> Option<NoSigner> {
     if called_by_chain || !ep.body_resolved {

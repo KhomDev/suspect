@@ -145,6 +145,33 @@ fn a_module_whose_file_is_not_there_is_listed() {
 }
 
 #[test]
+fn an_instruction_whose_accounts_were_not_found_is_not_said_to_need_no_signer() {
+    let lib = |rest: &str| {
+        format!(
+            "use anchor_lang::prelude::*; #[program] pub mod p {{ use super::*;
+             pub fn go(ctx: Context<Go>) -> Result<()> {{
+                 **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= 1; Ok(()) }} }}
+             {rest}"
+        )
+    };
+    let m = map_of(&lib(""));
+    assert!(m["instructions"][0]["no_signer"].is_null(), "{m}");
+    assert!(
+        m["not_read"][0]
+            .as_str()
+            .unwrap()
+            .contains("unknown Accounts struct Go")
+    );
+    for accounts in [
+        "#[derive(Accounts)] pub struct Go<'info> { #[account(mut)] pub vault: UncheckedAccount<'info> }",
+        "#[derive(Accounts)] pub struct Go {}",
+    ] {
+        let m = map_of(&lib(accounts));
+        assert!(m["instructions"][0]["no_signer"].is_object(), "{m}");
+    }
+}
+
+#[test]
 fn a_file_that_cannot_be_parsed_is_listed_once_with_its_name() {
     let listed = not_read(&[("src/lib.rs", "fn (")]);
     assert_eq!(listed.len(), 1);

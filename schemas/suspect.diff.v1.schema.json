@@ -182,7 +182,8 @@
         "instructions",
         "bodies_read",
         "unresolved",
-        "loc"
+        "loc",
+        "files_not_read"
       ],
       "properties": {
         "label": {
@@ -203,6 +204,26 @@
         "loc": {
           "type": "integer",
           "minimum": 0
+        },
+        "files_not_read": {
+          "description": "Source files of this version that could not be opened or parsed. Nothing in them was compared.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "reason"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

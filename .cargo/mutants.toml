@@ -342,7 +342,7 @@ exclude_re = [
     # load_foundry_remappings: `start` is the byte index of `[` and `end` is
     # the byte index of `]`. Two distinct ASCII bytes cannot share an index, so
     # `end == start` is impossible and `end >= start` is identical to `end > start`.
-    '^src/scan\.rs:453:20: replace > with >= in load_foundry_remappings$',
+    '^src/scan\.rs:454:20: replace > with >= in load_foundry_remappings$',
 
     # parse_imports: `close` is the index of `}`, which fails `is_ident_word`.
     # At `j == close` (or `j + 2 == close`), the guard is always false and takes

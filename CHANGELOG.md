@@ -11,7 +11,8 @@ What was measured, with sample sizes and failed rounds, is in the README and in 
 ### Added
 
 - `suspect diff <old> <new>` and `suspect diff --git <old>..<new>`: which account checks a change removes, weakens or adds,
-  per instruction. `--fail-on` sets the exit code, `--sarif` feeds code scanning, and `docs/github-action/` has a workflow.
+  per instruction. `--fail-on` sets the exit code and is an error when a changed file could not be read, `--sarif` feeds code
+  scanning, and `docs/github-action/` has a workflow.
 - Every check in the map says when it runs: always, only under a named condition, or unknown with the reason.
 - An account without a tie says why: no check, only its type, only a check that names no identity, only a test that picks a
   branch, or undecided. Every absence lists the lines that were examined.
@@ -40,6 +41,8 @@ What was measured, with sample sizes and failed rounds, is in the README and in 
   a flag that a loop sets, were wrong or inverted; `tests/engine_cases.txt` holds a case for each.
 - A check that an account is not in a list (`!list.contains(..)`, `any`, `find`, `position`) was left out of the map.
 - The program that owns an account of `remaining_accounts` was printed like a field stored in it.
+- An instruction whose accounts struct was not found, for example because its file could not be parsed, was printed with "no
+  account is declared or checked as a signer".
 - A module whose file is missing, and a macro that may declare instructions or accounts, are listed as not read.
 - A `match`, `if let` or `let .. else` that refuses some states of an account is listed as a check. Before, such an account could be shown as "only its type is checked".
 - A condition that ends the instruction inside a block with a name (`'a: { .. }`) was not carried to the checks after it.

@@ -4,6 +4,7 @@ use crate::diff::{self, Diff};
 use crate::map::Map;
 use crate::run::Tool;
 
+const DIFF_NOT_READ: &str = "suspect.diff/not-read";
 const MAP_RULES: [(&str, &str); 6] = [
     (
         "suspect.map/unbound-account",
@@ -143,7 +144,17 @@ pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
 
 pub fn diff_sarif(diff: &Diff) -> anyhow::Result<String> {
     let id = |kind| format!("suspect.diff/{}", diff::kind_name(kind));
-    let rules = diff::SECTIONS.map(|(kind, title)| rule(id(kind), title));
+    let mut rules = diff::SECTIONS
+        .map(|(kind, title)| rule(id(kind), title))
+        .to_vec();
+    rules.push(rule(DIFF_NOT_READ.to_string(), diff::FILES_NOT_READ));
+    let unread = diff::files_not_read(diff).map(|(version, file)| {
+        result(
+            DIFF_NOT_READ,
+            format!("{version} version: {}: {}", file.file, file.reason),
+            vec![location(&file.file, 1, 1)],
+        )
+    });
     let results = diff
         .changes
         .iter()
@@ -166,6 +177,7 @@ pub fn diff_sarif(diff: &Diff) -> anyhow::Result<String> {
                     .collect(),
             )
         })
+        .chain(unread)
         .collect();
     document(
         &diff.tool,

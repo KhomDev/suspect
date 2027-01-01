@@ -1,4 +1,5 @@
 use super::{Change, ChangeKind, Diff};
+use crate::ir::FileNotRead;
 use crate::span::Span;
 
 const NAMES_PER_ROW: usize = 6;
@@ -31,6 +32,15 @@ pub(crate) const SECTIONS: [(ChangeKind, &str); 10] = [
     (ChangeKind::InstructionAdded, "instructions added"),
 ];
 
+pub(crate) const FILES_NOT_READ: &str =
+    "files that were not read, so a change in them is not shown";
+
+pub(crate) fn files_not_read(diff: &Diff) -> impl Iterator<Item = (&'static str, &FileNotRead)> {
+    [("old", &diff.old), ("new", &diff.new)]
+        .into_iter()
+        .flat_map(|(name, version)| version.files_not_read.iter().map(move |file| (name, file)))
+}
+
 pub fn json(diff: &Diff) -> anyhow::Result<String> {
     let mut s = serde_json::to_string_pretty(diff)?;
     s.push('\n');
@@ -55,6 +65,12 @@ pub fn text(diff: &Diff) -> String {
         diff.new.label,
         diff.new.instructions,
     );
+    let unread: Vec<String> = files_not_read(diff)
+        .map(|(version, file)| format!("  {version}: {}: {}\n", file.file, file.reason))
+        .collect();
+    if !unread.is_empty() {
+        s.push_str(&format!("\n{FILES_NOT_READ}\n{}", unread.concat()));
+    }
     if diff.changes.is_empty() {
         s.push_str("\nno change found in the checks this tool can read\n");
     }

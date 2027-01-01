@@ -54,12 +54,15 @@ Each of these is listed as `not followed` with its place, and an account it may 
   only in the JSON output, under `minority_relations`.
 - **`no signer`** is printed when tokens or lamports move, or another program is called that may move them, and nobody has
   to sign. Many instructions are meant to be callable by anyone.
+- **The target of `close = ..`** can be listed with "no check was found" although Anchor itself refuses one value for it: the
+  account that is being closed. The attribute says nothing else about who receives the rent.
 - **Amounts, times, arithmetic and ordering** are printed as conditions when they reject a call. Nothing is said about
   whether they are right.
 
 ## What the diff does not show
 
-- A change to a condition that limits only amounts, times or flags.
+- A change to a condition that limits only amounts, times or flags. An equality between values of two different accounts is
+  compared; a `<`, `>` or `!=` between them is not.
 - A changed condition around a check, unless the check stops or starts to run on every path.
 - A new account that is already tied to something.
 - Checks on accounts from `remaining_accounts`.

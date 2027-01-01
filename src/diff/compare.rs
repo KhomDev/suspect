@@ -1,8 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::names::{Identifiers, with_accounts_renamed};
+use super::names::{Identifiers, names_account, with_accounts_renamed};
 use super::{Change, ChangeKind, Rename};
-use crate::checks::{Check, CheckKind, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Statement};
+use crate::checks::{
+    Check, CheckKind, CheckReport, EnforcedAt, Enforcement, FORM_NOT_FOLLOWED, SELECTS_A_BRANCH,
+    Side, Statement,
+};
 use crate::ir::{EntryPoint, Program};
 use crate::map::{AccountMap, AccountStatus, Gap, InstructionMap, Map};
 use crate::span::Span;
@@ -51,6 +54,26 @@ impl Rule {
             ..self.clone()
         }
     }
+
+    fn both_orders(&self) -> impl Iterator<Item = String> {
+        let turned_round = match &self.subject {
+            Subject::Sides { equal, sides } => {
+                let texts: Vec<&str> = sides.iter().rev().map(|(_, text)| text.as_str()).collect();
+                Some(texts.join(operator(*equal)))
+            }
+            _ => None,
+        };
+        [Some(self.text.clone()), turned_round]
+            .into_iter()
+            .flatten()
+    }
+}
+
+fn names_an_identity(check: &Check, report: &CheckReport) -> bool {
+    report
+        .unresolved
+        .iter()
+        .any(|gap| gap.span == check.span && gap.reason.starts_with(FORM_NOT_FOLLOWED))
 }
 
 fn operator(equal: bool) -> &'static str {
@@ -72,6 +95,7 @@ enum Subject {
 }
 
 struct Instruction<'a> {
+    program: &'a Program,
     name: String,
     root: String,
     ep: &'a EntryPoint,
@@ -99,6 +123,14 @@ pub(super) fn programs(old: Tree, new: Tree) -> (Vec<Change>, Vec<Rename>) {
                 }
                 compare(before, after, &ids, &mut changes, &mut renames);
             }
+            None if was_not_read(new.0, &before.ep.span) => changes.push(Change {
+                reason: Some(format!(
+                    "{} was not read in the new version, so this instruction may still be there",
+                    before.ep.span.file
+                )),
+                old_span: Some(before.ep.span.clone()),
+                ..change(ChangeKind::Unclear, &before.name)
+            }),
             None => changes.push(Change {
                 old_span: Some(before.ep.span.clone()),
                 ..change(ChangeKind::InstructionRemoved, &before.name)
@@ -109,6 +141,12 @@ pub(super) fn programs(old: Tree, new: Tree) -> (Vec<Change>, Vec<Rename>) {
     for (j, after) in news.iter().enumerate() {
         if !matched.contains(&j) {
             changes.push(Change {
+                reason: was_not_read(old.0, &after.ep.span).then(|| {
+                    format!(
+                        "{} was not read in the old version, so this instruction may not be new",
+                        after.ep.span.file
+                    )
+                }),
                 new_span: Some(after.ep.span.clone()),
                 ..change(ChangeKind::InstructionAdded, &after.name)
             });
@@ -123,6 +161,13 @@ pub(super) fn programs(old: Tree, new: Tree) -> (Vec<Change>, Vec<Rename>) {
     renames.sort();
     renames.dedup();
     (grouped(changes), renames)
+}
+
+fn was_not_read(version: &Program, place: &Span) -> bool {
+    version
+        .files_not_read
+        .iter()
+        .any(|unread| unread.file == place.file)
 }
 
 fn change(kind: ChangeKind, instruction: &str) -> Change {
@@ -159,6 +204,7 @@ fn instructions<'a>((program, map): Tree<'a>) -> Vec<Instruction<'a>> {
         .iter()
         .zip(&map.instructions)
         .map(|(ep, ins)| Instruction {
+            program,
             name: ep.name.clone(),
             root: ep
                 .span
@@ -175,7 +221,12 @@ fn instructions<'a>((program, map): Tree<'a>) -> Vec<Instruction<'a>> {
 
 fn rules(ep: &EntryPoint, ins: &InstructionMap) -> BTreeMap<String, Rule> {
     let mut found: Vec<Rule> = match &ep.checks {
-        Some(report) => report.checks.iter().filter_map(access_rule).collect(),
+        Some(report) => report
+            .checks
+            .iter()
+            .filter(|check| limits_who_or_what(check) || names_an_identity(check, report))
+            .filter_map(access_rule)
+            .collect(),
         None => legacy_rules(ep, ins),
     };
     found.reverse();
@@ -186,17 +237,29 @@ fn rules(ep: &EntryPoint, ins: &InstructionMap) -> BTreeMap<String, Rule> {
         .collect()
 }
 
-fn access_rule(check: &Check) -> Option<Rule> {
-    let limits_who_or_what = check.signer.is_some()
+fn limits_who_or_what(check: &Check) -> bool {
+    check.signer.is_some()
         || !check.identifies.is_empty()
         || !check.identifies_in_some.is_empty()
         || !check.bonds.is_empty()
-        || matches!(check.kind, CheckKind::KeyNeq | CheckKind::Init);
+        || !check.compares_the_key_of.is_empty()
+        || check
+            .statement
+            .iter()
+            .chain(&check.one_of)
+            .any(ties_two_accounts)
+        || matches!(
+            check.kind,
+            CheckKind::KeyEq | CheckKind::KeyNeq | CheckKind::Init
+        )
+}
+
+fn access_rule(check: &Check) -> Option<Rule> {
     let only_selects = matches!(
         &check.enforcement,
         Enforcement::Sometimes { condition, .. } if condition == SELECTS_A_BRANCH
     );
-    if check.at == EnforcedAt::CpiCallee || !limits_who_or_what || only_selects {
+    if check.at == EnforcedAt::CpiCallee || only_selects {
         return None;
     }
     let (text, subject) = match (&check.signer, &check.statement) {
@@ -216,7 +279,7 @@ fn access_rule(check: &Check) -> Option<Rule> {
                 CheckKind::Type => (format!("{on}: {}", check.text), Subject::Type(on)),
                 CheckKind::Init => (format!("{on} is {}", check.text), Subject::Other(on)),
                 _ => (
-                    check.text.clone(),
+                    with_accounts_left_unsaid(check),
                     Subject::Other(format!("{:?} {on}", check.kind)),
                 ),
             }
@@ -241,6 +304,25 @@ fn access_rule(check: &Check) -> Option<Rule> {
         enforcement,
         span: check.span.clone(),
     })
+}
+
+fn with_accounts_left_unsaid(check: &Check) -> String {
+    let unsaid: Vec<&str> = check
+        .accounts
+        .iter()
+        .filter(|account| !names_account(&check.text, account))
+        .map(String::as_str)
+        .collect();
+    if unsaid.is_empty() {
+        check.text.clone()
+    } else {
+        format!("{} (about {})", check.text, unsaid.join(", "))
+    }
+}
+
+fn ties_two_accounts(statement: &Statement) -> bool {
+    let (left, right) = (statement.left.accounts(), statement.right.accounts());
+    statement.equal && !left.is_empty() && !right.is_empty() && left.is_disjoint(&right)
 }
 
 fn sides(statement: &Statement) -> Vec<Ranked> {
@@ -471,7 +553,10 @@ fn compare(
     gone.retain(|old| {
         let candidates: Vec<String> = fresh
             .values()
-            .filter(|new| ids.is_a_rename(&old.text, &new.text))
+            .filter(|new| {
+                let mut wordings = new.both_orders();
+                wordings.any(|text| ids.is_a_rename(&old.text, &text))
+            })
             .map(|new| new.text.clone())
             .collect();
         match &candidates[..] {
@@ -573,6 +658,17 @@ fn lost(
     fresh: &mut BTreeMap<String, Rule>,
     changes: &mut Vec<Change>,
 ) {
+    if was_not_read(after.program, &old.span) {
+        changes.push(Change {
+            account: subject_account(old),
+            was: Some(described(old)),
+            reason: Some(format!("{} was not read in the new version", old.span.file)),
+            old_span: Some(old.span.clone()),
+            new_span: Some(after.ep.span.clone()),
+            ..change(ChangeKind::Unclear, &after.name)
+        });
+        return;
+    }
     let is_a_signer = matches!(old.subject, Subject::Signer(_));
     let still_there = |a: &String| new_names.contains(a);
     if !is_a_signer && !old.accounts.is_empty() && !old.accounts.iter().any(still_there) {
@@ -645,7 +741,7 @@ fn lost(
         });
         return;
     }
-    if let Some(gap) = gap_about(after, &old.accounts) {
+    if let Some(gap) = gap_about(after, &old.accounts, fresh) {
         changes.push(Change {
             kind: ChangeKind::Unclear,
             reason: Some(gap.reason.clone()),
@@ -677,12 +773,22 @@ fn replaces(old: &Rule, new: &Rule) -> bool {
         }
 }
 
-fn gap_about<'a>(after: &'a Instruction, accounts: &BTreeSet<String>) -> Option<&'a Gap> {
-    after
-        .map
-        .unresolved
-        .iter()
-        .find(|gap| gap.leaves_a_question && gap.accounts.iter().any(|a| accounts.contains(a)))
+fn gap_about<'a>(
+    after: &'a Instruction,
+    accounts: &BTreeSet<String>,
+    fresh: &BTreeMap<String, Rule>,
+) -> Option<&'a Gap> {
+    let is_at = |gap: &Gap, rule: &Rule| rule.span == gap.span;
+    let was_there_before = |gap: &Gap| {
+        gap.reason.starts_with(FORM_NOT_FOLLOWED)
+            && after.rules.values().any(|rule| is_at(gap, rule))
+            && !fresh.values().any(|rule| is_at(gap, rule))
+    };
+    after.map.unresolved.iter().find(|gap| {
+        gap.leaves_a_question
+            && gap.accounts.iter().any(|a| accounts.contains(a))
+            && !was_there_before(gap)
+    })
 }
 
 fn unbound(after: &Instruction, account: &AccountMap, was: Option<String>) -> Change {

@@ -5,11 +5,13 @@ mod render;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ir::Program;
+use crate::ir::{FileNotRead, Program};
 use crate::map::{self, Map};
 use crate::run::Tool;
 use crate::span::Span;
-pub(crate) use render::{SECTIONS, headline, instructions, kind_name};
+pub(crate) use render::{
+    FILES_NOT_READ, SECTIONS, files_not_read, headline, instructions, kind_name,
+};
 pub use render::{json, text};
 
 pub const SCHEMA: &str = "suspect.diff/v1";
@@ -74,6 +76,7 @@ pub struct Version {
     pub bodies_read: usize,
     pub unresolved: usize,
     pub loc: usize,
+    pub files_not_read: Vec<FileNotRead>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +93,15 @@ pub struct Diff {
 }
 
 impl Diff {
+    pub fn new_files_not_compared(&self) -> Vec<&FileNotRead> {
+        let unchanged = |file: &&FileNotRead| self.old.files_not_read.contains(file);
+        self.new
+            .files_not_read
+            .iter()
+            .filter(|file| !unchanged(file))
+            .collect()
+    }
+
     pub fn has_any(&self, kinds: &[ChangeKind]) -> bool {
         self.changes.iter().any(|c| kinds.contains(&c.kind))
     }
@@ -116,15 +128,17 @@ pub fn build(old: &Source, new: &Source) -> anyhow::Result<Diff> {
         tool: new_map.tool.clone(),
         framework: new_map.framework.clone(),
         support: new_map.support.clone(),
-        old: version(old.label, &old_map),
-        new: version(new.label, &new_map),
+        old: version(old, &old_map),
+        new: version(new, &new_map),
         changes,
         matched_as_renames,
         blind_spots: vec![
             "it compares the checks this tool can read; a line here is a question about the \
              change, not a finding, and an empty diff is not proof that nothing changed"
                 .to_string(),
-            "a condition that only limits amounts, times or flags is not compared".to_string(),
+            "a condition that only limits amounts, times or flags is not compared, unless it is an \
+             equality between values of two different accounts"
+                .to_string(),
             "accounts taken from `remaining_accounts` have no declared name, so a check on them is \
              not compared"
                 .to_string(),
@@ -138,12 +152,13 @@ pub fn build(old: &Source, new: &Source) -> anyhow::Result<Diff> {
     })
 }
 
-fn version(label: &str, map: &Map) -> Version {
+fn version(source: &Source, map: &Map) -> Version {
     Version {
-        label: label.to_string(),
+        label: source.label.to_string(),
         instructions: map.summary.instructions,
         bodies_read: map.summary.bodies_read,
         unresolved: map.summary.unresolved,
         loc: map.loc,
+        files_not_read: source.program.files_not_read.clone(),
     }
 }

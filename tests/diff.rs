@@ -1,5 +1,6 @@
 mod support;
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -686,4 +687,246 @@ fn a_check_that_can_no_longer_be_decided_is_unclear_with_its_reason() {
     };
     assert_eq!(change.kind, ChangeKind::Unclear);
     assert_eq!(change.reason.as_deref(), Some("a macro decides it"));
+}
+
+const TWO_VAULTS: &str = "#[account(mut)] pub vault: Account<'info, Vault>,
+    pub peer: Account<'info, Vault>, pub other: UncheckedAccount<'info>, pub who: Signer<'info>,";
+
+fn lines_when_deleted(check: &str, items: &str) -> Vec<(ChangeKind, String)> {
+    let with = |body: &str| program(&format!("{body} {PAY}"), TWO_VAULTS) + items;
+    diff_of(&with(check), &with(""))
+        .changes
+        .into_iter()
+        .map(|c| (c.kind, c.was.unwrap_or_default()))
+        .collect()
+}
+
+#[test]
+fn a_removed_check_of_a_key_is_listed_although_the_other_side_is_not_resolved() {
+    const DERIVES: &str = "
+        impl Vault { pub fn slot_of(&self, k: &Pubkey) -> Pubkey { Pubkey::new_from_array(hash(k.as_ref()).to_bytes()) } }";
+    for (check, listed) in [
+        (
+            "require_keys_eq!(ctx.accounts.other.key(), ctx.accounts.vault.slot_of(&ctx.accounts.who.key()));",
+            "other.key()",
+        ),
+        (
+            "require!(seen.contains(&ctx.accounts.other.key()), E);",
+            "other.key()",
+        ),
+        (
+            "let held = read(&ctx.accounts.other)?; require_keys_eq!(held.voter, ctx.accounts.vault.admin);",
+            "vault.admin",
+        ),
+    ] {
+        let lines = lines_when_deleted(check, DERIVES);
+        assert!(
+            lines
+                .iter()
+                .any(|(kind, was)| *kind == ChangeKind::Removed && was.contains(listed)),
+            "{check}: {lines:?}"
+        );
+    }
+}
+
+#[test]
+fn two_checks_of_one_text_about_two_accounts_are_two_checks() {
+    let check = |from: &str| {
+        format!(
+            "let held = ctx.accounts.{from}.delegation(); require_keys_eq!(held.voter, ctx.accounts.vault.admin);"
+        )
+    };
+    let (peer, other) = (check("peer"), check("other"));
+    let both = format!("{peer} {other} {PAY}");
+    for (left, lost) in [(&peer, "other"), (&other, "peer")] {
+        let one = format!("{left} {PAY}");
+        let diff = diff_of(&program(&both, TWO_VAULTS), &program(&one, TWO_VAULTS));
+        let text = format!("held.voter == vault.admin (about {lost})");
+        assert_eq!(was(&diff, ChangeKind::Removed), [&text], "{diff:#?}");
+    }
+}
+
+#[test]
+fn a_check_rewritten_in_a_form_that_is_not_followed_is_unclear() {
+    let with = |check: &str| program(&format!("{check} {PAY}"), TWO_VAULTS);
+    let before = with("require_keys_eq!(ctx.accounts.vault.owner, ctx.accounts.other.key());");
+    let after = with(
+        "require_keys_eq!(ctx.accounts.vault.owner, pack(ctx.accounts.other.delegation()).voter);",
+    );
+    let diff = diff_of(&before, &after);
+    assert!(
+        was(&diff, ChangeKind::Unclear).contains(&"vault.owner == other.key()"),
+        "{diff:#?}"
+    );
+    assert_eq!(was(&diff, ChangeKind::Removed), Vec::<&str>::new());
+}
+
+#[test]
+fn a_removed_tie_of_two_accounts_through_a_number_is_listed() {
+    let lines = lines_when_deleted(
+        "require!(ctx.accounts.vault.total == ctx.accounts.peer.total, E);",
+        "",
+    );
+    assert_eq!(
+        lines,
+        [(ChangeKind::Removed, "peer.total == vault.total".to_string())]
+    );
+    let lines = lines_when_deleted(
+        "require!(ctx.accounts.vault.total == 1 || ctx.accounts.vault.total == ctx.accounts.peer.total, E);",
+        "",
+    );
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].1.contains("peer.total"), "{lines:?}");
+}
+
+#[test]
+fn a_removed_limit_that_ties_no_two_accounts_is_still_not_listed() {
+    for check in [
+        "require!(ctx.accounts.vault.total == 5, E);",
+        "require!(LIMIT == ctx.accounts.vault.total, E);",
+        "require!(ctx.accounts.vault.total > ctx.accounts.peer.total, E);",
+        "require!(ctx.accounts.vault.total != ctx.accounts.peer.total, E);",
+        "require!(ctx.accounts.vault.total == ctx.accounts.vault.cap, E);",
+    ] {
+        assert_eq!(lines_when_deleted(check, ""), [], "{check}");
+    }
+}
+
+fn broken(source: &str) -> String {
+    source.replacen("pub fn withdraw", "fn ( pub fn withdraw", 1)
+}
+
+#[test]
+fn a_file_that_cannot_be_parsed_is_named_and_its_instructions_are_not_called_removed() {
+    let source = program(PAY, VAULT);
+    let diff = diff_of(&source, &broken(&source));
+    assert_eq!(
+        was(&diff, ChangeKind::InstructionRemoved),
+        Vec::<&str>::new()
+    );
+    let unclear: Vec<_> = diff
+        .changes
+        .iter()
+        .filter(|c| c.kind == ChangeKind::Unclear)
+        .collect();
+    assert_eq!(unclear.len(), 1, "{:?}", diff.changes);
+    assert_eq!(unclear[0].instructions, ["withdraw"]);
+    assert!(unclear[0].reason.as_deref().unwrap().contains("not read"));
+    let named = "src/lib.rs";
+    assert_eq!(diff.new.files_not_read[0].file, named);
+    assert!(diff.old.files_not_read.is_empty());
+    let text = diff::text(&diff);
+    assert!(text.contains("new: src/lib.rs: parse error"), "{text}");
+    let json: Value = serde_json::from_str(&diff::json(&diff).unwrap()).unwrap();
+    assert_eq!(json["new"]["files_not_read"][0]["file"], named);
+    let schema: Value =
+        serde_json::from_str(include_str!("../schemas/suspect.diff.v1.schema.json")).unwrap();
+    let mut errors = Vec::new();
+    validate(&json, &schema, &schema, "$", &mut errors);
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[test]
+fn a_check_declared_in_a_file_that_was_not_read_is_unclear_and_not_removed() {
+    let lib = "use anchor_lang::prelude::*; mod accs; use accs::*;
+        #[program] pub mod p { use super::*;
+        pub fn withdraw(ctx: Context<Withdraw>) -> Result<()> {
+            **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= 1; Ok(()) } }";
+    let accounts = "use super::*;
+        #[derive(Accounts)] pub struct Withdraw<'info> {
+            #[account(mut, has_one = admin)] pub vault: Account<'info, Vault>, pub admin: Signer<'info> }
+        #[account] pub struct Vault { pub admin: Pubkey }";
+    let unread = format!("{accounts} fn (");
+    let tree = |accs: &'static str| [("src/lib.rs", lib), ("src/accs.rs", accs)];
+    let unread: &'static str = unread.leak();
+    let diff = diff_trees(&tree(accounts), &tree(unread));
+    let kinds: BTreeSet<ChangeKind> = diff.changes.iter().map(|c| c.kind).collect();
+    assert_eq!(kinds, BTreeSet::from([ChangeKind::Unclear]), "{diff:#?}");
+    let what = was(&diff, ChangeKind::Unclear);
+    assert!(what.contains(&"admin must sign"), "{what:?}");
+    for change in &diff.changes {
+        let reason = change.reason.as_deref().unwrap();
+        assert!(reason.starts_with("src/accs.rs was not read"), "{reason}");
+    }
+    let signer_gone: &'static str = accounts
+        .replace("Signer<'info>", "UncheckedAccount<'info>")
+        .leak();
+    let diff = diff_trees(&tree(accounts), &tree(signer_gone));
+    assert!(was(&diff, ChangeKind::Removed).contains(&"admin must sign"));
+}
+
+#[test]
+fn an_instruction_is_not_called_new_when_the_old_file_was_not_read() {
+    let source = program(PAY, VAULT);
+    let diff = diff_of(&broken(&source), &source);
+    let added: Vec<_> = diff
+        .changes
+        .iter()
+        .filter(|c| c.kind == ChangeKind::InstructionAdded)
+        .collect();
+    assert_eq!(added.len(), 1);
+    assert!(
+        added[0]
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("may not be new")
+    );
+    assert!(diff::text(&diff).contains("old: src/lib.rs: parse error"));
+}
+
+#[test]
+fn a_gate_is_an_error_when_a_file_of_the_new_version_was_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = program(PAY, VAULT);
+    let text = broken(&source);
+    write(
+        dir.path(),
+        &[
+            ("good/src/lib.rs", source.as_str()),
+            ("bad/src/lib.rs", text.as_str()),
+            ("same_a/src/lib.rs", source.as_str()),
+            ("same_a/src/template.rs", "fn ( {{name}}"),
+            ("same_b/src/lib.rs", source.as_str()),
+            ("same_b/src/template.rs", "fn ( {{name}}"),
+            ("edited/src/lib.rs", source.as_str()),
+            ("edited/src/template.rs", "fn ( {{other}}"),
+        ],
+    );
+    std::fs::create_dir_all(dir.path().join("bytes/src")).unwrap();
+    std::fs::write(dir.path().join("bytes/src/lib.rs"), &source).unwrap();
+    std::fs::write(dir.path().join("bytes/src/more.rs"), [0xff, 0xfe, 0]).unwrap();
+    let path = |name: &str| dir.path().join(name).display().to_string();
+    for (old, new, gate, code, names) in [
+        ("good", "bad", true, 2, "src/lib.rs"),
+        ("good", "bad", false, 0, ""),
+        ("bad", "good", true, 0, ""),
+        ("same_a", "same_b", true, 0, ""),
+        ("same_a", "edited", true, 2, "src/template.rs"),
+        ("good", "bytes", true, 2, "src/more.rs"),
+    ] {
+        let (old_path, new_path) = (path(old), path(new));
+        let mut args = vec!["diff", &old_path, &new_path, "--sarif"];
+        if gate {
+            args.extend(["--fail-on", "removed,weakened"]);
+        }
+        let out = run(&args);
+        assert_eq!(out.status.code(), Some(code), "{old} {new} {gate}");
+        let errors = String::from_utf8_lossy(&out.stderr).to_string();
+        let refusal = errors.lines().find(|l| l.contains("--fail-on"));
+        assert_eq!(refusal.is_some(), code == 2, "{errors}");
+        assert!(refusal.unwrap_or_default().contains(names), "{errors}");
+        let sarif: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let listed = sarif["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["ruleId"] == "suspect.diff/not-read")
+            .count();
+        assert_eq!(
+            listed > 0,
+            old == "bad" || old == "same_a" || new != "good",
+            "{old} {new}"
+        );
+    }
 }
