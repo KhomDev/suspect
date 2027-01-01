@@ -180,7 +180,7 @@
     {
       "name": "SX08.prefunded_init",
       "generator": "SX08",
-      "default": 1.0,
+      "default": 0.0,
       "kind": "toggle",
       "meaning": "Emit initialisation for init on a PDA whose lamports are not constrained."
     },
