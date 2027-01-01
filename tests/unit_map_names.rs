@@ -1,9 +1,3 @@
-//! Unit tests for the map's name/detail helpers and guard attribution.
-//!
-//! These are public-API tests rather than `#[cfg(test)]` unit tests because the
-//! helpers are private: they reach the same code through `map::build` on small
-//! parsed programs, which is also how a user sees the strings.
-
 use suspect::ir::{AccountKind, AccountParam, EntryPoint, Framework, Program, SinkKind, StateRef};
 use suspect::map;
 use suspect::span::Span;
@@ -25,6 +19,7 @@ fn account(name: &str, kind: AccountKind) -> AccountParam {
 
 fn entry_point(name: &str, accounts: Vec<AccountParam>) -> EntryPoint {
     EntryPoint {
+        checks: None,
         name: name.into(),
         handler: name.into(),
         body_resolved: true,
@@ -43,8 +38,6 @@ fn entry_point(name: &str, accounts: Vec<AccountParam>) -> EntryPoint {
     }
 }
 
-/// Every account kind must render a stable, human-readable name with no debug
-/// formatting left in the text output.
 #[test]
 fn every_account_kind_renders_a_stable_name() {
     let kinds = vec![
@@ -115,8 +108,6 @@ fn every_account_kind_renders_a_stable_name() {
     }
 }
 
-/// Every sink kind gets its own stable name; two distinct kinds must not share
-/// one, and `Other` folds to a single name.
 #[test]
 fn every_sink_kind_has_a_distinct_stable_name() {
     let kinds = vec![
@@ -152,10 +143,8 @@ fn every_sink_kind_has_a_distinct_stable_name() {
     assert_eq!(seen.len(), 8, "eight distinct sinks: {seen:?}");
 }
 
-/// A guard's `detail` longer than the print budget is truncated with an
-/// ellipsis, and a short one is printed verbatim.
 #[test]
-fn a_long_guard_detail_is_truncated_in_the_text_view() {
+fn a_long_guard_detail_is_printed_whole_in_the_full_view() {
     let long = format!("vault == {}", "a".repeat(80));
     let mut p = Program::empty(Framework::Anchor);
     let mut ep = entry_point("go", vec![account("vault", AccountKind::UncheckedAccount)]);
@@ -166,8 +155,7 @@ fn a_long_guard_detail_is_truncated_in_the_text_view() {
     });
     p.entry_points.push(ep);
     let text = map::text(&map::build(&p));
-    assert!(text.contains("..."), "a long detail is truncated: {text}");
-    assert!(!text.contains(&long), "the full detail is not printed");
+    assert!(text.contains(&long), "{text}");
 
     let mut p = Program::empty(Framework::Anchor);
     let mut ep = entry_point("go", vec![account("vault", AccountKind::UncheckedAccount)]);
@@ -185,30 +173,30 @@ fn a_long_guard_detail_is_truncated_in_the_text_view() {
     );
 }
 
-/// An unsupported framework is named in the map's blind spots rather than being
-/// silently blank, and the map still renders.
 #[test]
-fn an_unsupported_framework_is_a_named_blind_spot() {
-    let mut p = Program::empty(Framework::Solidity);
-    p.entry_points.push(entry_point(
-        "go",
-        vec![account("vault", AccountKind::UncheckedAccount)],
-    ));
-    let m = map::build(&p);
-    assert_eq!(m.framework, "solidity");
-    assert!(
-        m.blind_spots
-            .iter()
-            .any(|s| s.contains("not supported in this build")),
-        "{:?}",
-        m.blind_spots
-    );
-    assert!(map::text(&m).contains("blind spot:"));
+fn solidity_and_vyper_frameworks_are_supported_in_map() {
+    for (fw, expected) in [
+        (Framework::Solidity, "solidity"),
+        (Framework::Vyper, "vyper"),
+    ] {
+        let mut p = Program::empty(fw);
+        p.entry_points.push(entry_point(
+            "go",
+            vec![account("vault", AccountKind::UncheckedAccount)],
+        ));
+        let m = map::build(&p);
+        assert_eq!(m.framework, expected);
+        assert!(
+            !m.blind_spots
+                .iter()
+                .any(|s| s.contains("not supported in this build")),
+            "{:?}",
+            m.blind_spots
+        );
+        assert!(map::text(&m).contains("blind spot:"));
+    }
 }
 
-/// A `realloc` account with no write is reported through SX08's parameter, and
-/// the map lists the instruction as having an unresolved body when the handler
-/// was not walked.
 #[test]
 fn an_unresolved_body_is_flagged_in_the_text_view() {
     let mut p = Program::empty(Framework::Anchor);
@@ -221,8 +209,6 @@ fn an_unresolved_body_is_flagged_in_the_text_view() {
     assert!(text.contains("body not resolved"), "{text}");
 }
 
-/// A write with no `mut` still appears in the map: the map reports facts, it
-/// does not gate them behind a sink.
 #[test]
 fn a_write_is_listed_even_without_a_sink() {
     let mut p = Program::empty(Framework::Anchor);
@@ -235,11 +221,9 @@ fn a_write_is_listed_even_without_a_sink() {
     p.entry_points.push(ep);
     let m = map::build(&p);
     assert_eq!(m.summary.instructions, 1);
-    assert!(map::json(&m).unwrap().contains("suspect.map/v1"));
+    assert!(map::json(&m).unwrap().contains("suspect.map/v2"));
 }
 
-/// Empty program: an empty map is still a valid document, with the fixed
-/// "none" sentence for disagreements and no panic on zero instructions.
 #[test]
 fn an_empty_program_maps_to_an_empty_but_valid_document() {
     let m = map::build(&Program::empty(Framework::Anchor));
@@ -250,5 +234,5 @@ fn an_empty_program_maps_to_an_empty_but_valid_document() {
     assert!(text.contains("cross-instruction disagreements"), "{text}");
     assert!(text.contains("none:"), "{text}");
     let v: serde_json::Value = serde_json::from_str(&map::json(&m).unwrap()).unwrap();
-    assert_eq!(v["schema"], "suspect.map/v1");
+    assert_eq!(v["schema"], "suspect.map/v2");
 }

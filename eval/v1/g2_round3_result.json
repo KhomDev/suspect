@@ -1,0 +1,1701 @@
+{
+ "readers": "ai",
+ "note": "Two separate readers of the same model, so agreement does not show that they are right.",
+ "claims": 83,
+ "raw_agreement_before_adjudication": [
+  83,
+  83
+ ],
+ "correct": 80,
+ "strict_share": 0.9639,
+ "wilson_95_lower": 0.899,
+ "by_type": {
+  "binding": {
+   "correct": 20
+  },
+  "unbound": {
+   "correct": 18,
+   "wrong": 2
+  },
+  "disagreement": {
+   "correct": 20
+  },
+  "no_signer": {
+   "correct": 2,
+   "wrong": 1
+  },
+  "unknown": {
+   "correct": 20
+  }
+ },
+ "checks": {
+  "strict_share": true,
+  "wilson_95_lower": true,
+  "share_per_type": false,
+  "repositories": true
+ },
+ "passed": false,
+ "quotes_not_found_at_their_line": [],
+ "labels": [
+  {
+   "id": "r3-001",
+   "type": "unbound",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-001",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:839",
+    "quote": "pub bot: AccountInfo<'info>,",
+    "reason": "bot is a bare AccountInfo with no attribute; the handler only copies its key into config.bot (line 254) and never compares it."
+   },
+   "reader_b": {
+    "id": "r3-001",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:839",
+    "quote": "pub bot: AccountInfo<'info>,",
+    "reason": "bot has no attribute in InitializeConfig and the handler only stores its key in config.bot at line 254."
+   }
+  },
+  {
+   "id": "r3-002",
+   "type": "unknown",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/init_config.rs:50",
+    "quote": ".with_remaining_accounts(ctx.remaining_accounts.to_vec());",
+    "reason": "init_config calls InitConfig::apply, which forwards every remaining account to the message-lib CPI, and the accounts struct declares none of them."
+   },
+   "reader_b": {
+    "id": "r3-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/init_config.rs:50",
+    "quote": ".with_remaining_accounts(ctx.remaining_accounts.to_vec());",
+    "reason": "The init_config handler at lib.rs:140-145 delegates to InitConfig::apply, which forwards ctx.remaining_accounts to the message library CPI; those accounts are not declared in InitConfig."
+   }
+  },
+  {
+   "id": "r3-003",
+   "type": "binding",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-003",
+    "label": "correct",
+    "deciding_line": "src/offers/close/mod.rs:100",
+    "quote": "has_one=authority,",
+    "reason": "auction_house carries has_one=authority, so auction_house.authority must equal the authority account's key on every call to close_offer."
+   },
+   "reader_b": {
+    "id": "r3-003",
+    "label": "correct",
+    "deciding_line": "src/offers/close/mod.rs:100",
+    "quote": "has_one=authority,",
+    "reason": "CloseOffer has has_one=authority on auction_house, so authority must equal auction_house.authority on every successful close_offer."
+   }
+  },
+  {
+   "id": "r3-004",
+   "type": "binding",
+   "repo": "rodrigooler/raxion",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-004",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:631",
+    "quote": "seeds = [b\"inference\", agent.key().as_ref(), &inference_id.to_le_bytes()],",
+    "reason": "SubmitDissent derives inference_record's address from agent.key(), an unconditional seeds constraint."
+   },
+   "reader_b": {
+    "id": "r3-004",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:631",
+    "quote": "seeds = [b\"inference\", agent.key().as_ref(), &inference_id.to_le_bytes()],",
+    "reason": "In SubmitDissent the inference_record PDA seeds include agent.key(), so the record must be the PDA of the signing agent."
+   }
+  },
+  {
+   "id": "r3-005",
+   "type": "no_signer",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r3-005",
+    "label": "wrong",
+    "deciding_line": "src/instructions/oapp/quote.rs:55",
+    "quote": "require!(!account.is_writable, LayerZeroError::WritableAccountNotAllowed)",
+    "reason": "No signer is declared, but nothing can move: every remaining account must be non-writable and send_library_info must be read-only (line 31), so the CPI at line 96 gets no writable account to debit or credit."
+   },
+   "reader_b": {
+    "id": "r3-005",
+    "label": "wrong",
+    "deciding_line": "src/instructions/oapp/quote.rs:55",
+    "quote": "require!(!account.is_writable, LayerZeroError::WritableAccountNotAllowed)",
+    "reason": "No account signs, but every account handed to the signed CPI is forced non-writable (remaining_accounts at quote.rs:55, send_library_info at quote.rs:31), so quote cannot move tokens or lamports."
+   }
+  },
+  {
+   "id": "r3-006",
+   "type": "disagreement",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-006",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1072",
+    "quote": "seeds = [b\"buyer_rep\", buyer_wallet.key().as_ref()],",
+    "reason": "mint_tier_badge has the wallet == buyer.key() constraint at 1115; award_xp takes buyer_rep as mut and only derives its PDA from an unsigned buyer_wallet, never comparing the wallet field."
+   },
+   "reader_b": {
+    "id": "r3-006",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1072",
+    "quote": "seeds = [b\"buyer_rep\", buyer_wallet.key().as_ref()],",
+    "reason": "AwardXp takes buyer_rep as mut and ties it to buyer_wallet only by seeds; buyer_rep.wallet is never compared, while MintBadge has the constraint buyer_rep.wallet == buyer.key()."
+   }
+  },
+  {
+   "id": "r3-007",
+   "type": "disagreement",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-007",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/bridge_sol.rs:48",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "The listed setters all use SetBridgeConfigFromGuardian with has_one = guardian; bridge_sol_with_buffered_call takes bridge as mut with only the PDA seed and has no guardian check in its handler or in bridge_sol_internal."
+   },
+   "reader_b": {
+    "id": "r3-007",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/bridge_sol.rs:48",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "BridgeSolWithBufferedCall takes bridge as mut with only seeds and has no guardian account; the handler checks only the paused flag before bridge_sol_internal."
+   }
+  },
+  {
+   "id": "r3-008",
+   "type": "binding",
+   "repo": "rodrigooler/raxion",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-008",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:604",
+    "quote": "constraint = agent_stake.agent == agent.key() @ PoiqError::StakeOwnerMismatch,",
+    "reason": "SubmitChallengeResponse compares the stored agent field of agent_stake with the agent signer unconditionally."
+   },
+   "reader_b": {
+    "id": "r3-008",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:604",
+    "quote": "constraint = agent_stake.agent == agent.key() @ PoiqError::StakeOwnerMismatch,",
+    "reason": "SubmitChallengeResponse has the constraint agent_stake.agent == agent.key(), evaluated before the handler on every call."
+   }
+  },
+  {
+   "id": "r3-009",
+   "type": "unknown",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-009",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1017",
+    "quote": "constraint = vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key().as_ref()).0 @ crate::BridgeError::Unauthorized,",
+    "reason": "The line of DepositToConfidentialVault holds exactly this hash comparison on owner; it is a comparison against a hash of the key, not the key itself."
+   },
+   "reader_b": {
+    "id": "r3-009",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1017",
+    "quote": "constraint = vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key().as_ref()).0",
+    "reason": "Line 1017 in DepositToConfidentialVault compares vault.owner_hash with keccak of the owner key, so it does hold a check on owner in a hashed form."
+   }
+  },
+  {
+   "id": "r3-010",
+   "type": "unbound",
+   "repo": "Kamino-Finance/scope",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-010",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_refresh_chainlink_price.rs:49",
+    "quote": "pub config_account: UncheckedAccount<'info>,",
+    "reason": "config_account has no attribute; the handler only passes its key and info to the verifier CPI, and get_config_pda, which could derive it, is never called."
+   },
+   "reader_b": {
+    "id": "r3-010",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_refresh_chainlink_price.rs:49",
+    "quote": "pub config_account: UncheckedAccount<'info>,",
+    "reason": "config_account has no attribute, its key goes only into the verifier instruction metas built by verify (chainlink.rs:969) and into invoke; any validation is done by the called verifier program."
+   }
+  },
+  {
+   "id": "r3-011",
+   "type": "disagreement",
+   "repo": "defi0x1/token-swap-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/swap_token.rs:47",
+    "quote": "authority.key().as_ref(),",
+    "reason": "update_config and both native withdrawals have has_one = authority; swap_token takes pool_config_account as mut with authority only as a PDA seed, so the stored authority field is not compared."
+   },
+   "reader_b": {
+    "id": "r3-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/swap_token.rs:44",
+    "quote": "#[account(mut,",
+    "reason": "SwapToken's pool_config_account is mut and uses authority.key() only in PDA seeds, with no has_one or comparison of the stored authority field; the three named instructions have has_one = authority."
+   }
+  },
+  {
+   "id": "r3-012",
+   "type": "unbound",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-012",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_market.rs:61",
+    "quote": "asks: UncheckedAccount<'info>,",
+    "reason": "asks has no attribute in CreateMarket and the handler only stores its key in market.asks."
+   },
+   "reader_b": {
+    "id": "r3-012",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_market.rs:61",
+    "quote": "asks: UncheckedAccount<'info>,",
+    "reason": "asks is a bare UncheckedAccount in CreateMarket, not compared with bids or anything else, and the handler only stores its key in market.asks at line 14."
+   }
+  },
+  {
+   "id": "r3-013",
+   "type": "unknown",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-013",
+    "label": "correct",
+    "deciding_line": "src/withdraw/reward_center/mod.rs:44",
+    "quote": "constraint = destination_reward_token_account.is_initialized() @",
+    "reason": "The cited constraint is present on destination_reward_token_account and calls the external IsInitialized trait method, whose body is not on that line."
+   },
+   "reader_b": {
+    "id": "r3-013",
+    "label": "correct",
+    "deciding_line": "src/withdraw/reward_center/mod.rs:44",
+    "quote": "constraint = destination_reward_token_account.is_initialized() @",
+    "reason": "Lines 44-45 hold a constraint that calls is_initialized() on destination_reward_token_account, a method call whose body is outside this program."
+   }
+  },
+  {
+   "id": "r3-014",
+   "type": "disagreement",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-014",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:261",
+    "quote": "#[account(mut)]",
+    "reason": "The listed instructions use has_one = owner; RequestInstantSPLTransfer takes wallet with only mut beside an unrelated owner signer, and neither the handler nor do_execute_transfer compares wallet.owner."
+   },
+   "reader_b": {
+    "id": "r3-014",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:261",
+    "quote": "#[account(mut)]",
+    "reason": "RequestInstantSPLTransfer takes wallet as mut without has_one and owner as an unrelated Signer; neither the handler nor do_execute_transfer compares wallet.owner, while the Verified and SOL structs have has_one = owner."
+   }
+  },
+  {
+   "id": "r3-015",
+   "type": "unbound",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r3-015",
+    "label": "wrong",
+    "deciding_line": "src/instructions/oapp/send.rs:143",
+    "quote": "send_library_program",
+    "reason": "quote passes send_library_program's key to assert_send_library (quote.rs:77), which derives the library PDA under that program and require!s it equals the configured send library (send.rs:139-147)."
+   },
+   "reader_b": {
+    "id": "r3-015",
+    "label": "wrong",
+    "deciding_line": "src/instructions/oapp/send.rs:143",
+    "quote": "send_library_program",
+    "reason": "Quote::apply passes send_library_program.key to assert_send_library, which require!s that the configured send library equals create_program_address(..., send_library_program); the program is checked by a derived address."
+   }
+  },
+  {
+   "id": "r3-016",
+   "type": "unbound",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-016",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_market.rs:56",
+    "quote": "market_events: UncheckedAccount<'info>,",
+    "reason": "market_events has no attribute in CreateMarket and is only stored into market.market_events by the handler."
+   },
+   "reader_b": {
+    "id": "r3-016",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_market.rs:56",
+    "quote": "market_events: UncheckedAccount<'info>,",
+    "reason": "market_events is a bare UncheckedAccount in CreateMarket and the handler only stores its key in market.market_events at line 23."
+   }
+  },
+  {
+   "id": "r3-017",
+   "type": "binding",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:185",
+    "quote": "#[account(mut, has_one = admin_account)]",
+    "reason": "ChangeAuthority's global_state has has_one = admin_account, so the stored admin must equal the passed admin_account on every call."
+   },
+   "reader_b": {
+    "id": "r3-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:185",
+    "quote": "#[account(mut, has_one = admin_account)]",
+    "reason": "ChangeAuthority has has_one = admin_account on global_state, so the stored admin_account must equal the signing admin_account on every call."
+   }
+  },
+  {
+   "id": "r3-018",
+   "type": "disagreement",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-018",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1030",
+    "quote": "seeds = [b\"order\", order.buyer.as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "complete, cancel and raise_dispute have has_one = buyer; set_risk_score takes order as mut, uses the order's own buyer field in the seeds and only authenticates the bot."
+   },
+   "reader_b": {
+    "id": "r3-018",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1030",
+    "quote": "seeds = [b\"order\", order.buyer.as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "SetRiskScore takes order as mut, has no buyer account, and authorises only config.bot, so order.buyer is never compared with a buyer key."
+   }
+  },
+  {
+   "id": "r3-019",
+   "type": "disagreement",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-019",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/bridge_wrapped_token.rs:58",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "bridge_wrapped_token_with_buffered_call takes bridge as mut with only the PDA seed, and neither the handler nor bridge_wrapped_token_internal reads bridge.guardian, unlike the has_one setters."
+   },
+   "reader_b": {
+    "id": "r3-019",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/bridge_wrapped_token.rs:58",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "BridgeWrappedTokenWithBufferedCall takes bridge as mut with only seeds; its owner and from signers are unrelated to bridge.guardian, which is never compared there."
+   }
+  },
+  {
+   "id": "r3-020",
+   "type": "unbound",
+   "repo": "defi0x1/token-swap-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-020",
+    "label": "correct",
+    "deciding_line": "src/instructions/init_pool.rs:57",
+    "quote": "#[account(constraint = master_authority.data_is_empty() @ CustomError::InvalidAccount)]",
+    "reason": "data_is_empty is the only check on master_authority; the handler just stores its key, so no address, signer, type or relation is fixed."
+   },
+   "reader_b": {
+    "id": "r3-020",
+    "label": "correct",
+    "deciding_line": "src/instructions/init_pool.rs:57",
+    "quote": "#[account(constraint = master_authority.data_is_empty() @ CustomError::InvalidAccount)]",
+    "reason": "The only check on master_authority is that its data is empty, which any empty account meets; it is in no seed and the handler only stores its key at line 77."
+   }
+  },
+  {
+   "id": "r3-021",
+   "type": "binding",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-021",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/close_call_buffer.rs:16",
+    "quote": "has_one = owner @ BridgeError::BufferUnauthorizedClose,",
+    "reason": "call_buffer in CloseCallBuffer has has_one = owner, enforced unconditionally before the empty handler."
+   },
+   "reader_b": {
+    "id": "r3-021",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/close_call_buffer.rs:16",
+    "quote": "has_one = owner @ BridgeError::BufferUnauthorizedClose,",
+    "reason": "CloseCallBuffer has has_one = owner on call_buffer, so call_buffer.owner must equal the owner signer on every close."
+   }
+  },
+  {
+   "id": "r3-022",
+   "type": "binding",
+   "repo": "Kamino-Finance/scope",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-022",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_create_mint_map.rs:23",
+    "quote": "seeds = [seeds::MINTS_TO_SCOPE_CHAINS, configuration.load()?.oracle_prices.as_ref(), seed_pk.as_ref(), &seed_id.to_le_bytes()],",
+    "reason": "The mappings PDA is derived from the oracle_prices field loaded from configuration, and init with seeds enforces that address on every success."
+   },
+   "reader_b": {
+    "id": "r3-022",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_create_mint_map.rs:23",
+    "quote": "configuration.load()?.oracle_prices.as_ref()",
+    "reason": "The mappings PDA seeds include the oracle_prices key stored in configuration, so mappings is tied to configuration's data by seeds on every init, though not to configuration's own address."
+   }
+  },
+  {
+   "id": "r3-023",
+   "type": "unbound",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-023",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:285",
+    "quote": "to_account: UncheckedAccount<'info>,",
+    "reason": "to_account carries only mut; the handler credits its lamports without comparing it to trusted_pubkeys or anything else."
+   },
+   "reader_b": {
+    "id": "r3-023",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:285",
+    "quote": "to_account: UncheckedAccount<'info>,",
+    "reason": "to_account is an UncheckedAccount with only mut, and the handler just credits lamports to it after checking recovery_mode; no trusted-pubkey, address or relation check exists despite the comment in lib.rs."
+   }
+  },
+  {
+   "id": "r3-024",
+   "type": "unknown",
+   "repo": "Kamino-Finance/scope",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-024",
+    "label": "correct",
+    "deciding_line": "src/oracles/mod.rs:45",
+    "quote": "if !ctx.remaining_accounts.is_empty() {",
+    "reason": "reset_twap's handler calls check_context, which reads remaining_accounts (to reject any extra account); the instruction body itself does not show this."
+   },
+   "reader_b": {
+    "id": "r3-024",
+    "label": "correct",
+    "deciding_line": "src/oracles/mod.rs:45",
+    "quote": "if !ctx.remaining_accounts.is_empty() {",
+    "reason": "reset_twap at lib.rs:98-103 calls process, which calls check_context, and that reads remaining_accounts to reject any extra account; so the instruction does read them and this check is not on a declared account."
+   }
+  },
+  {
+   "id": "r3-025",
+   "type": "disagreement",
+   "repo": "defi0x1/token-swap-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-025",
+    "label": "correct",
+    "deciding_line": "src/instructions/swap_token.rs:44",
+    "quote": "#[account(mut,",
+    "reason": "Both native withdrawal instructions use WithdrawNative with has_one = master_authority; swap_token takes pool_config_account as mut and never mentions master_authority."
+   },
+   "reader_b": {
+    "id": "r3-025",
+    "label": "correct",
+    "deciding_line": "src/instructions/swap_token.rs:44",
+    "quote": "#[account(mut,",
+    "reason": "SwapToken takes pool_config_account as mut with seeds and bump only, has no master_authority account, and the handler never reads that field; WithdrawNative has has_one = master_authority for both named instructions."
+   }
+  },
+  {
+   "id": "r3-026",
+   "type": "binding",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/init_nonce.rs:12",
+    "quote": "has_one = delegate",
+    "reason": "oapp_registry in InitNonce has has_one = delegate, so the stored delegate must equal the signer on every call."
+   },
+   "reader_b": {
+    "id": "r3-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/init_nonce.rs:12",
+    "quote": "has_one = delegate",
+    "reason": "oapp_registry carries has_one = delegate, so oapp_registry.delegate must equal the delegate signer on every successful init_nonce."
+   }
+  },
+  {
+   "id": "r3-027",
+   "type": "binding",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-027",
+    "label": "correct",
+    "deciding_line": "src/common/instructions/config/mod.rs:37",
+    "quote": "has_one = guardian @ BridgeError::UnauthorizedConfigUpdate,",
+    "reason": "transfer_guardian uses SetBridgeConfigFromGuardian, whose bridge account has has_one = guardian."
+   },
+   "reader_b": {
+    "id": "r3-027",
+    "label": "correct",
+    "deciding_line": "src/common/instructions/config/mod.rs:37",
+    "quote": "has_one = guardian @ BridgeError::UnauthorizedConfigUpdate,",
+    "reason": "transfer_guardian uses SetBridgeConfigFromGuardian, where has_one = guardian compares bridge.guardian with the guardian signer before the handler runs."
+   }
+  },
+  {
+   "id": "r3-028",
+   "type": "disagreement",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-028",
+    "label": "correct",
+    "deciding_line": "src/instructions/disburse.rs:18",
+    "quote": "pub recipient: SystemAccount<'info>,",
+    "reason": "cancel requires vault.recipient == recipient.key(); disburse takes vault as mut but recipient has no constraint and the handler never compares it with vault.recipient."
+   },
+   "reader_b": {
+    "id": "r3-028",
+    "label": "correct",
+    "deciding_line": "src/instructions/disburse.rs:18",
+    "quote": "pub recipient: SystemAccount<'info>,",
+    "reason": "DisburseVault takes vault as mut, but recipient has no constraint and vault.recipient is never read in the handler or its helpers; CancelVault has constraint vault.recipient == recipient.key()."
+   }
+  },
+  {
+   "id": "r3-029",
+   "type": "disagreement",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-029",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/bridge_call.rs:37",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "bridge_call takes bridge as mut with only the PDA seed; bridge_call_internal and pay_for_gas do not look at bridge.guardian, while the listed setters use has_one = guardian."
+   },
+   "reader_b": {
+    "id": "r3-029",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/bridge_call.rs:37",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "BridgeCall takes bridge as mut with only seeds, any payer and from signer may call it, and bridge.guardian is never compared; the listed setters all use SetBridgeConfigFromGuardian with has_one."
+   }
+  },
+  {
+   "id": "r3-030",
+   "type": "disagreement",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:322",
+    "quote": "#[account(mut)]",
+    "reason": "The approving instructions run contains/position checks on approved_guardians through validate or a constraint; request_guarded_spl_transfer takes wallet as mut, has no guardian account and only copies the guardian list."
+   },
+   "reader_b": {
+    "id": "r3-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:322",
+    "quote": "#[account(mut)]",
+    "reason": "RequestGuardedSplTransfer takes wallet as mut, has no guardian account, and the handler only copies approved_guardians into the transfer; the sampled enforcing instructions check membership through validate or the constraint."
+   }
+  },
+  {
+   "id": "r3-031",
+   "type": "unknown",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-031",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:145",
+    "quote": "todo!(\"Create a timelock and remove a guardian using it\");",
+    "reason": "The whole body of remove_guardians is todo!, which panics, so the instruction can never succeed."
+   },
+   "reader_b": {
+    "id": "r3-031",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:145",
+    "quote": "todo!(\"Create a timelock and remove a guardian using it\");",
+    "reason": "The body of remove_guardians is only todo!, so it always fails; RemoveGuardian declares exactly wallet, guardian and owner."
+   }
+  },
+  {
+   "id": "r3-032",
+   "type": "binding",
+   "repo": "advent-labs/advent",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-032",
+    "label": "correct",
+    "deciding_line": "src/instructions/variable_deposit_collateral.rs:34",
+    "quote": "token::transfer(ctx.accounts.transfer_context(), amount)?;",
+    "reason": "deposit_note_user is the transfer source and authority its authority; SPL Token requires the authority to be the source's owner or delegate, and the call is unconditional through a typed Token program."
+   },
+   "reader_b": {
+    "id": "r3-032",
+    "label": "correct",
+    "deciding_line": "src/instructions/variable_deposit_collateral.rs:34",
+    "quote": "token::transfer(ctx.accounts.transfer_context(), amount)?;",
+    "reason": "The handler always transfers from deposit_note_user with authority as the transfer authority, and the Token program requires authority to be that account's owner or delegate."
+   }
+  },
+  {
+   "id": "r3-033",
+   "type": "binding",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-033",
+    "label": "correct",
+    "deciding_line": "src/offers/create/mod.rs:98",
+    "quote": "has_one = auction_house_fee_account",
+    "reason": "auction_house in CreateOffer has has_one = auction_house_fee_account, enforced on every call."
+   },
+   "reader_b": {
+    "id": "r3-033",
+    "label": "correct",
+    "deciding_line": "src/offers/create/mod.rs:98",
+    "quote": "has_one = auction_house_fee_account",
+    "reason": "In CreateOffer the auction_house account carries has_one = auction_house_fee_account, comparing the stored field with the supplied account on every call."
+   }
+  },
+  {
+   "id": "r3-034",
+   "type": "disagreement",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-034",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/bridge_call.rs:37",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "bridge_call_buffered takes bridge as mut with the PDA seed only; its has_one = owner is on call_buffer and nothing compares bridge.guardian."
+   },
+   "reader_b": {
+    "id": "r3-034",
+    "label": "correct",
+    "deciding_line": "src/solana_to_base/instructions/buffered/bridge_call.rs:37",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "BridgeCallBuffered takes bridge as mut with only seeds and has no guardian account; neither its handler nor bridge_call_internal reads bridge.guardian."
+   }
+  },
+  {
+   "id": "r3-035",
+   "type": "no_signer",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-035",
+    "label": "correct",
+    "deciding_line": "src/base_to_solana/instructions/relay_message.rs:73",
+    "quote": "solana_program::program::invoke_signed(",
+    "reason": "RelayMessage declares only message and bridge, neither a signer, and no signer check exists; a proven message releases SOL or SPL from vaults or runs arbitrary signed CPIs."
+   },
+   "reader_b": {
+    "id": "r3-035",
+    "label": "correct",
+    "deciding_line": "src/base_to_solana/instructions/relay_message.rs:73",
+    "quote": "solana_program::program::invoke_signed(",
+    "reason": "RelayMessage declares only message and bridge, neither a Signer, and no is_signer check exists in the handler or finalize helpers; vault transfers and downstream CPIs are signed by PDAs, so value moves without a signer."
+   }
+  },
+  {
+   "id": "r3-036",
+   "type": "unknown",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-036",
+    "label": "correct",
+    "deciding_line": "src/base_to_solana/instructions/relay_message.rs:47",
+    "quote": "Transfer::Sol(transfer) => transfer.finalize(ctx.remaining_accounts)?,",
+    "reason": "relay_message's handler reads remaining_accounts for the finalize calls and for the CPI, and they are not declared in RelayMessage."
+   },
+   "reader_b": {
+    "id": "r3-036",
+    "label": "correct",
+    "deciding_line": "src/base_to_solana/instructions/relay_message.rs:47",
+    "quote": "transfer.finalize(ctx.remaining_accounts)?",
+    "reason": "relay_message at lib.rs:180-184 delegates to relay_message_handler, which reads remaining_accounts for the finalize helpers and the invoke_signed loop; RelayMessage declares only message and bridge."
+   }
+  },
+  {
+   "id": "r3-037",
+   "type": "disagreement",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-037",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:91",
+    "quote": "pub fn approve_transfer(ctx: Context<ApproveTransfer>) -> Result<()> {",
+    "reason": "A validate() with the guardian check exists for ApproveTransfer, but this entry point has no access_control calling it, and the handler checks only transfer.approvers, not wallet.approved_guardians."
+   },
+   "reader_b": {
+    "id": "r3-037",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:63",
+    "quote": "transfer_account.approve_transfer(accounts.guardian.key())",
+    "reason": "approve_transfer is not wrapped in access_control, so validators.rs:103 is never executed; the guardian is compared only with transfer.approvers, not with the mut wallet's approved_guardians."
+   }
+  },
+  {
+   "id": "r3-038",
+   "type": "unknown",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-038",
+    "label": "correct",
+    "deciding_line": "src/instructions/consume_events.rs:10",
+    "quote": "let remaining_accounts = ctx.remaining_accounts;",
+    "reason": "consume_events searches undeclared remaining accounts for the makers' balance PDAs."
+   },
+   "reader_b": {
+    "id": "r3-038",
+    "label": "correct",
+    "deciding_line": "src/instructions/consume_events.rs:10",
+    "quote": "let remaining_accounts = ctx.remaining_accounts;",
+    "reason": "consume_events at lib.rs:49-52 delegates to the handler that searches ctx.remaining_accounts for maker balance accounts, which are not declared in ConsumeEvents."
+   }
+  },
+  {
+   "id": "r3-039",
+   "type": "unknown",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-039",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:170",
+    "quote": "todo!(\"Reject a recovery from a guardian\")",
+    "reason": "reject_recovery's body is only todo!, which panics, so it always fails; wallet is the sole account of NoAccount."
+   },
+   "reader_b": {
+    "id": "r3-039",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:170",
+    "quote": "todo!(\"Reject a recovery from a guardian\")",
+    "reason": "reject_recovery consists only of todo!, which panics, so it never succeeds; its NoAccount struct has the single account wallet, as claimed."
+   }
+  },
+  {
+   "id": "r3-040",
+   "type": "unknown",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-040",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:62",
+    "quote": "pub global_state: ProgramAccount<'info, GlobalState>,",
+    "reason": "The field starting at line 59 is typed with the legacy Anchor ProgramAccount, which does check owner and discriminator, but the line itself does not show that."
+   },
+   "reader_b": {
+    "id": "r3-040",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:62",
+    "quote": "pub global_state: ProgramAccount<'info, GlobalState>,",
+    "reason": "In InitReferralAccount the field declaration starting at cited line 59 types global_state as the legacy ProgramAccount wrapper, which checks owner and discriminator inside Anchor."
+   }
+  },
+  {
+   "id": "r3-041",
+   "type": "binding",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-041",
+    "label": "correct",
+    "deciding_line": "src/instructions/guardians.rs:130",
+    "quote": "#[account(mut, has_one = owner)]",
+    "reason": "RemoveGuardian's wallet has has_one = owner; the attribute runs on every call (the handler itself then always panics)."
+   },
+   "reader_b": {
+    "id": "r3-041",
+    "label": "correct",
+    "deciding_line": "src/instructions/guardians.rs:130",
+    "quote": "#[account(mut, has_one = owner)]",
+    "reason": "RemoveGuardian has has_one = owner on wallet, checked before the handler; the handler is a todo!, so no successful path exists that could skip it."
+   }
+  },
+  {
+   "id": "r3-042",
+   "type": "unknown",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-042",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin/create_config.rs:112",
+    "quote": ".mint(&self.governance_token_mint.to_account_info(), false)",
+    "reason": "The builder method mint belongs to mpl_token_metadata; no fn mint exists in any .rs file of the program directory."
+   },
+   "reader_b": {
+    "id": "r3-042",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin/create_config.rs:112",
+    "quote": ".mint(&self.governance_token_mint.to_account_info(), false)",
+    "reason": "Line 112 calls the CreateV1CpiBuilder method mint from mpl_token_metadata; the program's files contain no fn named mint, only mint_governance_tokens."
+   }
+  },
+  {
+   "id": "r3-043",
+   "type": "unbound",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-043",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:856",
+    "quote": "pub bridge_authority: AccountInfo<'info>,",
+    "reason": "In InitializeConfidentialVault bridge_authority has no seeds attribute (unlike other structs) and the handler only stores its key in the vault."
+   },
+   "reader_b": {
+    "id": "r3-043",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:856",
+    "quote": "pub bridge_authority: AccountInfo<'info>,",
+    "reason": "In InitializeConfidentialVault bridge_authority has no seeds or constraint, unlike other structs in the file, and the handler only stores its key in vault.bridge_authority at line 29."
+   }
+  },
+  {
+   "id": "r3-044",
+   "type": "disagreement",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-044",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:939",
+    "quote": "seeds = [b\"order\", order.buyer.as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "release_escrow takes order as mut, seeds it with its own buyer field and checks only the admin; it has no buyer account, while the three listed instructions have has_one = buyer."
+   },
+   "reader_b": {
+    "id": "r3-044",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:939",
+    "quote": "seeds = [b\"order\", order.buyer.as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "ReleaseEscrow takes order as mut with seeds from its own stored buyer, has no buyer account, and the handler authorises only config.admin."
+   }
+  },
+  {
+   "id": "r3-045",
+   "type": "no_signer",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-045",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:64",
+    "quote": "anchor_spl::token::transfer(cpi_ctx, amount)?;",
+    "reason": "ExecuteSPLTransfer declares no Signer and validate() checks only membership, is_executable and the receiver, yet tokens are transferred with the wallet PDA's signature."
+   },
+   "reader_b": {
+    "id": "r3-045",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:64",
+    "quote": "anchor_spl::token::transfer(cpi_ctx, amount)?;",
+    "reason": "ExecuteSPLTransfer declares no Signer, validate checks only transfer membership, executability and receiver, and the wallet PDA signs the CPI, so tokens move without any account signing."
+   }
+  },
+  {
+   "id": "r3-046",
+   "type": "unbound",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-046",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit_stake_account.rs:33",
+    "quote": "pub rent: AccountInfo<'info>,",
+    "reason": "rent is a bare AccountInfo without attribute and is only cloned into the Marinade CPI accounts."
+   },
+   "reader_b": {
+    "id": "r3-046",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit_stake_account.rs:33",
+    "quote": "pub rent: AccountInfo<'info>,",
+    "reason": "rent is a bare AccountInfo with no attribute and is only cloned into the Marinade CPI accounts at line 123; no helper compares it with the sysvar address."
+   }
+  },
+  {
+   "id": "r3-047",
+   "type": "binding",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:259",
+    "quote": "constraint = *signer.key == global_state.admin_account || *signer.key == global_state.foreman_1 || *signer.key == global_state.foreman_2",
+    "reason": "On every success signer equals one of three key fields stored in global_state, so the two accounts are always tied by a field equality."
+   },
+   "reader_b": {
+    "id": "r3-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:259",
+    "quote": "constraint = *signer.key == global_state.admin_account || *signer.key == global_state.foreman_1",
+    "reason": "The constraint always runs and requires signer to equal one of three keys stored in global_state (admin_account, foreman_1, foreman_2), so a field equality ties the two on every successful path."
+   }
+  },
+  {
+   "id": "r3-048",
+   "type": "disagreement",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-048",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:63",
+    "quote": "transfer_account.approve_transfer(accounts.guardian.key())",
+    "reason": "The three listed instructions run validate() with ongoing_transfers.contains; approve_transfer has no access_control and its handler never consults wallet.ongoing_transfers."
+   },
+   "reader_b": {
+    "id": "r3-048",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:63",
+    "quote": "transfer_account.approve_transfer(accounts.guardian.key())",
+    "reason": "approve_transfer in lib.rs:91 has no access_control, so the validate at validators.rs:104 never runs, and the handler only checks transfer.approvers; the three enforcing instructions do have access_control(validate)."
+   }
+  },
+  {
+   "id": "r3-049",
+   "type": "binding",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-049",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:300",
+    "quote": "constraint = market_authority.key() == market.market_authority.key(),",
+    "reason": "The market account in PlaceOrder compares the passed market_authority with its stored field unconditionally."
+   },
+   "reader_b": {
+    "id": "r3-049",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:300",
+    "quote": "constraint = market_authority.key() == market.market_authority.key(),",
+    "reason": "The constraint on market requires market_authority.key() to equal the stored market.market_authority, evaluated on every place_order."
+   }
+  },
+  {
+   "id": "r3-050",
+   "type": "unknown",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-050",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:165",
+    "quote": "todo!(\"Approve a wallet recovery using another solace wallet\")",
+    "reason": "After the access_control validation the body is only todo!, which panics, so approve_recovery_by_solace always fails."
+   },
+   "reader_b": {
+    "id": "r3-050",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:165",
+    "quote": "todo!(\"Approve a wallet recovery using another solace wallet\")",
+    "reason": "The body of approve_recovery_by_solace is only todo!, which panics, so the instruction never succeeds; the four named accounts are exactly those in ApproveRecoveryBySolace."
+   }
+  },
+  {
+   "id": "r3-051",
+   "type": "binding",
+   "repo": "defi0x1/token-swap-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/init_pool.rs:34",
+    "quote": "pool_config_account.key().as_ref()",
+    "reason": "pool_native_account's PDA seeds include pool_config_account.key(), enforced on every init_instruction call."
+   },
+   "reader_b": {
+    "id": "r3-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/init_pool.rs:34",
+    "quote": "pool_config_account.key().as_ref()",
+    "reason": "The pool_native_account PDA seeds include pool_config_account.key(), checked during account validation of every init_instruction."
+   }
+  },
+  {
+   "id": "r3-052",
+   "type": "binding",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-052",
+    "label": "correct",
+    "deciding_line": "src/instructions/close.rs:19",
+    "quote": "mint.key().as_ref(),",
+    "reason": "The vault PDA seeds in CloseVault include mint.key(), so the mint must be the one the vault address was derived from."
+   },
+   "reader_b": {
+    "id": "r3-052",
+    "label": "correct",
+    "deciding_line": "src/instructions/close.rs:19",
+    "quote": "mint.key().as_ref(),",
+    "reason": "In CloseVault the vault PDA seeds include mint.key(), so vault must be the PDA derived from the supplied mint on every close."
+   }
+  },
+  {
+   "id": "r3-053",
+   "type": "disagreement",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-053",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/skip.rs:55",
+    "quote": "#[account(mut, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "The three admin instructions have has_one = admin on endpoint; skip takes endpoint as mut (rent receiver) with only the seed and authenticates the OApp or delegate instead."
+   },
+   "reader_b": {
+    "id": "r3-053",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/skip.rs:55",
+    "quote": "#[account(mut, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "Skip takes endpoint as mut with only seeds as the close target of payload_hash; there is no admin account or endpoint.admin comparison in the struct, handler or insert_pending_inbound_nonce call."
+   }
+  },
+  {
+   "id": "r3-054",
+   "type": "binding",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-054",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:988",
+    "quote": "seeds = [b\"order\", buyer.key().as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "RaiseDispute derives the order PDA from the buyer signer's key unconditionally."
+   },
+   "reader_b": {
+    "id": "r3-054",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:988",
+    "quote": "seeds = [b\"order\", buyer.key().as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "In RaiseDispute the order PDA seeds include buyer.key(), so order must be the PDA of the signing buyer on every successful path."
+   }
+  },
+  {
+   "id": "r3-055",
+   "type": "binding",
+   "repo": "advent-labs/advent",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-055",
+    "label": "correct",
+    "deciding_line": "src/instructions/fixed_borrow.rs:51",
+    "quote": "token::transfer(",
+    "reason": "reserve_vault is the source and user_reserve the destination of an unconditional SPL transfer, which requires both token accounts to have the same mint."
+   },
+   "reader_b": {
+    "id": "r3-055",
+    "label": "correct",
+    "deciding_line": "src/instructions/fixed_borrow.rs:51",
+    "quote": "token::transfer(",
+    "reason": "The handler unconditionally transfers from reserve_vault to user_reserve through the typed Token program, which requires both token accounts to have the same mint, so the tie holds on every successful path."
+   }
+  },
+  {
+   "id": "r3-056",
+   "type": "unbound",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r3-056",
+    "label": "wrong",
+    "deciding_line": "src/instructions/oapp/init_config.rs:26",
+    "quote": "seeds::program = message_lib_program",
+    "reason": "message_lib must equal the PDA derived under message_lib_program, and message_lib_info is a PDA of message_lib's key, so an attribute derives and compares an address using message_lib_program."
+   },
+   "reader_b": {
+    "id": "r3-056",
+    "label": "wrong",
+    "deciding_line": "src/instructions/oapp/init_config.rs:26",
+    "quote": "seeds::program = message_lib_program",
+    "reason": "message_lib must equal the PDA derived under message_lib_program, and message_lib_info is a program-owned PDA seeded by message_lib.key, so an unregistered message_lib_program is rejected; a check exists."
+   }
+  },
+  {
+   "id": "r3-057",
+   "type": "unknown",
+   "repo": "Kamino-Finance/scope",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-057",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_create_mint_map.rs:41",
+    "quote": "require_eq!(ctx.remaining_accounts.len(), scope_chains.len());",
+    "reason": "create_mint_map's handler counts and iterates remaining_accounts as mints, which the struct does not declare."
+   },
+   "reader_b": {
+    "id": "r3-057",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_create_mint_map.rs:41",
+    "quote": "require_eq!(ctx.remaining_accounts.len(), scope_chains.len());",
+    "reason": "create_mint_map at lib.rs:117-125 delegates to process, which checks the count of remaining_accounts and deserializes each as a Mint; they are not declared in CreateMintMap."
+   }
+  },
+  {
+   "id": "r3-058",
+   "type": "binding",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-058",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:970",
+    "quote": "seeds = [b\"escrow\", buyer.key().as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "CancelOrder's escrow_account PDA is derived from buyer.key(), and the account is mandatory even for a non-escrowed order."
+   },
+   "reader_b": {
+    "id": "r3-058",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:970",
+    "quote": "seeds = [b\"escrow\", buyer.key().as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "In CancelOrder the escrow_account PDA seeds include buyer.key() and the account is not optional, so the tie holds even when the order is not escrowed."
+   }
+  },
+  {
+   "id": "r3-059",
+   "type": "unbound",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-059",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1202",
+    "quote": "pub token_mint: AccountInfo<'info>,",
+    "reason": "In CreateIncoPrivateClaim token_mint has no attribute, is not in the claim's seeds, and the handler only stores and emits its key."
+   },
+   "reader_b": {
+    "id": "r3-059",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1202",
+    "quote": "pub token_mint: AccountInfo<'info>,",
+    "reason": "In CreateIncoPrivateClaim token_mint has no attribute, the claim seeds use only the nonce, and the handler only copies its key at line 734 and emits it at line 747."
+   }
+  },
+  {
+   "id": "r3-060",
+   "type": "disagreement",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-060",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:300",
+    "quote": "#[account(mut)]",
+    "reason": "request_guarded_sol_transfer takes wallet as mut, has no guardian account and no access_control; it only copies approved_guardians, unlike the listed approving instructions."
+   },
+   "reader_b": {
+    "id": "r3-060",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfers.rs:300",
+    "quote": "#[account(mut)]",
+    "reason": "RequestGuardedSolTransfer takes wallet as mut with no guardian account, and the handler copies approved_guardians into the transfer without comparing any key; the enforcing instructions run their contains/position checks."
+   }
+  },
+  {
+   "id": "r3-061",
+   "type": "unbound",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-061",
+    "label": "correct",
+    "deciding_line": "src/instructions/liquid_unstake.rs:72",
+    "quote": "let liquid_unstake_fee = if user_remove_lamports >= max_lamports {",
+    "reason": "liq_pool_sol_leg_pda has only mut; its lamports feed max_lamports, whose comparison picks between two fee formulas that both continue without error, and it is otherwise only passed to the CPI."
+   },
+   "reader_b": {
+    "id": "r3-061",
+    "label": "correct",
+    "deciding_line": "src/instructions/liquid_unstake.rs:72",
+    "quote": "let liquid_unstake_fee = if user_remove_lamports >= max_lamports {",
+    "reason": "The account's lamports feed max_lamports through saturating_sub, and that value is used only in this if/else choosing the fee, where neither branch errors; otherwise the account is just mut and forwarded to the CPI."
+   }
+  },
+  {
+   "id": "r3-062",
+   "type": "unbound",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-062",
+    "label": "correct",
+    "deciding_line": "src/listings/buy/mod.rs:120",
+    "quote": "pub authority: UncheckedAccount<'info>,",
+    "reason": "auction_house in BuyListing has has_one for treasury_mint, treasury and fee account but not authority; authority is only forwarded to CPIs (the helper's pubkey match just sets a signer flag)."
+   },
+   "reader_b": {
+    "id": "r3-062",
+    "label": "correct",
+    "deciding_line": "src/listings/buy/mod.rs:120",
+    "quote": "pub authority: UncheckedAccount<'info>,",
+    "reason": "In BuyListing authority has no attribute and auction_house has no has_one = authority (only treasury_mint, auction_house_treasury and auction_house_fee_account); the handler only passes it to the auction house CPIs."
+   }
+  },
+  {
+   "id": "r3-063",
+   "type": "binding",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-063",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin/init_default_send_library.rs:9",
+    "quote": "#[account(has_one = admin, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "endpoint has has_one = admin, tying its stored admin to the admin signer on every call."
+   },
+   "reader_b": {
+    "id": "r3-063",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin/init_default_send_library.rs:9",
+    "quote": "#[account(has_one = admin, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "has_one = admin on endpoint compares endpoint.admin with the admin signer unconditionally during account validation."
+   }
+  },
+  {
+   "id": "r3-064",
+   "type": "unbound",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-064",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1136",
+    "quote": "pub token_mint: AccountInfo<'info>,",
+    "reason": "In CreateConfidentialClaim token_mint has no attribute, is not in the claim's seeds (commitment and nonce only), and the handler only stores and emits its key."
+   },
+   "reader_b": {
+    "id": "r3-064",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1136",
+    "quote": "pub token_mint: AccountInfo<'info>,",
+    "reason": "token_mint is a bare AccountInfo with no attribute, is not among the claim PDA seeds (commitment_hash, nonce), and the handler only stores and emits its key at lines 625 and 635."
+   }
+  },
+  {
+   "id": "r3-065",
+   "type": "unknown",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-065",
+    "label": "correct",
+    "deciding_line": "src/listings/close/mod.rs:153",
+    "quote": "remaining_accounts: Some(ctx.remaining_accounts),",
+    "reason": "close_listing's handler forwards undeclared remaining accounts to the auction house cancel instruction."
+   },
+   "reader_b": {
+    "id": "r3-065",
+    "label": "correct",
+    "deciding_line": "src/listings/close/mod.rs:153",
+    "quote": "remaining_accounts: Some(ctx.remaining_accounts),",
+    "reason": "close_listing at lib.rs:62-66 delegates to the handler that forwards ctx.remaining_accounts into the auctioneer cancel CPI; CloseListing does not declare them."
+   }
+  },
+  {
+   "id": "r3-066",
+   "type": "unbound",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-066",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:841",
+    "quote": "pub treasury: AccountInfo<'info>,",
+    "reason": "treasury is a bare AccountInfo without attribute, and the handler only copies its key into config.treasury."
+   },
+   "reader_b": {
+    "id": "r3-066",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:841",
+    "quote": "pub treasury: AccountInfo<'info>,",
+    "reason": "treasury has no attribute in InitializeConfig and the handler only stores its key in config.treasury at line 255."
+   }
+  },
+  {
+   "id": "r3-067",
+   "type": "unknown",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-067",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit_stake_account.rs:42",
+    "quote": "pub referral_state: ProgramAccount<'info, ReferralState>,",
+    "reason": "The field starting at line 41 is typed with the legacy ProgramAccount, whose owner and discriminator checks are not visible on the line."
+   },
+   "reader_b": {
+    "id": "r3-067",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit_stake_account.rs:42",
+    "quote": "pub referral_state: ProgramAccount<'info, ReferralState>,",
+    "reason": "The field declaration starting at the cited attribute line 41 types referral_state as the legacy ProgramAccount wrapper, whose owner and discriminator checks live in Anchor and not on that line."
+   }
+  },
+  {
+   "id": "r3-068",
+   "type": "unknown",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-068",
+    "label": "correct",
+    "deciding_line": "src/instructions/liquid_unstake.rs:36",
+    "quote": "pub referral_state: ProgramAccount<'info, ReferralState>,",
+    "reason": "The LiquidUnstake field starting at line 35 is a legacy ProgramAccount, whose built-in checks are not visible on the line."
+   },
+   "reader_b": {
+    "id": "r3-068",
+    "label": "correct",
+    "deciding_line": "src/instructions/liquid_unstake.rs:36",
+    "quote": "pub referral_state: ProgramAccount<'info, ReferralState>,",
+    "reason": "The field declaration starting at the cited attribute line 35 types referral_state as Anchor 0.14 ProgramAccount, which does check owner and discriminator, so the statement that the type may check the account holds."
+   }
+  },
+  {
+   "id": "r3-069",
+   "type": "disagreement",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-069",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/burn.rs:43",
+    "quote": "#[account(mut, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "burn takes endpoint as mut to receive rent, with only the seed; its handler only emits an event and never compares endpoint.admin."
+   },
+   "reader_b": {
+    "id": "r3-069",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/burn.rs:43",
+    "quote": "#[account(mut, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "Burn takes endpoint as mut with only seeds, authorises signer against oapp_registry or params.receiver, and never compares endpoint.admin; the three enforcing structs all have has_one = admin."
+   }
+  },
+  {
+   "id": "r3-070",
+   "type": "unknown",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-070",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:110",
+    "quote": "match taker_side.get_side_in_enum()? {",
+    "reason": "taker_side is bids or asks, and exactly two bodies of get_side_in_enum exist (state/bookside.rs:32 and state/market_events.rs:43)."
+   },
+   "reader_b": {
+    "id": "r3-070",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:110",
+    "quote": "match taker_side.get_side_in_enum()? {",
+    "reason": "Line 110 calls get_side_in_enum on a reference chosen from asks or bids, and the program has exactly two bodies with that name, src/state/bookside.rs:32 and src/state/market_events.rs:43."
+   }
+  },
+  {
+   "id": "r3-071",
+   "type": "unbound",
+   "repo": "rodrigooler/raxion",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-071",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:523",
+    "quote": "fn latest_slot_hash(_slot_hashes_ai: &AccountInfo<'_>) -> Result<[u8; 32]> {",
+    "reason": "slot_hashes is a bare AccountInfo without attribute, and the only helper receiving it ignores the parameter and uses Clock."
+   },
+   "reader_b": {
+    "id": "r3-071",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:523",
+    "quote": "fn latest_slot_hash(_slot_hashes_ai: &AccountInfo<'_>) -> Result<[u8; 32]> {",
+    "reason": "slot_hashes is a bare AccountInfo and its only use passes it to latest_slot_hash, whose parameter is unused because the seed comes from Clock; it is never compared to the sysvar address."
+   }
+  },
+  {
+   "id": "r3-072",
+   "type": "unknown",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-072",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin/create_config.rs:117",
+    "quote": ".sysvar_instructions(&self.sysvar_instruction.to_account_info())",
+    "reason": "sysvar_instructions is an mpl_token_metadata builder method; no function of that name has a body in the program directory."
+   },
+   "reader_b": {
+    "id": "r3-072",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin/create_config.rs:117",
+    "quote": ".sysvar_instructions(&self.sysvar_instruction.to_account_info())",
+    "reason": "The builder chain at 110-117 calls sysvar_instructions from mpl_token_metadata, and no fn with that name exists in any .rs file of the program."
+   }
+  },
+  {
+   "id": "r3-073",
+   "type": "binding",
+   "repo": "solace-labs/Solace-Wallet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-073",
+    "label": "correct",
+    "deciding_line": "src/validators.rs:64",
+    "quote": "invariant!(transfers.contains(&transfer.key()));",
+    "reason": "execute_transfer's access_control runs validate(), which requires wallet.ongoing_transfers to contain transfer_account's key on every success."
+   },
+   "reader_b": {
+    "id": "r3-073",
+    "label": "correct",
+    "deciding_line": "src/validators.rs:64",
+    "quote": "invariant!(transfers.contains(&transfer.key()));",
+    "reason": "execute_transfer has access_control(validate) at lib.rs:116, and validate requires wallet.ongoing_transfers to contain transfer_account.key() on every call."
+   }
+  },
+  {
+   "id": "r3-074",
+   "type": "unbound",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-074",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_market.rs:59",
+    "quote": "bids: UncheckedAccount<'info>,",
+    "reason": "bids has no attribute in CreateMarket and the handler only stores its key in market.bids."
+   },
+   "reader_b": {
+    "id": "r3-074",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_market.rs:59",
+    "quote": "bids: UncheckedAccount<'info>,",
+    "reason": "bids is a bare UncheckedAccount in CreateMarket and create_market only stores its key in market.bids at line 15; no owner, seed or comparison check is made."
+   }
+  },
+  {
+   "id": "r3-075",
+   "type": "unknown",
+   "repo": "Kamino-Finance/scope",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-075",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_refresh_prices.rs:228",
+    "quote": "if ix.program_id != COMPUTE_BUDGET_ID {",
+    "reason": "The line rejects unless each preceding instruction, loaded from the instructions sysvar account, has the compute-budget program id, which is the stated equality on data read from that account."
+   },
+   "reader_b": {
+    "id": "r3-075",
+    "label": "correct",
+    "deciding_line": "src/handlers/handler_refresh_prices.rs:228",
+    "quote": "if ix.program_id != COMPUTE_BUDGET_ID {",
+    "reason": "Line 228 rejects unless ix.program_id equals COMPUTE_BUDGET_ID (the claim prints the required condition), where ix is loaded from the instructions sysvar account by a helper call on the line above."
+   }
+  },
+  {
+   "id": "r3-076",
+   "type": "unknown",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-076",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/quote.rs:54",
+    "quote": "for account in ctx.remaining_accounts {",
+    "reason": "quote's handler iterates remaining_accounts and forwards them to the CPI, and the struct does not declare them."
+   },
+   "reader_b": {
+    "id": "r3-076",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/quote.rs:54",
+    "quote": "for account in ctx.remaining_accounts {",
+    "reason": "The quote handler at lib.rs:154-159 delegates to Quote::apply, which reads remaining_accounts at quote.rs:54 (rejecting writable ones) and forwards them at quote.rs:103; none is declared in the Quote struct."
+   }
+  },
+  {
+   "id": "r3-077",
+   "type": "unknown",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-077",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1099",
+    "quote": "constraint = vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key().as_ref()).0 @ crate::BridgeError::Unauthorized,",
+    "reason": "BridgePrivateWithCommitment holds this hash comparison on owner at the cited line, a comparison with a digest rather than the key."
+   },
+   "reader_b": {
+    "id": "r3-077",
+    "label": "correct",
+    "deciding_line": "src/confidential/instructions.rs:1099",
+    "quote": "constraint = vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key().as_ref()).0",
+    "reason": "Line 1099 is the vault constraint in BridgePrivateWithCommitment that compares the stored hash with keccak of the owner key, a hashed comparison and not a plain key equality."
+   }
+  },
+  {
+   "id": "r3-078",
+   "type": "disagreement",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-078",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1002",
+    "quote": "seeds = [b\"order\", order.buyer.as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "resolve_dispute takes order as mut, seeds it from its own buyer field and checks only the admin; no buyer account is compared."
+   },
+   "reader_b": {
+    "id": "r3-078",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1002",
+    "quote": "seeds = [b\"order\", order.buyer.as_ref(), &order.product_id.to_le_bytes()],",
+    "reason": "ResolveDispute takes order as mut but derives seeds from the stored order.buyer and has no buyer account; the handler checks only config.admin and status, whereas the three enforcing structs have has_one = buyer."
+   }
+  },
+  {
+   "id": "r3-079",
+   "type": "unbound",
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-079",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:870",
+    "quote": "pub merchant_wallet: AccountInfo<'info>,",
+    "reason": "merchant_wallet has no attribute and the handler only stores and emits its key; it is not even compared with merchant_token_account's owner."
+   },
+   "reader_b": {
+    "id": "r3-079",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:870",
+    "quote": "pub merchant_wallet: AccountInfo<'info>,",
+    "reason": "merchant_wallet has no attribute in CreateOrder, is in no PDA seed, is not compared with merchant_token_account, and the handler only stores or emits its key at lines 326, 344 and 392."
+   }
+  },
+  {
+   "id": "r3-080",
+   "type": "unbound",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-080",
+    "label": "correct",
+    "deciding_line": "src/offers/accept/mod.rs:105",
+    "quote": "pub authority: UncheckedAccount<'info>,",
+    "reason": "auction_house in AcceptOffer has has_one for treasury_mint, treasury and fee account but not authority, which is only forwarded to CPIs (the helper's pubkey match just sets a signer flag)."
+   },
+   "reader_b": {
+    "id": "r3-080",
+    "label": "correct",
+    "deciding_line": "src/offers/accept/mod.rs:105",
+    "quote": "pub authority: UncheckedAccount<'info>,",
+    "reason": "In AcceptOffer authority has no attribute and auction_house has has_one for treasury_mint, auction_house_treasury and auction_house_fee_account but not authority; the handler only forwards it to CPIs."
+   }
+  },
+  {
+   "id": "r3-081",
+   "type": "unbound",
+   "repo": "holaplex/reward-center-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-081",
+    "label": "correct",
+    "deciding_line": "src/offers/close/mod.rs:53",
+    "quote": "pub receipt_account: UncheckedAccount<'info>,",
+    "reason": "receipt_account has only mut and is only forwarded to the auction house withdraw CPI, which does the validation itself."
+   },
+   "reader_b": {
+    "id": "r3-081",
+    "label": "correct",
+    "deciding_line": "src/offers/close/mod.rs:53",
+    "quote": "pub receipt_account: UncheckedAccount<'info>,",
+    "reason": "receipt_account carries only mut and is forwarded to the auction house withdraw CPI; the key test in make_auctioneer_instruction only sets a signer flag and rejects nothing, so this program never checks it."
+   }
+  },
+  {
+   "id": "r3-082",
+   "type": "disagreement",
+   "repo": "gks2022004/dark-bridge",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-082",
+    "label": "correct",
+    "deciding_line": "src/common/instructions/config/mod.rs:55",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "set_oracle_signers uses SetBridgeConfigFromUpgradeAuthority, which takes bridge as mut and checks the program's upgrade authority rather than bridge.guardian."
+   },
+   "reader_b": {
+    "id": "r3-082",
+    "label": "correct",
+    "deciding_line": "src/common/instructions/config/mod.rs:55",
+    "quote": "#[account(mut, seeds = [BRIDGE_SEED], bump)]",
+    "reason": "set_oracle_signers uses SetBridgeConfigFromUpgradeAuthority, whose mut bridge has only seeds and whose authority is the program upgrade authority; bridge.guardian is never compared, while SetBridgeConfigFromGuardian has has_one = guardian."
+   }
+  },
+  {
+   "id": "r3-083",
+   "type": "disagreement",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "r3-083",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/clear.rs:46",
+    "quote": "#[account(mut, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "clear takes endpoint as mut to receive rent with only the seed, authenticates the OApp or delegate, and never compares endpoint.admin."
+   },
+   "reader_b": {
+    "id": "r3-083",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/clear.rs:46",
+    "quote": "#[account(mut, seeds = [ENDPOINT_SEED], bump = endpoint.bump)]",
+    "reason": "Clear takes endpoint as mut EndpointSettings with only PDA seeds; it has no admin account and its handler never reads endpoint.admin, while transfer_admin, set_lz_token and withdraw_rent each carry has_one = admin."
+   }
+  }
+ ]
+}

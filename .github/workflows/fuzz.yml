@@ -4,25 +4,44 @@ on:
   schedule:
     - cron: "17 3 * * 1" # Mondays 03:17 UTC
   workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long each target runs
+        type: number
+        default: 60
 
 permissions:
   contents: read
 
 jobs:
-  anchor-parse:
-    name: fuzz anchor parser
+  fuzz:
+    name: fuzz ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [anchor_parse, native_parse, foundry_parse, vyper_parse, move_parse, cosmwasm_parse, map_determinism, diff_compare]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@nightly
-      - uses: taiki-e/install-action@cargo-fuzz
-      - name: Run the seeded corpus for 60 seconds
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-fuzz
+      - name: Run the seeded corpus
         working-directory: fuzz
-        run: cargo fuzz run anchor_parse -- -max_total_time=60
+        env:
+          SECONDS_PER_TARGET: ${{ inputs.seconds || 60 }}
+        # The prebuilt cargo-fuzz is a musl binary and would build for musl, which
+        # this toolchain has no standard library for.
+        run: >-
+          cargo fuzz run --target x86_64-unknown-linux-gnu ${{ matrix.target }} --
+          -max_total_time="$SECONDS_PER_TARGET" -print_final_stats=1
       - name: Upload crash inputs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: fuzz-crashes
+          name: fuzz-crashes-${{ matrix.target }}
           path: fuzz/artifacts/

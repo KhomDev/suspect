@@ -1,23 +1,3 @@
-//! SX07: rounding direction on value paths (`rounding-precision`).
-//!
-//! Integer arithmetic in a value path rounds, and the rounding direction
-//! decides who pays for it. Two shapes, both read from the IR's arithmetic
-//! sites:
-//!
-//! 1. **Divide before multiply.** `(a / b) * c` truncates `a / b` first and
-//!    scales the truncated quotient, so the result is `floor(a / b) * c`
-//!    instead of `floor(a * c / b)` and is short by up to `c - 1` units on
-//!    every call. The multiplication-first form is the safe one; the order is
-//!    recorded by the frontend as [`ArithKind::DivMul`].
-//! 2. **Narrowing cast of a quotient.** A division result cast with `as u64`
-//!    (or any integer narrower than the computed type) throws away the high
-//!    bits with no check, so a value the pool owes becomes a small number
-//!    silently.
-//!
-//! Both are hypotheses, not findings: the truncation can be intended, the
-//! difference can be unclaimable, and the caller can bound the value. Each
-//! hypothesis says which side the rounding favours and what would kill it.
-
 use std::collections::BTreeMap;
 
 use crate::facts::Facts;
@@ -32,7 +12,6 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 1. `(a / b) * c`: the truncation happens before the scale.
 fn divide_before_multiply(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX07.div_before_mul") {
         return Vec::new();
@@ -56,7 +35,6 @@ fn divide_before_multiply(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// 2. `(.. / ..) as u64`: a quotient narrowed with an unchecked cast.
 fn narrowing_cast(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX07.narrowing_cast") {
         return Vec::new();
@@ -82,7 +60,6 @@ fn narrowing_cast(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// At most `cap` sites per entry point, in source order. `0` means no cap.
 fn capped(sites: Vec<&ArithSite>, cap: usize) -> Vec<&ArithSite> {
     let mut sites = sites;
     sites.sort_by(|a, b| {
@@ -96,14 +73,12 @@ fn capped(sites: Vec<&ArithSite>, cap: usize) -> Vec<&ArithSite> {
     sites
 }
 
-/// The type a cast narrows to, from the recorded expression text (`x as u64`).
 fn cast_target(expr: &str) -> Option<&str> {
     let tail = expr.rsplit_once(" as ")?.1;
     let ty = tail.trim();
     (!ty.is_empty()).then_some(ty)
 }
 
-/// Integer types narrower than the arithmetic that produced the value.
 fn is_narrow_int(ty: &str) -> bool {
     matches!(
         ty,
@@ -111,10 +86,6 @@ fn is_narrow_int(ty: &str) -> bool {
     )
 }
 
-/// Whether the cast's *source* is a quotient. "Contains a `/`" is not enough:
-/// `div_rounding_up` is `x / y + U256::from((x % y > 0) as u8)`, and the cast
-/// there is of a boolean, not of a truncated quotient. The recorded operand text
-/// is re-parsed and the question is asked of the AST.
 fn source_is_quotient(site: &ArithSite) -> bool {
     let Some(text) = site.operands.first() else {
         return false;
@@ -234,7 +205,6 @@ fn rounding_hypothesis(
     )
 }
 
-/// Whitespace-collapsed expression text for one-line evidence.
 fn compact(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -272,8 +242,6 @@ mod tests {
     const HEADER: &str =
         "use anchor_lang::prelude::*;\n#[program]\npub mod demo {\n use super::*;\n";
 
-    /// A stake instruction whose share minting divides before it multiplies,
-    /// reached through a helper and a method chain (`stake_v2::utils` shape).
     fn vulnerable() -> String {
         format!(
             "{HEADER} pub fn stake(ctx: Context<Stake>, amount: u64) -> Result<()> {{\n\

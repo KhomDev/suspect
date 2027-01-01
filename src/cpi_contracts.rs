@@ -1,12 +1,3 @@
-//! CPI callee contracts (R5 E2): what the callee validates about the accounts it
-//! is passed. The table is `data/cpi_contracts.json`, built and checked by
-//! `eval/tools/cpi_contracts_build.py` from the callee sources at pinned
-//! commits; each validation cites a file and line.
-//!
-//! The table states facts about the callee. A relation it says the callee
-//! enforces is a *binding* in the map (`enforced in: cpi-callee`) and for the
-//! generators, exactly as an attribute constraint would be.
-
 use std::sync::OnceLock;
 
 use serde::Deserialize;
@@ -51,9 +42,6 @@ pub fn table() -> &'static Table {
     T.get_or_init(|| serde_json::from_str(TABLE).expect("data/cpi_contracts.json is valid"))
 }
 
-/// The contract for a recognised CPI sink, if the table has one. A token sink is
-/// matched to `spl_token`; Token-2022 validates the same relations (its own
-/// citations are in the table), so the binding is the same.
 pub fn contract_for(kind: &SinkKind, target: &str) -> Option<&'static Contract> {
     let callee = match kind {
         SinkKind::TokenTransfer | SinkKind::TokenTransferChecked if target == "token-program" => {
@@ -65,7 +53,6 @@ pub fn contract_for(kind: &SinkKind, target: &str) -> Option<&'static Contract> 
     table().contracts.iter().find(|c| c.callee == callee)
 }
 
-/// The contract's role name for an Anchor CPI struct field (`from` -> `source`).
 pub fn role_of(contract: &Contract, field: &str) -> String {
     if contract.callee.starts_with("spl_token::") {
         match field {

@@ -1,20 +1,32 @@
 [package]
 name = "suspect"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.95"
-license = "MIT"
+license-file = "LICENSE"
 repository = "https://github.com/KhomDev/suspect"
 homepage = "https://khomdev.org/tools"
-description = "Which assumption can an attacker break? Ranked, falsifiable hypotheses for Solana (Anchor first) and Solidity programs, each with the experiment that kills it. Never a verdict. Offline and deterministic."
+description = "Shows which checks bind each account in a Solana Anchor program, and which checks a change removes. Offline, no verdicts. Other frameworks are experimental."
 readme = "README.md"
-keywords = ["solana", "anchor", "solidity", "security", "hypothesis"]
-categories = ["command-line-utilities", "development-tools::testing"]
+keywords = ["solana", "anchor", "security", "static-analysis", "audit"]
+categories = ["command-line-utilities", "development-tools"]
 # The benchmark harness is repository material, not part of the published
 # library: `eval/` holds corpus tooling and per-round measurement scripts, and
 # the corpus itself is cloned at run time into a gitignored directory. Keeping it
 # out of the package also keeps `cargo package --list` free of non-crate files.
-exclude = ["eval/", "worktrees/", "mutants.out/", ".commandcode/", "gh-runs.txt"]
+exclude = [
+    "eval/",
+    "fuzz/",
+    "worktrees/",
+    "mutants.out/",
+    ".commandcode/",
+    "gh-runs.txt",
+    "docs/history/",
+    "*.local.md",
+    ".github/",
+    ".cargo/",
+    "deny.toml",
+]
 
 # One published crate, two binaries. Unpublished helpers (fuzz, eval tooling)
 # live under [workspace] members and are never packaged.
@@ -38,12 +50,11 @@ quote = "1.0.40"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 syn = { version = "2.0.119", features = ["full", "parsing", "printing", "extra-traits", "visit", "visit-mut"] }
-toml = { version = "1.2.0", default-features = false, features = ["parse", "serde"] }
 walkdir = "2"
+tempfile = "3.27.0"
 
 [dev-dependencies]
 proptest = { version = "1.6.0", default-features = false, features = ["std"] }
-tempfile = "3.27.0"
 
 [workspace]
 resolver = "3"

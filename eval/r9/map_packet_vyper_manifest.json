@@ -1,0 +1,162 @@
+{
+  "binary": "/workspace/suspect-r9/r9-suspect",
+  "binary_version": "suspect 0.2.0",
+  "ecosystem": "vyper",
+  "packet_sha256": "7491614e12c45fbab1dfccca3e02d7f43a64a70c7f2c9974446220dbe188a997",
+  "plan": {
+    "binding": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 1192,
+        "github.com/vyperlang/vyper-agentic-payments": 66,
+        "github.com/yearn/yearn-vesting-escrow": 39
+      },
+      "eligible_population": 1297,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 4,
+        "github.com/vyperlang/vyper-agentic-payments": 3,
+        "github.com/yearn/yearn-vesting-escrow": 3
+      }
+    },
+    "disagreement": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 173,
+        "github.com/vyperlang/vyper-agentic-payments": 14,
+        "github.com/yearn/yearn-vesting-escrow": 8
+      },
+      "eligible_population": 195,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 4,
+        "github.com/vyperlang/vyper-agentic-payments": 3,
+        "github.com/yearn/yearn-vesting-escrow": 3
+      }
+    },
+    "no_signer": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 67,
+        "github.com/vyperlang/vyper-agentic-payments": 3,
+        "github.com/yearn/yearn-vesting-escrow": 5
+      },
+      "eligible_population": 75,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 4,
+        "github.com/vyperlang/vyper-agentic-payments": 3,
+        "github.com/yearn/yearn-vesting-escrow": 3
+      }
+    },
+    "unbound": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 395,
+        "github.com/vyperlang/vyper-agentic-payments": 16
+      },
+      "eligible_population": 411,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/curvefi/curve-dao-contracts": 5,
+        "github.com/vyperlang/vyper-agentic-payments": 5
+      }
+    },
+    "unknown": {
+      "census": true,
+      "eligible_by_repo": {},
+      "eligible_population": 0,
+      "sampled": 0,
+      "sampled_by_repo": {}
+    }
+  },
+  "population": 1978,
+  "repos": [
+    {
+      "by_claim_type": {
+        "binding": 1192,
+        "disagreement": 173,
+        "no_signer": 67,
+        "unbound": 395
+      },
+      "cells": 1827,
+      "commit": "5ae86d1c65be511264da226cc458ed2e107319b0",
+      "coverage": "4438 of 4438 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "vyper/curve-dao-contracts",
+      "framework": "vyper",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 25271,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/curvefi/curve-dao-contracts",
+      "summary": {
+        "accounts": 1610,
+        "coverage": "4438 of 4438 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 173,
+        "instructions": 634,
+        "unbound_accounts": 395
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    },
+    {
+      "by_claim_type": {
+        "binding": 66,
+        "disagreement": 14,
+        "no_signer": 3,
+        "unbound": 16
+      },
+      "cells": 99,
+      "commit": "c5f599d25aa8a2bb330682cd23e7dfd28a50d1e8",
+      "coverage": "322 of 322 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "vyper/vyper-agentic-payments",
+      "framework": "vyper",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 1934,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/vyperlang/vyper-agentic-payments",
+      "summary": {
+        "accounts": 97,
+        "coverage": "322 of 322 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 14,
+        "instructions": 46,
+        "unbound_accounts": 16
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    },
+    {
+      "by_claim_type": {
+        "binding": 39,
+        "disagreement": 8,
+        "no_signer": 5
+      },
+      "cells": 52,
+      "commit": "3de94f0baa6ca127f7c4db6d638d54f1344762ac",
+      "coverage": "91 of 91 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "vyper/yearn-vesting-escrow",
+      "framework": "vyper",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 792,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/yearn/yearn-vesting-escrow",
+      "summary": {
+        "accounts": 39,
+        "coverage": "91 of 91 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 8,
+        "instructions": 13,
+        "unbound_accounts": 0
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    }
+  ],
+  "rng": "random.Random(f'{seed}:{ecosystem}')",
+  "sampled_total": 40,
+  "schema": "suspect.eval.r9-evm-map-packet-manifest/v1",
+  "seed": 2026122609,
+  "stratification": "round-robin equal allocation across claim types, then round-robin equal allocation across repositories within each claim type, spilling overflow to strata with remaining capacity",
+  "target": 40
+}

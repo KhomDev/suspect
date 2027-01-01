@@ -1,0 +1,594 @@
+{
+  "accuracy_definition": "strict = adjudicated correct / n; lenient = (correct + ambiguous) / n",
+  "agreement": {
+    "cells": 62,
+    "cohen_kappa_raw_before_adjudication": 0.601,
+    "confusion_reader_a_rows_reader_b_cols": {
+      "ambiguous": {
+        "ambiguous": 2,
+        "correct": 0,
+        "incorrect": 4
+      },
+      "correct": {
+        "ambiguous": 1,
+        "correct": 34,
+        "incorrect": 7
+      },
+      "incorrect": {
+        "ambiguous": 0,
+        "correct": 1,
+        "incorrect": 13
+      }
+    },
+    "disagreement_list": [
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "1bc0b9fec8ca402c",
+        "claim_type": "binding",
+        "packet_index": 2,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "correct",
+        "cell_id": "954cd66eedbaf3eb",
+        "claim_type": "binding",
+        "packet_index": 6,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "c7796cea0957208e",
+        "claim_type": "binding",
+        "packet_index": 7,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "d3209a3fee2d47dc",
+        "claim_type": "binding",
+        "packet_index": 8,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "69cae7211c021745",
+        "claim_type": "unbound",
+        "packet_index": 24,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "e0c01a81eaae308d",
+        "claim_type": "unbound",
+        "packet_index": 25,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "fd751d1c21fbe02d",
+        "claim_type": "unbound",
+        "packet_index": 26,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "correct",
+        "cell_id": "a29d6fc8ca2e6f44",
+        "claim_type": "disagreement",
+        "packet_index": 31,
+        "reader_a": "correct",
+        "reader_b": "ambiguous"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "f407829eb509d2c2",
+        "claim_type": "disagreement",
+        "packet_index": 32,
+        "reader_a": "ambiguous",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "b9041faac3d46959",
+        "claim_type": "disagreement",
+        "packet_index": 38,
+        "reader_a": "ambiguous",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "a5af16754500b029",
+        "claim_type": "disagreement",
+        "packet_index": 40,
+        "reader_a": "ambiguous",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "88c58a177dac059b",
+        "claim_type": "no_signer",
+        "packet_index": 47,
+        "reader_a": "incorrect",
+        "reader_b": "correct"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "6699d6eca1a1c754",
+        "claim_type": "unknown",
+        "packet_index": 61,
+        "reader_a": "ambiguous",
+        "reader_b": "incorrect"
+      }
+    ],
+    "disagreements": 13,
+    "observed_agreement": 0.7903
+  },
+  "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+  "packet_sha256": "92729fd9f2d9c6c6efe514539132e076c4f0a50cebc95247d54be254d13cec95",
+  "precision_gate": {
+    "lenient_rate": 0.6613,
+    "lenient_wilson_95_low": 0.5372,
+    "strict_pass": false,
+    "strict_rate": 0.5806,
+    "strict_wilson_95_low": 0.4567,
+    "target": "overall accuracy >= 90% with Wilson 95% lower bound >= 80% (Amendment 11 section 3)"
+  },
+  "raw_reader_accuracy": {
+    "reader_a": {
+      "correct": 42,
+      "counts": {
+        "ambiguous": 6,
+        "correct": 42,
+        "incorrect": 14
+      },
+      "n": 62,
+      "rate": 0.6774,
+      "wilson_95_high": 0.7805,
+      "wilson_95_low": 0.5537
+    },
+    "reader_b": {
+      "correct": 35,
+      "counts": {
+        "ambiguous": 3,
+        "correct": 35,
+        "incorrect": 24
+      },
+      "n": 62,
+      "rate": 0.5645,
+      "wilson_95_high": 0.6806,
+      "wilson_95_low": 0.4409
+    }
+  },
+  "reader_kind": "ai",
+  "reader_note": "AI readers, not human. Both readers are AI passes by the same R7 research agent: reader A judged from the source lines at the reported span, reader B from the full instruction, helper and Accounts-struct context. They are not independent human auditors.",
+  "root_causes_non_correct": {
+    "frontend_gap": 10,
+    "relation_norm": 5,
+    "rendering": 6,
+    "source_ambiguous": 5
+  },
+  "schema": "suspect.eval.r7-metrics-report/v1",
+  "seed": 20261225,
+  "strata": [
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 5,
+        "correct": 36,
+        "incorrect": 21
+      },
+      "denominator": 62,
+      "kappa": 0.601,
+      "lenient_numerator_correct_or_ambiguous": 41,
+      "lenient_rate": 0.6613,
+      "lenient_wilson_95_high": 0.7666,
+      "lenient_wilson_95_low": 0.5372,
+      "numerator": 36,
+      "rate": 0.5806,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "overall",
+      "wilson_95_high": 0.6952,
+      "wilson_95_low": 0.4567
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 7,
+        "incorrect": 7
+      },
+      "denominator": 14,
+      "kappa": 0.4615,
+      "lenient_numerator_correct_or_ambiguous": 7,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_high": 0.732,
+      "lenient_wilson_95_low": 0.268,
+      "numerator": 7,
+      "rate": 0.5,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:binding",
+      "wilson_95_high": 0.732,
+      "wilson_95_low": 0.268
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 11,
+        "incorrect": 3
+      },
+      "denominator": 14,
+      "kappa": 0.0,
+      "lenient_numerator_correct_or_ambiguous": 11,
+      "lenient_rate": 0.7857,
+      "lenient_wilson_95_high": 0.9243,
+      "lenient_wilson_95_low": 0.5241,
+      "numerator": 11,
+      "rate": 0.7857,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unbound",
+      "wilson_95_high": 0.9243,
+      "wilson_95_low": 0.5241
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 3,
+        "correct": 7,
+        "incorrect": 4
+      },
+      "denominator": 14,
+      "kappa": 0.5625,
+      "lenient_numerator_correct_or_ambiguous": 10,
+      "lenient_rate": 0.7143,
+      "lenient_wilson_95_high": 0.8828,
+      "lenient_wilson_95_low": 0.4535,
+      "numerator": 7,
+      "rate": 0.5,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:disagreement",
+      "wilson_95_high": 0.732,
+      "wilson_95_low": 0.268
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 1,
+        "correct": 3,
+        "incorrect": 2
+      },
+      "denominator": 6,
+      "kappa": 0.6667,
+      "lenient_numerator_correct_or_ambiguous": 4,
+      "lenient_rate": 0.6667,
+      "lenient_wilson_95_high": 0.9032,
+      "lenient_wilson_95_low": 0.3,
+      "numerator": 3,
+      "rate": 0.5,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:no_signer",
+      "wilson_95_high": 0.8124,
+      "wilson_95_low": 0.1876
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 1,
+        "correct": 8,
+        "incorrect": 5
+      },
+      "denominator": 14,
+      "kappa": 0.8727,
+      "lenient_numerator_correct_or_ambiguous": 9,
+      "lenient_rate": 0.6429,
+      "lenient_wilson_95_high": 0.8366,
+      "lenient_wilson_95_low": 0.3876,
+      "numerator": 8,
+      "rate": 0.5714,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unknown",
+      "wilson_95_high": 0.7862,
+      "wilson_95_low": 0.3259
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 4,
+        "correct": 33,
+        "incorrect": 12
+      },
+      "denominator": 49,
+      "kappa": 0.6591,
+      "lenient_numerator_correct_or_ambiguous": 37,
+      "lenient_rate": 0.7551,
+      "lenient_wilson_95_high": 0.854,
+      "lenient_wilson_95_low": 0.6191,
+      "numerator": 33,
+      "rate": 0.6735,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "framework:anchor",
+      "wilson_95_high": 0.7879,
+      "wilson_95_low": 0.5338
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 1,
+        "correct": 3,
+        "incorrect": 9
+      },
+      "denominator": 13,
+      "kappa": 0.2857,
+      "lenient_numerator_correct_or_ambiguous": 4,
+      "lenient_rate": 0.3077,
+      "lenient_wilson_95_high": 0.5763,
+      "lenient_wilson_95_low": 0.1268,
+      "numerator": 3,
+      "rate": 0.2308,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "framework:native",
+      "wilson_95_high": 0.5026,
+      "wilson_95_low": 0.0818
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 6,
+        "incorrect": 4
+      },
+      "denominator": 10,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 6,
+      "lenient_rate": 0.6,
+      "lenient_wilson_95_high": 0.8318,
+      "lenient_wilson_95_low": 0.3127,
+      "numerator": 6,
+      "rate": 0.6,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:binding|framework:anchor",
+      "wilson_95_high": 0.8318,
+      "wilson_95_low": 0.3127
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 1,
+        "incorrect": 3
+      },
+      "denominator": 4,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 1,
+      "lenient_rate": 0.25,
+      "lenient_wilson_95_high": 0.6994,
+      "lenient_wilson_95_low": 0.0456,
+      "numerator": 1,
+      "rate": 0.25,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:binding|framework:native",
+      "wilson_95_high": 0.6994,
+      "wilson_95_low": 0.0456
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 10
+      },
+      "denominator": 10,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 10,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "numerator": 10,
+      "rate": 1.0,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unbound|framework:anchor",
+      "wilson_95_high": 1.0,
+      "wilson_95_low": 0.7225
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 1,
+        "incorrect": 3
+      },
+      "denominator": 4,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 1,
+      "lenient_rate": 0.25,
+      "lenient_wilson_95_high": 0.6994,
+      "lenient_wilson_95_low": 0.0456,
+      "numerator": 1,
+      "rate": 0.25,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:unbound|framework:native",
+      "wilson_95_high": 0.6994,
+      "wilson_95_low": 0.0456
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 3,
+        "correct": 7,
+        "incorrect": 4
+      },
+      "denominator": 14,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 10,
+      "lenient_rate": 0.7143,
+      "lenient_wilson_95_high": 0.8828,
+      "lenient_wilson_95_low": 0.4535,
+      "numerator": 7,
+      "rate": 0.5,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:disagreement|framework:anchor",
+      "wilson_95_high": 0.732,
+      "wilson_95_low": 0.268
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "correct": 2
+      },
+      "denominator": 2,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 2,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.3424,
+      "numerator": 2,
+      "rate": 1.0,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:no_signer|framework:anchor",
+      "wilson_95_high": 1.0,
+      "wilson_95_low": 0.3424
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 1,
+        "correct": 1,
+        "incorrect": 2
+      },
+      "denominator": 4,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 2,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_high": 0.85,
+      "lenient_wilson_95_low": 0.15,
+      "numerator": 1,
+      "rate": 0.25,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:no_signer|framework:native",
+      "wilson_95_high": 0.6994,
+      "wilson_95_low": 0.0456
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "ambiguous": 1,
+        "correct": 8,
+        "incorrect": 4
+      },
+      "denominator": 13,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 9,
+      "lenient_rate": 0.6923,
+      "lenient_wilson_95_high": 0.8732,
+      "lenient_wilson_95_low": 0.4237,
+      "numerator": 8,
+      "rate": 0.6154,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unknown|framework:anchor",
+      "wilson_95_high": 0.8229,
+      "wilson_95_low": 0.3552
+    },
+    {
+      "artifact": "eval/r7/labels_adjudicated.jsonl",
+      "command": "python3 eval/tools/r7_map_stats.py --dir eval/r7 --out eval/r7/map_accuracy_baseline.json",
+      "commit": "3a81a32717267cd4f05eb764d4068212ce49571c",
+      "counts": {
+        "incorrect": 1
+      },
+      "denominator": 1,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 0,
+      "lenient_rate": 0.0,
+      "lenient_wilson_95_high": 0.7935,
+      "lenient_wilson_95_low": 0.0,
+      "numerator": 0,
+      "rate": 0.0,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:unknown|framework:native",
+      "wilson_95_high": 0.7935,
+      "wilson_95_low": 0.0
+    }
+  ]
+}

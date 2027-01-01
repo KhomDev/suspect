@@ -1,0 +1,197 @@
+{
+  "binary": "/workspace/suspect-r9/r9-suspect",
+  "binary_version": "suspect 0.2.0",
+  "ecosystem": "foundry",
+  "packet_sha256": "b0d181cdca1488d2b9c5a81af2094f47d14a7b29ebe535ae6d477b0eafa1d660",
+  "plan": {
+    "binding": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 326,
+        "github.com/Uniswap/permit2": 9,
+        "github.com/Uniswap/v4-periphery": 42,
+        "github.com/Vectorized/solady": 87
+      },
+      "eligible_population": 464,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 3,
+        "github.com/Uniswap/permit2": 3,
+        "github.com/Uniswap/v4-periphery": 2,
+        "github.com/Vectorized/solady": 2
+      }
+    },
+    "disagreement": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 2,
+        "github.com/Uniswap/v4-periphery": 3,
+        "github.com/Vectorized/solady": 6
+      },
+      "eligible_population": 11,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 2,
+        "github.com/Uniswap/v4-periphery": 3,
+        "github.com/Vectorized/solady": 5
+      }
+    },
+    "no_signer": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 57,
+        "github.com/Uniswap/permit2": 6,
+        "github.com/Uniswap/v4-periphery": 12,
+        "github.com/Vectorized/solady": 25
+      },
+      "eligible_population": 100,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 3,
+        "github.com/Uniswap/permit2": 3,
+        "github.com/Uniswap/v4-periphery": 2,
+        "github.com/Vectorized/solady": 2
+      }
+    },
+    "unbound": {
+      "census": false,
+      "eligible_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 194,
+        "github.com/Uniswap/permit2": 19,
+        "github.com/Uniswap/v4-periphery": 45,
+        "github.com/Vectorized/solady": 197
+      },
+      "eligible_population": 455,
+      "sampled": 10,
+      "sampled_by_repo": {
+        "github.com/OpenZeppelin/openzeppelin-contracts": 3,
+        "github.com/Uniswap/permit2": 3,
+        "github.com/Uniswap/v4-periphery": 2,
+        "github.com/Vectorized/solady": 2
+      }
+    },
+    "unknown": {
+      "census": true,
+      "eligible_by_repo": {},
+      "eligible_population": 0,
+      "sampled": 0,
+      "sampled_by_repo": {}
+    }
+  },
+  "population": 1030,
+  "repos": [
+    {
+      "by_claim_type": {
+        "binding": 87,
+        "disagreement": 6,
+        "no_signer": 25,
+        "unbound": 197
+      },
+      "cells": 315,
+      "commit": "213c210e269b143b8e5728ac823aa71dbad2719d",
+      "coverage": "1295 of 1295 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "foundry/solady",
+      "framework": "solidity",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 54686,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/Vectorized/solady",
+      "summary": {
+        "accounts": 429,
+        "coverage": "1295 of 1295 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 6,
+        "instructions": 185,
+        "unbound_accounts": 197
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    },
+    {
+      "by_claim_type": {
+        "binding": 9,
+        "no_signer": 6,
+        "unbound": 19
+      },
+      "cells": 34,
+      "commit": "a9f1e5cd88aa4899b027861837498353857a1f50",
+      "coverage": "84 of 84 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "foundry/permit2",
+      "framework": "solidity",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 955,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/Uniswap/permit2",
+      "summary": {
+        "accounts": 38,
+        "coverage": "84 of 84 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 12,
+        "unbound_accounts": 19
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    },
+    {
+      "by_claim_type": {
+        "binding": 326,
+        "disagreement": 2,
+        "no_signer": 57,
+        "unbound": 194
+      },
+      "cells": 579,
+      "commit": "2b7bc6f0a0e919d94291716647d6df32204ed40e",
+      "coverage": "3325 of 3325 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "foundry/openzeppelin-contracts",
+      "framework": "solidity",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 51355,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "summary": {
+        "accounts": 766,
+        "coverage": "3325 of 3325 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 2,
+        "instructions": 475,
+        "unbound_accounts": 194
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    },
+    {
+      "by_claim_type": {
+        "binding": 42,
+        "disagreement": 3,
+        "no_signer": 12,
+        "unbound": 45
+      },
+      "cells": 102,
+      "commit": "1e1d8e9a8cc18ff82c88754e02f7740e83f11b73",
+      "coverage": "350 of 350 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "foundry/v4-periphery",
+      "framework": "solidity",
+      "frontend_args": [],
+      "ir_unknowns": 0,
+      "loc": 11219,
+      "map_footer_unknowns": null,
+      "repo": "https://github.com/Uniswap/v4-periphery",
+      "summary": {
+        "accounts": 117,
+        "coverage": "350 of 350 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 3,
+        "instructions": 50,
+        "unbound_accounts": 45
+      },
+      "unsupported": false,
+      "unsupported_reasons": []
+    }
+  ],
+  "rng": "random.Random(f'{seed}:{ecosystem}')",
+  "sampled_total": 40,
+  "schema": "suspect.eval.r9-evm-map-packet-manifest/v1",
+  "seed": 2026122609,
+  "stratification": "round-robin equal allocation across claim types, then round-robin equal allocation across repositories within each claim type, spilling overflow to strata with remaining capacity",
+  "target": 40
+}

@@ -1,0 +1,553 @@
+{
+  "accuracy_definition": "strict = adjudicated correct / n; lenient = (correct + ambiguous) / n",
+  "agreement": {
+    "cells": 60,
+    "cohen_kappa_raw_before_adjudication": 0.3333,
+    "confusion_reader_a_rows_reader_b_cols": {
+      "ambiguous": {
+        "ambiguous": 0,
+        "correct": 0,
+        "incorrect": 0
+      },
+      "correct": {
+        "ambiguous": 3,
+        "correct": 51,
+        "incorrect": 4
+      },
+      "incorrect": {
+        "ambiguous": 0,
+        "correct": 0,
+        "incorrect": 2
+      }
+    },
+    "disagreement_list": [
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "e7a42507f85e517d",
+        "claim_type": "binding",
+        "packet_index": 11,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "6509731c328a8521",
+        "claim_type": "binding",
+        "packet_index": 12,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "5b0252d44c0a7d4b",
+        "claim_type": "unbound",
+        "packet_index": 26,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "95218179d71900da",
+        "claim_type": "disagreement",
+        "packet_index": 33,
+        "reader_a": "correct",
+        "reader_b": "ambiguous"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "14efb6538d14a7a8",
+        "claim_type": "disagreement",
+        "packet_index": 34,
+        "reader_a": "correct",
+        "reader_b": "ambiguous"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "fc0e5f59a0a01890",
+        "claim_type": "disagreement",
+        "packet_index": 44,
+        "reader_a": "correct",
+        "reader_b": "ambiguous"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "8777a1a8347a66aa",
+        "claim_type": "unknown",
+        "packet_index": 52,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      }
+    ],
+    "disagreements": 7,
+    "observed_agreement": 0.8833
+  },
+  "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+  "non_correct_cells": [
+    {
+      "account": "custody_oracle_account",
+      "claim_type": "binding",
+      "evidence": "get_pnl.rs:47 has constraint = custody_oracle_account.key() == custody.oracle.oracle_account, which binds it to custody, yet map claims bound to: nothing",
+      "framework": "anchor",
+      "instruction": "get_pnl",
+      "packet_index": 5,
+      "program": "perpetuals",
+      "root_cause": "frontend_gap",
+      "source_span": "programs/perpetuals/src/instructions/get_pnl.rs:47",
+      "verdict": "incorrect"
+    },
+    {
+      "account": "tmp_storage_pda",
+      "claim_type": "binding",
+      "evidence": "light-protocol-v1 processor.rs:226 checks tmp_storage_pda_data.signing_address != *signer_account.key (binding to signer_account), not a fixed address constraint on tmp_storage_pda",
+      "framework": "native",
+      "instruction": "Ok",
+      "packet_index": 11,
+      "program": "light-protocol-v1",
+      "root_cause": "frontend_gap",
+      "source_span": "program/src/processor.rs:33",
+      "verdict": "incorrect"
+    },
+    {
+      "account": "vesting_account",
+      "claim_type": "binding",
+      "evidence": "token-vesting processor.rs:277,321 mutates vesting_account via borrow_mut() and binds state.destination_address at line 295, but map reports read-only and bound to: nothing",
+      "framework": "native",
+      "instruction": "ChangeDestination",
+      "packet_index": 12,
+      "program": "token-vesting",
+      "root_cause": "frontend_gap",
+      "source_span": "program/src/processor.rs:277",
+      "verdict": "incorrect"
+    },
+    {
+      "account": "vesting_account",
+      "claim_type": "binding",
+      "evidence": "token-vesting processor.rs:194 reports bogus span :0 for vesting_account.writable and bound to: nothing despite destination_address check at line 213",
+      "framework": "native",
+      "instruction": "Unlock",
+      "packet_index": 13,
+      "program": "token-vesting",
+      "root_cause": "frontend_gap",
+      "source_span": "program/src/processor.rs:194",
+      "verdict": "incorrect"
+    },
+    {
+      "account": "nullifier1_pda",
+      "claim_type": "unbound",
+      "evidence": "light-protocol-v1 processor.rs:146 passes nullifier1_pda into check_and_insert_nullifier -> create_and_check_pda, but map still lists it as unbound",
+      "framework": "native",
+      "instruction": "Ok",
+      "packet_index": 26,
+      "program": "light-protocol-v1",
+      "root_cause": "frontend_gap",
+      "source_span": "program/src/processor.rs:59",
+      "verdict": "incorrect"
+    },
+    {
+      "account": null,
+      "claim_type": "disagreement",
+      "evidence": "clockwork delete_snapshot/process_entry.rs:32-38 uses snapshot_entry.snapshot_frame.as_ref() in seeds plus has_one = snapshot_frame, which is semantically equivalent to snapshot_frame.key()",
+      "framework": "anchor",
+      "instruction": null,
+      "packet_index": 33,
+      "program": "clockwork",
+      "root_cause": "source_ambiguous",
+      "source_span": null,
+      "verdict": "ambiguous"
+    },
+    {
+      "account": null,
+      "claim_type": "disagreement",
+      "evidence": "perpetuals open_position.rs:138-146 enforces custody.key() != collateral_custody.key() only on the use_collateral_custody branch and equality on the else branch",
+      "framework": "anchor",
+      "instruction": null,
+      "packet_index": 34,
+      "program": "perpetuals",
+      "root_cause": "source_ambiguous",
+      "source_span": null,
+      "verdict": "ambiguous"
+    },
+    {
+      "account": null,
+      "claim_type": "disagreement",
+      "evidence": "quarry delegate_* instructions sign with PDA seeds containing operator.base rather than an explicit base.key() account seed constraint",
+      "framework": "anchor",
+      "instruction": null,
+      "packet_index": 44,
+      "program": "quarry",
+      "root_cause": "source_ambiguous",
+      "source_span": null,
+      "verdict": "ambiguous"
+    },
+    {
+      "account": null,
+      "claim_type": "unknown",
+      "evidence": "perpetuals multisig.rs:54 calls std::hash::Hasher::write on AHasher, not the crate's io::Write::write impl in upgrade_custody.rs:34",
+      "framework": "anchor",
+      "instruction": "add_custody",
+      "packet_index": 52,
+      "program": "perpetuals",
+      "root_cause": "rendering",
+      "source_span": "programs/perpetuals/src/state/multisig.rs:54",
+      "verdict": "incorrect"
+    }
+  ],
+  "packet_sha256": "fa0202bcc98302966d64089d7c21d9e82254ddf92ef4d5e16c3a66c7223d3829",
+  "precision_gate": {
+    "lenient_rate": 0.9,
+    "lenient_wilson_95_low": 0.7985,
+    "strict_pass": false,
+    "strict_rate": 0.85,
+    "strict_wilson_95_low": 0.7389,
+    "target": "overall accuracy >= 90% with Wilson 95% lower bound >= 80% (Amendment 11 section 3)"
+  },
+  "raw_reader_accuracy": {
+    "reader_a": {
+      "correct": 58,
+      "counts": {
+        "correct": 58,
+        "incorrect": 2
+      },
+      "n": 60,
+      "rate": 0.9667,
+      "wilson_95_high": 0.9908,
+      "wilson_95_low": 0.8864
+    },
+    "reader_b": {
+      "correct": 51,
+      "counts": {
+        "ambiguous": 3,
+        "correct": 51,
+        "incorrect": 6
+      },
+      "n": 60,
+      "rate": 0.85,
+      "wilson_95_high": 0.919,
+      "wilson_95_low": 0.7389
+    }
+  },
+  "reader_kind": "ai",
+  "reader_note": "AI readers, not human. Reader A judged from narrow reported-span context; Reader B judged from full instruction, helper, and Accounts-struct context. Use eval/r8/human_calibration_packet.md for independent human calibration.",
+  "root_causes_non_correct": {
+    "frontend_gap": 5,
+    "rendering": 1,
+    "source_ambiguous": 3
+  },
+  "schema": "suspect.eval.r8-metrics-report/v1",
+  "seed": 2026122608,
+  "strata": [
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "ambiguous": 3,
+        "correct": 51,
+        "incorrect": 6
+      },
+      "denominator": 60,
+      "kappa": 0.3333,
+      "lenient_numerator_correct_or_ambiguous": 54,
+      "lenient_rate": 0.9,
+      "lenient_wilson_95_high": 0.9534,
+      "lenient_wilson_95_low": 0.7985,
+      "numerator": 51,
+      "rate": 0.85,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "overall",
+      "wilson_95_high": 0.919,
+      "wilson_95_low": 0.7389
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 11,
+        "incorrect": 4
+      },
+      "denominator": 15,
+      "kappa": 0.5946,
+      "lenient_numerator_correct_or_ambiguous": 11,
+      "lenient_rate": 0.7333,
+      "lenient_wilson_95_high": 0.891,
+      "lenient_wilson_95_low": 0.4805,
+      "numerator": 11,
+      "rate": 0.7333,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:binding",
+      "wilson_95_high": 0.891,
+      "wilson_95_low": 0.4805
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 14,
+        "incorrect": 1
+      },
+      "denominator": 15,
+      "kappa": 0.0,
+      "lenient_numerator_correct_or_ambiguous": 14,
+      "lenient_rate": 0.9333,
+      "lenient_wilson_95_high": 0.9881,
+      "lenient_wilson_95_low": 0.7018,
+      "numerator": 14,
+      "rate": 0.9333,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unbound",
+      "wilson_95_high": 0.9881,
+      "wilson_95_low": 0.7018
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "ambiguous": 3,
+        "correct": 12
+      },
+      "denominator": 15,
+      "kappa": 0.0,
+      "lenient_numerator_correct_or_ambiguous": 15,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.7961,
+      "numerator": 12,
+      "rate": 0.8,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:disagreement",
+      "wilson_95_high": 0.9295,
+      "wilson_95_low": 0.5481
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 14,
+        "incorrect": 1
+      },
+      "denominator": 15,
+      "kappa": 0.0,
+      "lenient_numerator_correct_or_ambiguous": 14,
+      "lenient_rate": 0.9333,
+      "lenient_wilson_95_high": 0.9881,
+      "lenient_wilson_95_low": 0.7018,
+      "numerator": 14,
+      "rate": 0.9333,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unknown",
+      "wilson_95_high": 0.9881,
+      "wilson_95_low": 0.7018
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "ambiguous": 3,
+        "correct": 47,
+        "incorrect": 2
+      },
+      "denominator": 52,
+      "kappa": 0.318,
+      "lenient_numerator_correct_or_ambiguous": 50,
+      "lenient_rate": 0.9615,
+      "lenient_wilson_95_high": 0.9894,
+      "lenient_wilson_95_low": 0.8702,
+      "numerator": 47,
+      "rate": 0.9038,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "framework:anchor",
+      "wilson_95_high": 0.9582,
+      "wilson_95_low": 0.7939
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 4,
+        "incorrect": 4
+      },
+      "denominator": 8,
+      "kappa": 0.25,
+      "lenient_numerator_correct_or_ambiguous": 4,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_high": 0.7848,
+      "lenient_wilson_95_low": 0.2152,
+      "numerator": 4,
+      "rate": 0.5,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "framework:native",
+      "wilson_95_high": 0.7848,
+      "wilson_95_low": 0.2152
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 10,
+        "incorrect": 1
+      },
+      "denominator": 11,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 10,
+      "lenient_rate": 0.9091,
+      "lenient_wilson_95_high": 0.9838,
+      "lenient_wilson_95_low": 0.6226,
+      "numerator": 10,
+      "rate": 0.9091,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:binding|framework:anchor",
+      "wilson_95_high": 0.9838,
+      "wilson_95_low": 0.6226
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 1,
+        "incorrect": 3
+      },
+      "denominator": 4,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 1,
+      "lenient_rate": 0.25,
+      "lenient_wilson_95_high": 0.6994,
+      "lenient_wilson_95_low": 0.0456,
+      "numerator": 1,
+      "rate": 0.25,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:binding|framework:native",
+      "wilson_95_high": 0.6994,
+      "wilson_95_low": 0.0456
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 11
+      },
+      "denominator": 11,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 11,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.7412,
+      "numerator": 11,
+      "rate": 1.0,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unbound|framework:anchor",
+      "wilson_95_high": 1.0,
+      "wilson_95_low": 0.7412
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 3,
+        "incorrect": 1
+      },
+      "denominator": 4,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 3,
+      "lenient_rate": 0.75,
+      "lenient_wilson_95_high": 0.9544,
+      "lenient_wilson_95_low": 0.3006,
+      "numerator": 3,
+      "rate": 0.75,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": true,
+      "stratum": "claim_type:unbound|framework:native",
+      "wilson_95_high": 0.9544,
+      "wilson_95_low": 0.3006
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "ambiguous": 3,
+        "correct": 12
+      },
+      "denominator": 15,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 15,
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.7961,
+      "numerator": 12,
+      "rate": 0.8,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:disagreement|framework:anchor",
+      "wilson_95_high": 0.9295,
+      "wilson_95_low": 0.5481
+    },
+    {
+      "artifact": "eval/r8/labels_unseen_adjudicated.jsonl",
+      "command": "python3 eval/tools/r8_map_stats.py --dir eval/r8 --out eval/r8/map_accuracy_baseline_unseen.json",
+      "commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+      "counts": {
+        "correct": 14,
+        "incorrect": 1
+      },
+      "denominator": 15,
+      "kappa": null,
+      "lenient_numerator_correct_or_ambiguous": 14,
+      "lenient_rate": 0.9333,
+      "lenient_wilson_95_high": 0.9881,
+      "lenient_wilson_95_low": 0.7018,
+      "numerator": 14,
+      "rate": 0.9333,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r8-metrics/v1",
+      "small_n": false,
+      "stratum": "claim_type:unknown|framework:anchor",
+      "wilson_95_high": 0.9881,
+      "wilson_95_low": 0.7018
+    }
+  ]
+}

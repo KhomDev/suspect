@@ -1,0 +1,1159 @@
+{
+ "suspect_commit": "ce745b40c4ed03908d9b265de2a98f3c7dde2a9d",
+ "drawn_per_type": {
+  "binding": 20,
+  "unbound": 20,
+  "disagreement": 20,
+  "no_signer": 5,
+  "unknown": 20
+ },
+ "claims": [
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "unknown",
+   "claim": "In instruction `create_market` (src/lib.rs:37-42), the tool could not follow this place, which may hold a check on `collateral_mint`: checked in a form this tool does not follow: `ext_type != 1` (src/instructions/create_market.rs:144).",
+   "places": [
+    "src/instructions/create_market.rs:144"
+   ],
+   "id": "r1-001",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "binding",
+   "claim": "In instruction `cancel_mint` (src/lib.rs:177-179), account `global_state` is tied to account `wsxmr_mint` by field equality, declared on wsxmr_mint, at src/instructions/mint_flow.rs:1538. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/mint_flow.rs:1508",
+    "src/instructions/mint_flow.rs:1538"
+   ],
+   "id": "r1-002",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "binding",
+   "claim": "In instruction `burn_claims` (src/lib.rs:418-463), account `claim_mint` is tied to account `pool` by field equality, at src/lib.rs:1763. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:1758",
+    "src/lib.rs:1763"
+   ],
+   "id": "r1-003",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "NadirAliOfficial/Char-Coin",
+   "type": "disagreement",
+   "claim": "State type `ConfigAccount`, relation `config.admin == admin.key()`. Always enforced in `staking_initialize` (account `config_account` with `authority`, src/staking.rs:334); `change_emergency_state_handler` (account `config_account` with `payer`, src/security.rs:16); `register_charity_handler` (account `config_account` with `registrar`, src/donation.rs:171); `update_settings` (account `config`, src/lib.rs:305); `set_reward_percentage_handler` (account `config_account`, src/staking.rs:373). Instruction `request_unstake_handler` also writes this state type (account `config_account`, src/staking.rs:490) and does not enforce it.",
+   "places": [
+    "src/staking.rs:490",
+    "src/staking.rs:334",
+    "src/security.rs:16",
+    "src/donation.rs:171"
+   ],
+   "id": "r1-004",
+   "commit": "703c916936124aac7f11e5aa52ac17f619de891c",
+   "root": "programs/charcoin"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unbound",
+   "claim": "In instruction `change_gateway_fee_recipient` (src/lib.rs:110-112), no check was found for account `new_fee_recipient` (src/instructions/gateway/change_gateway_fee_recipient.rs:17).",
+   "places": [
+    "src/instructions/gateway/change_gateway_fee_recipient.rs:17",
+    "src/instructions/gateway/change_gateway_fee_recipient.rs:5-29",
+    "src/instructions/gateway/change_gateway_fee_recipient.rs:33-55",
+    "src/lib.rs:110-112"
+   ],
+   "id": "r1-005",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "unknown",
+   "claim": "In instruction `add_liquidity` (src/lib.rs:115-120), the tool could not follow this place, which may hold a check on `instructions_sysvar`: the body of `load_instruction_at_checked` is not in this source tree (src/utils/liquidity_delta_circuit_breaker.rs:33).",
+   "places": [
+    "src/utils/liquidity_delta_circuit_breaker.rs:33"
+   ],
+   "id": "r1-006",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "disagreement",
+   "claim": "State type `TokenMinter`, relation `pauser == pauser.key()`. Always enforced in `pause` (account `token_minter`, src/token_minter_v2/instructions/pause.rs:35); `unpause` (account `token_minter`, src/token_minter_v2/instructions/unpause.rs:35). Instruction `update_pauser` also writes this state type (account `token_minter`, src/token_minter_v2/instructions/update_pauser.rs:41) and does not enforce it.",
+   "places": [
+    "src/token_minter_v2/instructions/update_pauser.rs:41",
+    "src/token_minter_v2/instructions/pause.rs:35",
+    "src/token_minter_v2/instructions/unpause.rs:35"
+   ],
+   "id": "r1-007",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "unknown",
+   "claim": "In instruction `migrate_validator_account` (src/lib.rs:1753-1799), the tool could not follow this place, which may hold a check on `validator_account`: checked in a form this tool does not follow: `validator_account.data == ValidatorAccount::DISCRIMINATOR` (src/lib.rs:1763).",
+   "places": [
+    "src/lib.rs:1763"
+   ],
+   "id": "r1-008",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "binding",
+   "claim": "In instruction `withdraw_charity` (src/lib.rs:298-302), account `beneficiary` is tied to account `charity` by PDA seeds, declared on charity, at src/instructions/withdraw_charity.rs:10-13. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/withdraw_charity.rs:18",
+    "src/instructions/withdraw_charity.rs:10-13"
+   ],
+   "id": "r1-009",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "disagreement",
+   "claim": "State type `UserPayment`, relation `owner == owner.key()`. Always enforced in `create_payment_policy` (account `user_payment` with `user`, src/instructions/payment/create_payment_policy.rs:13); `delete_payment_policy` (account `user_payment`, src/instructions/payment/delete_payment_policy.rs:20); `delete_user_payment` (account `user_payment`, src/instructions/user/delete_user_payment.rs:19); `create_composable_policy` (account `user_payment` with `user`, src/instructions/composable/create_composable_policy.rs:41); `delete_composable_policy` (account `user_payment`, src/instructions/composable/delete_composable_policy.rs:19); `change_composable_status` (account `user_payment`, src/instructions/composable/change_composable_status.rs:14). Instruction `execute_payment` also writes this state type (account `user_payment`, src/shared/schedule.rs:392) and enforces it only sometimes: payment_policy.policy_type is `PolicyType::Milestone { milestone_amounts, milestone_timestamp....",
+   "places": [
+    "src/shared/schedule.rs:392",
+    "src/instructions/payment/create_payment_policy.rs:13",
+    "src/instructions/payment/delete_payment_policy.rs:20",
+    "src/instructions/user/delete_user_payment.rs:19"
+   ],
+   "id": "r1-010",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "unknown",
+   "claim": "In instruction `initialize` (src/lib.rs:208-349), the tool could not follow this place, which may hold a check on `program_data`, `upgrade_authority`: checked in a form this tool does not follow: `upgrade_authority.key() == authority` (src/lib.rs:254).",
+   "places": [
+    "src/lib.rs:254"
+   ],
+   "id": "r1-011",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "binding",
+   "claim": "In instruction `execute_composable` (src/lib.rs:181-187), account `output_mint` is tied to account `system_program` by key equality, at src/instructions/composable/execute_composable.rs:892. Enforced only sometimes: composable_policy.forward_config.instruction_constraint.program_id != Pubkey::default() && co....",
+   "places": [
+    "src/instructions/composable/execute_composable.rs:781",
+    "src/instructions/composable/execute_composable.rs:892"
+   ],
+   "id": "r1-012",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "disagreement",
+   "claim": "State type `SettlementRoot`, relation `victim == destination.owner`. Always enforced in `slash_bond` (account `settlement_root`, src/lib.rs:1491). Instruction `claim` also writes this state type (account `settlement_root`, src/settlement.rs:482) and does not enforce it.",
+   "places": [
+    "src/settlement.rs:482",
+    "src/lib.rs:1491"
+   ],
+   "id": "r1-013",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "binding",
+   "claim": "In instruction `transact_spl` (src/lib.rs:525-711), account `fee_token_account` is tied to account `mint` by token mint, at src/lib.rs:1922. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:1920",
+    "src/lib.rs:1922"
+   ],
+   "id": "r1-014",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "disagreement",
+   "claim": "State type `Release`, relation `release_signer == release_signer.key()`. Always enforced in `release_purchase` (account `release`, src/instructions/release_purchase.rs:18); `release_purchase_via_hub` (account `release`, src/instructions/release_purchase_via_hub.rs:22); `release_revenue_share_collect` (account `release`, src/instructions/release_revenue_share_collect.rs:36); `release_revenue_share_collect_via_hub` (account `release`, src/instructions/release_revenue_share_collect_via_hub.rs:25); `release_revenue_share_transfer` (account `release`, src/instructions/release_revenue_share_transfer.rs:35); `release_claim` (account `release`, src/instructions/release_claim.rs:19). Instruction `release_open_to_limited_edition` also writes this state type (account `release`, src/instructions/release_open_to_limited_edition.rs:14) and does not enforce it.",
+   "places": [
+    "src/instructions/release_open_to_limited_edition.rs:14",
+    "src/instructions/release_purchase.rs:18",
+    "src/instructions/release_purchase_via_hub.rs:22",
+    "src/instructions/release_revenue_share_collect.rs:36"
+   ],
+   "id": "r1-015",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `lp_address == lp.key()`. Always enforced in `deposit_collateral` (account `vault`, src/instructions/vault_management.rs:805); `withdraw_collateral` (account `vault`, src/instructions/vault_management.rs:837); `set_mint_griefing_deposit` (account `vault`, src/instructions/vault_management.rs:891); `set_vault_market_metrics` (account `vault`, src/instructions/vault_management.rs:891); `set_threshold` (account `vault`, src/instructions/vault_management.rs:891); `set_max_mint_wsxmr` (account `vault`, src/instructions/vault_management.rs:891); `repay_debt` (account `vault`, src/instructions/vault_management.rs:857); `set_min_burn_amount` (account `vault`, src/instructions/vault_management.rs:891); `set_mint_timeout` (account `vault`, src/instructions/vault_management.rs:891); `set_burn_timeout` (account `vault`, src/instructions/vault_management.rs:891); `set_minter_whitelist` (account `vault`, src/instructions/vault_management.rs:891); `batch_set_minter_whitelist` (account `vault`, src/instructions/vault_management.rs:891); `deactivate_vault` (account `vault`, src/instructions/vault_management.rs:899); `reactivate_vault` (account `vault`, src/instructions/vault_management.rs:909); `provide_lp_key` (account `vault`, src/instructions/mint_flow.rs:223); `set_mint_ready` (account `vault`, src/instructions/mint_flow.rs:357); `abandon_key_provided_mint` (account `vault`, src/instructions/mint_flow.rs:801); `claim_griefing_deposit` (account `vault`, src/instructions/mint_flow.rs:959); `backstop_vault` (account `new_vault` with `new_lp`, src/instructions/auction.rs:1091); `set_max_co_lp_range` (account `vault`, src/instructions/co_lp.rs:1609); `user_open_co_lp` (account `vault`, src/instructions/co_lp.rs:1415); `fulfill_co_lp` (account `vault`, src/instructions/co_lp.rs:1495). Instruction `sweep_unclaimed_expired_mint` also writes this state type (account `vault`, src/instructions/mint_flow.rs:1439) and does not enforce it.",
+   "places": [
+    "src/instructions/mint_flow.rs:1439",
+    "src/instructions/vault_management.rs:805",
+    "src/instructions/vault_management.rs:837",
+    "src/instructions/vault_management.rs:891"
+   ],
+   "id": "r1-016",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "unknown",
+   "claim": "In instruction `request_burn` (src/lib.rs:206-224), the tool could not follow this place, which may hold a check on `user`: checked in a form this tool does not follow: `user.key() or user_pending_returns.owner == user.key()` (src/state/pending_returns.rs:32).",
+   "places": [
+    "src/state/pending_returns.rs:32"
+   ],
+   "id": "r1-017",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "no_signer",
+   "claim": "In instruction `withdraw_project` (src/lib.rs:316-320), tokens or lamports move (other at src/instructions/withdraw_project.rs:42) and no account is declared or checked as a signer.",
+   "places": [
+    "src/instructions/withdraw_project.rs:42",
+    "src/instructions/withdraw_project.rs:7-22",
+    "src/instructions/withdraw_project.rs:24-48",
+    "src/lib.rs:316-320"
+   ],
+   "id": "r1-018",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "binding",
+   "claim": "In instruction `claim_slashed_collateral` (src/lib.rs:254-259), account `global_state` is tied to account `collateral_mint` by field equality, declared on collateral_mint, at src/instructions/burn_flow.rs:1746. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/burn_flow.rs:1722",
+    "src/instructions/burn_flow.rs:1746"
+   ],
+   "id": "r1-019",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "disagreement",
+   "claim": "State type `UserPosition`, relation `pair == pair.key()`. Always enforced in `remove_collateral` (account `user_position`, src/instructions/lending/common.rs:41); `borrow` (account `user_position`, src/instructions/lending/borrow.rs:42); `repay` (account `user_position`, src/instructions/lending/common.rs:133). Instruction `liquidate` also writes this state type (account `user_position`, src/instructions/lending/liquidate.rs:38) and does not enforce it.",
+   "places": [
+    "src/instructions/lending/liquidate.rs:38",
+    "src/instructions/lending/common.rs:41",
+    "src/instructions/lending/borrow.rs:42",
+    "src/instructions/lending/common.rs:133"
+   ],
+   "id": "r1-020",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "disagreement",
+   "claim": "State type `Release`, relation `release_signer == release_signer.key()`. Always enforced in `release_purchase` (account `release`, src/instructions/release_purchase.rs:18); `release_purchase_via_hub` (account `release`, src/instructions/release_purchase_via_hub.rs:22); `release_revenue_share_collect` (account `release`, src/instructions/release_revenue_share_collect.rs:36); `release_revenue_share_collect_via_hub` (account `release`, src/instructions/release_revenue_share_collect_via_hub.rs:25); `release_revenue_share_transfer` (account `release`, src/instructions/release_revenue_share_transfer.rs:35); `release_claim` (account `release`, src/instructions/release_claim.rs:19). Instruction `release_close_edition` also writes this state type (account `release`, src/instructions/release_close_edition.rs:14) and does not enforce it.",
+   "places": [
+    "src/instructions/release_close_edition.rs:14",
+    "src/instructions/release_purchase.rs:18",
+    "src/instructions/release_purchase_via_hub.rs:22",
+    "src/instructions/release_revenue_share_collect.rs:36"
+   ],
+   "id": "r1-021",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "unbound",
+   "claim": "In instruction `contribute_individual` (src/lib.rs:191-195), no check was found for account `token_program` (src/instructions/contribute_individual.rs:15).",
+   "places": [
+    "src/instructions/contribute_individual.rs:15",
+    "src/instructions/contribute_individual.rs:8-18",
+    "src/instructions/contribute_individual.rs:20-40",
+    "src/lib.rs:191-195"
+   ],
+   "id": "r1-022",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "wen-community/wen-program-library",
+   "type": "disagreement",
+   "claim": "State type `TokenGroup`, relation `update_authority == authority.key()`. Always enforced in `add_mint_to_group` (account `group`, src/instructions/mint/group/add.rs:21); `remove_mint_from_group` (account `group`, src/instructions/mint/group/remove.rs:21). Instruction `update_group_account` also writes this state type (account `group`, src/instructions/group/update.rs:25) and does not enforce it.",
+   "places": [
+    "src/instructions/group/update.rs:25",
+    "src/instructions/mint/group/add.rs:21",
+    "src/instructions/mint/group/remove.rs:21"
+   ],
+   "id": "r1-023",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "unknown",
+   "claim": "In instruction `initialize` (src/lib.rs:47-49), the tool could not follow this place, which may hold a check on `token_messenger_minter_program`: the body of method `programdata_address` is not in this source tree (src/token_messenger_v2/instructions/initialize.rs:93-96).",
+   "places": [
+    "src/token_messenger_v2/instructions/initialize.rs:93-96"
+   ],
+   "id": "r1-024",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "unbound",
+   "claim": "In instruction `release_init_via_hub` (src/lib.rs:26-34), no check was found for account `metadata` (src/instructions/release_init_via_hub.rs:84).",
+   "places": [
+    "src/instructions/release_init_via_hub.rs:84",
+    "src/instructions/release_init_via_hub.rs:14-95",
+    "src/instructions/release_init_via_hub.rs:98-166",
+    "src/lib.rs:26-34",
+    "src/state/hub.rs:25-51",
+    "src/state/hub.rs:68-86",
+    "src/state/release.rs:119-195",
+    "src/state/release.rs:237-294",
+    "src/state/release.rs:347-403",
+    "src/state/release.rs:421-428",
+    "src/state/release.rs:430-444",
+    "src/state/release.rs:446-467",
+    "src/state/release.rs:469-471"
+   ],
+   "id": "r1-025",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "unknown",
+   "claim": "In instruction `remove_liquidity` (src/lib.rs:123-128), the tool could not follow this place, which may hold a check on `pair`: macro `generate_gamm_pair_seeds!` is not expanded (src/instructions/liquidity/remove_liquidity.rs:289).",
+   "places": [
+    "src/instructions/liquidity/remove_liquidity.rs:289"
+   ],
+   "id": "r1-026",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "NadirAliOfficial/Char-Coin",
+   "type": "binding",
+   "claim": "In instruction `buyback_burn_handler` (src/lib.rs:87-93), account `config_account` is tied to account `burn_authority` by field equality, declared on burn_authority, at src/burn.rs:25. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/burn.rs:9",
+    "src/burn.rs:25"
+   ],
+   "id": "r1-027",
+   "commit": "703c916936124aac7f11e5aa52ac17f619de891c",
+   "root": "programs/charcoin"
+  },
+  {
+   "repo": "NadirAliOfficial/Char-Coin",
+   "type": "binding",
+   "claim": "In instruction `unstake_tokens_handler` (src/lib.rs:58-65), account `staking_pool` is tied to account `pool_token_account` by field equality, declared on pool_token_account, at src/staking.rs:480. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/staking.rs:440",
+    "src/staking.rs:480"
+   ],
+   "id": "r1-028",
+   "commit": "703c916936124aac7f11e5aa52ac17f619de891c",
+   "root": "programs/charcoin"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "binding",
+   "claim": "In instruction `remove_remote_token_messenger` (src/lib.rs:90-95), account `token_messenger` is tied to account `owner` by field equality, at src/token_messenger_v2/instructions/remove_remote_token_messenger.rs:41. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/token_messenger_v2/instructions/remove_remote_token_messenger.rs:40",
+    "src/token_messenger_v2/instructions/remove_remote_token_messenger.rs:41"
+   ],
+   "id": "r1-029",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "NadirAliOfficial/Char-Coin",
+   "type": "disagreement",
+   "claim": "State type `StakingPool`, relation `token_mint == user_token_account.mint`. Always enforced in `stake_tokens_handler` (account `staking_pool`, src/staking.rs:417); `unstake_tokens_handler` (account `staking_pool` with `staking_reward_ata`, src/staking.rs:468). Instruction `release_staking_funds_handler` also writes this state type (account `staking_pool`, src/rewards.rs:414) and does not enforce it.",
+   "places": [
+    "src/rewards.rs:414",
+    "src/staking.rs:417",
+    "src/staking.rs:468"
+   ],
+   "id": "r1-030",
+   "commit": "703c916936124aac7f11e5aa52ac17f619de891c",
+   "root": "programs/charcoin"
+  },
+  {
+   "repo": "A-Network-2026/A-Network-2026",
+   "type": "disagreement",
+   "claim": "State type `PortalConfig`, relation `admin == admin.key()`. Always enforced in `set_signers` (account `config`, src/lib.rs:570); `set_caps` (account `config`, src/lib.rs:570); `set_pauser` (account `config`, src/lib.rs:570); `transfer_admin` (account `config`, src/lib.rs:570). Instruction `set_paused` also writes this state type (account `config`, src/lib.rs:251) and enforces it only sometimes: one of: config.admin == authority.key() || config.pauser == authority.key().",
+   "places": [
+    "src/lib.rs:251",
+    "src/lib.rs:570"
+   ],
+   "id": "r1-031",
+   "commit": "d1e1ca234277e05c8db4666f26b0bdcf98b0106c",
+   "root": "solana/programs/anet_portal"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "unknown",
+   "claim": "In instruction `exchange_accept` (src/lib.rs:161-166), the tool could not follow this place, which may hold a check on `exchange`: the body of method `try_lamports` is not in this source tree (src/instructions/exchange_accept.rs:215).",
+   "places": [
+    "src/instructions/exchange_accept.rs:215"
+   ],
+   "id": "r1-032",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "no_signer",
+   "claim": "In instruction `withdraw_charity` (src/lib.rs:298-302), tokens or lamports move (other at src/instructions/withdraw_charity.rs:42) and no account is declared or checked as a signer.",
+   "places": [
+    "src/instructions/withdraw_charity.rs:42",
+    "src/instructions/withdraw_charity.rs:7-22",
+    "src/instructions/withdraw_charity.rs:24-48",
+    "src/lib.rs:298-302"
+   ],
+   "id": "r1-033",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "unknown",
+   "claim": "In instruction `create_market` (src/lib.rs:37-42), the tool could not follow this place, which may hold a check on `collateral_mint`: checked in a form this tool does not follow: `ext_type != 2` (src/instructions/create_market.rs:144).",
+   "places": [
+    "src/instructions/create_market.rs:144"
+   ],
+   "id": "r1-034",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "unknown",
+   "claim": "In instruction `reset_validator_registry` (src/lib.rs:1492-1623), the tool could not follow this place, which may hold a check on `validator_registry`: checked in a form this tool does not follow: `validator_registry.data == ValidatorRegistry::DISCRIMINATOR` (src/lib.rs:1516).",
+   "places": [
+    "src/lib.rs:1516"
+   ],
+   "id": "r1-035",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "disagreement",
+   "claim": "State type `TriggerOrder`, relation `authority == user.key()`. Always enforced in `cancel_trigger_order` (account `trigger_order`, src/instructions/cancel_trigger_order.rs:27). Instruction `execute_trigger_order` also writes this state type (account `trigger_order`, src/instructions/execute_trigger_order.rs:37) and does not enforce it.",
+   "places": [
+    "src/instructions/execute_trigger_order.rs:37",
+    "src/instructions/cancel_trigger_order.rs:27"
+   ],
+   "id": "r1-036",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "binding",
+   "claim": "In instruction `withdraw` (src/lib.rs:55-57), account `vault` is tied to account `market` by PDA seeds, at src/instructions/withdraw.rs:55. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/withdraw.rs:53",
+    "src/instructions/withdraw.rs:55"
+   ],
+   "id": "r1-037",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "no_signer",
+   "claim": "In instruction `slash_bond` (src/lib.rs:1477-1536), tokens or lamports move (token-transfer at src/lib.rs:1502) and no account is declared or checked as a signer.",
+   "places": [
+    "src/lib.rs:1502",
+    "src/lib.rs:1477-1536",
+    "src/settlement.rs:607-645"
+   ],
+   "id": "r1-038",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "no_signer",
+   "claim": "In instruction `withdraw_grant` (src/lib.rs:304-308), tokens or lamports move (other at src/instructions/withdraw_grant.rs:42) and no account is declared or checked as a signer.",
+   "places": [
+    "src/instructions/withdraw_grant.rs:42",
+    "src/instructions/withdraw_grant.rs:7-22",
+    "src/instructions/withdraw_grant.rs:24-48",
+    "src/lib.rs:304-308"
+   ],
+   "id": "r1-039",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "unbound",
+   "claim": "In instruction `contribute_charity` (src/lib.rs:179-183), no check was found for account `token_program` (src/instructions/contribute_charity.rs:15).",
+   "places": [
+    "src/instructions/contribute_charity.rs:15",
+    "src/instructions/contribute_charity.rs:8-18",
+    "src/instructions/contribute_charity.rs:20-40",
+    "src/lib.rs:179-183"
+   ],
+   "id": "r1-040",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "binding",
+   "claim": "In instruction `execute_composable` (src/lib.rs:181-187), account `gateway_fee_account` is tied to account `gateway` by field equality, at src/instructions/composable/execute_composable.rs:823. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/composable/execute_composable.rs:815",
+    "src/instructions/composable/execute_composable.rs:823"
+   ],
+   "id": "r1-041",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "binding",
+   "claim": "In instruction `set_min_token_stake` (src/lib.rs:795-802), account `validator_registry` is tied to account `authority` by field equality, at src/lib.rs:2112. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:2108",
+    "src/lib.rs:2112"
+   ],
+   "id": "r1-042",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "A-Network-2026/A-Network-2026",
+   "type": "binding",
+   "claim": "In instruction `bridge_out` (src/lib.rs:206-244), account `user` is tied to account `user_token_account` by cpi-callee spl_token::burn, at src/lib.rs:218-228. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:555",
+    "src/lib.rs:218-228"
+   ],
+   "id": "r1-043",
+   "commit": "d1e1ca234277e05c8db4666f26b0bdcf98b0106c",
+   "root": "solana/programs/anet_portal"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `lp_address == lp_wsxmr_ata.owner`. Always enforced in `finalize_mint` (account `vault`, src/instructions/mint_flow.rs:1210); `cancel_mint` (account `vault`, src/instructions/mint_flow.rs:1552). Instruction `unwind_co_lp` also writes this state type (account `vault`, src/instructions/co_lp.rs:1577) and enforces it only sometimes: the optional account `lp_wsxmr_ata` is given.",
+   "places": [
+    "src/instructions/co_lp.rs:1577",
+    "src/instructions/mint_flow.rs:1210",
+    "src/instructions/mint_flow.rs:1552"
+   ],
+   "id": "r1-044",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "binding",
+   "claim": "In instruction `exchange_accept` (src/lib.rs:161-166), account `taker_sending_token_account` is tied to account `taker` by cpi-callee spl_token::transfer, at src/instructions/exchange_accept.rs:172. Enforced only sometimes: (!exchange.is_selling || exchange.initializer_sending_mint != wrapped_sol::ID) && !(exchange.....",
+   "places": [
+    "src/instructions/exchange_accept.rs:38",
+    "src/instructions/exchange_accept.rs:172"
+   ],
+   "id": "r1-045",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "unbound",
+   "claim": "In instruction `contribute_project` (src/lib.rs:197-201), no check was found for account `token_program` (src/instructions/contribute_project.rs:15).",
+   "places": [
+    "src/instructions/contribute_project.rs:15",
+    "src/instructions/contribute_project.rs:8-18",
+    "src/instructions/contribute_project.rs:20-40",
+    "src/lib.rs:197-201"
+   ],
+   "id": "r1-046",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "unbound",
+   "claim": "In instruction `initiate_mint` (src/lib.rs:136-154), no check was found for account `recipient` (src/instructions/mint_flow.rs:1089).",
+   "places": [
+    "src/instructions/mint_flow.rs:1089",
+    "src/instructions/mint_flow.rs:29-207",
+    "src/instructions/mint_flow.rs:1085-1132",
+    "src/lib.rs:136-154",
+    "src/state/events.rs:59-70",
+    "src/utils/market.rs:23-29",
+    "src/utils/market.rs:31-56",
+    "src/utils/market.rs:61-107",
+    "src/utils/market.rs:133-135",
+    "src/utils/market.rs:137-228",
+    "src/utils/market.rs:234-283",
+    "src/utils/market.rs:353-423",
+    "src/utils/market.rs:428-439",
+    "src/utils/market.rs:452-479",
+    "src/utils/math.rs:9-15",
+    "src/utils/math.rs:28-33",
+    "src/utils/math.rs:61-63",
+    "src/utils/math.rs:66-68",
+    "src/utils/math.rs:71-80",
+    "src/utils/math.rs:84-86",
+    "src/utils/math.rs:98-106",
+    "src/utils/math.rs:115-134",
+    "src/utils/math.rs:138-140",
+    "src/utils/math.rs:243-254"
+   ],
+   "id": "r1-047",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "unknown",
+   "claim": "In instruction `exchange_accept` (src/lib.rs:161-166), the tool could not follow this place, which may hold a check on `exchange`: the body of method `try_lamports` is not in this source tree (src/instructions/exchange_accept.rs:273).",
+   "places": [
+    "src/instructions/exchange_accept.rs:273"
+   ],
+   "id": "r1-048",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unknown",
+   "claim": "In instruction `create_user_payment` (src/lib.rs:42-44), the tool could not follow this place, which may hold a check on `token_mint`: the body of method `get_extension` is not in this source tree (src/shared/mint.rs:48).",
+   "places": [
+    "src/shared/mint.rs:48"
+   ],
+   "id": "r1-049",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "wen-community/wen-program-library",
+   "type": "unknown",
+   "claim": "In instruction `add_royalties` (src/lib.rs:65-67), the tool could not follow this place, which may hold a check on `extra_metas_account`: the body of `ExtraAccountMetaList::init` is not in this source tree (src/instructions/mint/royalties/add.rs:98).",
+   "places": [
+    "src/instructions/mint/royalties/add.rs:98"
+   ],
+   "id": "r1-050",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "no_signer",
+   "claim": "In instruction `withdraw_individual` (src/lib.rs:310-314), tokens or lamports move (other at src/instructions/withdraw_individual.rs:42) and no account is declared or checked as a signer.",
+   "places": [
+    "src/instructions/withdraw_individual.rs:42",
+    "src/instructions/withdraw_individual.rs:7-22",
+    "src/instructions/withdraw_individual.rs:24-48",
+    "src/lib.rs:310-314"
+   ],
+   "id": "r1-051",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unbound",
+   "claim": "In instruction `create_payment_policy` (src/lib.rs:71-77), no check was found for account `recipient` (src/instructions/payment/create_payment_policy.rs:24).",
+   "places": [
+    "src/instructions/payment/create_payment_policy.rs:24",
+    "src/instructions/payment/create_payment_policy.rs:10-64",
+    "src/instructions/payment/create_payment_policy.rs:75-153",
+    "src/lib.rs:71-77",
+    "src/shared/mint.rs:32-63",
+    "src/shared/schedule.rs:44-62"
+   ],
+   "id": "r1-052",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "unknown",
+   "claim": "In instruction `initialize` (src/lib.rs:208-349), the tool could not follow this place, which may hold a check on `program_data`: checked in a form this tool does not follow: `program_data.data == [3, 0, 0, 0]` (src/lib.rs:247).",
+   "places": [
+    "src/lib.rs:247"
+   ],
+   "id": "r1-053",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "madschristensen99/wrapsynth",
+   "type": "unknown",
+   "claim": "In instruction `kick` (src/lib.rs:313-315), the tool could not follow this place, which may hold a check on `kicker`: checked in a form this tool does not follow: `kicker.key() or kicker_pending_returns.owner == kicker.key()` (src/state/pending_returns.rs:32).",
+   "places": [
+    "src/state/pending_returns.rs:32"
+   ],
+   "id": "r1-054",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "root": "solana/anchor-program/programs/wrapsynth-vault-manager"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "disagreement",
+   "claim": "State type `UserPayment`, relation `token_account == user_token_account.key()`. Always enforced in `execute_payment` (account `user_payment`, src/instructions/payment/execute_payment.rs:68). Instruction `execute_composable` also writes this state type (account `user_payment`, src/instructions/composable/execute_composable.rs:699) and does not enforce it.",
+   "places": [
+    "src/instructions/composable/execute_composable.rs:699",
+    "src/instructions/payment/execute_payment.rs:68"
+   ],
+   "id": "r1-055",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "unbound",
+   "claim": "In instruction `initialize_protocol` (src/lib.rs:32-34), no check was found for account `protocol_fee_vault` (src/instructions/initialize_protocol.rs:19).",
+   "places": [
+    "src/instructions/initialize_protocol.rs:19",
+    "src/instructions/initialize_protocol.rs:6-24",
+    "src/instructions/initialize_protocol.rs:26-48",
+    "src/lib.rs:32-34"
+   ],
+   "id": "r1-056",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "unbound",
+   "claim": "In instruction `release_init_via_hub_v0` (src/lib.rs:36-43), no check was found for account `metadata` (src/instructions/release_init_via_hub_v0.rs:79).",
+   "places": [
+    "src/instructions/release_init_via_hub_v0.rs:79",
+    "src/instructions/release_init_via_hub_v0.rs:13-91",
+    "src/instructions/release_init_via_hub_v0.rs:93-160",
+    "src/lib.rs:36-43",
+    "src/state/hub.rs:25-51",
+    "src/state/hub.rs:68-86",
+    "src/state/release.rs:119-195",
+    "src/state/release.rs:237-294",
+    "src/state/release.rs:347-403",
+    "src/state/release.rs:421-428",
+    "src/state/release.rs:430-444",
+    "src/state/release.rs:446-467",
+    "src/state/release.rs:469-471"
+   ],
+   "id": "r1-057",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "unbound",
+   "claim": "In instruction `release_update_metadata` (src/lib.rs:80-86), no check was found for account `metadata` (src/instructions/release_update_metadata.rs:35).",
+   "places": [
+    "src/instructions/release_update_metadata.rs:35",
+    "src/instructions/release_update_metadata.rs:11-45",
+    "src/instructions/release_update_metadata.rs:47-68",
+    "src/lib.rs:80-86",
+    "src/state/release.rs:297-344"
+   ],
+   "id": "r1-058",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "binding",
+   "claim": "In instruction `initialize` (src/lib.rs:110-112), account `lp_token_metadata` is tied to account `lp_mint` by PDA seeds, at src/instructions/liquidity/initialize.rs:125. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/liquidity/initialize.rs:123",
+    "src/instructions/liquidity/initialize.rs:125"
+   ],
+   "id": "r1-059",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "disagreement",
+   "claim": "State type `ValidatorAccount`, relation `validator == validator.key()`. Always enforced in `unregister_validator` (account `validator_account`, src/lib.rs:2444); `claim_rewards` (account `validator_account`, src/lib.rs:2487); `withdraw_unbonded_stake` (account `validator_account`, src/lib.rs:2530). Instruction `deactivate_validator` also writes this state type (account `validator_account`, src/lib.rs:2506) and does not enforce it.",
+   "places": [
+    "src/lib.rs:2506",
+    "src/lib.rs:2444",
+    "src/lib.rs:2487",
+    "src/lib.rs:2530"
+   ],
+   "id": "r1-060",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unbound",
+   "claim": "In instruction `create_payment_gateway` (src/lib.rs:53-69), no check was found for account `fee_recipient` (src/instructions/gateway/create_payment_gateway.rs:29).",
+   "places": [
+    "src/instructions/gateway/create_payment_gateway.rs:29",
+    "src/instructions/gateway/create_payment_gateway.rs:5-36",
+    "src/instructions/gateway/create_payment_gateway.rs:40-97",
+    "src/lib.rs:53-69",
+    "src/state/payment_gateway.rs:135-137",
+    "src/state/payment_gateway.rs:150-156",
+    "src/state/payment_gateway.rs:163-172"
+   ],
+   "id": "r1-061",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "disagreement",
+   "claim": "State type `TokenMinter`, relation `pauser == pauser.key()`. Always enforced in `pause` (account `token_minter`, src/token_minter_v2/instructions/pause.rs:35); `unpause` (account `token_minter`, src/token_minter_v2/instructions/unpause.rs:35). Instruction `set_token_controller` also writes this state type (account `token_minter`, src/token_minter_v2/instructions/set_token_controller.rs:43) and does not enforce it.",
+   "places": [
+    "src/token_minter_v2/instructions/set_token_controller.rs:43",
+    "src/token_minter_v2/instructions/pause.rs:35",
+    "src/token_minter_v2/instructions/unpause.rs:35"
+   ],
+   "id": "r1-062",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "wen-community/wen-program-library",
+   "type": "unknown",
+   "claim": "In instruction `approve_transfer` (src/lib.rs:113-115), the tool could not follow this place, which may hold a check on `mint`: the body of method `get_variable_len_extension` is not in this source tree (src/instructions/royalty/approve.rs:106).",
+   "places": [
+    "src/instructions/royalty/approve.rs:106"
+   ],
+   "id": "r1-063",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "unknown",
+   "claim": "In instruction `transact` (src/lib.rs:296-509), the tool could not follow this place, which may hold a check on `recipient`: the body of `Fr::from_le_bytes_mod_order` is not in this source tree (src/transact_verifier.rs:92).",
+   "places": [
+    "src/transact_verifier.rs:92"
+   ],
+   "id": "r1-064",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "binding",
+   "claim": "In instruction `handle_receive_finalized_message` (src/lib.rs:129-134), account `fee_recipient_token_account` is tied to account `custody_token_account` by cpi-callee spl_token::transfer, at src/token_minter_v2/state.rs:191. Enforced only sometimes: fee_executed > 0.",
+   "places": [
+    "src/token_messenger_v2/instructions/handle_receive_finalized_message.rs:93",
+    "src/token_minter_v2/state.rs:191"
+   ],
+   "id": "r1-065",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unbound",
+   "claim": "In instruction `create_composable_policy` (src/lib.rs:159-179), no check was found for account `recipient` (src/instructions/composable/create_composable_policy.rs:45).",
+   "places": [
+    "src/instructions/composable/create_composable_policy.rs:45",
+    "src/instructions/composable/create_composable_policy.rs:35-113",
+    "src/instructions/composable/create_composable_policy.rs:118-285",
+    "src/instructions/composable/create_composable_policy.rs:290-317",
+    "src/instructions/composable/create_composable_policy.rs:320-371",
+    "src/instructions/composable/create_composable_policy.rs:402-509",
+    "src/instructions/composable/create_composable_policy.rs:520-574",
+    "src/lib.rs:159-179",
+    "src/shared/mint.rs:32-63",
+    "src/shared/schedule.rs:44-62",
+    "src/state/validation_pda.rs:59-61",
+    "src/state/validation_pda.rs:72-76"
+   ],
+   "id": "r1-066",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "A-Network-2026/A-Network-2026",
+   "type": "disagreement",
+   "claim": "State type `PortalConfig`, relation `admin == admin.key()`. Always enforced in `set_signers` (account `config`, src/lib.rs:570); `set_caps` (account `config`, src/lib.rs:570); `set_pauser` (account `config`, src/lib.rs:570); `transfer_admin` (account `config`, src/lib.rs:570). Instruction `bridge_in` also writes this state type (account `config`, src/lib.rs:509) and does not enforce it.",
+   "places": [
+    "src/lib.rs:509",
+    "src/lib.rs:570"
+   ],
+   "id": "r1-067",
+   "commit": "d1e1ca234277e05c8db4666f26b0bdcf98b0106c",
+   "root": "solana/programs/anet_portal"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "unknown",
+   "claim": "In instruction `deposit_for_burn` (src/lib.rs:115-120), the tool could not follow this place, which may hold a check on `denylist_account`: checked in a form this tool does not follow: `denylist_account.data.len() == 0` (src/token_messenger_v2/instructions/deposit_for_burn.rs:160-164).",
+   "places": [
+    "src/token_messenger_v2/instructions/deposit_for_burn.rs:160-164"
+   ],
+   "id": "r1-068",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "disagreement",
+   "claim": "State type `FutarchyAuthority`, relation `authority == authority_signer.key()`. Always enforced in `update_futarchy_authority` (account `futarchy_authority`, src/instructions/futarchy/update_futarchy_authority.rs:16); `update_protocol_revenue` (account `futarchy_authority`, src/instructions/futarchy/update_protocol_revenue.rs:18); `update_revenue_recipients` (account `futarchy_authority`, src/instructions/futarchy/update_revenue_recipients.rs:17). Instruction `set_global_reduce_only` also writes this state type (account `futarchy_authority`, src/instructions/futarchy/set_global_reduce_only.rs:19) and does not enforce it.",
+   "places": [
+    "src/instructions/futarchy/set_global_reduce_only.rs:19",
+    "src/instructions/futarchy/update_futarchy_authority.rs:16",
+    "src/instructions/futarchy/update_protocol_revenue.rs:18",
+    "src/instructions/futarchy/update_revenue_recipients.rs:17"
+   ],
+   "id": "r1-069",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "nina-protocol/nina",
+   "type": "unbound",
+   "claim": "In instruction `release_init` (src/lib.rs:17-24), no check was found for account `metadata` (src/instructions/release_init.rs:40).",
+   "places": [
+    "src/instructions/release_init.rs:40",
+    "src/instructions/release_init.rs:8-50",
+    "src/instructions/release_init.rs:52-91",
+    "src/lib.rs:17-24",
+    "src/state/release.rs:237-294",
+    "src/state/release.rs:347-403",
+    "src/state/release.rs:446-467",
+    "src/state/release.rs:469-471"
+   ],
+   "id": "r1-070",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "root": "programs/nina"
+  },
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "binding",
+   "claim": "In instruction `initialize_perk_oracle` (src/lib.rs:160-165), account `token_mint` is tied to account `perk_oracle` by PDA seeds, declared on perk_oracle, at src/instructions/initialize_perk_oracle.rs:33. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/initialize_perk_oracle.rs:38",
+    "src/instructions/initialize_perk_oracle.rs:33"
+   ],
+   "id": "r1-071",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "wen-community/wen-program-library",
+   "type": "unbound",
+   "claim": "In instruction `update_group_account` (src/lib.rs:39-44), no check was found for account `authority` (src/instructions/group/update.rs:22).",
+   "places": [
+    "src/instructions/group/update.rs:22",
+    "src/instructions/group/update.rs:19-38",
+    "src/instructions/group/update.rs:41-50",
+    "src/instructions/group/update.rs:53-71",
+    "src/lib.rs:39-44"
+   ],
+   "id": "r1-072",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unbound",
+   "claim": "In instruction `change_program_authority` (src/lib.rs:34-36), no check was found for account `new_admin` (src/instructions/change_program_authority.rs:9).",
+   "places": [
+    "src/instructions/change_program_authority.rs:9",
+    "src/instructions/change_program_authority.rs:5-20",
+    "src/instructions/change_program_authority.rs:25-42",
+    "src/lib.rs:34-36"
+   ],
+   "id": "r1-073",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "circlefin/solana-cctp-contracts",
+   "type": "unknown",
+   "claim": "In instruction `initialize` (src/lib.rs:47-49), the tool could not follow this place, which may hold a check on `token_messenger_minter_program`, `token_messenger_minter_program_data`: checked in a form this tool does not follow: `programdata_address == token_messenger_minter_program_data.key()` (src/token_messenger_v2/instructions/initialize.rs:98-102).",
+   "places": [
+    "src/token_messenger_v2/instructions/initialize.rs:98-102"
+   ],
+   "id": "r1-074",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "root": "programs/v2/token-messenger-minter-v2"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "unbound",
+   "claim": "In instruction `flashloan` (src/lib.rs:166-168), no check was found for account `receiver_program` (src/instructions/lending/flashloan.rs:103).",
+   "places": [
+    "src/instructions/lending/flashloan.rs:103",
+    "src/instructions/lending/flashloan.rs:39-113",
+    "src/instructions/lending/flashloan.rs:116-140",
+    "src/instructions/lending/flashloan.rs:142-151",
+    "src/instructions/lending/flashloan.rs:153-157",
+    "src/instructions/lending/flashloan.rs:159-332",
+    "src/lib.rs:166-168",
+    "src/state/pair.rs:165-173",
+    "src/state/pair.rs:175-183",
+    "src/state/pair.rs:326-509",
+    "src/state/rate_model.rs:123-218",
+    "src/state/rate_model.rs:225-246",
+    "src/state/rate_model.rs:251-284",
+    "src/utils/math.rs:5-9",
+    "src/utils/math.rs:11-24",
+    "src/utils/math.rs:26-66",
+    "src/utils/math.rs:166-171",
+    "src/utils/token.rs:28-46",
+    "src/utils/token.rs:92-136",
+    "src/utils/token.rs:183-203"
+   ],
+   "id": "r1-075",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "disagreement",
+   "claim": "State type `Pool`, relation `backend_authority == backend_authority.key()`. Always enforced in `record_contribution` (account `pool`, src/lib.rs:1701); `post_root` (account `pool`, src/settlement.rs:419). Instruction `claim` also writes this state type (account `pool`, src/lib.rs:167) and enforces it only sometimes: one of: authority.key() == depositor || pool.backend_authority == authority.key().",
+   "places": [
+    "src/lib.rs:167",
+    "src/lib.rs:1701",
+    "src/settlement.rs:419"
+   ],
+   "id": "r1-076",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "Phat1911/Tributary",
+   "type": "binding",
+   "claim": "In instruction `refund_renter` (src/lib.rs:536-594), account `vault` is tied to account `pool` by token authority, at src/lib.rs:1873. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:1866",
+    "src/lib.rs:1873"
+   ],
+   "id": "r1-077",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "root": "programs/pool"
+  },
+  {
+   "repo": "wen-community/wen-program-library",
+   "type": "unbound",
+   "claim": "In instruction `execute` (src/lib.rs:108-110), no check was found for account `owner_delegate` (src/instructions/royalty/execute.rs:23).",
+   "places": [
+    "src/instructions/royalty/execute.rs:23",
+    "src/instructions/royalty/execute.rs:8-31",
+    "src/instructions/royalty/execute.rs:33-56",
+    "src/lib.rs:108-110",
+    "src/utils.rs:70-76"
+   ],
+   "id": "r1-078",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unknown",
+   "claim": "In instruction `delete_composable_policy` (src/lib.rs:189-194), the tool could not follow this place, which may hold a check on `owner`, `rent_payer`: checked in a form this tool does not follow: `remaining_accounts[0].key != destination.key` (src/shared/account_close.rs:28).",
+   "places": [
+    "src/shared/account_close.rs:28"
+   ],
+   "id": "r1-079",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  },
+  {
+   "repo": "StockpileLabs/stockpile",
+   "type": "unbound",
+   "claim": "In instruction `contribute_grant` (src/lib.rs:185-189), no check was found for account `token_program` (src/instructions/contribute_grant.rs:15).",
+   "places": [
+    "src/instructions/contribute_grant.rs:15",
+    "src/instructions/contribute_grant.rs:8-18",
+    "src/instructions/contribute_grant.rs:20-40",
+    "src/lib.rs:185-189"
+   ],
+   "id": "r1-080",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "root": "programs/Stockpile"
+  },
+  {
+   "repo": "omnipair/omnipair-rs",
+   "type": "binding",
+   "claim": "In instruction `initialize` (src/lib.rs:110-112), account `team_treasury_wsol_account` is tied to account `futarchy_authority` by field equality, at src/instructions/liquidity/initialize.rs:215. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/liquidity/initialize.rs:212",
+    "src/instructions/liquidity/initialize.rs:215"
+   ],
+   "id": "r1-081",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "root": "programs/omnipair"
+  },
+  {
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "type": "unbound",
+   "claim": "In instruction `transfer_oracle_authority` (src/lib.rs:181-183), no check was found for account `new_authority` (src/instructions/transfer_oracle_authority.rs:26).",
+   "places": [
+    "src/instructions/transfer_oracle_authority.rs:26",
+    "src/instructions/transfer_oracle_authority.rs:9-28",
+    "src/instructions/transfer_oracle_authority.rs:30-51",
+    "src/lib.rs:181-183"
+   ],
+   "id": "r1-082",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "root": "programs/perk-protocol"
+  },
+  {
+   "repo": "paraloom-labs/paraloom-core",
+   "type": "disagreement",
+   "claim": "State type `ValidatorAccount`, relation `validator == validator.key()`. Always enforced in `unregister_validator` (account `validator_account`, src/lib.rs:2444); `claim_rewards` (account `validator_account`, src/lib.rs:2487); `withdraw_unbonded_stake` (account `validator_account`, src/lib.rs:2530). Instruction `transact_spl` also writes this state type (account `validator_account`, src/lib.rs:1943) and does not enforce it.",
+   "places": [
+    "src/lib.rs:1943",
+    "src/lib.rs:2444",
+    "src/lib.rs:2487",
+    "src/lib.rs:2530"
+   ],
+   "id": "r1-083",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "root": "programs/paraloom"
+  },
+  {
+   "repo": "wen-community/wen-program-library",
+   "type": "binding",
+   "claim": "In instruction `add_royalties` (src/lib.rs:65-67), account `extra_metas_account` is tied to account `mint` by PDA seeds, at src/instructions/mint/royalties/add.rs:32. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/mint/royalties/add.rs:28",
+    "src/instructions/mint/royalties/add.rs:32"
+   ],
+   "id": "r1-084",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "root": "programs/wen_new_standard"
+  },
+  {
+   "repo": "tributary-so/tributary",
+   "type": "unbound",
+   "claim": "In instruction `change_gateway_signer` (src/lib.rs:106-108), no check was found for account `new_signer` (src/instructions/gateway/change_gateway_signer.rs:17).",
+   "places": [
+    "src/instructions/gateway/change_gateway_signer.rs:17",
+    "src/instructions/gateway/change_gateway_signer.rs:5-29",
+    "src/instructions/gateway/change_gateway_signer.rs:33-53",
+    "src/lib.rs:106-108"
+   ],
+   "id": "r1-085",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "root": "programs/tributary"
+  }
+ ]
+}

@@ -1,0 +1,555 @@
+{
+ "queries": [
+  "anchor \"missing signer\"",
+  "anchor \"signer check\"",
+  "solana \"missing has_one\"",
+  "anchor \"add has_one\"",
+  "solana \"missing owner check\"",
+  "anchor \"add constraint\" authority",
+  "solana \"account validation\" fix",
+  "anchor \"access control\" fix"
+ ],
+ "hits": 446,
+ "candidates": [
+  {
+   "number": 1,
+   "repo": "unretain/polyxmobile",
+   "commit": "aa75c7e0a428e621e63b7bca65bb5c50d6bbc2a3",
+   "parent": "e37c6f4dbab5152e017d144bd00a615c5a47d28f"
+  },
+  {
+   "number": 2,
+   "repo": "fomotsar-commits/memetics-finance",
+   "commit": "f85e4c0a472f6238798bbbe32693a5a831ebbac8",
+   "parent": "7527e9e6972623bb3b602df5663d0a80232231a3"
+  },
+  {
+   "number": 3,
+   "repo": "sourcenetwork/defradb.rs",
+   "commit": "dec2d321f958c1df8fe3d39d33157e154e98be3e",
+   "parent": "a9936b96211d215a91ef47e620170e5ebf33c77c"
+  },
+  {
+   "number": 4,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "974a7b7e2890519e5f7052999a93d2eb43b240a5",
+   "parent": "3ab58c20fabd2ad4c1f437153818eb691448dd2b"
+  },
+  {
+   "number": 5,
+   "repo": "00Para/noid-swap",
+   "commit": "2728678bef9445c3680624be906fb491879a88d5",
+   "parent": "ef4109252e9ed962023d1ed6d762bb6dbb156e54"
+  },
+  {
+   "number": 6,
+   "repo": "StrataFoundation/strata",
+   "commit": "8c1ababeed8d3ea9f2377c196cb437323cab500d",
+   "parent": "83b0d1c38bb702679541565ff7e7d2bbbbad91cb"
+  },
+  {
+   "number": 7,
+   "repo": "ChewingGlass/intents",
+   "commit": "041d22ec84fdac0f27fa093a1801f1b0ad1f1a3d",
+   "parent": "04213ffae7136e8b8706f7c8219073bc11187570"
+  },
+  {
+   "number": 8,
+   "repo": "Nexgent-ai/Nexgent-token-lock",
+   "commit": "2c3f76a6e5238cb5ab5467a55d7c7d45a1fa6d4e",
+   "parent": "36c9a9a9fb9c25f00f7f6e1d749ea1fa4a59fbde"
+  },
+  {
+   "number": 9,
+   "repo": "BlackBox-Roleplay-Systems/Ferroan",
+   "commit": "eb935add707701762a82bfdcae335afc48532583",
+   "parent": "74086dc1cd567c4f2b1fda75f55c3818759c40f4"
+  },
+  {
+   "number": 10,
+   "repo": "matrixcube-1/solana-arb",
+   "commit": "ac42bbe79051ab62639f2817656aaf86d671c101",
+   "parent": "b20fcad79870f114fb29222890a7a424cdf59514"
+  },
+  {
+   "number": 11,
+   "repo": "monstersee37-spec/DEX-samrt",
+   "commit": "767842fbfa576c07b436e8cf9164f7f5ce69a29b",
+   "parent": "3259b04c75c3a9af48374f8567f06d24c28bc664"
+  },
+  {
+   "number": 12,
+   "repo": "SolanaAEP/saep",
+   "commit": "ee51423ba86f3f545ff1ce09bd7ea473f2b3eecb",
+   "parent": "0b3de01d0416eb76cc27f7d861bc8040bd5fa3ce"
+  },
+  {
+   "number": 13,
+   "repo": "marlinla/fuzztooldemo",
+   "commit": "771dbb5729d80009c05b2075dfbb7a6b0688c4b2",
+   "parent": "34506f105b2be69c97b3b61c65af76db48e2d07e"
+  },
+  {
+   "number": 14,
+   "repo": "CIRISAI/CIRISEdge",
+   "commit": "757f97aaf1ea15721f605462941d2e8b822243c4",
+   "parent": "2cc05bf3ee9a01b512deb91f7fed5bdf5e0ec813"
+  },
+  {
+   "number": 15,
+   "repo": "enzoblain/ZKross",
+   "commit": "7e7b238c9ba47c6bc469bc36a1142ff2e88528a9",
+   "parent": "9b33d141cf16ce055714341fe5c3fb37cf24625b"
+  },
+  {
+   "number": 16,
+   "repo": "thesithunyein/equxi",
+   "commit": "c75a27424bd470103c94b8419c5c8ab5f5b63a43",
+   "parent": "e092e502c2d4c8e66340fba3e266487a77aa28ee"
+  },
+  {
+   "number": 17,
+   "repo": "JoshBlazer/wheeltap",
+   "commit": "c93a28b2de9824dc434db76b7541ffedc7031b0e",
+   "parent": "52d8b6bb0e1872144db73135c505d021ccfae930"
+  },
+  {
+   "number": 18,
+   "repo": "carlospallottini-spec/agroglobaldex",
+   "commit": "e0f067a62a6c3ccdccbd2752dc7bc9a045cd81e2",
+   "parent": "bd322e195637070349d8d068a04d30c058ee42fd"
+  },
+  {
+   "number": 19,
+   "repo": "87maxi/rwa",
+   "commit": "b48e72f524a0e24c7a38c138e42c26cf4aa5e7bc",
+   "parent": "7142f63c521788da3670353b8e91d563736e059c"
+  },
+  {
+   "number": 20,
+   "repo": "alrimarleskovar/RoundFinancial",
+   "commit": "44780aa3be528aecb42d40b71ec456371b6248c2",
+   "parent": "5a3fca112768e7a067b05e5ee5450cb8f25cf6d1"
+  },
+  {
+   "number": 21,
+   "repo": "Lokoweb3/gumball_nft",
+   "commit": "9d936b2d34d5eccdd7c9b44d93dd13824b37a334",
+   "parent": "cb1b271fa093167722fcf84b05f93a417d5de8f5"
+  },
+  {
+   "number": 22,
+   "repo": "war2wigz/mybarpool",
+   "commit": "3582b96c8d5ef47e36e09937ada0e3abe8cb2756",
+   "parent": "49a2e4e2e8723c1cb5001d92ddd597fbd315b9d5"
+  },
+  {
+   "number": 23,
+   "repo": "BabyBoss45/SOTA_HackEurope",
+   "commit": "e742c69b8b5121e7f4b22f5c34ce2712b121f86b",
+   "parent": "e5e18888ccae3d15d3e87c2d1b469a399164672d"
+  },
+  {
+   "number": 24,
+   "repo": "lamentierschweinchen/kommit",
+   "commit": "65f9c833da08a40544095c3b602d697a5e638f1b",
+   "parent": "c073a6c30f28f53298461bf0c16f4086b3782cc5"
+  },
+  {
+   "number": 25,
+   "repo": "0xMiden/protocol",
+   "commit": "04a86320bf8e11e8d2fb989045267a0424e3e00d",
+   "parent": "30399aec7123bd99ce6faece51d510e2b7a01e29"
+  },
+  {
+   "number": 26,
+   "repo": "vaultlint/vaultlint",
+   "commit": "57a84b945bb46f89b9b67993fd0d55075b09e40e",
+   "parent": "b5a2369d6518ed30e4fee41c2dafcc767561c87e"
+  },
+  {
+   "number": 27,
+   "repo": "Twigpine/node",
+   "commit": "3a0d91a80176945ab711d442ca2d8acc95062b80",
+   "parent": "d15f194f7f69f80a7451a157df1a3d18a435c09e"
+  },
+  {
+   "number": 28,
+   "repo": "BlackBox-Roleplay-Systems/Ferroan",
+   "commit": "c930dd5556f29b4b59962746b53e8c6c8de65863",
+   "parent": "2da537422f5d317b15277a28e735dfa5fc2fdeed"
+  },
+  {
+   "number": 29,
+   "repo": "coproduct-opensource/nucleus",
+   "commit": "3f72c64c33dae08e1feea46336e7922342bf7143",
+   "parent": "fd6f5c95942036c736c34d325e906a3168e48a19"
+  },
+  {
+   "number": 30,
+   "repo": "AtharvDhiman/rubric-protocol-coingecko",
+   "commit": "785e069a5f334b3162383d1a445a6c51971c3c46",
+   "parent": "96ff30915f1e39d426dbd63b57caba067f0b9ce8"
+  },
+  {
+   "number": 31,
+   "repo": "arkret-org/bridges",
+   "commit": "2d8b3f012b30186bfd261d84503203f397353640",
+   "parent": "5e6ae66fb0b3e5941407fc7c27532ebe9d4ed485"
+  },
+  {
+   "number": 32,
+   "repo": "rade-nugroho/4R3S",
+   "commit": "c69a0c01404c8dacc555bab6d8bbdf9b533b76f0",
+   "parent": "77d7eacc95d450692d5a0665570ec3aa9ecfc43c"
+  },
+  {
+   "number": 33,
+   "repo": "leynos/netsuke",
+   "commit": "563261b059cf985f0df0590f86ceb71baf18d192",
+   "parent": "d91ebb49c9cce8c327faab193e511dabcd340000"
+  },
+  {
+   "number": 34,
+   "repo": "KelvinThai/drift_fork",
+   "commit": "1fb6e523e23b5ca3d23c20883e843c766d518472",
+   "parent": "35586ec4788e1f60bd83517e924de86ad1fb52ff"
+  },
+  {
+   "number": 35,
+   "repo": "Tora-Build/soo",
+   "commit": "78280b9d37100b688a9230dafdb810b7de4473c7",
+   "parent": "482795a725856e4d2d296914e0829618ca184d5b"
+  },
+  {
+   "number": 36,
+   "repo": "ocean-8848/SolGuard",
+   "commit": "30bd77d32e534fe9cfbea23d308fedf107c2727a",
+   "parent": "0fc979071c5909c3fd84c12e28a33e30cda14f97"
+  },
+  {
+   "number": 37,
+   "repo": "tari-project/tari",
+   "commit": "ae2296bc97f43979171981394253eedb5b1b9f5b",
+   "parent": "4097c4417e6ca2911190112700991041332932c8"
+  },
+  {
+   "number": 38,
+   "repo": "Majikah/tauri-plugin-majik-signature-client",
+   "commit": "373f60bf31295e270bf58b77ab8de00d8db0f959",
+   "parent": "47497222a1f08b2e5a2bdb6eec5c2d81d5572198"
+  },
+  {
+   "number": 39,
+   "repo": "GraveYield/graveyield-protocol",
+   "commit": "0c1c0c39b27c4d7f6afd81d4360065f7ed0b8bd6",
+   "parent": "172a726d50a10641aead04832637ddb4a85239c5"
+  },
+  {
+   "number": 40,
+   "repo": "theGreatHerrLebert/proteon",
+   "commit": "83cfeeef5786e021f56d4c5b2d2ff05d00ecfe75",
+   "parent": "d814830100b45dd67dffcfc8f0c7edebf088b192"
+  },
+  {
+   "number": 41,
+   "repo": "crunchdao/crunchdao-protocol",
+   "commit": "6f7a9584a51e315d150c1bdb50550899c243400f",
+   "parent": "8d559542091d49ca5ca58ea9c69b01b0a7af0f5e"
+  },
+  {
+   "number": 42,
+   "repo": "vaultlint/vaultlint",
+   "commit": "4c422728325bdeadf97375c7f67aee70efcfaa24",
+   "parent": "70735d6568e1b3734ee7113829f5cc497f5bf7c4"
+  },
+  {
+   "number": 43,
+   "repo": "wraith-protocol/contracts",
+   "commit": "7fe75e08b7c260ba87410fbdd36a9b1e8b2e2966",
+   "parent": "acaa2e7a7f2c18d84ec6cdc18f5e31b67de4d153"
+  },
+  {
+   "number": 44,
+   "repo": "ar-io/ar-io-solana-contracts",
+   "commit": "23ec50d822319ed44f9977ceb2bf3b6452e777b1",
+   "parent": "e53d74eaf387d9d4047c10c7f223dc606a32cd64"
+  },
+  {
+   "number": 45,
+   "repo": "CIRISAI/CIRISEdge",
+   "commit": "ecf8d53c24dfde35191b4ba29b97fc5560f3f27c",
+   "parent": "4aeae48158b16f057e07dc2fb731925c857af85d"
+  },
+  {
+   "number": 46,
+   "repo": "vaultlint/vaultlint",
+   "commit": "443a46c64b93c0175629800e63ce6d5505431f6e",
+   "parent": "4bfbf5fa7e94bc1b4db133410c2ca1a7e1a34da3"
+  },
+  {
+   "number": 47,
+   "repo": "bastion-multisig/goki",
+   "commit": "ab8bdfaf8c1dd688c7e4a9a1f8ebfe48c90b5ff4",
+   "parent": "0fe0dd871c0cf5c8b81ffed545f91e75fa76e283"
+  },
+  {
+   "number": 48,
+   "repo": "pina-rs/pina",
+   "commit": "32e5b8be047db93237f13b80bbea0243c9fd7da0",
+   "parent": "810a992ded5d4f50c0fc43ae869caae0e15a76d2"
+  },
+  {
+   "number": 49,
+   "repo": "rade-nugroho/4R3S",
+   "commit": "9573bac3f9d5419d82d66b6d1ad050b2b0cc46f9",
+   "parent": "5fbf81edf1cc9a0d883c0138d041b86c7eaa23bf"
+  },
+  {
+   "number": 50,
+   "repo": "eco/eco-delivery",
+   "commit": "f47ca089b8a1ef6b326d48e380b49e4a4079f189",
+   "parent": "058e21ebd9e4dbabc1cfbc2d75e078fff5b3bef2"
+  },
+  {
+   "number": 51,
+   "repo": "Sagexd08/Iris-Protocol",
+   "commit": "d8ea4ada156a99f4b2275246c57fd01f98ed7364",
+   "parent": "d1b9d2a961fa6f0161afdb4b2c5cde93487d2871"
+  },
+  {
+   "number": 52,
+   "repo": "blueshift-gg/quasar",
+   "commit": "4da4bda7f5d9939aa26201a40799cc469b6f9dbd",
+   "parent": "9b3d8f7354885acbcf27e0f9bfd8ae7a098b2b8b"
+  },
+  {
+   "number": 53,
+   "repo": "alrimarleskovar/RoundFinancial",
+   "commit": "67748ac07fa64c9c83e6c36b439e4c63e725130d",
+   "parent": "39477bee90a1e887d449240fd340bf30a608c2c0"
+  },
+  {
+   "number": 54,
+   "repo": "Raad05/failscope",
+   "commit": "fe219d596693705aa13a62006c3c98d09ecc4baa",
+   "parent": "1284565889f3cd725c0f436571de8424d61a55ac"
+  },
+  {
+   "number": 55,
+   "repo": "rz1989s/meteora-cp-amm-fee-routing",
+   "commit": "a8a26e972792767e377fe83b3db4a5e3b63b1c73",
+   "parent": "531e80409e7b60928f9f87839a56b775f43287c8"
+  },
+  {
+   "number": 56,
+   "repo": "A2AXdev/solvo",
+   "commit": "58e2223b80296e972d7a22fb7c740b474cacb7b9",
+   "parent": "6784d17d4ef5a04cf4483fbe1145f3f8cbcd2bb8"
+  },
+  {
+   "number": 57,
+   "repo": "blueshift-gg/quasar",
+   "commit": "b6d321b0f36acdacab8381eb9d77c44508d5209a",
+   "parent": "23f38fe6459750fc4cebcbf5b07f21c8bb99273d"
+  },
+  {
+   "number": 58,
+   "repo": "solana-foundation/rewards",
+   "commit": "9af190dd29dca8982471cd0ba2c71bfd711bc3ce",
+   "parent": "2b3eb144f4c761a6560a3558b28927f36c9c414e"
+  },
+  {
+   "number": 59,
+   "repo": "IABTechLab/trusted-server",
+   "commit": "534d2f2d088447d78cd44191b60388c5a8dd6170",
+   "parent": "ef67b65bc035a9cd6cc759c1bb88ff9b0ea6e08c"
+  },
+  {
+   "number": 60,
+   "repo": "blisspixel/AgentCiv",
+   "commit": "e93164ec2995a76b82542870e8c5928b5a7a7f82",
+   "parent": "43790aeaad22f14e034ee7ad98794fa8c79dbf31"
+  },
+  {
+   "number": 61,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "0041f29fe33b58f027739ee41563902aed5a6623",
+   "parent": "13d3a9223cd7c6595bf41566c907d4847bffe825"
+  },
+  {
+   "number": 62,
+   "repo": "rade-nugroho/4R3S",
+   "commit": "8957709a5b2668b91a11a899c964b6d5e4a80c94",
+   "parent": "25450e00380b65cd2600db7e97e33b3d35507f7f"
+  },
+  {
+   "number": 63,
+   "repo": "commonfabric/labs",
+   "commit": "8b3572bd0bee661a07a7b049925ca37710937e77",
+   "parent": "0bddf65655867809376765456eb5d5554a5d8d8e"
+  },
+  {
+   "number": 64,
+   "repo": "ayushcodes1729/health_fun",
+   "commit": "60cccb19ea8b3b5704e2334f46d2ec8df09b3442",
+   "parent": "2fbc01524987b02c3aa8197d27514f0daf329cae"
+  },
+  {
+   "number": 65,
+   "repo": "gabrhnz/wira",
+   "commit": "a641343502024958c195cd9eaaa885515b8bc41d",
+   "parent": "bdae837a6c13565a7a32c5c0ecfe9da8cbbea36a"
+  },
+  {
+   "number": 66,
+   "repo": "naisu-one/Naisu-One",
+   "commit": "981de61111ec6d4122f8c1c995a7a540aa3fb95f",
+   "parent": "9cf87f994042404ec133e6899a5259fc1aaf459e"
+  },
+  {
+   "number": 67,
+   "repo": "RZVD/skopos",
+   "commit": "6f68bdb5a333093e0d8bd7e4236821e5d61552ae",
+   "parent": "713c79f9aa74ceb2baa266ced77bfe92c7403c58"
+  },
+  {
+   "number": 68,
+   "repo": "skysail-labs/darknyx",
+   "commit": "3b272215f6cc2e59ef99fe031dae1d2ab9643e7c",
+   "parent": "c74b8e501f316014cedde0f7dafcb59a445c14ac"
+  },
+  {
+   "number": 69,
+   "repo": "shigeya/dnsdata-rs",
+   "commit": "ccefeb271016fad6a3517b75ac324fee9e15bb27",
+   "parent": "d7a9465b13f0253a619019bcbb579172fcbd4386"
+  },
+  {
+   "number": 70,
+   "repo": "pina-rs/pina",
+   "commit": "bf5bcde499ee0dcab84df410845f00332e013494",
+   "parent": "4863a15f2508a2e3b1ed5e6ba4236488b02c6656"
+  },
+  {
+   "number": 71,
+   "repo": "fboiero/MIESC",
+   "commit": "6e7706fb0bf6c9336c69f8d20d570c0cbe58a549",
+   "parent": "a2d49d39d382235a9bfd365b50a2fd1cd38dd045"
+  },
+  {
+   "number": 72,
+   "repo": "BlackBox-Roleplay-Systems/Ferroan",
+   "commit": "ac649e5f5d5eeefb6ef3f2e1e183ff177a207633",
+   "parent": "dbe79888f0189a472244b618e99a933bf7ce23c8"
+  },
+  {
+   "number": 73,
+   "repo": "gotry-io/nett",
+   "commit": "1b5ca060f3a172f86ffe1bc591b66c7966b9eddc",
+   "parent": "69b74e69253abc08ff1bfe2ac8250f392e7625c7"
+  },
+  {
+   "number": 74,
+   "repo": "dashmfer/App-Market",
+   "commit": "532b5fc9080311c40c67df55b14f7ef2c0f7b940",
+   "parent": "e2577e7aafe041c00977bb3410650f5975a34606"
+  },
+  {
+   "number": 75,
+   "repo": "Dicklesworthstone/franken_engine",
+   "commit": "304c7a93b121393936f7c1608df0a369aa96f25c",
+   "parent": "fcaa6db63a94cdfe1083c79f8fa18c5e7dbc5a5c"
+  },
+  {
+   "number": 76,
+   "repo": "Aetherion-Nation-Builders/atelier-frequency",
+   "commit": "dbaae6b51f84355a7633f793180d44dc0dbf6222",
+   "parent": "ba927a8db68ef648a81b1b452760a3f6171befa5"
+  },
+  {
+   "number": 77,
+   "repo": "rade-nugroho/4R3S",
+   "commit": "1ac378e88eb4235ca6625385c14f9ef094b92744",
+   "parent": "29485a53cdaa7e40452778397de8540e556a9a39"
+  },
+  {
+   "number": 78,
+   "repo": "alizeeshan1234/svmScope",
+   "commit": "2a1d436b17a2af5808f4003e4c02ed4f947fe96a",
+   "parent": "514941aebe54175af28d21e321a8b52d4e18b423"
+  },
+  {
+   "number": 79,
+   "repo": "syotoshix/leaky-vault-demo",
+   "commit": "820f3061cbe557b67ea74e53d6d34a47473ad112",
+   "parent": "b76b327591894b96ec6fc92ae32365f1fb69cb8e"
+  },
+  {
+   "number": 80,
+   "repo": "rade-nugroho/ARES-AGENT",
+   "commit": "75b6c74d6a8ba8efe28a2da4074a93c2970a2ae2",
+   "parent": "ccdd797e01c9c55000809fbfe325b64fb2846bc2"
+  },
+  {
+   "number": 81,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "77a9ed7031d8130518c779487e46d659d7a478a9",
+   "parent": "a00b4bdf5f8ce7f2e19aaba4c06ecff7d2fca464"
+  },
+  {
+   "number": 82,
+   "repo": "ELares/IronAuth",
+   "commit": "39b7bb95700169605e2c89551637849fd0f9eb3b",
+   "parent": "d46f41b481d311511626f27496c2e02934d284a6"
+  },
+  {
+   "number": 83,
+   "repo": "OlympusLedgerOrg/Olympus",
+   "commit": "ed3e1ef085cba91d7f4a686868b2da3600e1c578",
+   "parent": "29a4f8c35d441758e7f9a6d8dfd52eb1e44a2c2a"
+  },
+  {
+   "number": 84,
+   "repo": "rade-nugroho/4R3S",
+   "commit": "767887db8f27f234a125975ea6e6344d323dd079",
+   "parent": "de1a18714fb7be1831a1cc31f3d4a7a97066a1ca"
+  },
+  {
+   "number": 85,
+   "repo": "syotoshix/leaky-vault-demo",
+   "commit": "70548e821229524c2897375103b749ea2837e37a",
+   "parent": "820f3061cbe557b67ea74e53d6d34a47473ad112"
+  },
+  {
+   "number": 86,
+   "repo": "critesjosh/zolana-escrow",
+   "commit": "1305a420a4fd3bac28d9edf0548cb4eec1b690c8",
+   "parent": "0b2de6bc22f45f2cff676ecf8f66bd0992ddab51"
+  },
+  {
+   "number": 87,
+   "repo": "vaultlint/vaultlint",
+   "commit": "d8627e8cc1e73870c81919753d25e3c0c9b0060a",
+   "parent": "7ba40de6141c036e1bdf6e236be4a80ea06e369a"
+  },
+  {
+   "number": 88,
+   "repo": "kassandra-market/kasssandra",
+   "commit": "30f59e13acce35af277dae78cd1beb86fd3e1717",
+   "parent": "f336bfa81d28c9f3e229961e0ce777de548d51aa"
+  },
+  {
+   "number": 89,
+   "repo": "pina-rs/pina",
+   "commit": "535c423f97a6155710e765192d314f192870f9b8",
+   "parent": "7dac7e12fd40af96031cc63a963761704594b70f"
+  },
+  {
+   "number": 90,
+   "repo": "lehongvo/Caramen",
+   "commit": "00571275c15ef65b569af728827b3ff753004a39",
+   "parent": "e12f145a5df23f5290a4987eea4e1ce8d613e738"
+  }
+ ]
+}

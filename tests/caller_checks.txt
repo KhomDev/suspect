@@ -1,0 +1,158 @@
+require(_deep());
+    undecided: _deep()
+require(reads());
+    undecided: reads()
+rejects();
+    undecided: rejects()
+rejectsDeep();
+    undecided: rejectsDeep()
+silent();
+    no signer: 
+reads();
+    no signer: 
+_given(msg.sender);
+    undecided: _given(msg.sender)
+_keeps(msg.sender);
+    no signer: 
+require(_kept(msg.sender));
+    undecided: 
+if (!_kept(msg.sender)) revert();
+    undecided: 
+(balances[owner]);
+    no signer: 
+missing();
+    undecided: missing()
+missing(); missing();
+    undecided: missing()
+missing(); absent();
+    undecided: absent() ; missing()
+missing(msg.sender); rejects();
+    undecided: missing(msg.sender)
+require(_shadowed());
+    no signer: 
+super.missing();
+    undecided: missing()
+Missing(owner);
+    no signer: 
+new missing();
+    no signer: 
+emit missing(msg.sender);
+    no signer: 
+revert missing(msg.sender);
+    no signer: 
+balances[owner] = 1; emit missing(msg.sender);
+    no signer: 
+if (c) { emit missing(msg.sender); }
+    no signer: 
+uint256(1);
+    no signer: 
+registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+registry.check(owner);
+    no signer: 
+registry.of(owner).check(msg.sender);
+    undecided: registry.of(owner).check(msg.sender)
+registry.list[1].check(msg.sender);
+    undecided: registry.list [1].check(msg.sender)
+registry.of(owner, f(1)).list[g(2)].check(msg.sender);
+    undecided: registry.of(owner, f(1)).list [g(2)].check(msg.sender)
+(registry).check(msg.sender);
+    undecided: (registry).check(msg.sender)
+registry.list[1](2).check(msg.sender);
+    undecided: registry.list [1](2).check(msg.sender)
+if (c) registry.check(msg.sender);
+    no signer: 
+uint256 x = registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+uint256 y = 1 + registry.at(1).check(msg.sender);
+    undecided: registry.at(1).check(msg.sender)
+this.registry.check(msg.sender);
+    undecided: this.registry.check(msg.sender)
+Registry(owner).check(msg.sender);
+    undecided: Registry(owner).check(msg.sender)
+token.transfer(msg.sender, 1);
+    no signer: 
+abi.encode(msg.sender);
+    no signer: 
+registry.abi.encode(msg.sender);
+    no signer: 
+require(registry.check(msg.sender));
+    undecided: 
+require(registry.check(msg.sender) || c);
+    no signer: 
+missing(); registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+address me = msg.sender; registry.check(me);
+    undecided: registry.check(me)
+try registry.check(msg.sender) {} catch {}
+    undecided: registry.check(msg.sender)
+try registry.check(msg.sender) {} catch { revert(); }
+    undecided: registry.check(msg.sender)
+try registry.check(msg.sender) returns (bool ok) { require(ok); } catch {}
+    undecided: registry.check(msg.sender)
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { revert(); }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { c = true; } catch { if (owner != msg.sender) { revert(); } }
+    no signer: 
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch Error(string memory) { require(owner == msg.sender); }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch Error(string memory) { revert(); } catch { c = false; }
+    no signer: 
+try registry.get(owner) returns (address a) { if (a == msg.sender) token.transfer(a, 2); } catch { c = false; }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { token.transfer(owner, 2); }
+    no signer: 
+try registry.get(owner) returns (address a) { require(a == msg.sender); } catch { return; }
+    undecided: a `try` whose blocks test the caller
+try registry.get(owner) returns (address a) { require(a == owner); } catch Error(string memory) { revert(); } catch { c = false; }
+    no signer: 
+try registry.get(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
+    undecided: 
+try registry.get(owner) { c = true; } catch { c = false; } emit paid(msg.sender);
+    no signer: 
+try registry.get(owner) { emit paid(msg.sender); return; } catch { revert(); }
+    no signer: 
+try registry.get{gas: 9}(owner) { require(msg.sender == owner); } catch { c = false; }
+    no signer: 
+try registry.get{gas: 9}(owner) { c = true; } catch { require(msg.sender == owner); }
+    no signer: 
+try registry.get{gas: 9}(owner) { require(msg.sender == owner); } catch { revert(); }
+    undecided: a `try` whose blocks test the caller
+try registry.get{gas: 9}(owner) { c = true; } catch { c = false; } require(msg.sender == owner);
+    undecided: 
+try token.transfer(msg.sender, 1) { c = true; } catch { c = false; }
+    no signer: 
+if (c) { try registry.check(msg.sender) {} catch { revert(); } }
+    no signer: 
+return registry.check(msg.sender);
+    undecided: registry.check(msg.sender)
+assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
+    undecided: inline assembly that reads the caller
+assembly ("memory-safe") { if iszero(eq(caller(), sload(0))) { revert(0, 0) } }
+    undecided: inline assembly that reads the caller
+assembly { mstore(0, 1) }
+    no signer: 
+assembly { mstore(0, 1) } emit paid(caller);
+    no signer: 
+if (c) { assembly { if iszero(eq(caller(), sload(0))) { revert(0, 0) } } }
+    no signer: 
+either
+    undecided: 
+both
+    no signer: 
+short
+    undecided: modifier `short` runs the function on one side of `msg.sender == owner`
+other
+    undecided: modifier `other` runs the function on one side of `msg.sender == owner`
+otherLater
+    undecided: modifier `otherLater` runs the function on one side of `msg.sender == owner`
+called
+    undecided: modifier `called` runs the function on one side of `_reads()`
+later
+    undecided: c() ; modifier `later` runs the function on one side of `msg.sender == owner`
+fixedOne
+    no signer: 
+noBody
+    no signer: 
+bothSidesThenBody
+    no signer: 

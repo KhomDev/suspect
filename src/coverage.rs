@@ -1,17 +1,3 @@
-//! SX-C: the coverage map.
-//!
-//! A matrix of entry point x mechanism class with three states: examined
-//! (hypotheses, or a clean pass), parked (examined, no sink), or not examined
-//! (with the reason). Two different words, never mixed:
-//!
-//! - **read**: the instruction's body was resolved, so the map states what it
-//!   checks and does not check (`suspect map`);
-//! - **hypothesised over**: a generator ran on that cell in this mode.
-//!
-//! The summary says both ("N of M cells read; H of M hypothesised over"), and
-//! never "no issues found". `cells_not_examined` keeps its meaning (a cell no
-//! generator examined in this mode) for machine consumers.
-
 use serde::{Deserialize, Serialize};
 
 use crate::facts::Facts;
@@ -19,8 +5,10 @@ use crate::generators::implemented_ids;
 use crate::ir::Program;
 use crate::span::Span;
 
-/// The JSON contract id of the `suspect coverage --json` document.
 pub const SCHEMA: &str = "suspect.coverage/v1";
+
+const BODY_NOT_RESOLVED: &str = "body not resolved";
+const NO_ACCOUNTS_RESOLVED: &str = "no accounts resolved for this entry point";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Coverage {
@@ -44,35 +32,11 @@ pub struct CoverageRow {
 pub struct MechanismCell {
     pub mechanism: String,
     pub examined: bool,
-    /// False when the generator is gated off in a default scan (item E1).
-    /// The cell is still "examined" in the IR-resolution sense; this field
-    /// records that the generator did not run for this output.
     pub enabled: bool,
 }
 
 pub fn build(program: &Program, facts: &Facts) -> Coverage {
     build_with(program, facts, true)
-}
-
-/// The coverage the account-constraint map reports: the same cells, but the
-/// map runs no generator, so it says "read" and nothing about hypotheses.
-pub fn build_map(program: &Program, facts: &Facts) -> Coverage {
-    let mut cov = build_with(program, facts, true);
-    let read = cov
-        .rows
-        .iter()
-        .filter(|r| {
-            !r.not_examined_reason
-                .as_deref()
-                .is_some_and(|x| x.starts_with("body not resolved"))
-        })
-        .map(|r| r.mechanisms.len())
-        .sum::<usize>();
-    cov.summary = format!(
-        "{read} of {} cells read; the map runs no generator, so none is hypothesised over",
-        cov.cells_total
-    );
-    cov
 }
 
 pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Coverage {
@@ -92,9 +56,9 @@ pub fn build_with(program: &Program, facts: &Facts, experimental: bool) -> Cover
         // blind-spot footer; a miss behind one is still a miss (the coverage-
         // honesty metric counts it).
         let reason = if !ep.body_resolved {
-            Some(format!("body not resolved{}", unknowns_suffix(ep)))
+            Some(format!("{BODY_NOT_RESOLVED}{}", unknowns_suffix(ep)))
         } else if ep.accounts.is_empty() {
-            Some("no accounts resolved for this entry point".to_string())
+            Some(NO_ACCOUNTS_RESOLVED.to_string())
         } else if ep.writes.is_empty()
             && ep.sinks.is_empty()
             && ep.arith.is_empty()
@@ -236,6 +200,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
 
     fn ep_with_unknowns(reasons: &[&str]) -> crate::ir::EntryPoint {
         crate::ir::EntryPoint {
+            checks: None,
             name: "go".into(),
             handler: String::new(),
             body_resolved: false,

@@ -1,12 +1,3 @@
-//! SX-A0: the language-neutral program IR.
-//!
-//! One model for Anchor, native/Pinocchio Rust and Solidity. It is serialisable
-//! (`suspect scan --dump-ir`), round-trips through JSON byte-identically, and is
-//! deterministic: every collection is a `Vec` in source order, never a hash map.
-//!
-//! `Unknown(reason)` marks every place resolution failed. It is never a guess:
-//! coverage (§6.6) counts `Unknown` cells as "not examined".
-
 use crate::span::Span;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +8,9 @@ pub enum Framework {
     Native,
     Pinocchio,
     Solidity,
+    Vyper,
+    Move,
+    Cosmwasm,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,28 +18,31 @@ pub struct Program {
     pub framework: Framework,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crate_name: Option<String>,
-    /// The `anchor-lang` version read from Cargo.toml/Cargo.lock, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor_version: Option<String>,
-    /// The framework variant the code is written in: `anchor` (v1 syntax) or
-    /// `anchor-v2` ("anchor-next": a reference context, lifetime-less account
-    /// types, `.address()`), derived from the `anchor-lang` requirement in
-    /// Cargo.toml (R3 B1). `None` when no Cargo.toml names the dependency.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub framework_variant: Option<String>,
-    /// Repo-relative files examined, in sorted order.
     pub files: Vec<String>,
-    /// In-scope source lines read, for hypotheses-per-kLOC.
     #[serde(default)]
     pub loc: usize,
-    /// (path, contents) as read. Not serialised: `--dump-ir` is the IR, not a
-    /// copy of the target's source.
     #[serde(skip)]
     pub sources: Vec<(String, String)>,
     pub entry_points: Vec<EntryPoint>,
     pub accounts_structs: Vec<AccountsStruct>,
     pub state_types: Vec<StateType>,
     pub unknowns: Vec<Unknown>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chain_invoked: Vec<String>,
+    #[serde(skip)]
+    pub files_not_read: Vec<FileNotRead>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct FileNotRead {
+    pub file: String,
+    pub reason: String,
+    #[serde(skip)]
+    pub sha256: String,
 }
 
 impl Program {
@@ -62,10 +59,11 @@ impl Program {
             accounts_structs: Vec::new(),
             state_types: Vec::new(),
             unknowns: Vec::new(),
+            chain_invoked: Vec::new(),
+            files_not_read: Vec::new(),
         }
     }
 
-    /// Every place resolution failed, across the program and its entry points.
     pub fn all_unknowns(&self) -> impl Iterator<Item = &Unknown> {
         self.unknowns
             .iter()
@@ -75,35 +73,25 @@ impl Program {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntryPoint {
-    /// The instruction or function name a reader sees.
     pub name: String,
-    /// The Rust/Solidity function that implements it. Qualified with the
-    /// module path when the handler was resolved through the call graph
-    /// (`instructions::deposit::handler`).
     pub handler: String,
-    /// Whether the handler body was located and walked. A cell is "examined"
-    /// only when this is true (prompt review R1-5); an entry point whose body
-    /// could not be resolved is "not examined", never silently clean.
     pub body_resolved: bool,
     pub span: Span,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accounts_type: Option<String>,
     pub params: Vec<Param>,
     pub accounts: Vec<AccountParam>,
-    /// State written by this entry point, through helper calls.
     pub writes: Vec<StateRef>,
-    /// State read by this entry point, through helper calls.
     pub reads: Vec<StateRef>,
     pub sinks: Vec<Sink>,
     pub arith: Vec<ArithSite>,
     pub guards: Vec<Guard>,
     pub uses_remaining_accounts: bool,
-    /// Spans of every resolved function body reached from this instruction.
-    /// Generators put these in `where` so a ground-truth span inside a handler
-    /// can match the hypothesis (review D7 / Amendment 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub handler_spans: Vec<Span>,
     pub unknowns: Vec<Unknown>,
+    #[serde(skip)]
+    pub checks: Option<crate::checks::CheckReport>,
 }
 
 impl EntryPoint {
@@ -142,8 +130,6 @@ pub enum AccountKind {
     Interface {
         ty: String,
     },
-    /// A token or mint account. `ty` is `TokenAccount`, `Mint` or
-    /// `TokenInterface`; `owners` records the program(s) Anchor checks.
     TokenAccount {
         ty: String,
         owners: Vec<String>,
@@ -165,7 +151,15 @@ pub enum AccountKind {
 }
 
 impl AccountKind {
-    /// Whether Anchor's deserialiser enforces owner + discriminator.
+    pub fn says_nothing_about_the_account(&self) -> bool {
+        matches!(
+            self,
+            AccountKind::UncheckedAccount | AccountKind::AccountInfo
+        )
+    }
+}
+
+impl AccountKind {
     pub fn auto_owner_and_discriminator(&self) -> bool {
         matches!(
             self,
@@ -176,8 +170,6 @@ impl AccountKind {
         )
     }
 
-    /// Whether this account can hold the program's own state (so the
-    /// generators may mine writes to it).
     pub fn can_hold_state(&self) -> bool {
         matches!(
             self,
@@ -187,7 +179,6 @@ impl AccountKind {
         )
     }
 
-    /// Whether the kind is a token program account rather than program state.
     pub fn is_token(&self) -> bool {
         matches!(self, AccountKind::TokenAccount { .. })
     }
@@ -212,7 +203,6 @@ impl AccountParam {
         matches!(self.kind, AccountKind::Signer) || self.has(|c| matches!(c, Constraint::Signer))
     }
 
-    /// The account data type name for a typed account, if any.
     pub fn state_type(&self) -> Option<&str> {
         match &self.kind {
             // A token/mint layout is not the program's state: mining writes to
@@ -243,8 +233,6 @@ pub enum Constraint {
     Seeds {
         seeds: Vec<String>,
         bump: Bump,
-        /// The `bump = <expr>` text, when one was written. SX02 uses it to
-        /// distinguish a caller-supplied bump from a stored canonical bump.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bump_expr: Option<String>,
     },
@@ -272,11 +260,8 @@ pub enum Constraint {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Bump {
-    /// No bump constraint.
     None,
-    /// `bump` with no value: Anchor uses the canonical bump.
     Canonical,
-    /// `bump = expr`: a stored/derived bump that may not be canonical.
     Expr,
 }
 
@@ -289,7 +274,6 @@ pub enum InitMode {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StateRef {
-    /// The account identifier as written (`vault`, `ctx.accounts.vault`).
     pub account: String,
     pub field: String,
     pub span: Span,
@@ -311,20 +295,15 @@ pub enum SinkKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sink {
     pub kind: SinkKind,
-    /// Program id expression or CPI target, as written.
     pub target: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub authority_signer: Option<String>,
     pub uses_signer_seeds: bool,
     pub span: Span,
-    /// Positional CPI accounts by callee role (`from`, `to`, `authority`), each
-    /// resolved to a caller account name. Empty when the call form is not one
-    /// the frontend models. Consumed with `data/cpi_contracts.json`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<SinkArg>,
 }
 
-/// One account passed to a CPI, by the callee's role name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SinkArg {
     pub role: String,
@@ -335,12 +314,7 @@ pub struct SinkArg {
 #[serde(rename_all = "kebab-case")]
 pub enum ArithKind {
     Div,
-    /// A multiplication inside a division (`(a * b) / c`).
     MulDiv,
-    /// A division whose truncated quotient is multiplied afterwards
-    /// (`(a / b) * c`). The mirror of [`ArithKind::MulDiv`] and the shape SX07
-    /// reports: the truncation happens before the scale, so the result is
-    /// `floor(a / b) * c` rather than `floor(a * c / b)`.
     DivMul,
     Cast,
 }
@@ -361,12 +335,11 @@ pub enum GuardKind {
     Signer,
     OwnerEq,
     KeyEq,
+    KeyNeq,
     HasOne,
     Seeds,
     Require,
     Discriminator,
-    /// `state.field = target.key()`: the body establishes the relation. It
-    /// binds for this instruction, but it is not a check a sibling must copy.
     AssignBinding,
     Other,
 }
@@ -444,6 +417,7 @@ mod tests {
 
     fn ep_with_unknowns(reasons: &[&str]) -> EntryPoint {
         EntryPoint {
+            checks: None,
             name: "go".into(),
             handler: String::new(),
             body_resolved: true,

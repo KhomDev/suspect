@@ -1,0 +1,73 @@
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: move (experimental: checks and gaps may be wrong); 5 instructions; 16 accounts; 2 unbound; 71 LOC
+
+instruction initialize [sources/vault.move:18-26]
+  admin                    Signer                       read-only, signer  [sources/vault.move:18]
+      constraint: signer                                   [sources/vault.move:18] at attribute
+      bound to:   vault (field equality, declared on vault)
+  vault                    Account<Vault>               writable  [sources/vault.move:20]
+      constraint: mut                                      [sources/vault.move:20] at attribute
+      constraint: constraint = vault.owner == admin.key()  [sources/vault.move:20] at attribute
+      bound to:   admin (field equality)
+  required signer: admin [sources/vault.move:18] at attribute
+
+instruction deposit [sources/vault.move:28-36]
+  user                     Signer                       read-only, signer  [sources/vault.move:29]
+      constraint: signer                                   [sources/vault.move:29] at attribute
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:30]
+      bound to:   nothing
+  vault                    Account<Vault>               writable  [sources/vault.move:33]
+      constraint: mut                                      [sources/vault.move:33] at attribute
+  accounts with no binding to anything: vault_addr
+  required signer: user [sources/vault.move:29] at attribute
+  examined: sources/vault.move:28-36
+
+instruction set_fee_recipient [sources/vault.move:38-46]
+  _caller                  Signer                       read-only, signer  [sources/vault.move:39]
+      constraint: signer                                   [sources/vault.move:39] at attribute
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:40]
+      bound to:   nothing
+  recipient                UncheckedAccount             read-only  [sources/vault.move:41]
+      constraint: constraint = checked(recipient)          [sources/vault.move:41] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:43] at handler
+  vault                    Account<Vault>               writable  [sources/vault.move:44]
+      constraint: mut                                      [sources/vault.move:44] at attribute
+  accounts with no binding to anything: vault_addr
+  required signer: _caller [sources/vault.move:39] at attribute
+  examined: sources/vault.move:38-46
+
+instruction withdraw [sources/vault.move:48-59]
+  caller                   Signer                       read-only, signer  [sources/vault.move:49]
+      constraint: signer                                   [sources/vault.move:49] at attribute
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:50]
+      constraint: constraint = checked(vault_addr)         [sources/vault.move:50] at attribute
+  recipient                UncheckedAccount             read-only  [sources/vault.move:52]
+      constraint: constraint = checked(recipient)          [sources/vault.move:52] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:54] at handler
+  vault                    Account<Vault>               writable  [sources/vault.move:55]
+      constraint: mut                                      [sources/vault.move:55] at attribute
+      guard:      vault.total_deposited >= amount          [sources/vault.move:56] at handler
+  required signer: caller [sources/vault.move:49] at attribute
+
+instruction set_fee_bps [sources/vault.move:61-70]
+  admin                    Signer                       read-only, signer  [sources/vault.move:62]
+      constraint: signer                                   [sources/vault.move:62] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:67] at handler
+      bound to:   vault (guard `key-eq`)
+  vault_addr               UncheckedAccount             read-only  [sources/vault.move:63]
+      constraint: constraint = checked(vault_addr)         [sources/vault.move:63] at attribute
+  vault                    Account<Vault>               writable  [sources/vault.move:66]
+      constraint: mut                                      [sources/vault.move:66] at attribute
+      constraint: constraint = vault.admin == admin.key()  [sources/vault.move:66] at attribute
+      guard:      vault.admin == admin.key()               [sources/vault.move:67] at handler
+      bound to:   admin (field equality); admin (guard `key-eq`)
+  required signer: admin [sources/vault.move:62] at attribute
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+  2 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
+
+bodies read: 5 of 5; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

@@ -1,39 +1,38 @@
-//! Normalised relation lattice (review item R1-3).
-//!
-//! One relation set per (instruction, account), built from every way the code
-//! can bind an account: `has_one`, `constraint = a.x == b.key()`, `address`,
-//! seeds that include another key, `token::authority`/`token::mint`, and body
-//! guards (`require_keys_eq!`, `require!(a.x == b.key())`, an `if` on a key).
-//!
-//! SX01 and SX02 both consume this instead of re-reading attributes, so a
-//! relation enforced by a different mechanism is not reported as missing. A
-//! relation that the parser cannot normalise is simply absent; the body
-//! `Unknown` accounts for that, and an absent relation is never invented.
-
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::frontend::syntax::{comparisons_required_when, macro_condition};
 use crate::ir::{AccountParam, Bump, Constraint, EntryPoint, GuardKind, Program};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Relation {
-    /// `state.field == target.key()` (or `target` for a bare account key).
-    FieldEq { field: String, target: String },
-    /// Two account keys are equal.
-    KeyEq { a: String, b: String },
-    /// A PDA seed includes `target.key()`.
-    SeedsInclude { target: String },
-    /// `token::authority = target`.
-    TokenAuthority { target: String },
-    /// `token::mint = target`.
-    TokenMint { target: String },
-    /// A `constraint = { .. }` block that authorises `target.key()` through a
-    /// helper (`is_signer_authorized(&a, .., authority.key())`). The exact
-    /// state field is inside the helper; treating it as a binding is the
-    /// conservative direction (it suppresses a hypothesis, never invents one).
-    AuthorizedBy { target: String },
-    /// The callee of a CPI this instruction makes validates a relation between
-    /// this account and `other` (`data/cpi_contracts.json`). `text` is the
-    /// table's sentence, `at` the CPI call site.
+    FieldEq {
+        field: String,
+        target: String,
+    },
+    FieldNeq {
+        field: String,
+        target: String,
+    },
+    KeyEq {
+        a: String,
+        b: String,
+    },
+    KeyNeq {
+        a: String,
+        b: String,
+    },
+    SeedsInclude {
+        target: String,
+    },
+    TokenAuthority {
+        target: String,
+    },
+    TokenMint {
+        target: String,
+    },
+    AuthorizedBy {
+        target: String,
+    },
     CalleeBinds {
         other: String,
         callee: String,
@@ -54,15 +53,8 @@ pub struct AccountRelations {
     pub canonical_bump: bool,
     pub bump_expr: Option<String>,
     pub discriminator: bool,
-    /// Checks: attribute constraints, `require*`, `if` guards.
     pub relations: BTreeSet<Relation>,
-    /// Fields declared with an explicit Anchor `has_one`. SX01 uses this to
-    /// keep its candidates to declared relations, not every body equality
-    /// (review E4: a body `require!(creator == ..)` in one instruction is not
-    /// a relation every writer of the account must re-check).
     pub has_one: BTreeSet<String>,
-    /// Establishments: `state.field = target.key()` in the body. These bind
-    /// for this instruction but are not omissions a sibling must re-check.
     pub established: BTreeSet<Relation>,
 }
 
@@ -87,14 +79,12 @@ impl InstructionRelations {
         self.accounts.iter().any(|a| a.relations.contains(r))
     }
 
-    /// Enforced or established by this instruction.
     pub fn binds(&self, r: &Relation) -> bool {
         self.accounts
             .iter()
             .any(|a| a.relations.contains(r) || a.established.contains(r))
     }
 
-    /// Relations on a state type, with the account that carries them.
     pub fn state_relations(&self, ty: &str) -> Vec<(String, Relation)> {
         let mut out = Vec::new();
         for a in &self.accounts {
@@ -117,7 +107,6 @@ pub fn build(program: &Program) -> Vec<InstructionRelations> {
         .collect()
 }
 
-/// E2: a relation the callee of a modelled CPI enforces binds both accounts.
 fn apply_callee_contracts(ep: &EntryPoint, accounts: &mut [AccountRelations]) {
     for sink in &ep.sinks {
         let Some(contract) = crate::cpi_contracts::contract_for(&sink.kind, &sink.target) else {
@@ -160,44 +149,22 @@ fn build_one(program: &Program, ep: &EntryPoint) -> InstructionRelations {
         accounts.push(build_account(a, &names));
     }
     apply_callee_contracts(ep, &mut accounts);
-    // A constraint written on the target account (`executor.key() ==
-    // record.load()?.executor`) binds the state account's field too. Attach
-    // field relations to any state account in this instruction that owns the
-    // field.
-    let snapshot = accounts.clone();
-    for ar in &mut accounts {
-        let Some(ty) = &ar.state_type else { continue };
-        let Some(state) = program.state_types.iter().find(|s| &s.name == ty) else {
-            continue;
-        };
-        for src in &snapshot {
-            if src.name == ar.name {
-                continue;
-            }
-            for r in src.relations.iter().chain(src.established.iter()) {
-                if let Relation::FieldEq { field, .. } = r
-                    && state.fields.iter().any(|f| &f.name == field)
-                {
-                    ar.relations.insert(r.clone());
-                }
-            }
-        }
-    }
-    // A constraint written on one account can name the *owner* of the field:
-    // `constraint = executor.key() == rebalance_record.load()?.executor`. The
-    // state type may live outside the scanned tree (a separate crate), so the
-    // field-ownership check above cannot see it. Attach the relation to the
-    // account named as the field's base whenever that account holds state
-    // (review E4, marginfi `settle_rebalance_tip`).
+    // A constraint written on one account can name another account as the owner
+    // of the checked field (e.g. `executor.key() == record.load()?.executor` or
+    // `authority.key().eq(&thread.authority)`). Attach each field relation only
+    // to the named owner account when that account holds state, never by field
+    // name coincidence onto an unrelated state account.
     for a in &ep.accounts {
         for c in &a.constraints {
-            if let Constraint::Constraint { expr } = c
-                && let Some((owner, rel)) = field_relation_owner(expr, &names)
-                && owner != a.name
-                && let Some(ar) = accounts.iter_mut().find(|x| x.name == owner)
-                && ar.state_type.is_some()
-            {
-                ar.relations.insert(rel);
+            if let Constraint::Constraint { expr } = c {
+                for (owner, rel) in field_relation_owners(expr, &names, false) {
+                    if owner != a.name
+                        && let Some(ar) = accounts.iter_mut().find(|x| x.name == owner)
+                        && ar.state_type.is_some()
+                    {
+                        ar.relations.insert(rel);
+                    }
+                }
             }
         }
     }
@@ -226,13 +193,21 @@ fn build_one(program: &Program, ep: &EntryPoint) -> InstructionRelations {
     }
     // Body guards can bind relations the attributes do not.
     for g in &ep.guards {
-        if !matches!(g.kind, GuardKind::KeyEq | GuardKind::AssignBinding) {
+        if !matches!(
+            g.kind,
+            GuardKind::KeyEq | GuardKind::KeyNeq | GuardKind::AssignBinding
+        ) {
             continue;
         }
         let established = g.kind == GuardKind::AssignBinding;
-        for r in parse_guards(&g.detail, &names) {
+        let neq = g.kind == GuardKind::KeyNeq;
+        for (owner, r) in parse_guards_owned(&g.detail, &names, neq) {
             for ar in &mut accounts {
-                if guard_attaches(program, ar, &r) {
+                let attaches = match &owner {
+                    Some(acct) if names.contains(acct) => ar.name == *acct,
+                    _ => guard_attaches(program, ar, &r),
+                };
+                if attaches {
                     if established {
                         ar.established.insert(r.clone());
                     } else {
@@ -321,7 +296,7 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
                     }
                     out.relations.insert(r);
                 }
-                if !found && a.writable && a.state_type().is_some() {
+                if !found && !has_comparison(expr) && a.writable && a.state_type().is_some() {
                     // A helper-based authorization: any account whose `.key()`
                     // appears in the constraint is treated as authorised. This
                     // covers `is_signer_authorized(&a, .., authority.key())`
@@ -377,10 +352,6 @@ fn build_account(a: &AccountParam, names: &BTreeSet<String>) -> AccountRelations
     out
 }
 
-/// True when a compact constraint expression reads `field` **of `account`**:
-/// `vault.authority`, `vault.load()?.authority`, `ctx.accounts.vault.authority`.
-/// Used to tell a legitimate `state.field == account.key()` from an equality
-/// that only looks similar because an account and a field share a name.
 fn reads_own_field(compact: &str, account: &str, field: &str) -> bool {
     [
         format!("{account}.{field}"),
@@ -394,13 +365,9 @@ fn reads_own_field(compact: &str, account: &str, field: &str) -> bool {
     .any(|needle| compact.contains(needle))
 }
 
-/// A body guard usually writes `state.field, signer.key()`. Attach the
-/// relation to the state account that owns the field, not to the signer that
-/// happens to be named in it; otherwise the lattice records the binding on the
-/// wrong account and the generators still fire.
 fn guard_attaches(program: &Program, ar: &AccountRelations, r: &Relation) -> bool {
     match r {
-        Relation::FieldEq { field, target } => {
+        Relation::FieldEq { field, target } | Relation::FieldNeq { field, target } => {
             if ar.name == *target && ar.state_type.is_none() {
                 // Keep the target side too: a signer-to-signer binding is
                 // symmetric enough for the baseline checks.
@@ -420,8 +387,10 @@ fn guard_attaches(program: &Program, ar: &AccountRelations, r: &Relation) -> boo
 
 fn relation_mentions(r: &Relation, account: &str) -> bool {
     match r {
-        Relation::FieldEq { field, target } => target == account || field == account,
-        Relation::KeyEq { a, b } => a == account || b == account,
+        Relation::FieldEq { field, target } | Relation::FieldNeq { field, target } => {
+            target == account || field == account
+        }
+        Relation::KeyEq { a, b } | Relation::KeyNeq { a, b } => a == account || b == account,
         Relation::SeedsInclude { target }
         | Relation::TokenAuthority { target }
         | Relation::TokenMint { target }
@@ -477,31 +446,20 @@ fn role_of(program: &Program, ep: &EntryPoint, accounts: &[AccountRelations]) ->
     Role::User
 }
 
-/// `X.key() == S.load()?.field` or `S.field == X.key()`: the owner account `S`
-/// and the relation it establishes. Used when the state type's fields are not
-/// available because the type lives in another crate.
-fn field_relation_owner(expr: &str, names: &BTreeSet<String>) -> Option<(String, Relation)> {
-    let text = strip_annotation(expr);
-    let (left, right) = text.split_once("==")?;
-    let (lb, lf, _lk) = side(left)?;
-    let (rb, rf, _rk) = side(right)?;
-    if let Some(field) = lf
-        && names.contains(&rb)
-    {
-        return Some((lb, Relation::FieldEq { field, target: rb }));
-    }
-    if let Some(field) = rf
-        && names.contains(&lb)
-    {
-        return Some((rb, Relation::FieldEq { field, target: lb }));
-    }
-    None
+fn field_relation_owners(
+    expr: &str,
+    names: &BTreeSet<String>,
+    default_neq: bool,
+) -> Vec<(String, Relation)> {
+    parse_guards_owned(expr, names, default_neq)
+        .into_iter()
+        .filter_map(|(owner, rel)| match (&rel, owner) {
+            (Relation::FieldEq { .. } | Relation::FieldNeq { .. }, Some(o)) => Some((o, rel)),
+            _ => None,
+        })
+        .collect()
 }
 
-/// A constraint that delegates authorisation to a same-crate helper whose name
-/// says so. Deliberately narrow: the helper's body is not read here, so only a
-/// name that states the check counts, and the effect is to suppress (never to
-/// invent) a hypothesis.
 fn looks_like_auth_helper(expr: &str) -> bool {
     let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
     [
@@ -529,49 +487,107 @@ pub fn is_authority_name(name: &str) -> bool {
     )
 }
 
-/// Parse `a.field == b.key()` / `a.key() == b.key()` / `a.field == b`.
 pub fn parse_eq(text: &str, names: &BTreeSet<String>) -> Option<Relation> {
-    let text = strip_annotation(text);
-    let (left, right) = text.split_once("==")?;
-    let (lb, lf, lk) = side(left)?;
-    let (rb, rf, rk) = side(right)?;
-
-    relation_from_sides((lb, lf, lk), (rb, rf, rk), names)
+    parse_comparison(text, names).map(|(_, r)| r)
 }
 
-fn relation_from_sides(
+fn split_comparison(text: &str) -> Option<(&str, &str, bool)> {
+    if let Some((l, r)) = text.split_once("==") {
+        return Some((l, r, false));
+    }
+    if let Some((l, r)) = text.split_once("!=") {
+        return Some((l, r, true));
+    }
+    for (pat, neq) in [(".eq(", false), (".ne(", true)] {
+        if let Some((l, rest)) = text.split_once(pat)
+            && let Some(r) = rest.strip_suffix(')')
+        {
+            return Some((l, r, neq));
+        }
+    }
+    None
+}
+
+fn parse_comparison(text: &str, names: &BTreeSet<String>) -> Option<(Option<String>, Relation)> {
+    let text = strip_annotation(text);
+    let (left, right, neq) = split_comparison(&text)?;
+    let (lb, lf, lk) = side_with_names(left, names)?;
+    let (rb, rf, rk) = side_with_names(right, names)?;
+    relation_from_sides_owned((lb, lf, lk), (rb, rf, rk), names, neq)
+}
+
+fn relation_from_sides_owned(
     (lb, lf, lk): (String, Option<String>, bool),
     (rb, rf, rk): (String, Option<String>, bool),
     names: &BTreeSet<String>,
-) -> Option<Relation> {
+    neq: bool,
+) -> Option<(Option<String>, Relation)> {
     if let Some(ref field) = lf
         && (rk || rf.is_none())
         && names.contains(&rb)
     {
-        return Some(Relation::FieldEq {
-            field: field.clone(),
-            target: rb,
-        });
+        let rel = if neq {
+            Relation::FieldNeq {
+                field: field.clone(),
+                target: rb,
+            }
+        } else {
+            Relation::FieldEq {
+                field: field.clone(),
+                target: rb,
+            }
+        };
+        return Some((Some(lb), rel));
     }
     if let Some(ref field) = rf
         && (lk || lf.is_none())
         && names.contains(&lb)
     {
-        return Some(Relation::FieldEq {
-            field: field.clone(),
-            target: lb,
-        });
+        let rel = if neq {
+            Relation::FieldNeq {
+                field: field.clone(),
+                target: lb,
+            }
+        } else {
+            Relation::FieldEq {
+                field: field.clone(),
+                target: lb,
+            }
+        };
+        return Some((Some(rb), rel));
     }
     if lf.is_none() && rf.is_none() && names.contains(&lb) && names.contains(&rb) && lb != rb {
         let (a, b) = if lb <= rb { (lb, rb) } else { (rb, lb) };
-        return Some(Relation::KeyEq { a, b });
+        let rel = if neq {
+            Relation::KeyNeq { a, b }
+        } else {
+            Relation::KeyEq { a, b }
+        };
+        return Some((None, rel));
     }
     None
 }
 
-/// `(base, Some(field), key)`: `a.field` -> `(a, Some(field), false)`;
-/// `a.key()` -> `(a, None, true)`; `a` -> `(a, None, false)`.
+fn strip_accounts_prefix<'a>(s: &'a str, names: &BTreeSet<String>) -> &'a str {
+    for p in ["ctx.accounts.", "accounts.", "ctx."] {
+        if let Some(rest) = s.strip_prefix(p) {
+            return rest;
+        }
+    }
+    if let Some(rest) = s.strip_prefix("self.")
+        && (names.contains(rest) || rest.contains('.'))
+    {
+        return rest;
+    }
+    s
+}
+
+#[cfg(test)]
 fn side(s: &str) -> Option<(String, Option<String>, bool)> {
+    side_with_names(s, &BTreeSet::new())
+}
+
+fn side_with_names(s: &str, names: &BTreeSet<String>) -> Option<(String, Option<String>, bool)> {
     let s = s.trim().trim_matches(|c| c == '{' || c == '}').trim();
     // Strip one wrapping paren pair, but never the `()` of `.key()`.
     let s = match s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
@@ -594,25 +610,27 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
         // case; treating it as a field invents a relation (review E4).
         return None;
     }
-    if let Some((base, field)) = s.rsplit_once('.') {
+    let stripped = strip_accounts_prefix(s, names);
+    if names.contains(stripped) {
+        return Some((stripped.to_string(), None, key));
+    }
+    if let Some((base, field)) = stripped.rsplit_once('.') {
         // `state.load()?`, `list.get_x()`: an accessor result is not a state
         // field. Rejecting it stops a pseudo-field relation (review E4).
         if field.contains('(') || field.contains('?') {
             return None;
         }
-        let base = base_account(base);
         let field = last_ident(field);
+        if !field.is_empty() && names.contains(base) {
+            return Some((base.to_string(), Some(field), key));
+        }
+        let base = base_account(base);
         if base.is_empty() || field.is_empty() {
             return None;
         }
-        // `ctx.input_vault.key()`, `ctx.accounts.input_vault.key()`: the base
-        // is the account field, not the Context/Accounts struct.
-        if base == "ctx" || base == "accounts" {
-            return Some((field, None, key));
-        }
         return Some((base, Some(field), key));
     }
-    let base = last_ident(s);
+    let base = last_ident(stripped);
     if base.is_empty() {
         None
     } else {
@@ -620,8 +638,6 @@ fn side(s: &str) -> Option<(String, Option<String>, bool)> {
     }
 }
 
-/// `rebalance_record.load()?.executor` -> base `rebalance_record`: strip the
-/// accessor chain that sits between an account and its field.
 fn base_account(base: &str) -> String {
     let mut b = base.trim().to_string();
     loop {
@@ -650,41 +666,93 @@ fn base_account(base: &str) -> String {
 }
 
 fn parse_guards(detail: &str, names: &BTreeSet<String>) -> Vec<Relation> {
-    let detail = strip_annotation(detail);
-    // Macro token text keeps spaces (`a . key ()`); normalize before splitting.
-    let detail: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+    parse_guards_owned(detail, names, false)
+        .into_iter()
+        .map(|(_, r)| r)
+        .collect()
+}
+
+fn parse_guards_owned(
+    detail: &str,
+    names: &BTreeSet<String>,
+    default_neq: bool,
+) -> Vec<(Option<String>, Relation)> {
     let mut out = Vec::new();
-    if detail.contains("==") {
-        // `require!(if c { a == b && c == d } else { .. }, Err)` carries
-        // several equalities; extract every conjunct, not just the first.
-        let cond = before_top_level_comma(&detail);
-        // Braces and the `if`/`else` keywords separate equalities; treat them
-        // as conjunct separators so both branches are read.
-        let cond = cond
-            .replace("else", "&&")
-            .replace("if", "&&")
-            .replace(['{', '}'], "&&");
-        for piece in cond.split("&&").flat_map(|p| p.split("||")) {
-            if let Some(r) = parse_eq(piece, names) {
-                out.push(r);
+    if has_comparison(detail) {
+        let Some(cond) = parse_condition(detail) else {
+            let conjuncts = strip_annotation(detail);
+            let conjuncts = before_top_level_comma(&conjuncts);
+            if !conjuncts.contains("||") {
+                out.extend(
+                    conjuncts
+                        .split("&&")
+                        .filter_map(|p| parse_comparison(p, names)),
+                );
             }
+            return out;
+        };
+        let required = comparisons_required_when(&cond, true, &BTreeMap::new());
+        for c in required {
+            let text = |e: &syn::Expr| quote::ToTokens::to_token_stream(e).to_string();
+            let op = if c.required_equal { "==" } else { "!=" };
+            let piece = format!("{}{op}{}", text(c.left), text(c.right));
+            out.extend(parse_comparison(&piece, names));
         }
         return out;
     }
-    // require_keys_eq!(a.x, b.key(), Err): same relation shapes as
-    // `constraint =`, so a field binding counts however it is written.
+    let detail = strip_annotation(detail);
+    // Macro token text keeps spaces (`a . key ()`); normalize before splitting.
+    let detail: String = detail.chars().filter(|c| !c.is_whitespace()).collect();
+    // require_keys_eq!(a.x, b.key(), Err) / require_keys_neq!(a.x, b.key(), Err):
+    // same relation shapes as `constraint =`, preserving polarity.
     let parts: Vec<&str> = detail.split(',').collect();
     if parts.len() >= 2
-        && let (Some(l), Some(r)) = (side(parts[0]), side(parts[1]))
-        && let Some(rel) = relation_from_sides(l, r, names)
+        && let (Some(l), Some(r)) = (
+            side_with_names(parts[0], names),
+            side_with_names(parts[1], names),
+        )
+        && let Some(rel) = relation_from_sides_owned(l, r, names, default_neq)
     {
         out.push(rel);
     }
     out
 }
 
-/// The condition of `require!(cond, Err)`: text before the first comma that is
-/// not inside braces, brackets or parentheses.
+fn has_comparison(text: &str) -> bool {
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    ["==", "!=", ".eq(", ".ne("]
+        .iter()
+        .any(|op| compact.contains(op))
+}
+
+fn parse_condition(detail: &str) -> Option<syn::Expr> {
+    let condition = detail.split('@').next().unwrap_or(detail);
+    if !parses_on_a_small_stack(condition) {
+        return None;
+    }
+    macro_condition(syn::parse_str(condition).ok()?)
+}
+
+fn parses_on_a_small_stack(text: &str) -> bool {
+    const MAX_NESTING: usize = 24;
+    let (mut open, mut prefix_operators) = (0usize, 0usize);
+    for c in text.chars().filter(|c| !c.is_whitespace()) {
+        match c {
+            '(' | '[' | '{' => open += 1,
+            ')' | ']' | '}' => open = open.saturating_sub(1),
+            _ => {}
+        }
+        prefix_operators = match c {
+            '!' | '*' | '&' | '-' => prefix_operators + 1,
+            _ => 0,
+        };
+        if open + prefix_operators > MAX_NESTING {
+            return false;
+        }
+    }
+    true
+}
+
 fn before_top_level_comma(s: &str) -> &str {
     let mut depth = 0i32;
     for (i, c) in s.char_indices() {
@@ -709,9 +777,6 @@ fn last_ident(s: &str) -> String {
         .to_string()
 }
 
-/// `config.treasury` and `ctx.accounts.config.treasury` name a field of the
-/// account `config`: the holder is the first segment that is an account.
-/// A `.key()` call or a bare identifier is not a field read.
 fn field_holder(expr: &str, names: &BTreeSet<String>) -> Option<String> {
     let s = expr.trim().trim_start_matches(['&', '*']);
     let s = s.strip_prefix("ctx.accounts.").unwrap_or(s);
@@ -740,8 +805,6 @@ fn ident_target(expr: &str) -> Option<String> {
     if t.is_empty() { None } else { Some(t) }
 }
 
-/// Seed expressions that bind another account: `x.key()`, `x.key().as_ref()`,
-/// or a bare account identifier. Literal byte strings yield None.
 fn seed_target(expr: &str) -> Option<String> {
     let s = expr.replace(' ', "");
     if s.contains("b\"") || s.starts_with('"') {
@@ -758,7 +821,6 @@ fn seed_target(expr: &str) -> Option<String> {
     None
 }
 
-/// Convenience: relations grouped by state type, for generators.
 pub fn by_state_type(rels: &InstructionRelations) -> BTreeMap<String, Vec<(String, Relation)>> {
     let mut out: BTreeMap<String, Vec<(String, Relation)>> = BTreeMap::new();
     for a in &rels.accounts {
@@ -1136,12 +1198,12 @@ pub struct Mirror { pub x: Pubkey }
             target: "signer".into()
         }));
         let mirror = rels[0].account("mirror").unwrap();
-        // Mirror owns `x`, so the propagated relation is attached...
-        assert!(mirror.relations.contains(&Relation::FieldEq {
+        // Mirror is a separate account; `record.x == signer.key()` belongs to
+        // `record`, not to `mirror` by field-name coincidence.
+        assert!(!mirror.relations.contains(&Relation::FieldEq {
             field: "x".into(),
             target: "signer".into()
         }));
-        // ...but not `y`, which Mirror does not own.
         assert!(!mirror.relations.contains(&Relation::FieldEq {
             field: "y".into(),
             target: "signer".into()
@@ -1408,7 +1470,9 @@ pub struct Go<'info> {
     #[test]
     fn relation_from_sides_covers_both_directions() {
         let n = names(&["a", "b", "signer"]);
-        let rfs = |l: &str, r: &str| relation_from_sides(side(l).unwrap(), side(r).unwrap(), &n);
+        let rfs = |l: &str, r: &str| {
+            relation_from_sides_owned(side(l).unwrap(), side(r).unwrap(), &n, false).map(|(_, r)| r)
+        };
         assert_eq!(
             rfs("a.field", "b.key()"),
             Some(Relation::FieldEq {
@@ -1775,5 +1839,247 @@ pub struct Market { pub owner: Pubkey }
             "{:?}",
             market.relations
         );
+    }
+
+    #[test]
+    fn parse_eq_returns_the_relation_a_comparison_states() {
+        let n = names(&["vault", "authority"]);
+        assert_eq!(
+            parse_eq("vault.authority == authority.key()", &n),
+            Some(Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            })
+        );
+        assert_eq!(
+            parse_eq("vault.key() == authority.key()", &n),
+            Some(Relation::KeyEq {
+                a: "authority".into(),
+                b: "vault".into()
+            })
+        );
+        assert_eq!(parse_eq("only_one", &n), None);
+    }
+
+    #[test]
+    fn method_form_comparisons_in_guards_are_read() {
+        let n = names(&["vault", "authority"]);
+        assert_eq!(
+            parse_guards("vault.authority.eq(&authority.key())", &n),
+            vec![Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            }]
+        );
+        let ne = parse_guards("vault.authority.ne(&authority.key())", &n);
+        assert_eq!(
+            ne,
+            vec![Relation::FieldNeq {
+                field: "authority".into(),
+                target: "authority".into()
+            }],
+            "{ne:?}"
+        );
+        assert_eq!(
+            parse_guards("vault.key().eq(&authority.key())", &n),
+            vec![Relation::KeyEq {
+                a: "authority".into(),
+                b: "vault".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_body_guard_owned_by_one_state_account_is_not_copied_onto_another() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.vault.authority, ctx.accounts.authority.key());
+        ctx.accounts.pool.total += 1;
+        Ok(())
+    }
+}
+#[derive(Accounts)]
+pub struct Settle<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    #[account(mut)]
+    pub pool: Account<'info, Pool>,
+    pub authority: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+#[account]
+pub struct Pool { pub authority: Pubkey, pub total: u64 }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let want = Relation::FieldEq {
+            field: "authority".into(),
+            target: "authority".into(),
+        };
+        let vault = rels[0].account("vault").unwrap();
+        let pool = rels[0].account("pool").unwrap();
+        assert!(vault.relations.contains(&want), "{vault:?}");
+        assert!(
+            !pool.relations.contains(&want),
+            "pool does not hold the checked field of vault: {pool:?}"
+        );
+    }
+
+    #[test]
+    fn a_field_relation_whose_target_differs_from_the_field_name_is_kept() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn update(ctx: Context<Update>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Update<'info> {
+    #[account(mut, constraint = vault.authority == admin.key())]
+    pub vault: Account<'info, Vault>,
+    pub admin: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let want = Relation::FieldEq {
+            field: "authority".into(),
+            target: "admin".into(),
+        };
+        let vault = rels[0].account("vault").unwrap();
+        assert!(
+            vault.relations.contains(&want),
+            "vault.authority == admin.key() binds authority to admin: {vault:?}"
+        );
+    }
+
+    #[test]
+    fn a_field_name_coincidence_on_a_constraint_is_not_a_relation_but_an_own_field_read_is() {
+        let src = r#"
+use anchor_lang::prelude::*;
+#[program]
+pub mod demo {
+    use super::*;
+    pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) }
+    pub fn own(ctx: Context<Own>) -> Result<()> { Ok(()) }
+    pub fn other_target(ctx: Context<OtherTarget>) -> Result<()> { Ok(()) }
+}
+#[derive(Accounts)]
+pub struct Go<'info> {
+    #[account(mut, constraint = owner.key() == amm_config.owner)]
+    pub owner: Account<'info, Vault>,
+    pub amm_config: Account<'info, Vault>,
+}
+#[derive(Accounts)]
+pub struct Own<'info> {
+    #[account(mut, constraint = vault.authority == authority.key())]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct OtherTarget<'info> {
+    #[account(mut, constraint = vault.authority == signer.key())]
+    pub vault: Account<'info, Vault>,
+    pub signer: Signer<'info>,
+}
+#[account]
+pub struct Vault { pub owner: Pubkey, pub authority: Pubkey }
+"#;
+        let p = parse_files(&[("src/lib.rs".into(), src.into())], None);
+        let rels = build(&p);
+        let owner = rels[0].account("owner").unwrap();
+        assert!(
+            !owner.relations.contains(&Relation::FieldEq {
+                field: "owner".into(),
+                target: "owner".into()
+            }),
+            "{:?}",
+            owner.relations
+        );
+        let vault = rels[1].account("vault").unwrap();
+        assert!(
+            vault.relations.contains(&Relation::FieldEq {
+                field: "authority".into(),
+                target: "authority".into()
+            }),
+            "{:?}",
+            vault.relations
+        );
+        let vault2 = rels[2].account("vault").unwrap();
+        assert!(
+            vault2.relations.contains(&Relation::FieldEq {
+                field: "authority".into(),
+                target: "signer".into()
+            }),
+            "{:?}",
+            vault2.relations
+        );
+    }
+
+    #[test]
+    fn self_prefixed_accounts_and_composite_paths_preserve_key_inequality() {
+        let names: BTreeSet<String> = ["miner", "miner_token_account", "stake.mm", "stake.miner"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        let neq = parse_guards_owned(
+            "self.miner.token_vault_key, self.miner_token_account",
+            &names,
+            true,
+        );
+        assert_eq!(
+            neq,
+            vec![(
+                Some("miner".to_string()),
+                Relation::FieldNeq {
+                    field: "token_vault_key".to_string(),
+                    target: "miner_token_account".to_string(),
+                }
+            )]
+        );
+        let comp = parse_guards_owned("self.stake.miner.authority, self.stake.mm", &names, false);
+        assert_eq!(
+            comp,
+            vec![(
+                Some("stake.miner".to_string()),
+                Relation::FieldEq {
+                    field: "authority".to_string(),
+                    target: "stake.mm".to_string(),
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn the_small_stack_limit_counts_brackets_and_prefix_operators() {
+        const DEEPEST: usize = 24;
+        for (piece, closer) in [("(", ")"), ("[ ", "]"), ("{", "}"), ("! ", ""), ("&", "")] {
+            let nested = |times: usize| format!("{}a{}", piece.repeat(times), closer.repeat(times));
+            assert!(super::parses_on_a_small_stack(&nested(DEEPEST)), "{piece}");
+            assert!(
+                !super::parses_on_a_small_stack(&nested(DEEPEST + 1)),
+                "{piece}"
+            );
+        }
+        assert!(super::parses_on_a_small_stack(&"(!a)".repeat(DEEPEST + 1)));
+        assert!(!super::parses_on_a_small_stack(
+            "((((((((((((!!!!!!!!!!!!!a"
+        ));
+    }
+
+    #[test]
+    fn a_condition_that_cannot_be_parsed_binds_only_without_an_or() {
+        let names = ["vault", "authority"].map(String::from).into();
+        let bound = |detail: &str| super::parse_guards_owned(detail, &names, false).len();
+        assert_eq!(bound("vault.authority == authority.key() && a b"), 1);
+        assert_eq!(bound("vault.authority == authority.key() || a b"), 0);
     }
 }

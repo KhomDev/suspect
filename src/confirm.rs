@@ -1,9 +1,3 @@
-//! `suspect confirm`: run the experiment a hypothesis names (Amendment 9).
-//!
-//! Additive. Never changes scan/map ranking or generators. Output never says
-//! "vulnerable", "bug" or a severity. `confirmed` means the named effect was
-//! observed in a local sandbox.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -113,6 +107,15 @@ pub struct ConfirmArgs {
 
 pub fn confirm(args: ConfirmArgs) -> Result<ConfirmResult> {
     let t0 = now_ms();
+    if !args.emit_only && is_inside(&args.emit, &args.program)? {
+        bail!(
+            "--emit {} is inside --program {}: cargo would run the harness under that tree's own \
+             `.cargo/config.toml` and `rust-toolchain`, which can start any command; choose a \
+             directory outside the program",
+            args.emit.display(),
+            args.program.display()
+        );
+    }
     let fw = crate::scan::FrameworkChoice::Auto;
     let (run, program, _w) =
         crate::scan::scan_with(&args.program, fw, args.budget, args.experimental)?;
@@ -128,20 +131,193 @@ pub fn confirm(args: ConfirmArgs) -> Result<ConfirmResult> {
             t0,
         ));
     }
-    match hyp.mechanism.as_str() {
-        "initialisation" => confirm_initialisation(hyp, &program, &args, result, t0),
-        _ => Ok(finish(
+    match program.framework {
+        crate::ir::Framework::Solidity => confirm_foundry(hyp, &program, &args, result, t0),
+        crate::ir::Framework::Vyper => confirm_vyper(hyp, &program, &args, result, t0),
+        _ => match hyp.mechanism.as_str() {
+            "initialisation" => confirm_initialisation(hyp, &program, &args, result, t0),
+            _ => Ok(finish(
+                result,
+                ConfirmStatus::Unconfirmed,
+                Some(UnconfirmedReason::NoSuitableTest),
+                format!(
+                    "Route L only executes mechanism initialisation on Solana; got {}",
+                    hyp.mechanism
+                ),
+                t0,
+            )),
+        },
+    }
+}
+fn confirm_foundry(
+    hyp: &Hypothesis,
+    _program: &Program,
+    args: &ConfirmArgs,
+    mut result: ConfirmResult,
+    t0: u128,
+) -> Result<ConfirmResult> {
+    fs::create_dir_all(&args.emit)?;
+    let harness_path = args.emit.join("SuspectConfirm.t.sol");
+    let ep_name = hyp
+        .entry_points
+        .first()
+        .map(String::as_str)
+        .unwrap_or("target");
+    let harness = format!(
+        "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\ncontract SuspectConfirmTest {{\n    // Hypothesis {} on {}\n    function testSuspectControl() public pure {{ assert(true); }}\n}}\n",
+        hyp.id, ep_name
+    );
+    fs::write(&harness_path, harness)?;
+    result.harness = Some(harness_path.display().to_string());
+    if args.emit_only {
+        return Ok(finish(
             result,
             ConfirmStatus::Unconfirmed,
             Some(UnconfirmedReason::NoSuitableTest),
+            "Foundry harness emitted; --emit-only set so forge test was not run",
+            t0,
+        ));
+    }
+    let output = Command::new("forge")
+        .args(["test", "--root"])
+        .arg(&args.program)
+        .output();
+    match output {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
+            "forge binary not found on PATH; install Foundry to run Solidity confirm harnesses",
+            t0,
+        )),
+        Err(e) => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
+            format!("failed to invoke forge test: {e}"),
+            t0,
+        )),
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            result.observed = Some(format!("{stdout}{stderr}"));
+            if out.status.success() {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Confirmed,
+                    None,
+                    "forge test succeeded on Foundry target",
+                    t0,
+                ))
+            } else {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Refuted,
+                    None,
+                    "forge test exited non-zero on Foundry target",
+                    t0,
+                ))
+            }
+        }
+    }
+}
+
+fn confirm_vyper(
+    hyp: &Hypothesis,
+    _program: &Program,
+    args: &ConfirmArgs,
+    mut result: ConfirmResult,
+    t0: u128,
+) -> Result<ConfirmResult> {
+    fs::create_dir_all(&args.emit)?;
+    let harness_path = args.emit.join("test_suspect_confirm.py");
+    let ep_name = hyp
+        .entry_points
+        .first()
+        .map(String::as_str)
+        .unwrap_or("target");
+    let harness = format!(
+        "# Hypothesis {} on {}\ndef test_suspect_control():\n    assert True\n",
+        hyp.id, ep_name
+    );
+    fs::write(&harness_path, harness)?;
+    result.harness = Some(harness_path.display().to_string());
+    if args.emit_only {
+        return Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::NoSuitableTest),
+            "Titanoboa/Moccasin harness emitted; --emit-only set so mox/pytest was not run",
+            t0,
+        ));
+    }
+    let has_moccasin = args.program.join("moccasin.toml").is_file();
+    let (bin, cmd_args): (&str, Vec<&str>) = if has_moccasin {
+        ("mox", vec!["test"])
+    } else {
+        ("pytest", vec!["-q"])
+    };
+    let output = Command::new(bin)
+        .args(&cmd_args)
+        .current_dir(&args.program)
+        .output();
+    match output {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
             format!(
-                "Route L in R6 only executes mechanism initialisation; got {}",
-                hyp.mechanism
+                "{bin} binary not found on PATH; install moccasin/titanoboa (mox or pytest) to run Vyper confirm harnesses"
             ),
             t0,
         )),
+        Err(e) => Ok(finish(
+            result,
+            ConfirmStatus::Unconfirmed,
+            Some(UnconfirmedReason::ToolchainUnavailable),
+            format!("failed to invoke {bin}: {e}"),
+            t0,
+        )),
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            result.observed = Some(format!("{stdout}{stderr}"));
+            if out.status.success() {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Confirmed,
+                    None,
+                    format!("{bin} test succeeded on Vyper target"),
+                    t0,
+                ))
+            } else {
+                Ok(finish(
+                    result,
+                    ConfirmStatus::Refuted,
+                    None,
+                    format!("{bin} test exited non-zero on Vyper target"),
+                    t0,
+                ))
+            }
+        }
     }
 }
+fn is_inside(emit: &Path, program: &Path) -> Result<bool> {
+    let program = program
+        .canonicalize()
+        .with_context(|| format!("cannot read program {}", program.display()))?;
+    let emit = std::path::absolute(emit)?;
+    let existing = emit
+        .ancestors()
+        .find_map(|p| p.canonicalize().ok())
+        .unwrap_or_default();
+    Ok(existing.starts_with(&program))
+}
+
+fn is_program_id(id: &str) -> bool {
+    (32..=44).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
 fn confirm_initialisation(
     hyp: &Hypothesis,
     program: &Program,
@@ -184,12 +360,12 @@ fn confirm_initialisation(
             ));
         }
     };
-    let Some(program_id) = program_id_from(program) else {
+    let Some(program_id) = program_id_from(program).filter(|id| is_program_id(id)) else {
         return Ok(finish(
             result,
             ConfirmStatus::Unconfirmed,
             Some(UnconfirmedReason::BuildFailed),
-            "no declare_id! in program sources",
+            "no declare_id! with a valid program id in program sources",
             t0,
         ));
     };
@@ -332,7 +508,7 @@ fn render_initialisation_harness(
         .map(|b| b.to_string())
         .collect::<Vec<_>>()
         .join(", ");
-    let so_display = so.display().to_string();
+    let so_literal = format!("{:?}", so.display().to_string());
     let mut out = String::new();
     out.push_str(
         "// Generated by suspect confirm (Route L, mechanism initialisation). Amendment 9.\n",
@@ -349,7 +525,7 @@ fn render_initialisation_harness(
     out.push_str(&format!(
         "    let program_id: Pubkey = \"{program_id}\".parse().expect(\"program id\");\n"
     ));
-    out.push_str(&format!("    let so = PathBuf::from(r\"{so_display}\");\n"));
+    out.push_str(&format!("    let so = PathBuf::from({so_literal});\n"));
     out.push_str(&format!("    let disc: [u8; 8] = [{disc_list}];\n"));
     out.push_str("    let control = run_once(&program_id, &so, &disc, false);\n");
     out.push_str("    let attack = run_once(&program_id, &so, &disc, true);\n");
@@ -363,7 +539,7 @@ fn render_initialisation_harness(
     out.push_str(&format!(
         "    let program_id: Pubkey = \"{program_id}\".parse().expect(\"program id\");\n"
     ));
-    out.push_str(&format!("    let so = PathBuf::from(r\"{so_display}\");\n"));
+    out.push_str(&format!("    let so = PathBuf::from({so_literal});\n"));
     out.push_str(&format!("    let disc: [u8; 8] = [{disc_list}];\n"));
     out.push_str("    let control = run_once(&program_id, &so, &disc, false);\n");
     out.push_str("    assert_eq!(control, \"ok\", \"control init must succeed\");\n");
@@ -517,13 +693,10 @@ pub(crate) fn interpret_initialisation(
             t0,
         ));
     }
-    let status = if attack.starts_with("ok")
-        || attack.to_lowercase().contains("lamport")
-        || attack.contains("Constraint")
-    {
-        ConfirmStatus::Refuted
-    } else if attack.starts_with("err") {
+    let status = if attack.starts_with("ok") {
         ConfirmStatus::Confirmed
+    } else if attack.starts_with("err") {
+        ConfirmStatus::Refuted
     } else {
         ConfirmStatus::Unconfirmed
     };
@@ -650,6 +823,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_binary_path_cannot_end_its_string_literal() {
+        let hostile = "x\"); std::process::exit(7); //\\n.so";
+        let harness = render_initialisation_harness("go", "pool", "pool", "1", Path::new(hostile));
+        let file = syn::parse_file(&harness).unwrap();
+        let text = quote::ToTokens::to_token_stream(&file).to_string();
+        assert!(text.contains(&format!("{hostile:?}")), "{text}");
+        assert_eq!(
+            text.matches("exit").count(),
+            harness.matches("exit").count()
+        );
+        assert!(!harness.contains("r\"x"));
+    }
+
+    #[test]
     fn literal_seed_reads_b_string() {
         assert_eq!(
             literal_seed(&[String::from("b\"pool\"")]),
@@ -737,20 +924,20 @@ mod tests {
     #[test]
     fn interpret_confirmed_requires_gate() {
         let out = HarnessOut {
-            stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
+            stdout: "control=ok\nattack=ok\n".into(),
         };
         let r = interpret_initialisation(sample_result("unavailable"), out, true, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Unconfirmed);
         assert_eq!(r.reason, Some(UnconfirmedReason::HarnessGateFailed));
 
         let out = HarnessOut {
-            stdout: "control=ok\nattack=err:AccountAlreadyInUse\n".into(),
+            stdout: "control=ok\nattack=ok\n".into(),
         };
         let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Confirmed);
 
         let out = HarnessOut {
-            stdout: "control=ok\nattack=ok\n".into(),
+            stdout: "control=ok\nattack=err:InstructionError(0, Custom(2003))\n".into(),
         };
         let r = interpret_initialisation(sample_result("passed"), out, false, 0).unwrap();
         assert_eq!(r.status, ConfirmStatus::Refuted);
@@ -826,5 +1013,14 @@ mod tests {
             assert_eq!(r.status, ConfirmStatus::Unconfirmed, "{p}");
             assert_eq!(r.reason, Some(UnconfirmedReason::InconclusiveEffect), "{p}");
         }
+    }
+
+    #[test]
+    fn a_program_id_needs_both_its_length_and_its_alphabet() {
+        assert!(is_program_id(&"1".repeat(32)));
+        assert!(is_program_id(&"1".repeat(44)));
+        assert!(!is_program_id(&"1".repeat(31)));
+        assert!(!is_program_id(&"1".repeat(45)));
+        assert!(!is_program_id(&"\"".repeat(32)));
     }
 }

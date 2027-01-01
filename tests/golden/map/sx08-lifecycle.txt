@@ -1,36 +1,38 @@
-suspect map - account-constraint map (suspect 0.1.0)
-framework: anchor; 4 instructions; 12 accounts; 2 unbound; 84 LOC
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 4 instructions; 12 accounts; 0 unbound; 84 LOC
 
-instruction deposit
+instruction deposit [programs/pool/src/lib.rs:10-13]
   vault                    Account<Vault>               writable  [programs/pool/src/lib.rs:34]
+      by type:    owned by the program that declares `Vault`, with its discriminator
       constraint: init_if_needed                           [programs/pool/src/lib.rs:34] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:34] at attribute
-      constraint: space = 8 + Vault :: LEN                 [programs/pool/src/lib.rs:34] at attribute
+      constraint: space = 8 + Vault::LEN                   [programs/pool/src/lib.rs:34] at attribute
+      bound to:   nothing
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:36]
       constraint: mut                                      [programs/pool/src/lib.rs:36] at attribute
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:38]
-      bound to:   nothing
-  accounts with no binding to anything: system_program
+      by type:    address is the `System` program, and it is executable
+  required signer: payer [programs/pool/src/lib.rs:36] at attribute
+  examined: programs/pool/src/lib.rs:10-13, programs/pool/src/lib.rs:33-39
 
-instruction create_pool
+instruction create_pool [programs/pool/src/lib.rs:16-19]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:43]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: init                                     [programs/pool/src/lib.rs:43] at attribute
       constraint: payer = payer                            [programs/pool/src/lib.rs:43] at attribute
-      constraint: space = 8 + Pool :: LEN                  [programs/pool/src/lib.rs:43] at attribute
+      constraint: space = 8 + Pool::LEN                    [programs/pool/src/lib.rs:43] at attribute
       constraint: seeds = [b"pool"], bump = canonical      [programs/pool/src/lib.rs:43] at attribute
-      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:17] at handler
-      bound to:   authority (guard `assign-binding`)
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:45]
       constraint: mut                                      [programs/pool/src/lib.rs:45] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:47]
-      guard:      pool.authority, authority.key()          [programs/pool/src/lib.rs:17] at handler
-      bound to:   pool (guard `assign-binding`)
   system_program           Program<System>              read-only  [programs/pool/src/lib.rs:48]
-      bound to:   nothing
-  accounts with no binding to anything: system_program
+      by type:    address is the `System` program, and it is executable
+  required signer: authority [programs/pool/src/lib.rs:47] at attribute
+  required signer: payer [programs/pool/src/lib.rs:45] at attribute
 
-instruction close_pool
+instruction close_pool [programs/pool/src/lib.rs:22-24]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:53]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:53] at attribute
       constraint: close                                    [programs/pool/src/lib.rs:53] at attribute
       constraint: has_one = authority                      [programs/pool/src/lib.rs:53] at attribute
@@ -39,25 +41,29 @@ instruction close_pool
       constraint: mut                                      [programs/pool/src/lib.rs:55] at attribute
   authority                Signer                       read-only, signer  [programs/pool/src/lib.rs:57]
       bound to:   pool (field equality, declared on pool)
+  required signer: authority [programs/pool/src/lib.rs:57] at attribute
+  required signer: payer [programs/pool/src/lib.rs:55] at attribute
 
-instruction grow
+instruction grow [programs/pool/src/lib.rs:27-29]
   pool                     Account<Pool>                writable  [programs/pool/src/lib.rs:62]
+      by type:    owned by the program that declares `Pool`, with its discriminator
       constraint: mut                                      [programs/pool/src/lib.rs:62] at attribute
-      constraint: realloc = 8 + Pool :: LEN + 64           [programs/pool/src/lib.rs:62] at attribute
+      constraint: realloc = 8 + Pool::LEN + 64             [programs/pool/src/lib.rs:62] at attribute
       constraint: realloc::payer = payer                   [programs/pool/src/lib.rs:62] at attribute
       constraint: realloc::zero = true                     [programs/pool/src/lib.rs:62] at attribute
+      bound to:   nothing; only its type is checked
   payer                    Signer                       writable, signer  [programs/pool/src/lib.rs:64]
       constraint: mut                                      [programs/pool/src/lib.rs:64] at attribute
+  required signer: payer [programs/pool/src/lib.rs:64] at attribute
+  examined: programs/pool/src/lib.rs:27-29, programs/pool/src/lib.rs:61-66
 
 cross-instruction disagreements
   Pool: authority == authority.key()
-    enforced in: close_pool
-    missing in:  grow
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+    enforced in:  close_pool (pool) [programs/pool/src/lib.rs:53]
+    missing in:   grow (pool) [programs/pool/src/lib.rs:62]
+    at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
 
-coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 4 of 4; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
-blind spot: 1 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

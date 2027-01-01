@@ -1,7 +1,3 @@
-//! R5 §3.2: negative fixtures that kill mutants the complete CI run reported as
-//! MISSED. Generator parameters are installed once per process, so the
-//! parameter-dependent ones run through the binary with `--param`.
-
 use std::process::Command;
 
 fn scan(src: &str, params: &[&str]) -> serde_json::Value {
@@ -40,7 +36,6 @@ fn sx22_ids(v: &serde_json::Value) -> Vec<String> {
 
 const HEADER: &str = "use anchor_lang::prelude::*;\n#[program]\npub mod demo {\n use super::*;\n";
 
-/// A `mut` vault handed to the CPI read-only (cpi_readonly_for_mut).
 fn readonly_vault() -> String {
     format!(
         "{HEADER} pub fn deploy(ctx: &mut Context<Deploy>, amount: u64) -> Result<()> {{\n\
@@ -59,7 +54,6 @@ fn readonly_vault() -> String {
     )
 }
 
-/// A read-only account handed to the CPI writable (cpi_writable_for_readonly).
 fn writable_readonly() -> String {
     format!(
         "{HEADER} pub fn deploy(ctx: &mut Context<Deploy>) -> Result<()> {{\n\

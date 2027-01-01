@@ -1,26 +1,3 @@
-//! SX21: privileged-state and authority lifecycle (`access-control`).
-//!
-//! Two rules, both about an authority a program stores and later trusts:
-//!
-//! 1. **Authority write with no bound signer.** An instruction writes an
-//!    identity-typed field whose name says it is an authority (`authority`,
-//!    `admin`, `mint_authority`, `freeze_authority`, ...) on a writable state
-//!    account, and no signer passed by that instruction is bound to the field
-//!    (no `has_one = field` with a `Signer`, no `field == signer.key()`
-//!    constraint or body guard, no helper authorisation on the signer). Anyone
-//!    who can reach the instruction can then overwrite the privileged slot.
-//!
-//! 2. **Mint/freeze authority left set where sibling paths revoke it.** Some
-//!    instruction of the program revokes a mint or freeze authority
-//!    (`set_authority(.., None)`); a creation path that establishes the same
-//!    authority and does not revoke it is the deviant. This is the
-//!    cross-instruction shape SX01 cannot express (the relation is a CPI
-//!    argument, not a constraint).
-//!
-//! Rule 2 reads the resolved handler text rather than the IR because the IR
-//! normalises CPI *targets*, not their arguments (see `docs/generators.md`,
-//! "SX21 known limits"). It is deterministic: the text is part of the IR.
-
 use std::collections::BTreeMap;
 
 use crate::facts::Facts;
@@ -37,7 +14,6 @@ pub fn generate(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// Rule 1: a write to a privileged field with no signer bound to it.
 fn authority_writes(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX21.authority_write") {
         return Vec::new();
@@ -157,7 +133,6 @@ fn authority_writes(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// Fields of `account` the entry point writes, deduplicated in source order.
 fn written_fields(ep: &EntryPoint, account: &str) -> Vec<String> {
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
@@ -169,7 +144,6 @@ fn written_fields(ep: &EntryPoint, account: &str) -> Vec<String> {
     out
 }
 
-/// A privileged field: named like an authority and typed as a key.
 fn is_privileged_field(state: &StateType, field: &str) -> bool {
     let Some(f) = state.fields.iter().find(|f| f.name == field) else {
         return false;
@@ -187,7 +161,6 @@ fn is_privileged_field(state: &StateType, field: &str) -> bool {
         || lower.contains("manager")
 }
 
-/// Whether some signer the instruction passes is bound to `account.field`.
 fn authority_bound(ir: &InstructionRelations, account: &str, field: &str) -> bool {
     let Some(ar) = ir.account(account) else {
         return false;
@@ -219,8 +192,6 @@ fn authority_bound(ir: &InstructionRelations, account: &str, field: &str) -> boo
     false
 }
 
-/// Rule 2: a creation path that leaves a mint/freeze authority set where a
-/// sibling path revokes it.
 fn mint_lifecycle(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     if !crate::params::flag("SX21.mint_lifecycle") {
         return Vec::new();
@@ -332,7 +303,6 @@ fn mint_lifecycle(program: &Program, facts: &Facts) -> Vec<Hypothesis> {
     out
 }
 
-/// The mint/freeze authority an `init` account establishes, when it names one.
 fn established_authority(a: &AccountParam) -> Option<String> {
     for c in &a.constraints {
         if let Constraint::Token {
@@ -351,7 +321,6 @@ fn established_authority(a: &AccountParam) -> Option<String> {
     None
 }
 
-/// Whether the resolved handler text of `ep` issues a `set_authority(None)`.
 fn revokes_an_authority(program: &Program, ep: &EntryPoint) -> bool {
     let mut spans: Vec<&crate::span::Span> = ep.handler_spans.iter().collect();
     spans.push(&ep.span);

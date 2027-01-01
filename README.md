@@ -1,170 +1,226 @@
 # suspect
 
-**Which assumption can an attacker break?**
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-khomdev-suspect-9ff4b2e2/badge.svg)](https://www.tensorblock.co/mcp/servers/github-khomdev-suspect-9ff4b2e2)
 
-`suspect` reads a Solana program (Anchor first, then native and Pinocchio) and
-prints two things:
+**Shows which checks bind each account in a Solana Anchor program, and which checks a change removes.**
 
-1. **an account-constraint map** — per instruction, every account, the
-   constraints and guards bound to it (with spans and where each was enforced),
-   the accounts with nothing bound to them, and the places where the program's
-   instructions disagree about the same state;
-2. **ranked, falsifiable hypotheses** — each naming the assumption it inverts,
-   the deterministic evidence that produced it, the value-moving sink it can
-   reach, and the experiment that would kill it.
+- `suspect map` lists, for each instruction, every account, what checks it, on which paths, and the accounts it found no
+  check for.
+- `suspect diff` compares two versions and lists the checks that were removed, weakened or added.
 
-The map is what this version is measured on. The generators are **off by
-default and experimental**: their construction precision has not passed the 50%
-gate (`data/generator_gate.json`). `suspect scan --experimental` shows them with
-their numbers.
+It reads source files, works offline, builds nothing and runs nothing. It gives no severity and no verdict: every line is a
+question for the person who reviews the code.
 
-The pipeline it completes:
+## Limits first
 
+- **It is wrong sometimes.** The measured rates are [below](#measured-accuracy). Open the cited line before you rely on one.
+- **An empty map or diff does not mean the program is safe.** Two instructions that are both wrong agree with each other.
+- **It sees source only.** Deployed state, the client, the upgrade authority and the code of other programs are invisible.
+- **It does not judge arithmetic, amounts, times or the order of operations.** The diff does not compare conditions on them.
+- **What it cannot follow it lists as unknown**, for example macros that generate code, trait objects and bodies in other
+  crates. `suspect map --unresolved` prints those places.
+- **Only Anchor is supported.** Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm are experimental: no accuracy
+  was measured for them in this version, and the output says so.
+
+All known gaps are in [docs/limitations.md](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md).
+
+## Install
+
+**1.0.0 is not published yet.** crates.io still has 0.4.0, which has no `suspect diff` and no `suspect.map/v2`. Until 1.0.0 is
+there, build the current source (Rust 1.95 or newer):
+
+```bash
+cargo install --locked --git https://github.com/KhomDev/suspect suspect
 ```
-suspect (generate) -> PoC (falsify) -> realism-gate check -> priorart check
+
+After that, `cargo install suspect --locked` is enough. The GitHub workflow below installs 1.0.0, so it works only then.
+
+## A map
+
+Both instructions pay out of the same vault. Only the first one checks who owns it:
+
+<!-- BEGIN GENERATED MAP SOURCE -->
+```rust
+#[derive(Accounts)]
+pub struct Withdraw<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct WithdrawFees<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+}
 ```
+<!-- END GENERATED MAP SOURCE -->
 
-## What is measured
+`suspect map examples/two-withdraws` prints:
 
-Every number below is in-sample (DEV/TUNE) and reproducible from the committed
-file named with it. In-sample means "this is the data the work was tuned on"; no
-held-out number is claimed. The table below is the current round; the complete
-round-by-round progression (R0 through R5, with the unit count and every
-baseline at each step) is in `docs/benchmark.md` § Rounds.
-
-| what | value | file |
-|---|---|---|
-| IR body resolution, 8-program Anchor panel (194,203 LOC) | **100%** of entry points body-resolved | `eval/panel/PANEL.md` |
-| unknown account kinds on the panel | **0%** (`Other`) | `eval/panel/PANEL.md` |
-| accounts with no binding, panel | reported per instruction, never omitted | `suspect map` on the panel |
-| coverage honesty, panel | **195 of 2,170** cells not examined (9.0%), each with a reason | `eval/results/tune-panel-r3b.md` |
-| map determinism | byte-identical JSON and text on two runs, all fixtures | `tests/map.rs` |
-| map verdict tokens | none (substring test over every fixture) | `tests/map.rs` |
-| native frontend | 46/46 entry points body-resolved across 9 SPL/Streamflow programs | build status record |
-| DEV mechanism recall@25, n=39 (all corpora incl. 13 v5 DEV units, 17 production), `--experimental` | **5/39** (12.8%, Wilson 5.6-26.7%) | `eval/results/dev-r5-v5.json` |
-| B1 checklist at K=25, same units | **6/39** (15.4%); suspect minus B1 = -2.6 points, paired bootstrap [-0.25, +0.18] | `eval/results/dev-r5-v5.json` |
-| B2 shuffled suspect, same units | **3/39** (7.7%) | `eval/results/dev-r5-v5.json` |
-| production stratum only, n=17 | suspect **0/17**, B1 3/17 (17.6%), B2 0/17 | `eval/results/dev-r5-v5.json` |
-| planted mutants on production code (320 mutants, 8 programs, 18 operators, K=25) | **10/320 = 3.1%** detected; a peer-lattice prototype (not shipped) reaches 8.8% | `eval/results/plant-tune-r5-baseline-e2.json`, `SUSPECT_CEILING_R5.md` |
-| mutation testing of the source | CI runs `cargo-mutants` on every changed file; a surviving mutant fails the build unless pinned as equivalent with a written reason | `.cargo/mutants.toml`, `docs/mutants.md` |
-
-## What is not measured, or is failing
-
-- **Generator recall does not beat the plain checklist.** 5/39 against B1 6/39
-  (R5, pooled DEV). On the 17 production-code DEV units suspect hits 0 and B1
-  hits 3. T3 of the R5 plan (beat B1 by 15 points on production code) is
-  missed; the stop rule and its reasons are in `SUSPECT_CEILING_R5.md`.
-- **Generator construction precision is about zero.** 0/18 on a seeded TUNE
-  sample (one reader; a second pass found 1/18), SX08 0/30 on its own gate set,
-  SX07 0/10 after its own fixes. Every generator stays below the 50% Wilson
-  lower-bound gate, so every generator is disabled by default and labelled
-  `experimental` in the output.
-- **Planted-bug detection is 10/320 (3.1%)** on production code (R5), against a
-  60% target; earlier slices were 0/10, 0/12 and 0/7. That is detection of
-  deliberately removed protections, never a recall number.
-- **The ranking carries little information.** It is now a learned score over
-  features with variance, but the fit is small-n (16 DEV units plus planted
-  mutants) and reported in-sample only; see `docs/ranking.md`.
-- **Six pooled DEV units are `gt-unmapped`** (three before R5, three more among the R5 additions; their ground truth maps to no resolved
-  instruction). Amendment 4 keeps them as misses in the primary number.
-- **Not implemented:** the Solidity frontend (the EVM corpus is empty), the MCP
-  server, the kill ledger, and SX03/04/05/09/10/11/13/14/15/16/17/18/19/20.
-- **The map is silent on trees the frontend does not model** (zero-copy
-  `AccountLoader`-only programs with no `#[account(...)]` clause). The coverage
-  line says how much was not examined; a short map on such a tree is silence,
-  not a clean result.
-
-## Example
-
-A synthetic first-party fixture (`examples/vault-anchor/`) with one deviant
-co-update and one write that skips a `has_one` its siblings enforce. This is a
-**demo, not a measurement**; no recall number is claimed here. The block is
-generated by scanning the committed fixture with `--experimental` and is pinned
-by `tests/docs.rs`.
-
-<!-- BEGIN GENERATED EXAMPLE -->
+<!-- BEGIN GENERATED MAP EXAMPLE -->
 ```text
-suspect 0.1.0 - hypotheses, not findings
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 2 instructions; 4 accounts; 0 unbound; 46 LOC
+bodies read: 2 of 2; places that could not be followed: 0
 
-RANKED HYPOTHESES (2) budget K=25
- 1. SX06-cc4e1b1461707f18 [accounting-desync] [experimental: gate gate-sol-r3 insufficient] score=3.025
-    where: programs/vault/src/lib.rs:46-50
-    assumption: `total_assets` and `total_shares` on `Vault` are expected to move together: 3 of 4 writers update both.
-    inversion: `skim` writes `total_assets` without `total_shares`, leaving the two accounting quantities inconsistent for a caller who takes this path.
-    sink: deposit (token-transfer -> token-program)
-    falsifier: Drive `total_assets` via `skim`, then check the invariant tying `total_assets` to `total_shares`. If the invariant holds for every input, the hypothesis is dead.
-    evidence:
-      - in 3 of 4 entry points that write `total_assets` on `Vault`, `total_shares` is also written (confidence 0.75) (programs/vault/src/lib.rs:46-50)
-      - `initialize` writes both `total_assets` and `total_shares` (programs/vault/src/lib.rs:16-22)
-      - `deposit` writes both `total_assets` and `total_shares` (programs/vault/src/lib.rs:24-30)
-      - `withdraw` writes both `total_assets` and `total_shares` (programs/vault/src/lib.rs:32-38)
- 2. SX06-6fc48d1f4fc6ef8e [accounting-desync] [experimental: gate gate-sol-r3 insufficient] score=2.775
-    where: programs/vault/src/lib.rs:40-44
-    assumption: `total_shares` and `total_assets` on `Vault` are expected to move together: 3 of 4 writers update both.
-    inversion: `claim` writes `total_shares` without `total_assets`, leaving the two accounting quantities inconsistent for a caller who takes this path.
-    sink: deposit (token-transfer -> token-program)
-    falsifier: Drive `total_shares` via `claim`, then check the invariant tying `total_shares` to `total_assets`. If the invariant holds for every input, the hypothesis is dead.
-    evidence:
-      - in 3 of 4 entry points that write `total_shares` on `Vault`, `total_assets` is also written (confidence 0.75) (programs/vault/src/lib.rs:40-44)
-      - `initialize` writes both `total_shares` and `total_assets` (programs/vault/src/lib.rs:16-22)
-      - `deposit` writes both `total_shares` and `total_assets` (programs/vault/src/lib.rs:24-30)
-      - `withdraw` writes both `total_shares` and `total_assets` (programs/vault/src/lib.rs:32-38)
+only the type of these accounts is checked
+  withdraw_fees: vault [src/lib.rs:16-18]
 
-PARKED (1)
-  - SX01-c0f3f9f259d10f84 [account-relation-unchecked] [experimental: gate gate-sol-r3 insufficient]
+instructions that disagree
+  Vault: `authority == authority.key()` is always enforced in 1 place(s); not in: withdraw_fees
 
-BUDGET: 2 reached hypothesis(es), 24.691 per kLOC over 81 LOC; 0 beyond K
-
-COVERAGE
-  35 of 35 cells read; 35 of 35 hypothesised over
-  initialize               examined
-  deposit                  examined
-  withdraw                 examined
-  claim                    examined
-  skim                     examined
-
-BLIND SPOTS
-  - hypotheses, not findings: no severity, no exploitability verdict, no score beyond the rank
-  - offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-  - deterministic and offline: no network, no LLM, no wall-clock field
-  - experimental: SX01, SX02, SX06, SX07, SX08, SX21, SX22 generator(s) are gated off by default; their hypotheses carry `experimental: true` and their construction-precision numbers (--experimental)
+These are questions to answer in the source, not findings. `--full` prints every account, its checks and the lines that were examined.
 ```
-<!-- END GENERATED EXAMPLE -->
+<!-- END GENERATED MAP EXAMPLE -->
 
-Its map is the other view of the same fixture:
+`suspect map --instruction withdraw_fees` prints one instruction in full, and `--full` prints all of them.
 
+## A diff
+
+Someone moves `skim` to a new accounts struct and the `has_one = authority` does not come along.
+`suspect diff examples/vault-anchor-fixed examples/vault-anchor` prints:
+
+<!-- BEGIN GENERATED DIFF EXAMPLE -->
+```text
+suspect diff - what changed in the account checks (suspect 1.0.0-rc.1)
+framework: anchor
+old: examples/vault-anchor-fixed; 5 instructions
+new: examples/vault-anchor; 5 instructions
+
+checks removed
+  vault.authority == authority.key()
+      in: skim
+      old [programs/vault/src/lib.rs:64]  new [programs/vault/src/lib.rs:71]
+
+accounts no longer tied to anything, or new with no check
+  vault: was bound to authority; only its type is checked
+      in: skim
+      old [programs/vault/src/lib.rs:64]  new [programs/vault/src/lib.rs:71]
+
+places that could not be followed: 0 before, 0 now; bodies read: 5 of 5 before, 5 of 5 now
 ```
-$ suspect map examples/vault-anchor
+<!-- END GENERATED DIFF EXAMPLE -->
+
+In a repository, compare two revisions without touching the working tree:
+
+```bash
+suspect diff --git main..HEAD
+suspect diff --git main..HEAD --fail-on removed,weakened   # exit code 3 when a check went away
 ```
 
-See `docs/map.md` for the output contract and `schemas/suspect.map.v1.schema.json`
-for the machine form.
+With `--fail-on`, the exit code is 2 when a changed file could not be parsed, because then the answer is not known.
+
+[docs/github-action/suspect-diff.yml](https://github.com/KhomDev/suspect/blob/main/docs/github-action/suspect-diff.yml) runs
+it on every pull request.
+
+## Measured accuracy
+
+The rules and thresholds were written down before the first run
+([eval/v1/PROTOCOL.md](https://github.com/KhomDev/suspect/blob/main/eval/v1/PROTOCOL.md)). The thresholds are engineering
+judgement, not an industry standard. The labels come from AI readers who quote the deciding line of source.
+
+**Is what the map says true?** Every round used 12 public Anchor repositories that had not been used before. After a failed round
+the causes were fixed and a new round was drawn. To pass, 90% of the claims must be correct, the lower end of the 95% interval
+must reach 80%, and each kind of claim 85%.
+
+| Round | Claims | Correct | 95% interval from | Result |
+|---|---|---|---|---|
+| 1 | 85 | 74 (87.1%) | 78.3% | failed |
+| 2 | 81 | 74 (91.4%) | 83.2% | failed: 15 of 20 "could not be followed" claims |
+| 3 | 83 | 80 (96.4%) | 89.9% | failed: 2 of 3 "no signer" claims |
+| 4 | 76 | 75 (98.7%) | 92.9% | passed |
+| 5 | 84 | 81 (96.4%) | 90.0% | passed: 17 of 20 "no check was found" claims, exactly the bar of 85% |
+
+Round 5 was run on the engine of commit `1b3d301`. One thing in the map changed since: an instruction whose accounts struct was not
+found is no longer said to need no signer. On the 101 programs of the protocol the JSON is the same, byte for byte. The three wrong claims
+of round 5 are one defect: Anchor itself refuses some accounts as the target of `close = ..`, and the tool said "no check was found".
+
+The sample takes up to 20 claims of each kind, so the share is not that of all lines the tool prints. "No signer" claims are rare:
+round 5 had four. The two readers agreed on 81 of 84 claims, but they are the same model, so that does not show they are right. A
+check by a person (30 claims of round 5) is **not done yet**.
+
+Between rounds 4 and 5 the tool learned to say under which condition a check runs. Two samples were drawn of only the lines that were
+new, on repositories used before. In the first, 45 of 64 were correct (70.3%); the causes were fixed. In the second, 61 of
+66 were (92.4%, interval from 83.5%), and 17 of 20 of its conditions. So read a condition as a pointer to the line, not as proof.
+
+**Does the diff show a removed or added check?** In 13 of 16 public commits that add a missing check (81%, bar 70%), the diff named the
+right account in the right instruction. A reader called 7 of the 16 weak examples; they are counted.
+
+As a second look, not a gate: 108 `require_keys_eq!` statements were deleted one at a time from 32 programs, and the diff listed 98.
+
+**Is the diff quiet otherwise?** For 50 of 50 commits that change no access check, from 14 repositories, it printed no change
+(bar 90%).
+
+**Does it hold up?** No crash or hang on 101 public programs, and the same bytes on two runs.
+
+**How fast is it?** It depends on the program, not only on its size:
+
+| Program | Lines | Time | For 25,000 lines |
+|---|---|---|---|
+| nearest to 25,000 lines, the one the gate uses | 22,322 | 0.33 s | 0.37 s |
+| slowest for its size | 13,993 | 2.5 s | 4.6 s |
+| largest | 148,919 | 8.2 s | 1.4 s |
+
+The gate asks for less than 1 s and looks at the first program only, which is a favourable one. With three programs running at once,
+24 of the 73 with at least 2,000 lines needed more than 1 s for 25,000 lines.
+
+What was not measured: how many checks the tool fails to follow and lists as undecided, and anything about frameworks other than
+Anchor. Results, samples and pinned commits are in [eval/v1](https://github.com/KhomDev/suspect/tree/main/eval/v1).
 
 ## Commands
 
-| command | what it does |
+| Command | What it does |
 |---|---|
-| `suspect map <target> [--json]` | the account-constraint map (the measured product) |
-| `suspect scan <target>` | ranked hypotheses; a default scan emits nothing because every generator is gated off |
-| `suspect scan <target> --experimental` | every implemented generator, each hypothesis carrying its gate numbers |
-| `suspect coverage <target>` | the coverage matrix only |
-| `suspect explain <SXnn>` | why a generator exists and how it can be wrong |
-| `suspect falsify <id> --emit <dir>` | the falsifier, the claims stub, the test skeleton, the finding stub |
+| `suspect map [path]` | one-screen summary; `--full`, `--instruction <name>`, `--unresolved`, `--json`, `--sarif` |
+| `suspect diff <old> <new>` or `suspect diff --git <old>..<new> [repository]` | what changed in the checks; `--fail-on <kind>`, `--json`, `--sarif` |
 
-## The three-tool pipeline, unchanged
+The output formats are described in [docs/map.md](https://github.com/KhomDev/suspect/blob/main/docs/map.md), with schemas for
+[the map](https://github.com/KhomDev/suspect/blob/main/schemas/suspect.map.v2.schema.json) and
+[the diff](https://github.com/KhomDev/suspect/blob/main/schemas/suspect.diff.v1.schema.json). Coming from 0.4.0? Read
+[docs/migration-1.0.md](https://github.com/KhomDev/suspect/blob/main/docs/migration-1.0.md).
 
-`suspect` reads nothing from the other two tools at runtime except their
-published schemas (`schemas/third_party/`). `falsify` writes
-`realism-gate.claims/v1` and a `priorart`-readable finding stub. The pipeline is
-documented end to end in `docs/pipeline.md`.
+## MCP server and agent skill
 
-## Status
+The same install puts `suspect-mcp` on your `PATH`; `suspect mcp` starts it too. It speaks MCP over stdio and has three
+tools: `suspect_map`, `suspect_diff` and `suspect_coverage`.
 
-**0.1.0.** The measured part is the account-constraint map; the generators are
-experimental and disabled by default. The recall verdict is **NOT YET**: no
-held-out round has run, so this release claims no recall number. `CHANGELOG.md`
-records what changed.
+```json
+{
+  "mcpServers": {
+    "suspect": {
+      "command": "suspect-mcp",
+      "env": { "SUSPECT_MCP_ROOT": "/path/to/your/code" }
+    }
+  }
+}
+```
+
+With `SUSPECT_MCP_ROOT` set, the server refuses a path that resolves outside that directory, and a repository whose git data
+leads outside it. It is not a sandbox:
+[what it does not stop](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md#what-suspect_mcp_root-does-not-stop).
+[skills/suspect/SKILL.md](https://github.com/KhomDev/suspect/blob/main/skills/suspect/SKILL.md)
+tells an agent how to run it and how to read a line.
+
+mcp-name: io.github.KhomDev/suspect
+
+## Related tools
+
+None of these was run against `suspect`, so there is no comparison here, only links:
+[Slither `vars-and-auth`](https://github.com/crytic/slither/wiki/Printer-documentation#variables-written-and-authorization)
+(Solidity), [Trail of Bits `entry-point-analyzer`](https://github.com/trailofbits/skills),
+[Radar](https://github.com/Auditware/radar) and [Sec3 X-ray](https://github.com/sec3-product/x-ray) (Solana).
+
+## History
+
+`suspect` began as a bug guesser. That part did not work: on known production bugs it found 0 of 17 where a plain checklist
+found 3. It is frozen, hidden from `--help`, and needs `--experimental`. The measurements are in
+[docs/benchmark.md](https://github.com/KhomDev/suspect/blob/main/docs/benchmark.md) and the round-by-round reports in
+[docs/history](https://github.com/KhomDev/suspect/tree/main/docs/history).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MITNC-1.1 (MIT + No Capture). See [LICENSE](https://github.com/KhomDev/suspect/blob/main/LICENSE).

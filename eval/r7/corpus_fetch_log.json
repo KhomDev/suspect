@@ -1,0 +1,58 @@
+{
+  "schema": "suspect.eval.r7-corpus-fetch/v1",
+  "destination": "/workspace/suspect-r7/corpora",
+  "outside_git": true,
+  "fallback_used": false,
+  "fallback_note": "All 7 MAP-PUBLIC repos in eval/repo_roles.json were fetched at their pinned commits, so the data/public_map_pins.json fallback (sealevel-attacks, program-examples) was not used.",
+  "repos": [
+    {
+      "repo": "github.com/Lightprotocol/light-protocol-v1",
+      "dir": "light-protocol-v1",
+      "pinned_commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+      "checked_out": "9230a38975f6c6c279781c756f62572bfcfa847c",
+      "framework": "native"
+    },
+    {
+      "repo": "github.com/Squads-Protocol/squads-mpl",
+      "dir": "squads-mpl",
+      "pinned_commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+      "checked_out": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+      "framework": "anchor"
+    },
+    {
+      "repo": "github.com/open-clockwork/clockwork",
+      "dir": "clockwork",
+      "pinned_commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+      "checked_out": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+      "framework": "anchor"
+    },
+    {
+      "repo": "github.com/Bonfida/token-vesting",
+      "dir": "token-vesting",
+      "pinned_commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+      "checked_out": "6234f98229196d1c785dfd2198bb58afc60bca10",
+      "framework": "native"
+    },
+    {
+      "repo": "github.com/solana-labs/perpetuals",
+      "dir": "perpetuals",
+      "pinned_commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+      "checked_out": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+      "framework": "anchor"
+    },
+    {
+      "repo": "github.com/coral-xyz/multisig",
+      "dir": "multisig",
+      "pinned_commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+      "checked_out": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+      "framework": "anchor"
+    },
+    {
+      "repo": "github.com/QuarryProtocol/quarry",
+      "dir": "quarry",
+      "pinned_commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+      "checked_out": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+      "framework": "anchor"
+    }
+  ]
+}

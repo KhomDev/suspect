@@ -1,0 +1,276 @@
+{
+  "accuracy_definition": "strict = adjudicated correct / n; lenient = (correct + ambiguous) / n",
+  "agreement": {
+    "cells": 40,
+    "cohen_kappa_raw_before_adjudication": 0.4012,
+    "disagreement_list": [
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "2315feeed32de959",
+        "claim_type": "unbound",
+        "packet_index": 16,
+        "reader_a": "correct",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "c4937a6c509a66ca",
+        "claim_type": "disagreement",
+        "packet_index": 24,
+        "reader_a": "correct",
+        "reader_b": "ambiguous"
+      },
+      {
+        "adjudicated": "ambiguous",
+        "cell_id": "56c2db5b3c9dd22a",
+        "claim_type": "disagreement",
+        "packet_index": 26,
+        "reader_a": "correct",
+        "reader_b": "ambiguous"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "8dbea2ff316dba7b",
+        "claim_type": "unknown",
+        "packet_index": 35,
+        "reader_a": "ambiguous",
+        "reader_b": "incorrect"
+      },
+      {
+        "adjudicated": "incorrect",
+        "cell_id": "2f1c43e8576b93df",
+        "claim_type": "unknown",
+        "packet_index": 37,
+        "reader_a": "ambiguous",
+        "reader_b": "incorrect"
+      }
+    ],
+    "disagreements": 5,
+    "observed_agreement": 0.875
+  },
+  "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+  "no_signer_note": "All 4 remaining no_signer cells were in the baseline census, so the fresh sample has 0 no_signer cells. The 40 cells are 10 each of binding, unbound, disagreement and unknown.",
+  "packet_sha256": "51a2e06876204ef5b7484fc0e20b3fcb1bfe57b90e2126b3f7447ca4215c4da4",
+  "precision_gate": {
+    "lenient_rate": 0.9,
+    "lenient_wilson_95_low": 0.7695,
+    "strict_pass": false,
+    "strict_rate": 0.85,
+    "strict_wilson_95_low": 0.7093,
+    "target": "overall accuracy >= 90% with Wilson 95% lower bound >= 80% (Amendment 11 section 3)"
+  },
+  "reader_kind": "ai",
+  "reader_note": "AI readers, not human. Both readers are AI passes by the same R7 research agent: reader A judged from the source lines at the reported span, reader B from the full instruction, helper and Accounts-struct context. They are not independent human auditors.",
+  "remaining_non_correct": [
+    {
+      "account": "two_leaves_pda",
+      "claim_type": "unbound",
+      "evidence": "two_leaves_pda is checked by create_and_check_pda at processor.rs:250 and instructions.rs:283, but the map still lists it as unbound",
+      "framework": "native",
+      "instruction": "Ok",
+      "packet_index": 16,
+      "program": "light-protocol-v1",
+      "root_cause": "frontend_gap",
+      "source_span": "program/src/processor.rs:57",
+      "verdict": "incorrect"
+    },
+    {
+      "account": null,
+      "claim_type": "disagreement",
+      "evidence": "open_position enforces equality only when collateral custody is the same account, and inequality on the other branch",
+      "framework": "anchor",
+      "instruction": null,
+      "packet_index": 24,
+      "program": "perpetuals",
+      "root_cause": "source_ambiguous",
+      "source_span": null,
+      "verdict": "ambiguous"
+    },
+    {
+      "account": null,
+      "claim_type": "disagreement",
+      "evidence": "delegate instructions use signer seeds that include operator.base, so whether they enforce seeds include base.key() is not purely syntactic",
+      "framework": "anchor",
+      "instruction": null,
+      "packet_index": 26,
+      "program": "quarry",
+      "root_cause": "source_ambiguous",
+      "source_span": null,
+      "verdict": "ambiguous"
+    },
+    {
+      "account": null,
+      "claim_type": "unknown",
+      "evidence": "position is Iterator::position on custodies, but the reason names Pool::position",
+      "framework": "anchor",
+      "instruction": "add_liquidity",
+      "packet_index": 35,
+      "program": "perpetuals",
+      "root_cause": "rendering",
+      "source_span": "programs/perpetuals/src/state/pool.rs:91",
+      "verdict": "incorrect"
+    },
+    {
+      "account": null,
+      "claim_type": "unknown",
+      "evidence": "self.stake.validate() resolves to impl Validate for QuarryStake at account_validators.rs:163",
+      "framework": "anchor",
+      "instruction": "claim_rewards",
+      "packet_index": 37,
+      "program": "quarry",
+      "root_cause": "frontend_gap",
+      "source_span": "programs/quarry-merge-mine/src/account_validators.rs:93",
+      "verdict": "incorrect"
+    },
+    {
+      "account": null,
+      "claim_type": "unknown",
+      "evidence": "ok is Option::ok after binary_search, but the reason names MsTransaction::ok",
+      "framework": "anchor",
+      "instruction": "approve_transaction",
+      "packet_index": 38,
+      "program": "squads-mpl",
+      "root_cause": "rendering",
+      "source_span": "programs/squads-mpl/src/state.rs:233",
+      "verdict": "incorrect"
+    }
+  ],
+  "schema": "suspect.eval.r7-metrics-report/v1",
+  "seed": 20261226,
+  "strata": [
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 34,
+      "counts": {
+        "ambiguous": 2,
+        "correct": 34,
+        "incorrect": 4
+      },
+      "lenient_rate": 0.9,
+      "lenient_wilson_95_high": 0.9604,
+      "lenient_wilson_95_low": 0.7695,
+      "n": 40,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "overall",
+      "strict_rate": 0.85,
+      "wilson_95_high": 0.9294,
+      "wilson_95_low": 0.7093
+    },
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 10,
+      "counts": {
+        "correct": 10
+      },
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "n": 10,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "claim_type:binding",
+      "strict_rate": 1.0,
+      "wilson_95_high": 1.0,
+      "wilson_95_low": 0.7225
+    },
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 9,
+      "counts": {
+        "correct": 9,
+        "incorrect": 1
+      },
+      "lenient_rate": 0.9,
+      "lenient_wilson_95_high": 0.9821,
+      "lenient_wilson_95_low": 0.5958,
+      "n": 10,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "claim_type:unbound",
+      "strict_rate": 0.9,
+      "wilson_95_high": 0.9821,
+      "wilson_95_low": 0.5958
+    },
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 8,
+      "counts": {
+        "ambiguous": 2,
+        "correct": 8
+      },
+      "lenient_rate": 1.0,
+      "lenient_wilson_95_high": 1.0,
+      "lenient_wilson_95_low": 0.7225,
+      "n": 10,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "claim_type:disagreement",
+      "strict_rate": 0.8,
+      "wilson_95_high": 0.9433,
+      "wilson_95_low": 0.4902
+    },
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 7,
+      "counts": {
+        "correct": 7,
+        "incorrect": 3
+      },
+      "lenient_rate": 0.7,
+      "lenient_wilson_95_high": 0.8922,
+      "lenient_wilson_95_low": 0.3968,
+      "n": 10,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "claim_type:unknown",
+      "strict_rate": 0.7,
+      "wilson_95_high": 0.8922,
+      "wilson_95_low": 0.3968
+    },
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 27,
+      "counts": {
+        "ambiguous": 2,
+        "correct": 27,
+        "incorrect": 3
+      },
+      "lenient_rate": 0.9062,
+      "lenient_wilson_95_high": 0.9676,
+      "lenient_wilson_95_low": 0.7578,
+      "n": 32,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "framework:anchor",
+      "strict_rate": 0.8438,
+      "wilson_95_high": 0.9314,
+      "wilson_95_low": 0.6825
+    },
+    {
+      "commit": "b2627de3f11af9f1c9db071b07f9b787a35521b1",
+      "correct": 7,
+      "counts": {
+        "correct": 7,
+        "incorrect": 1
+      },
+      "lenient_rate": 0.875,
+      "lenient_wilson_95_high": 0.9776,
+      "lenient_wilson_95_low": 0.5291,
+      "n": 8,
+      "reader_kind": "ai",
+      "reader_note": "AI readers, not human",
+      "schema": "suspect.eval.r7-metrics/v1",
+      "stratum": "framework:native",
+      "strict_rate": 0.875,
+      "wilson_95_high": 0.9776,
+      "wilson_95_low": 0.5291
+    }
+  ]
+}

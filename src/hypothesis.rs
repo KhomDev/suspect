@@ -1,9 +1,3 @@
-//! The hypothesis object (`suspect.hypothesis/v1`).
-//!
-//! No severity, no "vulnerable" verdict, no exploitability score — by design
-//! (prompt §0.1, §6.2). A hypothesis is a conjecture, its deterministic
-//! evidence, its falsifier and a rank.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -12,8 +6,6 @@ use crate::span::Span;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Hypothesis {
-    /// Stable: generator id + content hash of the evidence, so the id survives
-    /// reordering of the rest of the program.
     pub id: String,
     pub generator: String,
     pub mechanism: String,
@@ -30,17 +22,12 @@ pub struct Hypothesis {
     pub priors: Vec<Prior>,
     pub rank_score: f64,
     pub rank_features: BTreeMap<String, f64>,
-    /// 1-based position in the ranked output (reached hypotheses only).
     #[serde(default)]
     pub rank_position: u32,
-    /// False when a per-generator or per-entry-point cap moved it beyond K.
     #[serde(default)]
     pub within_budget: bool,
-    /// True when the generator that emitted this hypothesis is gated off by
-    /// default and the run used `--experimental` (item E1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub experimental: bool,
-    /// The gate numbers for an experimental hypothesis (item E1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gate: Option<crate::gate::GateNumbers>,
     pub filters: Vec<Filter>,
@@ -50,8 +37,6 @@ pub struct Hypothesis {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "kebab-case")]
 pub enum SinkRef {
-    /// Reaches a value sink: the entry point has one, or the state it touches
-    /// is read by an entry point that does.
     Reached {
         entry_point: String,
         kind: String,
@@ -59,8 +44,9 @@ pub enum SinkRef {
         #[serde(skip_serializing_if = "Option::is_none")]
         span: Option<Span>,
     },
-    /// Examined but reaches no value sink and no state a sink reads.
-    Parked { reason: String },
+    Parked {
+        reason: String,
+    },
 }
 
 impl SinkRef {
@@ -105,8 +91,6 @@ pub enum Status {
 }
 
 impl Hypothesis {
-    /// Finalise the stable id from the evidence content. Call once, after the
-    /// evidence is complete.
     pub fn with_stable_id(mut self) -> Self {
         self.id = stable_id(
             &self.generator,
@@ -119,8 +103,6 @@ impl Hypothesis {
     }
 }
 
-/// Deterministic content id: `SXnn-<fnv1a64 hex>`. FNV-1a is not a security
-/// hash; it is a stable, dependency-free identity for a set of evidence facts.
 pub fn stable_id(
     generator: &str,
     mechanism: &str,
@@ -147,7 +129,6 @@ pub fn stable_id(
     format!("{generator}-{:016x}", fnv1a64(canonical.as_bytes()))
 }
 
-/// FNV-1a 64-bit over bytes.
 pub fn fnv1a64(bytes: &[u8]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for &b in bytes {

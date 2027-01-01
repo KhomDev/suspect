@@ -1,0 +1,84 @@
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: vyper (experimental: checks and gaps may be wrong); 5 instructions; 12 accounts; 0 unbound; 55 LOC
+
+instruction deposit [src/vault.vy:24-28]
+  self                     Account<Vault>               writable  [src/vault.vy:24-28]
+      constraint: mut                                      [src/vault.vy:24-28] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:27] at handler
+      bound to:   msg_sender (guard `key-eq`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:24-28]
+      constraint: signer                                   [src/vault.vy:24-28] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:27] at handler
+      bound to:   self (guard `key-eq`)
+  required signer: msg_sender [src/vault.vy:24-28] at attribute
+
+instruction set_fee_recipient [src/vault.vy:30-35]
+  self                     Account<Vault>               writable  [src/vault.vy:30-35]
+      constraint: mut                                      [src/vault.vy:30-35] at attribute
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:30-35] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:32] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:30-35]
+      constraint: signer                                   [src/vault.vy:30-35] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:32] at handler
+      bound to:   self (guard `signer`)
+  recipient                UncheckedAccount             read-only  [src/vault.vy:31]
+      constraint: constraint = checked(recipient)          [src/vault.vy:31] at attribute
+      guard:      recipient != empty(address)              [src/vault.vy:33] at handler
+  required signer: msg_sender [src/vault.vy:30-35] at attribute
+
+instruction sweep [src/vault.vy:37-41]
+  self                     Account<Vault>               read-only  [src/vault.vy:37-41]
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:37-41] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:39] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:37-41]
+      constraint: signer                                   [src/vault.vy:37-41] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:39] at handler
+      bound to:   self (guard `signer`)
+  to                       UncheckedAccount             read-only  [src/vault.vy:38]
+      constraint: constraint = checked(to)                 [src/vault.vy:38] at attribute
+      guard:      to != empty(address)                     [src/vault.vy:40] at handler
+  required signer: msg_sender [src/vault.vy:37-41] at attribute
+
+instruction withdraw [src/vault.vy:43-49]
+  self                     Account<Vault>               writable  [src/vault.vy:43-49]
+      constraint: mut                                      [src/vault.vy:43-49] at attribute
+      constraint: constraint = nonreentrant(self)          [src/vault.vy:43-49] at attribute
+      guard:      self.balances[msg_sender] >= amount      [src/vault.vy:46] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:47] at handler
+      guard:      @nonreentrant (self)                     [src/vault.vy:44] at handler
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:43-49]
+      constraint: signer                                   [src/vault.vy:43-49] at attribute
+      guard:      self.balances[msg_sender] >= amount      [src/vault.vy:46] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:47] at handler
+      bound to:   self (guard `key-eq`); self (guard `signer`)
+  required signer: msg_sender [src/vault.vy:43-49] at attribute
+  not followed: low-level `raw_call` target/effects not resolved [src/vault.vy:48]
+
+instruction set_fee_bps [src/vault.vy:51-55]
+  self                     Account<Vault>               writable  [src/vault.vy:51-55]
+      constraint: mut                                      [src/vault.vy:51-55] at attribute
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:51-55] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:53] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:51-55]
+      constraint: signer                                   [src/vault.vy:51-55] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:53] at handler
+      bound to:   self (guard `signer`)
+  required signer: msg_sender [src/vault.vy:51-55] at attribute
+
+cross-instruction disagreements
+  Vault: owner == msg_sender.key()
+    enforced in:  set_fee_bps (self) [src/vault.vy:51-55]
+    enforced in:  set_fee_recipient (self) [src/vault.vy:30-35]
+    enforced in:  sweep (self) [src/vault.vy:37-41]
+    missing in:   deposit (self) [src/vault.vy:24-28]
+    missing in:   withdraw (self) [src/vault.vy:43-49]
+    at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
+
+bodies read: 5 of 5; places that could not be followed: 1
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

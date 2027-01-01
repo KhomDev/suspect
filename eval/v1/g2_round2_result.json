@@ -1,0 +1,1663 @@
+{
+ "readers": "ai",
+ "note": "Two separate readers of the same model, so agreement does not show that they are right.",
+ "claims": 81,
+ "raw_agreement_before_adjudication": [
+  81,
+  81
+ ],
+ "correct": 74,
+ "strict_share": 0.9136,
+ "wilson_95_lower": 0.8322,
+ "by_type": {
+  "binding": {
+   "correct": 20
+  },
+  "unbound": {
+   "correct": 19,
+   "wrong": 1
+  },
+  "disagreement": {
+   "correct": 19,
+   "wrong": 1
+  },
+  "no_signer": {
+   "correct": 1
+  },
+  "unknown": {
+   "ambiguous": 1,
+   "correct": 15,
+   "wrong": 4
+  }
+ },
+ "checks": {
+  "strict_share": true,
+  "wilson_95_lower": true,
+  "share_per_type": false,
+  "repositories": true
+ },
+ "passed": false,
+ "quotes_not_found_at_their_line": [],
+ "labels": [
+  {
+   "id": "r2-001",
+   "type": "disagreement",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-001",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_weights.rs:18",
+    "quote": "seeds = [CHILD_ALLOCATION_SEED, allocator_vault.key().as_ref(), child_vault.key().as_ref()],",
+    "reason": "UpdateWeights takes child_allocation mut and ties child_vault only through the PDA seeds; the stored field child_allocation.child_vault is never compared there, while allocate/harvest/deallocate each have the constraint on it."
+   },
+   "reader_b": {
+    "id": "r2-001",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_weights.rs:18",
+    "quote": "seeds = [CHILD_ALLOCATION_SEED, allocator_vault.key().as_ref(), child_vault.key().as_ref()],",
+    "reason": "child_vault only appears as a PDA seed of child_allocation; the stored child_allocation.child_vault field is never compared in update_weights, while allocate, harvest, deallocate and rebalance compare it."
+   }
+  },
+  {
+   "id": "r2-002",
+   "type": "unknown",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_restrictions/set_holder_group_max.rs:11",
+    "quote": "if !ctx.accounts.authority_wallet_role.has_role(Roles::TransferAdmin) {",
+    "reason": "The cited line holds exactly this call, and has_role is defined in the access-control crate, so the line alone does not say what is checked."
+   },
+   "reader_b": {
+    "id": "r2-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_restrictions/set_holder_group_max.rs:11",
+    "quote": "if !ctx.accounts.authority_wallet_role.has_role(Roles::TransferAdmin) {",
+    "reason": "The line holds has_role(Roles::TransferAdmin) on authority_wallet_role; the bit test that decides it lives in another crate (access-control common.rs:32), so the line alone does not show it."
+   }
+  },
+  {
+   "id": "r2-003",
+   "type": "unknown",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-003",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:2141",
+    "quote": "#[access_control(halted(&ctx.accounts.state) vault_halted(&ctx.accounts.vault))]",
+    "reason": "The line holds an access_control attribute with two calls and no separator; what they check is in functions defined elsewhere, so the line alone does not answer."
+   },
+   "reader_b": {
+    "id": "r2-003",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:2141",
+    "quote": "#[access_control(halted(&ctx.accounts.state) vault_halted(&ctx.accounts.vault))]",
+    "reason": "The access_control attribute holds two calls side by side with no separating comma, so it is not an ordinary expression and what it checks cannot be read from the line; the bodies are at lib.rs:2663 and 2669."
+   }
+  },
+  {
+   "id": "r2-004",
+   "type": "disagreement",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-004",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:655",
+    "quote": "constraint = !pool.paused,",
+    "reason": "CreateUser takes pool mut with only the paused constraint and has no authority account; the handler never reads pool.authority. Pause, Unpause and FunderChange have has_one = authority."
+   },
+   "reader_b": {
+    "id": "r2-004",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:655",
+    "quote": "constraint = !pool.paused,",
+    "reason": "The only constraint on the writable pool in create_user is !pool.paused; no authority is compared, while pause, unpause, authorize_funder, deauthorize_funder and close_pool enforce it."
+   }
+  },
+  {
+   "id": "r2-005",
+   "type": "binding",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-005",
+    "label": "correct",
+    "deciding_line": "src/contexts/enforce_transfer_restrictions.rs:61",
+    "quote": "&security_associated_account_to.group.to_le_bytes(),",
+    "reason": "The seeds of transfer_rule include the group field of security_associated_account_to; both accounts are required, so the derivation is checked on every path."
+   },
+   "reader_b": {
+    "id": "r2-005",
+    "label": "correct",
+    "deciding_line": "src/contexts/enforce_transfer_restrictions.rs:61",
+    "quote": "&security_associated_account_to.group.to_le_bytes(),",
+    "reason": "transfer_rule is a plain Account whose PDA seeds include security_associated_account_to.group, so the address check always runs; the tie is through the group field, not the account key."
+   }
+  },
+  {
+   "id": "r2-006",
+   "type": "unbound",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-006",
+    "label": "correct",
+    "deciding_line": "src/context.rs:71",
+    "quote": "pub rebalance_authority: AccountInfo<'info>,",
+    "reason": "No attribute, and the handler and CPI context never touch the account at all (bucket.init receives the payer)."
+   },
+   "reader_b": {
+    "id": "r2-006",
+    "label": "correct",
+    "deciding_line": "src/context.rs:71",
+    "quote": "pub rebalance_authority: AccountInfo<'info>,",
+    "reason": "rebalance_authority is an unconstrained AccountInfo in create_bucket and the handler never uses it (payer is stored instead)."
+   }
+  },
+  {
+   "id": "r2-007",
+   "type": "binding",
+   "repo": "RohanKapurDEV/orion",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-007",
+    "label": "correct",
+    "deciding_line": "src/instructions/close_payment_config.rs:10",
+    "quote": "#[account(seeds = [b\"merchant_authority\", &merchant_authority_index.to_le_bytes(), init_authority.key().as_ref()], bump)]",
+    "reason": "merchant_authority must be the PDA derived from init_authority's key; both accounts are required."
+   },
+   "reader_b": {
+    "id": "r2-007",
+    "label": "correct",
+    "deciding_line": "src/instructions/close_payment_config.rs:10",
+    "quote": "#[account(seeds = [b\"merchant_authority\", &merchant_authority_index.to_le_bytes(), init_authority.key().as_ref()], bump)]",
+    "reason": "merchant_authority is a required account whose PDA seeds include init_authority.key(), so its address is always checked against init_authority."
+   }
+  },
+  {
+   "id": "r2-008",
+   "type": "disagreement",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-008",
+    "label": "correct",
+    "deciding_line": "src/instructions/claim.rs:52",
+    "quote": "pub pending_vault: Option<Box<InterfaceAccount<'info, TokenAccount>>>,",
+    "reason": "The constraint at line 47 runs only when this optional account is given, and deposit claims succeed without it; the three other instructions put the constraint on non-optional accounts."
+   },
+   "reader_b": {
+    "id": "r2-008",
+    "label": "correct",
+    "deciding_line": "src/instructions/claim.rs:47",
+    "quote": "constraint = vault.pending_vault == pending_vault.key() @ AsyncVaultError::InvalidPendingVault,",
+    "reason": "The equality constraint sits on an Option account, so Anchor runs it only when pending_vault is given; the three enforcing instructions use required accounts."
+   }
+  },
+  {
+   "id": "r2-009",
+   "type": "unknown",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-009",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:1171",
+    "quote": "if key1 != key2 {",
+    "reason": "This is the body of the generic assert_keys_equal helper; both keys are parameters, so the line alone does not say which accounts are compared."
+   },
+   "reader_b": {
+    "id": "r2-009",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:1171",
+    "quote": "if key1 != key2 {",
+    "reason": "The line is the comparison inside assert_keys_equal, reached from the ParentTokenHolder branch with the class key and remaining_accounts[2]; the line alone names neither account."
+   }
+  },
+  {
+   "id": "r2-010",
+   "type": "binding",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-010",
+    "label": "correct",
+    "deciding_line": "src/context.rs:1157",
+    "quote": "#[account(constraint = vault.load()?.collateral_price_feed == collateral_price_feed.key(),)]",
+    "reason": "BorrowVault has an unconditional constraint that the feed key equals the field stored in vault."
+   },
+   "reader_b": {
+    "id": "r2-010",
+    "label": "correct",
+    "deciding_line": "src/context.rs:1157",
+    "quote": "#[account(constraint = vault.load()?.collateral_price_feed == collateral_price_feed.key(),)]",
+    "reason": "The constraint compares vault.collateral_price_feed with collateral_price_feed.key() on a required account of borrow_vault, so it always runs."
+   }
+  },
+  {
+   "id": "r2-011",
+   "type": "unbound",
+   "repo": "raresloth/carbon",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/buy_virtual.rs:65",
+    "quote": "pub collection_edition: UncheckedAccount<'info>,",
+    "reason": "It is only mut and unchecked, and the handler uses it once, at line 176, as an input to the token metadata call; no check in this program reads its key, owner or data."
+   },
+   "reader_b": {
+    "id": "r2-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/buy_virtual.rs:65",
+    "quote": "pub collection_edition: UncheckedAccount<'info>,",
+    "reason": "collection_edition only has mut and is only passed to the verify_sized_collection_item CPI (line 176); assert_is_edition_account is never called in buy_virtual."
+   }
+  },
+  {
+   "id": "r2-012",
+   "type": "unbound",
+   "repo": "RohanKapurDEV/orion",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-012",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_merchant_authority.rs:18",
+    "quote": "pub proposed_authority: UncheckedAccount<'info>,",
+    "reason": "No attribute; the handler only copies its key to merchant_authority.pending_authority (line 25)."
+   },
+   "reader_b": {
+    "id": "r2-012",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_merchant_authority.rs:18",
+    "quote": "pub proposed_authority: UncheckedAccount<'info>,",
+    "reason": "proposed_authority has no attribute and the handler only stores its key as pending_authority; the constraints on payer do not concern it."
+   }
+  },
+  {
+   "id": "r2-013",
+   "type": "unbound",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-013",
+    "label": "correct",
+    "deciding_line": "src/context.rs:443",
+    "quote": "pub new_admin: AccountInfo<'info>,",
+    "reason": "No attribute on new_admin; the handler only copies its key to state.admin, and the access_control helper checks admin, not new_admin."
+   },
+   "reader_b": {
+    "id": "r2-013",
+    "label": "correct",
+    "deciding_line": "src/context.rs:443",
+    "quote": "pub new_admin: AccountInfo<'info>,",
+    "reason": "new_admin is an unconstrained AccountInfo and its key is only stored; the admin() access control checks admin, not new_admin."
+   }
+  },
+  {
+   "id": "r2-014",
+   "type": "unknown",
+   "repo": "solana-foundation/vault",
+   "final": "ambiguous",
+   "reader_a": {
+    "id": "r2-014",
+    "label": "ambiguous",
+    "deciding_line": "src/extensions/fee/processor.rs:107",
+    "quote": ".get_fee(amount)",
+    "reason": "The body is absent from the program directory but is in the same clone at libs/vault_common/src/fee.rs:27, a workspace path dependency, so \"not in this source tree\" is true or false depending on which tree is meant."
+   },
+   "reader_b": {
+    "id": "r2-014",
+    "label": "ambiguous",
+    "deciding_line": "src/extensions/fee/processor.rs:107",
+    "quote": ".get_fee(amount)",
+    "reason": "get_fee has no body in the program directory the claim names, but its body is in the same clone at libs/vault_common/src/fee.rs:27, so 'not in this source tree' is true or false depending on which tree is meant."
+   }
+  },
+  {
+   "id": "r2-015",
+   "type": "binding",
+   "repo": "proxycapital/solana-civ",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-015",
+    "label": "correct",
+    "deciding_line": "src/instructions/game.rs:502",
+    "quote": "seeds=[b\"GAME\", player.key().as_ref()],",
+    "reason": "game is created with init at the PDA derived from player.key(), so the tie holds on every successful call."
+   },
+   "reader_b": {
+    "id": "r2-015",
+    "label": "correct",
+    "deciding_line": "src/instructions/game.rs:502",
+    "quote": "seeds=[b\"GAME\", player.key().as_ref()],",
+    "reason": "game is init with seeds [GAME, player.key()], and Anchor verifies the derived address on init, so the tie holds on every successful path."
+   }
+  },
+  {
+   "id": "r2-016",
+   "type": "unbound",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-016",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:589",
+    "quote": "authority: UncheckedAccount<'info>,",
+    "reason": "authority carries no attribute and is only stored in pool.authority at line 109."
+   },
+   "reader_b": {
+    "id": "r2-016",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:589",
+    "quote": "authority: UncheckedAccount<'info>,",
+    "reason": "authority is an UncheckedAccount with no constraint in initialize_pool; its key is only stored in the pool."
+   }
+  },
+  {
+   "id": "r2-017",
+   "type": "disagreement",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/add_payment.rs:11",
+    "quote": "seeds = [Build::PREFIX.as_bytes(), build.item_class.key().as_ref(), builder.key().as_ref()], bump)]",
+    "reason": "AddPayment takes build as mut and uses builder only as a PDA seed; the stored build.builder is never compared, while the instructions named as enforcing it have has_one = builder."
+   },
+   "reader_b": {
+    "id": "r2-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/add_payment.rs:11",
+    "quote": "seeds = [Build::PREFIX.as_bytes(), build.item_class.key().as_ref(), builder.key().as_ref()], bump)]",
+    "reason": "add_payment uses builder.key() only as a PDA seed of build; build.builder is never compared, while the seven named instructions enforce the field relation."
+   }
+  },
+  {
+   "id": "r2-018",
+   "type": "unbound",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-018",
+    "label": "correct",
+    "deciding_line": "src/context.rs:438",
+    "quote": "pub new_authority: UncheckedAccount<'info>,",
+    "reason": "There is no attribute on it, and the handler only stores its key as pending_governance_authority; the later comparison is in another instruction."
+   },
+   "reader_b": {
+    "id": "r2-018",
+    "label": "correct",
+    "deciding_line": "src/context.rs:438",
+    "quote": "pub new_authority: UncheckedAccount<'info>,",
+    "reason": "new_authority is an UncheckedAccount with no constraint; the handler only stores its key."
+   }
+  },
+  {
+   "id": "r2-019",
+   "type": "unknown",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-019",
+    "label": "correct",
+    "deciding_line": "src/extensions/tlv.rs:145",
+    "quote": "if entry_type == 0 {",
+    "reason": "The line compares raw type bytes read from the account data passed in, so the line alone does not say which account or property is checked."
+   },
+   "reader_b": {
+    "id": "r2-019",
+    "label": "correct",
+    "deciding_line": "src/extensions/tlv.rs:145",
+    "quote": "if entry_type == 0 {",
+    "reason": "The line holds the entry_type test in its inverse form (stop at 0, go on when not 0), applied to TLV bytes of the vault account; the line alone does not say which account the bytes come from."
+   }
+  },
+  {
+   "id": "r2-020",
+   "type": "disagreement",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-020",
+    "label": "correct",
+    "deciding_line": "src/contexts/pause.rs:28",
+    "quote": "constraint = authority_wallet_role.access_control == access_control_account.key(),",
+    "reason": "Pause compares the role's access_control with the passed access_control_account, not with the field stored in the mut transfer_restriction_data; that field is read nowhere in pause. The other instructions compare with the stored field."
+   },
+   "reader_b": {
+    "id": "r2-020",
+    "label": "correct",
+    "deciding_line": "src/contexts/pause.rs:28",
+    "quote": "constraint = authority_wallet_role.access_control == access_control_account.key(),",
+    "reason": "pause compares authority_wallet_role.access_control with the passed access_control_account, never with transfer_restriction_data.access_control_account; all seven named instructions compare the stored field."
+   }
+  },
+  {
+   "id": "r2-021",
+   "type": "unknown",
+   "repo": "proxycapital/solana-civ",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-021",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint.rs:103",
+    "quote": "address=find_metadata_account(&mint_account.key()).0",
+    "reason": "The address constraint ties metadata_account to the result of a function from the external mpl_token_metadata crate, so the derivation cannot be read from this line alone."
+   },
+   "reader_b": {
+    "id": "r2-021",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint.rs:103",
+    "quote": "address=find_metadata_account(&mint_account.key()).0",
+    "reason": "The address constraint on metadata_account is exactly this comparison, and the derivation comes from an external function, so the line alone does not give the seeds."
+   }
+  },
+  {
+   "id": "r2-022",
+   "type": "binding",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-022",
+    "label": "correct",
+    "deciding_line": "src/context.rs:258",
+    "quote": "common.bucket.key().to_bytes().as_ref()",
+    "reason": "withdraw_authority must be the PDA derived from common.bucket's key; required accounts, checked before the handler, so always."
+   },
+   "reader_b": {
+    "id": "r2-022",
+    "label": "correct",
+    "deciding_line": "src/context.rs:258",
+    "quote": "common.bucket.key().to_bytes().as_ref()",
+    "reason": "withdraw_authority's PDA seeds contain common.bucket.key(), and the account is required, so its address is always checked against the bucket."
+   }
+  },
+  {
+   "id": "r2-023",
+   "type": "binding",
+   "repo": "RohanKapurDEV/orion",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-023",
+    "label": "correct",
+    "deciding_line": "src/instructions/withdraw_from_merchant_token_account.rs:83",
+    "quote": "transfer(cpi_ctx, amount_to_withdraw)?;",
+    "reason": "The handler always reaches this SPL transfer with payment_token_account as source and merchant_authority as authority, and the token program rejects an authority that is not the source's owner or delegate."
+   },
+   "reader_b": {
+    "id": "r2-023",
+    "label": "correct",
+    "deciding_line": "src/instructions/withdraw_from_merchant_token_account.rs:83",
+    "quote": "transfer(cpi_ctx, amount_to_withdraw)?;",
+    "reason": "The handler always calls the SPL Token transfer from payment_token_account with merchant_authority as authority, and the token program rejects an authority that is not the owner or delegate."
+   }
+  },
+  {
+   "id": "r2-024",
+   "type": "disagreement",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-024",
+    "label": "correct",
+    "deciding_line": "src/contexts/revoke_security_associated_account.rs:33",
+    "quote": "constraint = holder_group.holder == holder.key(),",
+    "reason": "The revoke struct takes security_associated_account mut but ties holder_group only to holder and group; security_associated_account.holder is never read in the struct or handler, while update_wallet_group compares it at line 66."
+   },
+   "reader_b": {
+    "id": "r2-024",
+    "label": "correct",
+    "deciding_line": "src/contexts/revoke_security_associated_account.rs:14",
+    "quote": "#[account(mut,",
+    "reason": "revoke_security_associated_account never reads security_associated_account.holder in its constraints or handler; it only ties holder_group to holder. update_wallet_group.rs:66 enforces the relation."
+   }
+  },
+  {
+   "id": "r2-025",
+   "type": "binding",
+   "repo": "cubik-so/v2",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-025",
+    "label": "correct",
+    "deciding_line": "src/instructions/project_create.rs:24",
+    "quote": "seeds = [PROJECT_PREFIX,create_key.key().as_ref()],",
+    "reason": "project_account is created with init at the PDA derived from create_key.key(), so the tie holds on every successful call."
+   },
+   "reader_b": {
+    "id": "r2-025",
+    "label": "correct",
+    "deciding_line": "src/instructions/project_create.rs:24",
+    "quote": "seeds = [PROJECT_PREFIX,create_key.key().as_ref()],",
+    "reason": "project_account is init with seeds [PROJECT_PREFIX, create_key.key()], and Anchor verifies the derived address, so the tie always holds."
+   }
+  },
+  {
+   "id": "r2-026",
+   "type": "binding",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/approve_request.rs:55",
+    "quote": "token::authority = vault,",
+    "reason": "The token authority constraint is on a non-optional account of ApproveRequest and so runs on every call."
+   },
+   "reader_b": {
+    "id": "r2-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/approve_request.rs:55",
+    "quote": "token::authority = vault,",
+    "reason": "token::authority = vault makes Anchor require that the token account's owner is the vault, on a required account."
+   }
+  },
+  {
+   "id": "r2-027",
+   "type": "unbound",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r2-027",
+    "label": "wrong",
+    "deciding_line": "src/instructions/transfer_hook/execute.rs:20",
+    "quote": "== Some(ctx.accounts.owner_delegate.key()).try_into().unwrap()",
+    "reason": "The handler does compare owner_delegate: its key is matched against the mint's PermanentDelegate extension, and a match returns success and skips all restrictions, so \"no check was found\" is false."
+   },
+   "reader_b": {
+    "id": "r2-027",
+    "label": "wrong",
+    "deciding_line": "src/instructions/transfer_hook/execute.rs:20",
+    "quote": "== Some(ctx.accounts.owner_delegate.key()).try_into().unwrap()",
+    "reason": "The handler compares owner_delegate.key() with the mint's permanent delegate (lines 19-20) and skips every transfer restriction when they match, so a comparison on this account does exist."
+   }
+  },
+  {
+   "id": "r2-028",
+   "type": "unknown",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-028",
+    "label": "correct",
+    "deciding_line": "src/state/oracle/mod.rs:69",
+    "quote": "let is_conf_too_large = oracle_conf.gt(&MAX_ORACLE_CONF);",
+    "reason": "gt here is the standard library method on u128 with no body in the repository, and oracle_conf comes from the oracle account's data, so the line matches the description."
+   },
+   "reader_b": {
+    "id": "r2-028",
+    "label": "correct",
+    "deciding_line": "src/state/oracle/mod.rs:69",
+    "quote": "let is_conf_too_large = oracle_conf.gt(&MAX_ORACLE_CONF);",
+    "reason": "gt is the standard library PartialOrd method on the oracle confidence; no fn gt is defined in this repository."
+   }
+  },
+  {
+   "id": "r2-029",
+   "type": "disagreement",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_child.rs:40",
+    "quote": "if ctx.accounts.child_allocation.child_shares_account != Pubkey::default() {",
+    "reason": "The key comparison at line 51 sits inside this branch only; the else branch succeeds without it. The other instructions carry an unconditional constraint on a non-optional account."
+   },
+   "reader_b": {
+    "id": "r2-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_child.rs:51",
+    "quote": "shares_account.key() == ctx.accounts.child_allocation.child_shares_account,",
+    "reason": "The comparison sits inside the branch that runs only when child_allocation.child_shares_account is not the default key; the four named instructions compare it always."
+   }
+  },
+  {
+   "id": "r2-030",
+   "type": "disagreement",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-030",
+    "label": "correct",
+    "deciding_line": "src/contexts/set_address_permission.rs:90",
+    "quote": "&security_associated_account.holder.unwrap_or_default().to_bytes(),",
+    "reason": "holder_group_current is mut and tied only by PDA seeds; neither the struct nor the handler or helpers compares holder_group_current.holder with transfer_restriction_holder, while holder_group_new has that constraint at line 74."
+   },
+   "reader_b": {
+    "id": "r2-030",
+    "label": "correct",
+    "deciding_line": "src/contexts/set_address_permission.rs:90",
+    "quote": "&security_associated_account.holder.unwrap_or_default().to_bytes(),",
+    "reason": "holder_group_current has only PDA seeds built from security_associated_account.holder; neither the constraints, the handler nor the helpers compare holder_group_current.holder with a holder key."
+   }
+  },
+  {
+   "id": "r2-031",
+   "type": "unknown",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-031",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_hook/initialize_extra_meta_list.rs:16",
+    "quote": ".has_role(Roles::ContractAdmin)",
+    "reason": "Lines 13-16 hold this call on authority_wallet_role; the body of has_role is in the access-control crate, so the lines alone do not give the check."
+   },
+   "reader_b": {
+    "id": "r2-031",
+    "label": "correct",
+    "deciding_line": "src/instructions/transfer_hook/initialize_extra_meta_list.rs:16",
+    "quote": ".has_role(Roles::ContractAdmin)",
+    "reason": "Lines 13-16 hold has_role(Roles::ContractAdmin) on authority_wallet_role; the bit test is in the access-control crate, so the cited lines alone do not show what is compared."
+   }
+  },
+  {
+   "id": "r2-032",
+   "type": "unbound",
+   "repo": "raresloth/carbon",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-032",
+    "label": "correct",
+    "deciding_line": "src/instructions/buy_virtual.rs:50",
+    "quote": "pub edition: UncheckedAccount<'info>,",
+    "reason": "It is only mut and unchecked, and is passed to mint_nft, which only forwards it to create_master_edition_v3; the program's assert_is_edition_account helper is not called in buy_virtual."
+   },
+   "reader_b": {
+    "id": "r2-032",
+    "label": "correct",
+    "deciding_line": "src/instructions/buy_virtual.rs:50",
+    "quote": "pub edition: UncheckedAccount<'info>,",
+    "reason": "edition only has mut and is only passed through mint_nft to the create_master_edition_v3 CPI; mint_nft makes no check on it and assert_is_edition_account is never called."
+   }
+  },
+  {
+   "id": "r2-033",
+   "type": "binding",
+   "repo": "raresloth/carbon",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/close_mint_record.rs:42",
+    "quote": "has_one = mint @ Error::InvalidMint,",
+    "reason": "has_one on the non-optional mint_record requires mint_record.mint == mint.key() on every call."
+   },
+   "reader_b": {
+    "id": "r2-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/close_mint_record.rs:42",
+    "quote": "has_one = mint @ Error::InvalidMint,",
+    "reason": "has_one = mint on the required mint_record account always compares mint_record.mint with mint.key()."
+   }
+  },
+  {
+   "id": "r2-034",
+   "type": "no_signer",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-034",
+    "label": "correct",
+    "deciding_line": "src/extensions/fifo_queues/skip_canceled_queue_request.rs:19",
+    "quote": "close = owner,",
+    "reason": "Closing the request moves its lamports to owner, and the struct, handler and helpers contain no Signer type, signer attribute or is_signer check."
+   },
+   "reader_b": {
+    "id": "r2-034",
+    "label": "correct",
+    "deciding_line": "src/extensions/fifo_queues/skip_canceled_queue_request.rs:19",
+    "quote": "close = owner,",
+    "reason": "close = owner moves the request's lamports, and neither the accounts struct, the handler nor its helpers declare a Signer or test is_signer."
+   }
+  },
+  {
+   "id": "r2-035",
+   "type": "binding",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-035",
+    "label": "correct",
+    "deciding_line": "src/instructions/allocate.rs:39",
+    "quote": "constraint = child_vault.owner == &child_program.key() @ VaultError::InvalidChildProgram,",
+    "reason": "A constraint on the non-optional child_vault requires its owning program to be child_program, so it holds on every success."
+   },
+   "reader_b": {
+    "id": "r2-035",
+    "label": "correct",
+    "deciding_line": "src/instructions/allocate.rs:39",
+    "quote": "constraint = child_vault.owner == &child_program.key() @ VaultError::InvalidChildProgram,",
+    "reason": "The constraint compares child_vault.owner, the owning program, with child_program.key() on a required account."
+   }
+  },
+  {
+   "id": "r2-036",
+   "type": "unknown",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r2-036",
+    "label": "wrong",
+    "deciding_line": "src/lib.rs:3141",
+    "quote": "fn set_inherited(&mut self, i: InheritanceState) {",
+    "reason": "The bodies of set_inherited are in this program's own source, in the impls of the Inherited trait from this line on, so they are in the source tree."
+   },
+   "reader_b": {
+    "id": "r2-036",
+    "label": "wrong",
+    "deciding_line": "src/lib.rs:3141",
+    "quote": "fn set_inherited(&mut self, i: InheritanceState) {",
+    "reason": "The method bodies are in this program: set_inherited is implemented at src/lib.rs:3141-3196, so the claim that the body is not in this source tree is false."
+   }
+  },
+  {
+   "id": "r2-037",
+   "type": "unbound",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-037",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:2868",
+    "quote": "receiver: UncheckedAccount<'info>,",
+    "reason": "The account is only mut and unchecked; the handler adds lamports to it and never compares its key, owner or signature."
+   },
+   "reader_b": {
+    "id": "r2-037",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:2868",
+    "quote": "receiver: UncheckedAccount<'info>,",
+    "reason": "receiver is an UncheckedAccount that is only credited with lamports in the handler; nothing compares it."
+   }
+  },
+  {
+   "id": "r2-038",
+   "type": "binding",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-038",
+    "label": "correct",
+    "deciding_line": "src/instructions/start_build.rs:20",
+    "quote": "#[account(seeds = [Recipe::PREFIX.as_bytes(), &args.recipe_index.to_le_bytes(), item_class.key().as_ref()], bump)]",
+    "reason": "The recipe address must be the PDA derived from item_class.key(), on every call."
+   },
+   "reader_b": {
+    "id": "r2-038",
+    "label": "correct",
+    "deciding_line": "src/instructions/start_build.rs:20",
+    "quote": "#[account(seeds = [Recipe::PREFIX.as_bytes(), &args.recipe_index.to_le_bytes(), item_class.key().as_ref()], bump)]",
+    "reason": "recipe's PDA seeds include item_class.key(), and the account is required, so its address is always checked against item_class."
+   }
+  },
+  {
+   "id": "r2-039",
+   "type": "disagreement",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-039",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_child.rs:22",
+    "quote": "seeds = [CHILD_ALLOCATION_SEED, allocator_vault.key().as_ref(), child_vault.key().as_ref()],",
+    "reason": "RemoveChild takes child_allocation mut (and closes it) with child_vault used only as a seed; no comparison with child_allocation.child_vault in the struct or handler, unlike allocate/harvest/deallocate."
+   },
+   "reader_b": {
+    "id": "r2-039",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_child.rs:22",
+    "quote": "seeds = [CHILD_ALLOCATION_SEED, allocator_vault.key().as_ref(), child_vault.key().as_ref()],",
+    "reason": "child_vault only appears as a PDA seed of child_allocation; the stored child_vault field is never compared in remove_child, while the four named instructions compare it."
+   }
+  },
+  {
+   "id": "r2-040",
+   "type": "disagreement",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-040",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:879",
+    "quote": "#[account(mut)]",
+    "reason": "CloseUser takes pool as plain mut, has no authority account, and the handler only decrements user_stake_count; pool.authority is never checked."
+   },
+   "reader_b": {
+    "id": "r2-040",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:879",
+    "quote": "#[account(mut)]",
+    "reason": "pool is only mut in close_user and no pool authority is taken or compared; the other named instructions enforce pool.authority."
+   }
+  },
+  {
+   "id": "r2-041",
+   "type": "binding",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-041",
+    "label": "correct",
+    "deciding_line": "src/instructions/initialize.rs:37",
+    "quote": "mint::authority = allocator_vault,",
+    "reason": "shares_mint is created by plain init with its mint_authority field set to allocator_vault, so the field equals the vault key on every successful call."
+   },
+   "reader_b": {
+    "id": "r2-041",
+    "label": "correct",
+    "deciding_line": "src/instructions/initialize.rs:37",
+    "quote": "mint::authority = allocator_vault,",
+    "reason": "shares_mint is created with init and mint::authority = allocator_vault, so its mint_authority field always equals allocator_vault on success."
+   }
+  },
+  {
+   "id": "r2-042",
+   "type": "binding",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-042",
+    "label": "correct",
+    "deciding_line": "src/contexts/initialize_security_associated_account.rs:42",
+    "quote": "constraint = holder_group.holder == holder.key(),",
+    "reason": "An unconditional constraint between two required accounts in the instruction's struct, so it runs on every success."
+   },
+   "reader_b": {
+    "id": "r2-042",
+    "label": "correct",
+    "deciding_line": "src/contexts/initialize_security_associated_account.rs:42",
+    "quote": "constraint = holder_group.holder == holder.key(),",
+    "reason": "The constraint compares holder_group.holder with holder.key() and both accounts are required, so it always runs."
+   }
+  },
+  {
+   "id": "r2-043",
+   "type": "unbound",
+   "repo": "cubik-so/v2",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-043",
+    "label": "correct",
+    "deciding_line": "src/instructions/project_create.rs:35",
+    "quote": "pub treasury: UncheckedAccount<'info>,",
+    "reason": "It is only mut and unchecked; the handler logs its key and passes it to the Squads call, and never compares it."
+   },
+   "reader_b": {
+    "id": "r2-043",
+    "label": "correct",
+    "deciding_line": "src/instructions/project_create.rs:35",
+    "quote": "pub treasury: UncheckedAccount<'info>,",
+    "reason": "treasury only has mut; the handler passes it to the Squads CPI and logs its key, and never compares it."
+   }
+  },
+  {
+   "id": "r2-044",
+   "type": "disagreement",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-044",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:720",
+    "quote": "constraint = pool.paused,",
+    "reason": "Unpause's pool has only has_one = authority and the paused constraint; the stored x_token_pool_vault is overwritten at line 193, not compared. Pause has has_one = x_token_pool_vault at line 684."
+   },
+   "reader_b": {
+    "id": "r2-044",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:193",
+    "quote": "pool.x_token_pool_vault = ctx.accounts.x_token_pool_vault.key();",
+    "reason": "unpause overwrites pool.x_token_pool_vault with the passed account and never compares the old value; pause enforces it with has_one at line 684."
+   }
+  },
+  {
+   "id": "r2-045",
+   "type": "unbound",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-045",
+    "label": "correct",
+    "deciding_line": "src/context.rs:166",
+    "quote": "pub user_authority: UncheckedAccount<'info>,",
+    "reason": "Only mut; the swap context passes bucket as user_authority (line 505) and this account is never read by the program."
+   },
+   "reader_b": {
+    "id": "r2-045",
+    "label": "correct",
+    "deciding_line": "src/context.rs:166",
+    "quote": "pub user_authority: UncheckedAccount<'info>,",
+    "reason": "user_authority is an UncheckedAccount that the rebalance handler does not use; the swap CPI takes the bucket as authority."
+   }
+  },
+  {
+   "id": "r2-046",
+   "type": "disagreement",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-046",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:506",
+    "quote": "if parent.key() != System::id() {",
+    "reason": "Inside this branch parent must equal item_class.parent (a None parent is an error); outside it the call succeeds when item_class.parent is None, with no comparison to the passed account. DrainItemClass has the constraint unconditionally."
+   },
+   "reader_b": {
+    "id": "r2-046",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:508",
+    "quote": "assert_keys_equal(parent.key(), ic_parent)?;",
+    "reason": "The parent comparison is inside the branch guarded by parent.key() != System::id() (line 506); drain_item_class enforces it always at line 2595."
+   }
+  },
+  {
+   "id": "r2-047",
+   "type": "unbound",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-047",
+    "label": "correct",
+    "deciding_line": "src/context.rs:179",
+    "quote": "pub output_b_fees: UncheckedAccount<'info>,",
+    "reason": "Only mut; it is forwarded to the saber swap CPI at line 524 and never compared in this program."
+   },
+   "reader_b": {
+    "id": "r2-047",
+    "label": "correct",
+    "deciding_line": "src/context.rs:179",
+    "quote": "pub output_b_fees: UncheckedAccount<'info>,",
+    "reason": "output_b_fees is an UncheckedAccount that is only passed to the Saber swap CPI; this program does not compare it."
+   }
+  },
+  {
+   "id": "r2-048",
+   "type": "unbound",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-048",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:2880",
+    "quote": "pub namespace: UncheckedAccount<'info>,",
+    "reason": "The key is only written into the namespaces list; no attribute or helper compares it, and the caller check looks at the calling program, not at this account."
+   },
+   "reader_b": {
+    "id": "r2-048",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:2880",
+    "quote": "pub namespace: UncheckedAccount<'info>,",
+    "reason": "namespace is an UncheckedAccount whose key is only stored through join_to_namespace; nothing compares it."
+   }
+  },
+  {
+   "id": "r2-049",
+   "type": "binding",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-049",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:638",
+    "quote": "pool.to_account_info().key.as_ref()",
+    "reason": "pool_signer must be the PDA of the pool key with bump pool_nonce; both accounts are required, so it always runs."
+   },
+   "reader_b": {
+    "id": "r2-049",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:638",
+    "quote": "pool.to_account_info().key.as_ref()",
+    "reason": "pool_signer is a required account whose PDA seed is the pool key, so its address is always checked against pool."
+   }
+  },
+  {
+   "id": "r2-050",
+   "type": "unknown",
+   "repo": "raresloth/carbon",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-050",
+    "label": "correct",
+    "deciding_line": "src/util/checks.rs:66",
+    "quote": "if !account.is_initialized() {",
+    "reason": "buy_nft reaches this line for mint through transfer_spl (amount 1) and assert_is_mint; the line is in a generic helper on an unpacked value, so it does not say which account or type is checked."
+   },
+   "reader_b": {
+    "id": "r2-050",
+    "label": "correct",
+    "deciding_line": "src/util/checks.rs:66",
+    "quote": "if !account.is_initialized() {",
+    "reason": "The line is the is_initialized test inside assert_initialized, reached for mint through transfer_spl and assert_is_mint; it is generic, so the line does not name the account or type."
+   }
+  },
+  {
+   "id": "r2-051",
+   "type": "unbound",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-051",
+    "label": "correct",
+    "deciding_line": "src/context.rs:880",
+    "quote": "pub admin: AccountInfo<'info>,",
+    "reason": "admin has no attribute in Init and the handler only stores its key in state.admin (src/lib.rs:204)."
+   },
+   "reader_b": {
+    "id": "r2-051",
+    "label": "correct",
+    "deciding_line": "src/context.rs:880",
+    "quote": "pub admin: AccountInfo<'info>,",
+    "reason": "admin is a plain AccountInfo with no constraint in init and not a signer; its key is only stored in the state."
+   }
+  },
+  {
+   "id": "r2-052",
+   "type": "disagreement",
+   "repo": "upsideos/upsideos-solana-rwa",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-052",
+    "label": "correct",
+    "deciding_line": "src/contexts/pause.rs:23",
+    "quote": "constraint = security_mint.key() == access_control_account.mint,",
+    "reason": "Pause checks access_control_account only by its mint; transfer_restriction_data.access_control_account is never compared, while set_holder_max:26, set_lockup_escrow_account:41 and set_address_permission:138 do compare it."
+   },
+   "reader_b": {
+    "id": "r2-052",
+    "label": "correct",
+    "deciding_line": "src/contexts/pause.rs:23",
+    "quote": "constraint = security_mint.key() == access_control_account.mint,",
+    "reason": "pause ties access_control_account only to security_mint and never compares it with transfer_restriction_data.access_control_account; the three named instructions do."
+   }
+  },
+  {
+   "id": "r2-053",
+   "type": "binding",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-053",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:884",
+    "quote": "has_one = owner,",
+    "reason": "has_one on user compares user.owner with the owner account unconditionally."
+   },
+   "reader_b": {
+    "id": "r2-053",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:884",
+    "quote": "has_one = owner,",
+    "reason": "has_one = owner on the required user account always compares user.owner with owner.key()."
+   }
+  },
+  {
+   "id": "r2-054",
+   "type": "binding",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-054",
+    "label": "correct",
+    "deciding_line": "src/contexts/create_vesting.rs:13",
+    "quote": "constraint = global_config.vesting_admin == admin.key()",
+    "reason": "The constraint is declared on the non-optional admin signer and compares it with the field of global_config on every call."
+   },
+   "reader_b": {
+    "id": "r2-054",
+    "label": "correct",
+    "deciding_line": "src/contexts/create_vesting.rs:13",
+    "quote": "constraint = global_config.vesting_admin == admin.key()",
+    "reason": "The constraint on admin compares global_config.vesting_admin with admin.key() and always runs."
+   }
+  },
+  {
+   "id": "r2-055",
+   "type": "binding",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-055",
+    "label": "correct",
+    "deciding_line": "src/context.rs:118",
+    "quote": "has_one = authority",
+    "reason": "update_rebalance_authority uses AuthorizedUpdate, whose bucket has has_one = authority, checked unconditionally."
+   },
+   "reader_b": {
+    "id": "r2-055",
+    "label": "correct",
+    "deciding_line": "src/context.rs:118",
+    "quote": "has_one = authority",
+    "reason": "has_one = authority on bucket always compares bucket.authority with authority.key()."
+   }
+  },
+  {
+   "id": "r2-056",
+   "type": "disagreement",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-056",
+    "label": "correct",
+    "deciding_line": "src/instructions/rebalance.rs:38",
+    "quote": "ctx.accounts.payer.key() == ctx.accounts.bucket.rebalance_authority.key();",
+    "reason": "Rebalance takes bucket mut with seeds only; the handler looks at rebalance_authority, never at bucket.authority. The four named instructions share AuthorizedUpdate with has_one = authority."
+   },
+   "reader_b": {
+    "id": "r2-056",
+    "label": "correct",
+    "deciding_line": "src/instructions/rebalance.rs:38",
+    "quote": "ctx.accounts.payer.key() == ctx.accounts.bucket.rebalance_authority.key();",
+    "reason": "rebalance only compares payer with bucket.rebalance_authority; bucket.authority is never read, while the four named instructions share the has_one = authority at context.rs:118."
+   }
+  },
+  {
+   "id": "r2-057",
+   "type": "binding",
+   "repo": "proxycapital/solana-civ",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-057",
+    "label": "correct",
+    "deciding_line": "src/instructions/unit.rs:432",
+    "quote": "#[account(mut, has_one = player)]",
+    "reason": "has_one on player_account requires player_account.player == player.key() on every move_unit call."
+   },
+   "reader_b": {
+    "id": "r2-057",
+    "label": "correct",
+    "deciding_line": "src/instructions/unit.rs:432",
+    "quote": "#[account(mut, has_one = player)]",
+    "reason": "has_one = player on the required player_account always compares player_account.player with player.key()."
+   }
+  },
+  {
+   "id": "r2-058",
+   "type": "unbound",
+   "repo": "cubik-so/v2",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-058",
+    "label": "correct",
+    "deciding_line": "src/instructions/sponsor_create_custody.rs:39",
+    "quote": "pub program_config_pda: UncheckedAccount<'info>,",
+    "reason": "It is only mut and unchecked; validate() does not mention it and the handler only passes it to the Squads call."
+   },
+   "reader_b": {
+    "id": "r2-058",
+    "label": "correct",
+    "deciding_line": "src/instructions/sponsor_create_custody.rs:39",
+    "quote": "pub program_config_pda: UncheckedAccount<'info>,",
+    "reason": "program_config_pda only has mut and is only passed to the Squads multisig_create_v2 CPI; validate() and the handler never compare it."
+   }
+  },
+  {
+   "id": "r2-059",
+   "type": "disagreement",
+   "repo": "cubik-so/v2",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-059",
+    "label": "correct",
+    "deciding_line": "src/instructions/event_team_close.rs:12",
+    "quote": "#[account(mut,",
+    "reason": "The closed team account is mut and tied only to seeds built from its own authority field; validate() compares the signer with event_account.authority, not with this account's authority. The four instructions named do enforce the relation."
+   },
+   "reader_b": {
+    "id": "r2-059",
+    "label": "correct",
+    "deciding_line": "src/instructions/event_team_close.rs:14",
+    "quote": "seeds = [EVENT_PREFIX,event_account.key().as_ref(),TEAM_PREFIX,to_close_event_team_account.authority.key().as_ref()],",
+    "reason": "The seeds use to_close_event_team_account's own authority, and validate() requires that authority to differ from the signer's event authority; the relation is not enforced. The four named instructions enforce it."
+   }
+  },
+  {
+   "id": "r2-060",
+   "type": "unbound",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-060",
+    "label": "correct",
+    "deciding_line": "src/context.rs:881",
+    "quote": "pub exchange_authority: AccountInfo<'info>,",
+    "reason": "exchange_authority has no attribute in Init; the handler only stores its key (src/lib.rs:203) and never derives or compares it."
+   },
+   "reader_b": {
+    "id": "r2-060",
+    "label": "correct",
+    "deciding_line": "src/context.rs:881",
+    "quote": "pub exchange_authority: AccountInfo<'info>,",
+    "reason": "exchange_authority is a plain AccountInfo with no constraint in init; its key is only stored."
+   }
+  },
+  {
+   "id": "r2-061",
+   "type": "unknown",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-061",
+    "label": "correct",
+    "deciding_line": "src/context.rs:662",
+    "quote": "posted_vaa.emitter_chain().to_be_bytes().as_ref(),",
+    "reason": "posted_vaa is a PostedVaa from the external wormhole_anchor_sdk git dependency, and no definition of emitter_chain exists anywhere in the clone."
+   },
+   "reader_b": {
+    "id": "r2-061",
+    "label": "correct",
+    "deciding_line": "src/context.rs:662",
+    "quote": "posted_vaa.emitter_chain().to_be_bytes().as_ref(),",
+    "reason": "The posted_vaa seeds call emitter_chain(), which comes from the external wormhole crate; no body for it exists in this repository's Solana tree."
+   }
+  },
+  {
+   "id": "r2-062",
+   "type": "disagreement",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-062",
+    "label": "correct",
+    "deciding_line": "src/instructions/cancel_request.rs:38",
+    "quote": "constraint = request.owner == user.key() @ AsyncVaultError::UnauthorizedSigner,",
+    "reason": "CancelRequest takes the vault as mut and ties the signer only to request.owner; vault.authority is never compared, while the instructions named as enforcing it have the constraint."
+   },
+   "reader_b": {
+    "id": "r2-062",
+    "label": "correct",
+    "deciding_line": "src/instructions/cancel_request.rs:38",
+    "quote": "constraint = request.owner == user.key() @ AsyncVaultError::UnauthorizedSigner,",
+    "reason": "cancel_request takes no authority account and never reads vault.authority; it only compares request.owner with user. Three named enforcers read and they compare vault.authority."
+   }
+  },
+  {
+   "id": "r2-063",
+   "type": "disagreement",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-063",
+    "label": "correct",
+    "deciding_line": "src/instructions/start_build.rs:23",
+    "quote": "#[account(mut, seeds = [ItemClassV1::PREFIX.as_bytes(), item_class.items.key().as_ref()], bump)]",
+    "reason": "StartBuild takes item_class as mut with only its PDA seeds and has no authority account or comparison, while create_recipe has has_one = authority."
+   },
+   "reader_b": {
+    "id": "r2-063",
+    "label": "correct",
+    "deciding_line": "src/instructions/start_build.rs:23",
+    "quote": "#[account(mut, seeds = [ItemClassV1::PREFIX.as_bytes(), item_class.items.key().as_ref()], bump)]",
+    "reason": "item_class in start_build has only mut and PDA seeds; its authority field is never compared, while create_recipe has has_one = authority."
+   }
+  },
+  {
+   "id": "r2-064",
+   "type": "unbound",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-064",
+    "label": "correct",
+    "deciding_line": "src/instructions/withdraw.rs:23",
+    "quote": "pub owner: UncheckedAccount<'info>,",
+    "reason": "No attribute on owner; the shares are burned from the caller's account under the caller's signature, and owner.key() appears only in the emitted event at line 183."
+   },
+   "reader_b": {
+    "id": "r2-064",
+    "label": "correct",
+    "deciding_line": "src/instructions/withdraw.rs:23",
+    "quote": "pub owner: UncheckedAccount<'info>,",
+    "reason": "owner is an UncheckedAccount whose key is only written to the event; nothing in the constraints, handler or module hooks compares it."
+   }
+  },
+  {
+   "id": "r2-065",
+   "type": "unbound",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-065",
+    "label": "correct",
+    "deciding_line": "src/instructions/initialize.rs:17",
+    "quote": "pub curator: UncheckedAccount<'info>,",
+    "reason": "curator carries no attribute and the handler only stores its key in vault.curator (line 89) and emits it."
+   },
+   "reader_b": {
+    "id": "r2-065",
+    "label": "correct",
+    "deciding_line": "src/instructions/initialize.rs:17",
+    "quote": "pub curator: UncheckedAccount<'info>,",
+    "reason": "curator is an UncheckedAccount whose key is only stored in the vault."
+   }
+  },
+  {
+   "id": "r2-066",
+   "type": "unknown",
+   "repo": "raresloth/carbon",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-066",
+    "label": "correct",
+    "deciding_line": "src/util/checks.rs:66",
+    "quote": "if !account.is_initialized() {",
+    "reason": "buy_nft reaches this line for buyer_token_account through transfer_spl and assert_is_ata when that account already has data; the line is generic, so it does not say which account is checked."
+   },
+   "reader_b": {
+    "id": "r2-066",
+    "label": "correct",
+    "deciding_line": "src/util/checks.rs:66",
+    "quote": "if !account.is_initialized() {",
+    "reason": "The line is the is_initialized test inside assert_initialized, reached for buyer_token_account through transfer_spl and assert_is_ata when the account has data; the line does not name the account or type."
+   }
+  },
+  {
+   "id": "r2-067",
+   "type": "binding",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-067",
+    "label": "correct",
+    "deciding_line": "src/context.rs:1059",
+    "quote": "#[account(init, seeds = [b\"vault_entryv1\", owner.key.as_ref(), vault.to_account_info().key.as_ref()], bump=bump, payer=owner)]",
+    "reason": "vault_entry is created at a PDA whose seeds contain owner's key, checked whenever the instruction succeeds."
+   },
+   "reader_b": {
+    "id": "r2-067",
+    "label": "correct",
+    "deciding_line": "src/context.rs:1059",
+    "quote": "#[account(init, seeds = [b\"vault_entryv1\", owner.key.as_ref(), vault.to_account_info().key.as_ref()], bump=bump, payer=owner)]",
+    "reason": "vault_entry is init with seeds that include owner.key, and Anchor verifies the derived address, so the tie always holds."
+   }
+  },
+  {
+   "id": "r2-068",
+   "type": "unbound",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-068",
+    "label": "correct",
+    "deciding_line": "src/context.rs:463",
+    "quote": "pub new_vesting_admin: UncheckedAccount<'info>,",
+    "reason": "There is no attribute on it, and the handler only stores its key as pending_vesting_admin."
+   },
+   "reader_b": {
+    "id": "r2-068",
+    "label": "correct",
+    "deciding_line": "src/context.rs:463",
+    "quote": "pub new_vesting_admin: UncheckedAccount<'info>,",
+    "reason": "new_vesting_admin is an UncheckedAccount with no constraint; the handler only stores its key."
+   }
+  },
+  {
+   "id": "r2-069",
+   "type": "unknown",
+   "repo": "step-finance/reward-pool",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r2-069",
+    "label": "wrong",
+    "deciding_line": "src/calculator/pool_v2.rs:116",
+    "quote": "fn user_earned_amount(&self, pool: &Account<Pool>, user: &Account<User>) -> (u64, u64) {",
+    "reason": "The method called at lib.rs:63 has its bodies in this source tree (pool_v1.rs:105 and pool_v2.rs:116); the claim says it does not."
+   },
+   "reader_b": {
+    "id": "r2-069",
+    "label": "wrong",
+    "deciding_line": "src/calculator/pool_v2.rs:116",
+    "quote": "fn user_earned_amount(&self, pool: &Account<Pool>, user: &Account<User>) -> (u64, u64) {",
+    "reason": "The bodies are in this program: user_earned_amount is implemented at src/calculator/pool_v1.rs:105 and pool_v2.rs:116, so 'not in this source tree' is false."
+   }
+  },
+  {
+   "id": "r2-070",
+   "type": "unknown",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r2-070",
+    "label": "wrong",
+    "deciding_line": "src/decimal.rs:157",
+    "quote": "fn sub(self, value: Decimal) -> Result<Self> {",
+    "reason": "math.rs:297 calls sub on a Decimal, and the body of that method is in this source tree, in `impl Sub<Decimal> for Decimal`; the claim says it is not."
+   },
+   "reader_b": {
+    "id": "r2-070",
+    "label": "wrong",
+    "deciding_line": "src/decimal.rs:157",
+    "quote": "fn sub(self, value: Decimal) -> Result<Self> {",
+    "reason": "sub at math.rs:297 is called on the program's own Decimal type, and its body is at src/decimal.rs:156-163, so 'not in this source tree' is false."
+   }
+  },
+  {
+   "id": "r2-071",
+   "type": "unknown",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-071",
+    "label": "correct",
+    "deciding_line": "src/context.rs:673",
+    "quote": "constraint = *posted_vaa.emitter_address() == message_executor.hub_dispatcher.to_bytes()",
+    "reason": "The line holds exactly this comparison on posted_vaa; emitter_address is a method of an external crate, so what it returns cannot be read from this line."
+   },
+   "reader_b": {
+    "id": "r2-071",
+    "label": "correct",
+    "deciding_line": "src/context.rs:673",
+    "quote": "constraint = *posted_vaa.emitter_address() == message_executor.hub_dispatcher.to_bytes() @ MessageExecutorError::InvalidHubDispatcher,",
+    "reason": "The constraint compares the posted VAA's emitter address with message_executor.hub_dispatcher bytes; emitter_address() is external, so the line alone does not show which data it reads."
+   }
+  },
+  {
+   "id": "r2-072",
+   "type": "unknown",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-072",
+    "label": "correct",
+    "deciding_line": "src/state/oracle/pyth.rs:146",
+    "quote": "from_bytes_mut(cast_slice_mut::<u8, u8>(try_cast_slice_mut(data).unwrap()))",
+    "reason": "from_bytes_mut is imported from bytemuck and has no body in the repository; data is the oracle account's data."
+   },
+   "reader_b": {
+    "id": "r2-072",
+    "label": "correct",
+    "deciding_line": "src/state/oracle/pyth.rs:146",
+    "quote": "from_bytes_mut(cast_slice_mut::<u8, u8>(try_cast_slice_mut(data).unwrap()))",
+    "reason": "The line casts the oracle account data with from_bytes_mut, a bytemuck function with no body in this repository."
+   }
+  },
+  {
+   "id": "r2-073",
+   "type": "disagreement",
+   "repo": "solana-foundation/vault",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r2-073",
+    "label": "wrong",
+    "deciding_line": "src/instructions/claim.rs:39",
+    "quote": "has_one = owner @ AsyncVaultError::InvalidRequest,",
+    "reason": "Claim has no args.owner, and request.owner is always tied to the passed owner account by has_one; the stated operator-or-owner alternative at line 140 is a check on user, not a condition under which owner == args.owner is enforced."
+   },
+   "reader_b": {
+    "id": "r2-073",
+    "label": "wrong",
+    "deciding_line": "src/instructions/claim.rs:140",
+    "quote": "user_key == request.owner || request.operator.map_or(false, |op| user_key == op),",
+    "reason": "claim takes no args, so owner == args.owner is never enforced there; the cited line compares the signer with request.owner or request.operator, which is a different relation."
+   }
+  },
+  {
+   "id": "r2-074",
+   "type": "unknown",
+   "repo": "proxycapital/solana-civ",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-074",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint.rs:103",
+    "quote": "address=find_metadata_account(&mint_account.key()).0",
+    "reason": "find_metadata_account is imported from the external mpl_token_metadata crate at line 9, no definition exists anywhere in the clone, and mint_account's key is its argument."
+   },
+   "reader_b": {
+    "id": "r2-074",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint.rs:103",
+    "quote": "address=find_metadata_account(&mint_account.key()).0",
+    "reason": "The address constraint calls find_metadata_account, imported from mpl_token_metadata; no body for it exists in this repository."
+   }
+  },
+  {
+   "id": "r2-075",
+   "type": "unknown",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-075",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:115",
+    "quote": "mint_handler(ctx, shares, max_assets_in)",
+    "reason": "The cited instruction does read ctx.remaining_accounts, through mint_handler (src/instructions/mint.rs:75-84), and checks on those undeclared accounts are not visible from the cited lines."
+   },
+   "reader_b": {
+    "id": "r2-075",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:115",
+    "quote": "mint_handler(ctx, shares, max_assets_in)",
+    "reason": "The mint instruction's handler reads ctx.remaining_accounts at src/instructions/mint.rs:75-78, and those accounts are not declared in the struct, so the entry point alone does not show their checks."
+   }
+  },
+  {
+   "id": "r2-076",
+   "type": "unbound",
+   "repo": "step-finance/reward-pool",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-076",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:902",
+    "quote": "refundee: UncheckedAccount<'info>,",
+    "reason": "refundee is only mut; it is the lamport destination of the closes and is never compared with anything in the struct or handler."
+   },
+   "reader_b": {
+    "id": "r2-076",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:902",
+    "quote": "refundee: UncheckedAccount<'info>,",
+    "reason": "refundee only has mut and is only used as the rent and token destination in close_pool; nothing compares it."
+   }
+  },
+  {
+   "id": "r2-077",
+   "type": "unknown",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-077",
+    "label": "correct",
+    "deciding_line": "src/instructions/harvest.rs:100",
+    "quote": "require_keys_eq!(",
+    "reason": "Lines 100-104 compare child_shares_mint.key() with expected_shares_mint, which comes from raw bytes of child_vault at a computed offset, so the cited lines alone do not say what the mint is tied to."
+   },
+   "reader_b": {
+    "id": "r2-077",
+    "label": "correct",
+    "deciding_line": "src/instructions/harvest.rs:101",
+    "quote": "ctx.accounts.child_shares_mint.key(),",
+    "reason": "require_keys_eq! compares child_shares_mint with expected_shares_mint, which was parsed from child_vault's raw bytes earlier, so the cited lines alone do not show where it came from."
+   }
+  },
+  {
+   "id": "r2-078",
+   "type": "binding",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-078",
+    "label": "correct",
+    "deciding_line": "src/instructions/receive_item.rs:46",
+    "quote": "constraint = item_mint.key().eq(&build.item_mint.unwrap()),",
+    "reason": "The constraint compares item_mint with the mint stored in build, and runs on every call."
+   },
+   "reader_b": {
+    "id": "r2-078",
+    "label": "correct",
+    "deciding_line": "src/instructions/receive_item.rs:46",
+    "quote": "constraint = item_mint.key().eq(&build.item_mint.unwrap()),",
+    "reason": "The constraint compares item_mint.key() with build.item_mint.unwrap() on a required account, so it always runs."
+   }
+  },
+  {
+   "id": "r2-079",
+   "type": "disagreement",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-079",
+    "label": "correct",
+    "deciding_line": "src/instructions/cancel_request.rs:57",
+    "quote": "pub asset_pending_vault: Option<Box<InterfaceAccount<'info, TokenAccount>>>,",
+    "reason": "The constraint at line 55 runs only when this optional account is given, and cancelling a redeem succeeds without it."
+   },
+   "reader_b": {
+    "id": "r2-079",
+    "label": "correct",
+    "deciding_line": "src/instructions/cancel_request.rs:55",
+    "quote": "constraint = vault.pending_vault.key() == asset_pending_vault.key() @ AsyncVaultError::InvalidPendingVault",
+    "reason": "The equality constraint sits on the Option account asset_pending_vault, so it runs only when that account is given; the three named instructions use required accounts."
+   }
+  },
+  {
+   "id": "r2-080",
+   "type": "unknown",
+   "repo": "step-finance/reward-pool",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r2-080",
+    "label": "wrong",
+    "deciding_line": "src/calculator/pool_v2.rs:9",
+    "quote": "fn reward_per_token(",
+    "reason": "The method called at lib.rs:53 has its bodies in this source tree (pool_v1.rs:6 and pool_v2.rs:9); the claim says it does not."
+   },
+   "reader_b": {
+    "id": "r2-080",
+    "label": "wrong",
+    "deciding_line": "src/calculator/pool_v2.rs:9",
+    "quote": "fn reward_per_token(",
+    "reason": "The bodies are in this program: reward_per_token is implemented at src/calculator/pool_v1.rs:6 and pool_v2.rs:9, so 'not in this source tree' is false."
+   }
+  },
+  {
+   "id": "r2-081",
+   "type": "disagreement",
+   "repo": "proxycapital/solana-civ",
+   "final": "correct",
+   "reader_a": {
+    "id": "r2-081",
+    "label": "correct",
+    "deciding_line": "src/instructions/player.rs:71",
+    "quote": "#[account(mut)]",
+    "reason": "InitializePlayer takes game as mut with no has_one and the handler never compares game.player with player (the keys are only seeds of player_account); all seven instructions named have has_one = player on game."
+   },
+   "reader_b": {
+    "id": "r2-081",
+    "label": "correct",
+    "deciding_line": "src/instructions/player.rs:71",
+    "quote": "#[account(mut)]",
+    "reason": "game in initialize_player is only mut and game.player is never compared; the named instructions have has_one = player."
+   }
+  }
+ ]
+}

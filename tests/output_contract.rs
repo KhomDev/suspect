@@ -1,11 +1,3 @@
-//! Output-contract tests: every document the tool emits must be readable by the
-//! type that describes it, and must satisfy the committed JSON Schema.
-//!
-//! This is a stronger promise than "the JSON parses": a field that is skipped
-//! when empty but has no `#[serde(default)]` round-trips as invalid, and a
-//! consumer (a dashboard, a diff tool) would choke on our own output. Each test
-//! here deserialises the emitted bytes into the public struct.
-
 use std::path::PathBuf;
 
 use suspect::map::{self, Map};
@@ -122,15 +114,12 @@ fn the_run_matches_the_committed_schema() {
     }
 }
 
-/// Every `suspect.*/v1` document the tool emits has a committed schema, and the
-/// schema's `required` list is covered by the emitted document. A new document
-/// without a schema is a contract gap, so this test guards the set.
 #[test]
 fn every_emitted_document_has_a_committed_schema() {
     let schemas = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas");
     let ids = [
         ("suspect.run/v1", "suspect.run.v1.schema.json"),
-        ("suspect.map/v1", "suspect.map.v1.schema.json"),
+        ("suspect.map/v2", "suspect.map.v2.schema.json"),
         ("suspect.coverage/v1", "suspect.coverage.v1.schema.json"),
         ("suspect.hypothesis/v1", "suspect.hypothesis.v1.schema.json"),
     ];
@@ -171,9 +160,9 @@ fn every_emitted_document_has_a_committed_schema() {
 #[test]
 fn the_map_matches_the_committed_schema() {
     let schema_text = std::fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas/suspect.map.v1.schema.json"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas/suspect.map.v2.schema.json"),
     )
-    .expect("schemas/suspect.map.v1.schema.json");
+    .expect("schemas/suspect.map.v2.schema.json");
     let schema: serde_json::Value = serde_json::from_str(&schema_text).unwrap();
 
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/vault-anchor");

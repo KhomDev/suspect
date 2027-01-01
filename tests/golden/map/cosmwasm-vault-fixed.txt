@@ -1,0 +1,73 @@
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: cosmwasm (experimental: checks and gaps may be wrong); 6 instructions; 13 accounts; 2 unbound; 195 LOC
+
+instruction instantiate [src/contract.rs:24-45]
+  config                   Account<Config>              writable  [src/contract.rs:41]
+      constraint: mut                                      [src/contract.rs:41] at attribute
+
+instruction execute::deposit [src/contract.rs:66-86]
+  balances                 Account<Uint128>             writable  [src/contract.rs:80]
+      constraint: mut                                      [src/contract.rs:80] at attribute
+  config                   Account<Config>              read-only  [src/contract.rs:67]
+
+instruction execute::set_fee_recipient [src/contract.rs:88-102]
+  config                   Account<Config>              writable  [src/contract.rs:97]
+      constraint: mut                                      [src/contract.rs:97] at attribute
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:97] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:94] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:88-102]
+      constraint: signer                                   [src/contract.rs:88-102] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:94] at handler
+      bound to:   config (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [src/contract.rs:91]
+      bound to:   nothing
+  accounts with no binding to anything: recipient
+  required signer: info_sender [src/contract.rs:88-102] at attribute
+  examined: src/contract.rs:88-102
+
+instruction execute::withdraw [src/contract.rs:104-131]
+  balances                 Account<Uint128>             writable  [src/contract.rs:119]
+      constraint: mut                                      [src/contract.rs:119] at attribute
+      guard:      balances >= amount                       [src/contract.rs:117] at handler
+  config                   Account<Config>              read-only  [src/contract.rs:111]
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:111] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:112] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:104-131]
+      constraint: signer                                   [src/contract.rs:104-131] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:112] at handler
+      bound to:   config (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [src/contract.rs:109]
+      bound to:   nothing
+  accounts with no binding to anything: recipient
+  required signer: info_sender [src/contract.rs:104-131] at attribute
+  examined: src/contract.rs:104-131
+
+instruction execute::set_fee_bps [src/contract.rs:133-147]
+  config                   Account<Config>              writable  [src/contract.rs:142]
+      constraint: mut                                      [src/contract.rs:142] at attribute
+      constraint: constraint = config.admin == info_sender.key() [src/contract.rs:142] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:139] at handler
+      bound to:   info_sender (field equality); info_sender (guard `key-eq`)
+  info_sender              Signer                       read-only, signer  [src/contract.rs:133-147]
+      constraint: signer                                   [src/contract.rs:133-147] at attribute
+      guard:      config.admin == info_sender.key()        [src/contract.rs:139] at handler
+      bound to:   config (guard `key-eq`)
+  required signer: info_sender [src/contract.rs:133-147] at attribute
+
+instruction migrate [src/contract.rs:149-159]
+  config                   Account<Config>              read-only  [src/contract.rs:155]
+
+cross-instruction disagreements
+  Config: admin == info_sender.key()
+    enforced in:  execute::set_fee_bps (config) [src/contract.rs:133-147]
+    enforced in:  execute::set_fee_recipient (config) [src/contract.rs:88-102]
+    enforced in:  execute::withdraw (config) [src/contract.rs:104-131]
+    missing in:   instantiate (config) [src/contract.rs:24-45]
+    at least half of the instructions that take this state type as writable enforce this relation, and the ones under `missing in` do not. This is a question to answer, not a finding.
+
+bodies read: 6 of 6; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

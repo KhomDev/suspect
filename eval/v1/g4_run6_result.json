@@ -1,0 +1,689 @@
+{
+ "suspect_commit": "465f7f3d22d0cd68f88ccff76e3c5dc694c19f60",
+ "readers": "ai",
+ "pairs": 16,
+ "found": 13,
+ "passed": true,
+ "rows": [
+  {
+   "number": 4,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "974a7b7e2890519e5f7052999a93d2eb43b240a5",
+   "instruction": "agent_transfer",
+   "account": "agent",
+   "check": "vault.has_permission(&ctx.accounts.agent.key(), &ActionType::Transfer),",
+   "exit": 0,
+   "found": false,
+   "shown_by": [],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "changed",
+     "instructions": [
+      "agent_transfer",
+      "validate_and_authorize"
+     ],
+     "was": "vault.agent == agent.key()",
+     "now": "vault.agents[..].pubkey == agent.key()",
+     "old_span": {
+      "file": "src/state/vault.rs",
+      "start": 57,
+      "end": 57
+     },
+     "new_span": {
+      "file": "src/state/vault.rs",
+      "start": 67,
+      "end": 67
+     }
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "repo": "Nexgent-ai/Nexgent-token-lock",
+   "commit": "2c3f76a6e5238cb5ab5467a55d7c7d45a1fa6d4e",
+   "instruction": "initialize_lock",
+   "account": "vault_token_account",
+   "check": "constraint = vault_token_account.key() == NEXGENT_VAULT @ LockError::InvalidVault,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "now": "vault_token_account.owner == vault_authority.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 138,
+      "end": 138
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "vault_token_account",
+     "now": "vault_token_account.key() == NEXGENT_VAULT",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 137,
+      "end": 137
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "vault_token_account",
+     "now": "vault_token_account.mint == NEXGENT_MINT",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 139,
+      "end": 139
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "vault_token_account",
+     "now": "vault_token_account: owned by a token program, and deserialises as `TokenAccount`",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 134,
+      "end": 134
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "now": "user_token_account.owner == user.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 122,
+      "end": 122
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "token_mint",
+     "now": "token_mint.key() == NEXGENT_MINT",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 115,
+      "end": 115
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "token_mint",
+     "now": "token_mint: owned by a token program, and deserialises as `Mint`",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 113,
+      "end": 113
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "user_token_account",
+     "now": "user_token_account.mint == NEXGENT_MINT",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 123,
+      "end": 123
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "initialize_lock"
+     ],
+     "account": "user_token_account",
+     "now": "user_token_account: owned by a token program, and deserialises as `TokenAccount`",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 119,
+      "end": 119
+     }
+    }
+   ]
+  },
+  {
+   "number": 12,
+   "repo": "SolanaAEP/saep",
+   "commit": "ee51423ba86f3f545ff1ce09bd7ea473f2b3eecb",
+   "instruction": "claim_rental_revenue",
+   "account": "author_token_account",
+   "check": "constraint = author_token_account.owner == template.author @ TemplateRegistryError::Unauthorized,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "claim_rental_revenue"
+     ],
+     "now": "author_token_account.owner == template.author",
+     "new_span": {
+      "file": "src/instructions/claim_rental_revenue.rs",
+      "start": 40,
+      "end": 40
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "added",
+     "instructions": [
+      "claim_rental_revenue"
+     ],
+     "now": "global.fee_collector == fee_collector_token_account.key()",
+     "new_span": {
+      "file": "src/instructions/claim_rental_revenue.rs",
+      "start": 47,
+      "end": 47
+     }
+    }
+   ]
+  },
+  {
+   "number": 20,
+   "repo": "alrimarleskovar/RoundFinancial",
+   "commit": "44780aa3be528aecb42d40b71ec456371b6248c2",
+   "instruction": "deposit",
+   "account": "reserve_liquidity_mint",
+   "check": "#[account(address = state.underlying_mint @ YieldKaminoError::MintMismatch)]",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "deposit"
+     ],
+     "now": "state.underlying_mint == reserve_liquidity_mint.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 603,
+      "end": 603
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": []
+  },
+  {
+   "number": 24,
+   "repo": "lamentierschweinchen/kommit",
+   "commit": "65f9c833da08a40544095c3b602d697a5e638f1b",
+   "instruction": "harvest",
+   "account": "escrow_token_account",
+   "check": "seeds = [Commitment::ESCROW_SEED, project.key().as_ref()],",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "harvest"
+     ],
+     "now": "escrow_token_account.key() == PDA of seeds [Commitment::ESCROW_SEED, project.key()]",
+     "new_span": {
+      "file": "src/instructions/harvest.rs",
+      "start": 55,
+      "end": 55
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "harvest"
+     ],
+     "now": "escrow_token_account.mint == usdc_mint.key()",
+     "new_span": {
+      "file": "src/instructions/harvest.rs",
+      "start": 57,
+      "end": 57
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": []
+  },
+  {
+   "number": 34,
+   "repo": "KelvinThai/drift_fork",
+   "commit": "1fb6e523e23b5ca3d23c20883e843c766d518472",
+   "instruction": "update_perp_market_oracle",
+   "account": "amm_cache",
+   "check": "seeds = [AMM_POSITIONS_CACHE.as_ref()],",
+   "exit": 0,
+   "found": false,
+   "shown_by": [],
+   "other_changes_at_the_instruction": []
+  },
+  {
+   "number": 35,
+   "repo": "Tora-Build/soo",
+   "commit": "78280b9d37100b688a9230dafdb810b7de4473c7",
+   "instruction": "create_market",
+   "account": "usdc_mint",
+   "check": "#[account(address = sooth_market::USDC_MINT_DEVNET)]",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "create_market"
+     ],
+     "account": "usdc_mint",
+     "now": "usdc_mint.key() == sooth_market::USDC_MINT_DEVNET",
+     "new_span": {
+      "file": "src/instructions/create_market.rs",
+      "start": 139,
+      "end": 139
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": []
+  },
+  {
+   "number": 44,
+   "repo": "ar-io/ar-io-solana-contracts",
+   "commit": "23ec50d822319ed44f9977ceb2bf3b6452e777b1",
+   "instruction": "reassign_name",
+   "account": "ant_asset",
+   "check": "constraint = ant_asset.key() == arns_record.ant @ ArnsError::InvalidAntAsset,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "reassign_name"
+     ],
+     "now": "arns_record.ant == ant_asset.key()",
+     "new_span": {
+      "file": "src/instructions/manage.rs",
+      "start": 611,
+      "end": 611
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "removed",
+     "instructions": [
+      "reassign_name"
+     ],
+     "was": "arns_record.owner == caller.key()",
+     "old_span": {
+      "file": "src/instructions/manage.rs",
+      "start": 323,
+      "end": 323
+     },
+     "new_span": {
+      "file": "src/instructions/manage.rs",
+      "start": 597,
+      "end": 597
+     }
+    }
+   ]
+  },
+  {
+   "number": 55,
+   "repo": "rz1989s/meteora-cp-amm-fee-routing",
+   "commit": "a8a26e972792767e377fe83b3db4a5e3b63b1c73",
+   "instruction": "distribute_fees",
+   "account": "treasury_token_a",
+   "check": "treasury_account_a.mint == ctx.accounts.token_a_mint.key(),",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "distribute_fees"
+     ],
+     "now": "treasury_token_a.mint == token_a_mint.key()",
+     "new_span": {
+      "file": "src/instructions/distribute_fees.rs",
+      "start": 150,
+      "end": 150
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": []
+  },
+  {
+   "number": 56,
+   "repo": "A2AXdev/solvo",
+   "commit": "58e2223b80296e972d7a22fb7c740b474cacb7b9",
+   "instruction": "claim",
+   "account": "provider_ata",
+   "check": "token::authority = provider,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "claim"
+     ],
+     "now": "provider_ata.owner == provider.key()",
+     "new_span": {
+      "file": "src/instructions/claim.rs",
+      "start": 102,
+      "end": 102
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "added",
+     "instructions": [
+      "claim"
+     ],
+     "now": "payer_escrow.creditors[..].provider_escrow == provider_escrow.key()",
+     "new_span": {
+      "file": "src/helpers.rs",
+      "start": 44,
+      "end": 44
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "claim"
+     ],
+     "now": "payer_escrow.platform == platform.key()",
+     "new_span": {
+      "file": "src/instructions/claim.rs",
+      "start": 72,
+      "end": 72
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "claim"
+     ],
+     "account": "payer_escrow",
+     "now": "payer_escrow: owned by the program that declares `Escrow`, with its discriminator",
+     "new_span": {
+      "file": "src/instructions/claim.rs",
+      "start": 55,
+      "end": 55
+     }
+    }
+   ]
+  },
+  {
+   "number": 64,
+   "repo": "ayushcodes1729/health_fun",
+   "commit": "60cccb19ea8b3b5704e2334f46d2ec8df09b3442",
+   "instruction": "deposit_to_vault",
+   "account": "stake_account",
+   "check": "has_one = mint,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "deposit_to_vault"
+     ],
+     "now": "stake_account.mint == mint.key()",
+     "new_span": {
+      "file": "src/instructions/stake.rs",
+      "start": 68,
+      "end": 68
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "removed",
+     "instructions": [
+      "deposit_to_vault"
+     ],
+     "account": "stake_account",
+     "was": "stake_account is created by this instruction",
+     "old_span": {
+      "file": "src/instructions/stake.rs",
+      "start": 14,
+      "end": 14
+     },
+     "new_span": {
+      "file": "src/instructions/stake.rs",
+      "start": 64,
+      "end": 64
+     }
+    },
+    {
+     "kind": "removed",
+     "instructions": [
+      "deposit_to_vault"
+     ],
+     "account": "vault",
+     "was": "vault is created by this instruction",
+     "old_span": {
+      "file": "src/instructions/stake.rs",
+      "start": 34,
+      "end": 34
+     },
+     "new_span": {
+      "file": "src/instructions/stake.rs",
+      "start": 84,
+      "end": 84
+     }
+    }
+   ]
+  },
+  {
+   "number": 65,
+   "repo": "gabrhnz/wira",
+   "commit": "a641343502024958c195cd9eaaa885515b8bc41d",
+   "instruction": "refund_order",
+   "account": "order",
+   "check": "has_one = client @ FreelanceError::Unauthorized,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "refund_order"
+     ],
+     "now": "order.client == client.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 406,
+      "end": 406
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "removed",
+     "instructions": [
+      "refund_order"
+     ],
+     "account": "signer",
+     "was": "signer must sign",
+     "old_span": {
+      "file": "src/lib.rs",
+      "start": 386,
+      "end": 386
+     },
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 216,
+      "end": 255
+     }
+    },
+    {
+     "kind": "added",
+     "instructions": [
+      "refund_order"
+     ],
+     "now": "escrow_usdc.owner == escrow_authority.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 412,
+      "end": 412
+     }
+    }
+   ]
+  },
+  {
+   "number": 68,
+   "repo": "skysail-labs/darknyx",
+   "commit": "3b272215f6cc2e59ef99fe031dae1d2ab9643e7c",
+   "instruction": "close_batch_validity_marker",
+   "account": "marker",
+   "check": "constraint = marker.payer == *authority.address() @ VaultError::Unauthorized,",
+   "exit": 0,
+   "found": false,
+   "shown_by": [],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "changed",
+     "instructions": [
+      "close_batch_validity_marker"
+     ],
+     "was": "marker.payer == payer.key()",
+     "now": "marker.payer == authority.key()",
+     "old_span": {
+      "file": "src/instructions/close_batch_validity_marker.rs",
+      "start": 43,
+      "end": 43
+     },
+     "new_span": {
+      "file": "src/instructions/close_batch_validity_marker.rs",
+      "start": 59,
+      "end": 59
+     }
+    }
+   ]
+  },
+  {
+   "number": 74,
+   "repo": "dashmfer/App-Market",
+   "commit": "532b5fc9080311c40c67df55b14f7ef2c0f7b940",
+   "instruction": "confirm_receipt",
+   "account": "treasury",
+   "check": "ctx.accounts.treasury.key() == ctx.accounts.config.treasury,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "confirm_receipt"
+     ],
+     "now": "config.treasury == treasury.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 379,
+      "end": 379
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "added",
+     "instructions": [
+      "confirm_receipt"
+     ],
+     "now": "transaction.seller == seller.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 385,
+      "end": 385
+     }
+    }
+   ]
+  },
+  {
+   "number": 80,
+   "repo": "rade-nugroho/ARES-AGENT",
+   "commit": "75b6c74d6a8ba8efe28a2da4074a93c2970a2ae2",
+   "instruction": "verify_evidence",
+   "account": "evidence_registry",
+   "check": "has_one = authority,",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "verify_evidence"
+     ],
+     "now": "evidence_registry.authority == authority.key()",
+     "new_span": {
+      "file": "src/lib.rs",
+      "start": 127,
+      "end": 127
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": []
+  },
+  {
+   "number": 81,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "77a9ed7031d8130518c779487e46d659d7a478a9",
+   "instruction": "finalize_session",
+   "account": "policy",
+   "check": "seeds = [b\"policy\", vault.key().as_ref()],",
+   "exit": 0,
+   "found": true,
+   "shown_by": [
+    {
+     "kind": "added",
+     "instructions": [
+      "finalize_session"
+     ],
+     "now": "policy.key() == PDA of seeds [b\"policy\", vault.key()]",
+     "new_span": {
+      "file": "src/instructions/finalize_session.rs",
+      "start": 45,
+      "end": 45
+     }
+    }
+   ],
+   "other_changes_at_the_instruction": [
+    {
+     "kind": "added",
+     "instructions": [
+      "finalize_session"
+     ],
+     "now": "tracker.key() == PDA of seeds [b\"tracker\", vault.key()]",
+     "new_span": {
+      "file": "src/instructions/finalize_session.rs",
+      "start": 53,
+      "end": 53
+     }
+    }
+   ]
+  }
+ ]
+}

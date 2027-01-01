@@ -1,5 +1,3 @@
-//! E1: the committed generator gate and the default-scan policy.
-
 use std::path::PathBuf;
 
 use serde_json::Value;
@@ -16,9 +14,6 @@ fn repo_file(path: &str) -> String {
         .unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Minimal JSON-Schema subset validator: `type`, `required`, `properties`,
-/// `items`, `enum`, `const`, `minimum`, `maximum`. Enough for the committed
-/// gate schema, and deliberately dependency-free.
 fn validate(value: &Value, schema: &Value, path: &str, errors: &mut Vec<String>) {
     if let Some(types) = schema.get("type") {
         let names: Vec<&str> = match types {

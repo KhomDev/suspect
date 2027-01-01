@@ -1,57 +1,64 @@
-suspect map - account-constraint map (suspect 0.1.0)
-framework: anchor; 5 instructions; 11 accounts; 1 unbound; 74 LOC
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: anchor; 5 instructions; 11 accounts; 0 unbound; 74 LOC
 
-instruction initialize
+instruction initialize [programs/vault/src/lib.rs:14-20]
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:55]
+      by type:    owned by the program that declares `Vault`, with its discriminator
       constraint: init                                     [programs/vault/src/lib.rs:55] at attribute
       constraint: payer = authority                        [programs/vault/src/lib.rs:55] at attribute
       constraint: space = 8 + 64                           [programs/vault/src/lib.rs:55] at attribute
-      guard:      vault.authority, authority.key()         [programs/vault/src/lib.rs:16] at handler
-      bound to:   authority (guard `assign-binding`)
   authority                Signer                       writable, signer  [programs/vault/src/lib.rs:57]
       constraint: mut                                      [programs/vault/src/lib.rs:57] at attribute
-      guard:      vault.authority, authority.key()         [programs/vault/src/lib.rs:16] at handler
-      bound to:   vault (guard `assign-binding`)
   system_program           Program<System>              read-only  [programs/vault/src/lib.rs:59]
-      bound to:   nothing
-  accounts with no binding to anything: system_program
+      by type:    address is the `System` program, and it is executable
+  required signer: authority [programs/vault/src/lib.rs:57] at attribute
 
-instruction deposit
+instruction deposit [programs/vault/src/lib.rs:22-28]
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      by type:    owned by the program that declares `Vault`, with its discriminator
       constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
       bound to:   vault (field equality, declared on vault)
+  required signer: authority [programs/vault/src/lib.rs:66] at attribute
+  not followed: 1 other place(s) that touch only accounts already bound or checked; they are in the JSON output
 
-instruction withdraw
+instruction withdraw [programs/vault/src/lib.rs:30-36]
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      by type:    owned by the program that declares `Vault`, with its discriminator
       constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
       bound to:   vault (field equality, declared on vault)
+  required signer: authority [programs/vault/src/lib.rs:66] at attribute
+  not followed: 1 other place(s) that touch only accounts already bound or checked; they are in the JSON output
 
-instruction claim
+instruction claim [programs/vault/src/lib.rs:38-43]
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      by type:    owned by the program that declares `Vault`, with its discriminator
       constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
       bound to:   vault (field equality, declared on vault)
+  required signer: authority [programs/vault/src/lib.rs:66] at attribute
 
-instruction skim
+instruction skim [programs/vault/src/lib.rs:45-50]
   vault                    Account<Vault>               writable  [programs/vault/src/lib.rs:64]
+      by type:    owned by the program that declares `Vault`, with its discriminator
       constraint: mut                                      [programs/vault/src/lib.rs:64] at attribute
       constraint: has_one = authority                      [programs/vault/src/lib.rs:64] at attribute
       bound to:   authority (field equality)
   authority                Signer                       read-only, signer  [programs/vault/src/lib.rs:66]
       bound to:   vault (field equality, declared on vault)
+  required signer: authority [programs/vault/src/lib.rs:66] at attribute
 
 cross-instruction disagreements
-  none: every instruction that writes a shared state type enforces the same relations, or the frontend saw no relation to compare
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
 
-coverage: 35 of 35 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 5 of 5; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

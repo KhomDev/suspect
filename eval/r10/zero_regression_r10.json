@@ -1,0 +1,75 @@
+{
+  "schema": "suspect.eval.r10-zero-regression/v1",
+  "binary": "/workspace/suspect-r10/r10-suspect",
+  "binary_version": "suspect 0.2.0",
+  "solana": {
+    "population": {
+      "baseline_cells": 1576,
+      "current_cells": 1576,
+      "only_in_baseline": 0,
+      "only_in_current": 0,
+      "changed_claim_text": 0,
+      "identical": true
+    },
+    "packets": {
+      "r7_original_62": {
+        "total": 62,
+        "byte_identical": 62,
+        "all_identical": true
+      },
+      "r7_fresh_40": {
+        "total": 40,
+        "byte_identical": 40,
+        "all_identical": true
+      },
+      "r8_unseen_60": {
+        "total": 60,
+        "byte_identical": 60,
+        "all_identical": true
+      },
+      "combined_162": {
+        "total": 162,
+        "byte_identical": 162,
+        "all_identical": true
+      }
+    }
+  },
+  "evm": {
+    "foundry": {
+      "population": {
+        "baseline_cells": 1030,
+        "current_cells": 1030,
+        "only_in_baseline": 0,
+        "only_in_current": 0,
+        "changed_claim_text": 0,
+        "identical": true
+      },
+      "packet_40": {
+        "total": 40,
+        "byte_identical": 40,
+        "all_identical": true
+      }
+    },
+    "vyper": {
+      "population": {
+        "baseline_cells": 1978,
+        "current_cells": 1978,
+        "only_in_baseline": 0,
+        "only_in_current": 0,
+        "changed_claim_text": 0,
+        "identical": true
+      },
+      "packet_40": {
+        "total": 40,
+        "byte_identical": 40,
+        "all_identical": true
+      }
+    },
+    "combined_80": {
+      "total": 80,
+      "byte_identical": 80,
+      "all_identical": true
+    }
+  },
+  "zero_regression_verified": true
+}

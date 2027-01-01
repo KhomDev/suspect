@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Unit tests for eval/tools/measure.py. Offline; no sealed data, no binary.
-
-    python eval/tools/test_measure.py
-"""
 from __future__ import annotations
 
 import json
@@ -11,6 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contamination_check  # noqa: E402
 import measure  # noqa: E402
 
 
@@ -172,10 +169,6 @@ class PlantedTests(unittest.TestCase):
 
 
 class CorpusCoverageTests(unittest.TestCase):
-    """R3-D2: a DEV number must cover every sealed corpus, not the ones an
-    operator remembered. The guard is a pure function so it can be tested
-    offline with no corpus on disk."""
-
     def test_discovery_lists_every_recall_inventory(self):
         import tempfile
 
@@ -209,6 +202,21 @@ class CorpusCoverageTests(unittest.TestCase):
         avail = [str(Path("eval/recall-sol-v1/inventory.json").resolve())]
         given = ["./eval/recall-sol-v1/inventory.json"]
         self.assertEqual(measure.missing_inventories(given, avail), [])
+
+
+class SensitiveRepoTests(unittest.TestCase):
+    def test_a_repo_is_found_by_its_whole_name(self):
+        for line in (
+            "`buy_now` in marketplace",
+            "tensor-foundation/marketplace: `buy_now`",
+            '"repo": "https://github.com/tensor-foundation/marketplace.git"',
+            "the marketplace's `buy_now`",
+        ):
+            self.assertTrue(contamination_check.names_the_repo(line, "marketplace"), line)
+
+    def test_a_repo_name_inside_an_identifier_is_not_the_repo(self):
+        for line in ("`marketplace_authority`", "`old_marketplace`", "marketplaces"):
+            self.assertFalse(contamination_check.names_the_repo(line, "marketplace"), line)
 
 
 class ScaleTests(unittest.TestCase):

@@ -1,10 +1,3 @@
-//! Property tests from §10 that fit the implemented generators.
-//!
-//! - renaming identifiers changes no hypothesis except its id text (the score
-//!   multiset is unchanged);
-//! - SX06 rule confidence is monotone in support, and the deviation disappears
-//!   at full support.
-
 use std::path::PathBuf;
 
 use suspect::facts::Facts;
@@ -67,6 +60,7 @@ fn ep_writing(name: &str, fields: &[&str]) -> EntryPoint {
         span: span.clone(),
     };
     EntryPoint {
+        checks: None,
         name: name.into(),
         handler: name.into(),
         body_resolved: true,

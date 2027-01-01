@@ -1,68 +1,41 @@
 # Architecture
 
-One published crate, two binaries (`suspect`, `suspect-mcp`), internal modules.
-The unpublished helpers (fuzz, eval tooling) live outside the published crate;
-the `fuzz` crate is a separate, excluded package. The realism-gate lesson is
-respected: a many-crate workspace makes `cargo package` of the root fail until
-every crate is published in order.
+One published crate with two programs, `suspect` and `suspect-mcp`. The `fuzz` crate and everything under `eval/` stay out of
+the package.
 
 ## Data flow
 
-```
-target tree
-  -> scan::load_program        (frontend: source -> ir::Program, intra-crate call graph)
-  -> facts::Facts::build       (value-sink reach cone at (type, field) granularity)
-  -> relations::build          (normalised relation lattice per instruction/account)
-  -> generators::run_all       (IR facts -> Vec<Hypothesis>)
-  -> rank::apply + rank_reached (SX-R; per-generator and per-entry-point caps)
-  -> coverage::build           (SX-C; "examined" only if the handler body resolved)
-  -> render::{text,json,sarif}
+```text
+source files
+  -> scan::load_program     one frontend turns the files into ir::Program
+       Anchor: frontend/anchor walks every path of every instruction -> checks::CheckReport per instruction
+       others: a simpler engine fills constraints and guards, without paths
+  -> map::build             accounts, checks, absences, disagreements   -> summary, text, JSON, SARIF
+  -> diff::compare          two maps                                    -> text, JSON, SARIF
 ```
 
-`suspect falsify <id>` recomputes the run and writes the SX-F artefacts.
+`suspect-mcp` starts `suspect` as a child process for every call, so that a crash or a timeout does not end the server.
 
 ## Modules
 
-| Module | Item | Role |
-|---|---|---|
-| `src/span.rs` | — | repo-relative, line-based spans |
-| `src/vocab.rs` | SX-V | closed mechanism vocabulary, enforced in code |
-| `src/ir.rs` | SX-A0 | language-neutral IR; `Unknown(reason)` never a guess |
-| `src/frontend/anchor.rs` | SX-A1 | Anchor: programs, Accounts structs, constraints, call graph, body facts |
-| `src/relations.rs` | R1-3 | normalised relation lattice shared by SX01/SX02 |
-| `src/facts.rs` | SX-A4 | (type, field) value-sink reach cone, parking |
-| `src/generators/sx01.rs` | SX01 | cross-instruction relation consistency diff, role-grouped |
-| `src/generators/sx02.rs` | SX02 | missing-constraint baseline |
-| `src/generators/sx06.rs` | SX06 | deviant co-update mining |
-| `src/hypothesis.rs` | §6.2 | hypothesis object, stable content id |
-| `src/rank.rs` | SX-R | deterministic hand-weighted ranking and caps |
-| `src/coverage.rs` | SX-C | entry point x mechanism coverage map |
-| `src/run.rs` | §6.2 | run object, SHA-256 input hashes, parked list, blind spots |
-| `src/sha256.rs` | R1-10 | in-tree SHA-256 for run-input provenance |
-| `src/render/` | §7.2 | text, JSON, SARIF (note-level only) |
-| `src/falsify.rs` | SX-F | FALSIFY.md, claims.yaml, skeleton, stub |
-| `src/cli.rs` | §7.1 | command tree |
+| Module | Role |
+|---|---|
+| `src/frontend/anchor.rs` | finds programs, accounts structs, functions, imports and macros |
+| `src/frontend/anchor/checks.rs`, `checks/calls.rs` | follow one instruction: statements, branches, loops, calls |
+| `src/frontend/anchor/value.rs` | facts, the conditions under which they hold, and how two paths are joined |
+| `src/checks.rs` | what an instruction checks, on which paths, and what was not followed |
+| `src/map.rs`, `src/map/anchor.rs` | the map and the disagreements |
+| `src/map/legacy.rs`, `src/relations.rs` | the same for the experimental frontends |
+| `src/diff.rs`, `src/diff/` | matching two versions, comparing them, reading git revisions |
+| `src/cpi_contracts.rs`, `data/cpi_contracts.json` | what known called programs check |
+| `src/frontend/{native,foundry,vyper,move_lang,cosmwasm}.rs` | experimental frontends |
+| `src/generators/`, `src/hypothesis.rs`, `src/rank.rs`, `src/coverage.rs`, `src/run.rs`, `src/falsify.rs`, `src/confirm.rs`, `src/gate.rs` | the frozen generators |
+| `src/bin/suspect-mcp.rs` | the MCP server |
 
-## Determinism and offline
+## Rules the code follows
 
-- No network, no LLM, no wall-clock field in the default path.
-- Every collection is a `Vec`/`BTreeMap` in a deterministic order; nothing
-  iterates a `HashMap`.
-- Run-input provenance uses SHA-256 (FIPS 180-4, implemented in-tree and tested
-  against the NIST vectors). Hypothesis ids keep FNV-1a 64 of canonicalised
-  evidence: a content id, not a provenance or security hash, so an id survives
-  reordering of the program.
-- `candidate` test: `tests/generators.rs::json_is_byte_identical_across_two_runs`.
-
-## Output contract
-
-`suspect.run/v1` carries reached hypotheses (ranked, with `rank_position` and
-`within_budget`) and a separate `parked` list, plus `loc`,
-`hypotheses_total`, `hypotheses_beyond_budget` and `hypotheses_per_kloc`.
-Hypotheses beyond K stay in the output, marked; nothing is silently dropped.
-
-## What is not here yet
-
-Native/Pinocchio and Solidity frontends (SX-A2, SX-A3), SX03-SX20, the MCP
-server (SX-M), the kill ledger (SX-L), and dossier/upstream priors. The CLI
-accepts `--dossier`, `--upstream`, `--ledger` and says they are not applied.
+- A fact that is not proved on a path is not printed for that path. If the engine stops following something, it records
+  where and which accounts it may concern, and those accounts are `unknown`, not unchecked.
+- An absence names the lines that were examined.
+- No network, no model, no clock. Collections are ordered, so two runs give the same bytes.
+- The output holds no severity and no verdict.

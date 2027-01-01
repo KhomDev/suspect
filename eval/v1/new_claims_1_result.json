@@ -1,0 +1,1311 @@
+{
+ "readers": "ai",
+ "note": "Two separate readers of the same model, so agreement does not show that they are right. Not a gate.",
+ "claims": 64,
+ "raw_agreement_before_adjudication": [
+  62,
+  64
+ ],
+ "correct": 45,
+ "strict_share": 0.7031,
+ "wilson_95_lower": 0.5823,
+ "by_type": {
+  "binding": {
+   "correct": 13,
+   "wrong": 7
+  },
+  "disagreement": {
+   "correct": 4
+  },
+  "unknown": {
+   "correct": 20
+  },
+  "condition": {
+   "correct": 8,
+   "wrong": 12
+  }
+ },
+ "quotes_not_found_at_their_line": [],
+ "labels": [
+  {
+   "id": "n-001",
+   "type": "condition",
+   "repo": "bucket-dao/bucket-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-001",
+    "label": "correct",
+    "deciding_line": "src/util.rs:34",
+    "quote": "match collateral.iter().position(|&x| x.mint == target) {",
+    "reason": "Every round of the loop over bucket.collateral searches allocations for that collateral's mint, and a mint that is not found is an error that the loop propagates."
+   },
+   "reader_b": {
+    "id": "n-001",
+    "label": "correct",
+    "deciding_line": "src/util.rs:34",
+    "quote": "match collateral.iter().position(|&x| x.mint == target) {",
+    "reason": "Each round over bucket.collateral calls `get_collateral_idx(..)?`, which errors when no allocation has the same mint, so in every round the comparison has matched; there is no skip in the loop."
+   }
+  },
+  {
+   "id": "n-002",
+   "type": "binding",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:70",
+    "quote": "require_keys_eq!(expected_token_vault.key(), accounts.token_vault.key());",
+    "reason": "The expected vault address is derived with token_program's key as a seed at :64-68 and compared without any condition."
+   },
+   "reader_b": {
+    "id": "n-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:70",
+    "quote": "require_keys_eq!(expected_token_vault.key(), accounts.token_vault.key());",
+    "reason": "The derived ATA uses token_program.key as a seed and is compared with token_vault unconditionally, so the two are tied on every successful path."
+   }
+  },
+  {
+   "id": "n-003",
+   "type": "condition",
+   "repo": "omnipair/omnipair-rs",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-003",
+    "label": "wrong",
+    "deciding_line": "src/state/rate_model.rs:261",
+    "quote": "while z >= (NAD as u128) * 2 {",
+    "reason": "The so-called check is the loop's own condition: it rejects nothing and is false when the loop ends. The stated condition also omits the early return at :153 when the rate is already at the maximum."
+   },
+   "reader_b": {
+    "id": "n-003",
+    "label": "wrong",
+    "deciding_line": "src/state/rate_model.rs:261",
+    "quote": "while z >= (NAD as u128) * 2 {",
+    "reason": "This is the `while` guard itself: a false result ends the loop without an error, so nothing is rejected and 'inside a loop that may not run' only repeats the tested condition."
+   }
+  },
+  {
+   "id": "n-004",
+   "type": "condition",
+   "repo": "sunrise-stake/app",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-004",
+    "label": "correct",
+    "deciding_line": "src/utils/marinade.rs:70",
+    "quote": "if data.len() < MARINADE_STATE_DISCRIMINATOR.len() {",
+    "reason": "Under the stated condition the handler either errors or calls calculate_extractable_yield, which calls deserialize_marinade_state unconditionally at :667 and propagates its error."
+   },
+   "reader_b": {
+    "id": "n-004",
+    "label": "correct",
+    "deciding_line": "src/utils/marinade.rs:70",
+    "quote": "if data.len() < MARINADE_STATE_DISCRIMINATOR.len() {",
+    "reason": "The only call to `deserialize_marinade_state` reachable from `recover_tickets` is through `calculate_extractable_yield`, inside the branch claimed_lamports >= total_ordered_lamports - margin; its inner else returns an error, so every successful path with the condition runs the length check."
+   }
+  },
+  {
+   "id": "n-005",
+   "type": "unknown",
+   "repo": "omnipair/omnipair-rs",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-005",
+    "label": "correct",
+    "deciding_line": "src/instructions/spot/swap.rs:209",
+    "quote": "true => require_gte!(pair.cash_reserve1, amount_out, ErrorCode::InsufficientCashReserve1),",
+    "reason": "The cited line holds that comparison of the pair's cash reserve with the computed output, in the arm chosen by the user's input token mint."
+   },
+   "reader_b": {
+    "id": "n-005",
+    "label": "correct",
+    "deciding_line": "src/instructions/spot/swap.rs:209",
+    "quote": "true => require_gte!(pair.cash_reserve1, amount_out, ErrorCode::InsufficientCashReserve1),",
+    "reason": "The line requires pair.cash_reserve1 >= amount_out when token0 comes in; amount_out and the direction are computed elsewhere from pair and user_token_in_account."
+   }
+  },
+  {
+   "id": "n-006",
+   "type": "unknown",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-006",
+    "label": "correct",
+    "deciding_line": "src/instructions/withdraw.rs:123",
+    "quote": "require!(shares <= max_shares_in, VaultError::SlippageExceeded);",
+    "reason": "The cited line is that comparison, on a computed share amount that involves the named accounts."
+   },
+   "reader_b": {
+    "id": "n-006",
+    "label": "correct",
+    "deciding_line": "src/instructions/withdraw.rs:123",
+    "quote": "require!(shares <= max_shares_in, VaultError::SlippageExceeded);",
+    "reason": "The line holds the slippage check between the computed `shares` and the argument `max_shares_in`, and `shares` cannot be resolved from the line alone."
+   }
+  },
+  {
+   "id": "n-007",
+   "type": "unknown",
+   "repo": "solana-foundation/vault",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-007",
+    "label": "correct",
+    "deciding_line": "src/extensions/tlv.rs:111",
+    "quote": "new_value.len() <= data_len,",
+    "reason": "approve_request reaches update_extension through check_and_advance_queue and update_vault_extension, with new_value being the bytes of queue and the vault's data as target."
+   },
+   "reader_b": {
+    "id": "n-007",
+    "label": "correct",
+    "deciding_line": "src/extensions/tlv.rs:111",
+    "quote": "new_value.len() <= data_len,",
+    "reason": "`update_extension` requires new_value to fit data_len; for approve_request new_value is the bytes of the queue read from the vault, which the line does not show."
+   }
+  },
+  {
+   "id": "n-008",
+   "type": "condition",
+   "repo": "mithraiclabs/spl-token-staking",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-008",
+    "label": "wrong",
+    "deciding_line": "src/state.rs:230",
+    "quote": "if reward_pool.last_amount == token_account.amount {",
+    "reason": "Equal amounts only lead to continue, and empty reward pools skip the line; the deposit succeeds without the inequality in those rounds."
+   },
+   "reader_b": {
+    "id": "n-008",
+    "label": "wrong",
+    "deciding_line": "src/state.rs:230",
+    "quote": "if reward_pool.last_amount == token_account.amount {",
+    "reason": "When last_amount equals the vault amount the loop only does `continue` ('can skip update') and `deposit` succeeds, so the inequality rejects nothing and need not hold in a round."
+   }
+  },
+  {
+   "id": "n-009",
+   "type": "unknown",
+   "repo": "across-protocol/contracts",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-009",
+    "label": "correct",
+    "deciding_line": "src/v5/codec.rs:133",
+    "quote": "require!(amount >= committed_amount, V5Error::ResolvedInputAmountBelowCommitted);",
+    "reason": "The cited line is that comparison, called from the v5 adapter deposit with params.input_amount."
+   },
+   "reader_b": {
+    "id": "n-009",
+    "label": "correct",
+    "deciding_line": "src/v5/codec.rs:133",
+    "quote": "require!(amount >= committed_amount, V5Error::ResolvedInputAmountBelowCommitted);",
+    "reason": "The require compares the resolved amount with committed_amount, which `execute_v5_deposit` passes as deposit_params.input_amount; the mode and vault balance behind amount are not on this line."
+   }
+  },
+  {
+   "id": "n-010",
+   "type": "binding",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-010",
+    "label": "wrong",
+    "deciding_line": "src/state/accounts.rs:203",
+    "quote": "Err(ErrorCode::IncorrectIngredient.into())",
+    "reason": "decrement_build_amount runs on every path and is unwrapped; it errors unless item_mint is found in build.ingredients at :193, so the tie holds on every success, not only sometimes."
+   },
+   "reader_b": {
+    "id": "n-010",
+    "label": "correct",
+    "deciding_line": "src/state/accounts.rs:193",
+    "quote": ".any(|mint_data| mint_data.mint.eq(&ingredient_mint))",
+    "reason": "`decrement_build_amount` returns an error unless some mint stored in build equals item_mint, and `build_effect_applied` makes the same comparison for ItemReceived; zero rounds only lead to an error, so in effect the tie holds on every success and the stated condition never misstates it."
+   }
+  },
+  {
+   "id": "n-011",
+   "type": "condition",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-011",
+    "label": "wrong",
+    "deciding_line": "src/utils/accounts/folio_basket.rs:96",
+    "quote": "if let Some(slot) = empty_slot {",
+    "reason": "When the buy mint is not in the basket it is written to an empty slot and bid succeeds, so a loop round does not need the mint equality at :79 to hold."
+   },
+   "reader_b": {
+    "id": "n-011",
+    "label": "wrong",
+    "deciding_line": "src/utils/accounts/folio_basket.rs:81",
+    "quote": "if let Some(slot_to_update) = token_is_present {",
+    "reason": "The comparison is a lookup: when buy_mint is not in the basket an empty slot is filled and the bid succeeds, so the equality need not have held; the loop also always runs, over one element."
+   }
+  },
+  {
+   "id": "n-012",
+   "type": "binding",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-012",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:438",
+    "quote": "transfer(",
+    "reason": "Same unconditional transfer read from the other side: custody_authority signs as authority for stake_account_custody."
+   },
+   "reader_b": {
+    "id": "n-012",
+    "label": "correct",
+    "deciding_line": "src/context.rs:622",
+    "quote": "authority: accounts.custody_authority.to_account_info(),",
+    "reason": "The unconditional token transfer uses custody_authority as authority of stake_account_custody, so the token program ties them on every successful path."
+   }
+  },
+  {
+   "id": "n-013",
+   "type": "condition",
+   "repo": "proxycapital/solana-civ",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-013",
+    "label": "correct",
+    "deciding_line": "src/instructions/game.rs:236",
+    "quote": ".find(|u| u.x == target_x && u.y == target_y && u.is_alive);",
+    "reason": "The find is reached under exactly the stated branches (:218, :223, :231), and the unwrap at :237 panics when no matching unit is alive."
+   },
+   "reader_b": {
+    "id": "n-013",
+    "label": "correct",
+    "deciding_line": "src/instructions/game.rs:236",
+    "quote": ".find(|u| u.x == target_x && u.y == target_y && u.is_alive);",
+    "reason": "With a walled city and any unit at the target one tile away, the code looks for a living unit there and unwraps the result, so the instruction aborts if no unit at the target is alive; success means the check passed."
+   }
+  },
+  {
+   "id": "n-014",
+   "type": "disagreement",
+   "repo": "tributary-so/tributary",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-014",
+    "label": "correct",
+    "deciding_line": "src/shared/schedule.rs:392",
+    "quote": "signers.caller == signers.owner,",
+    "reason": "The policy create and delete instructions checked tie user_payment to its owner always, while execute_composable takes user_payment as mut and requires the owner only in this arm."
+   },
+   "reader_b": {
+    "id": "n-014",
+    "label": "correct",
+    "deciding_line": "src/shared/schedule.rs:392",
+    "quote": "signers.caller == signers.owner,",
+    "reason": "The named instructions require user_payment.owner == signer by constraint; `execute_composable` takes user_payment as mut and compares its owner with the caller only for a Milestone policy with the owner bit and no gateway bit."
+   }
+  },
+  {
+   "id": "n-015",
+   "type": "condition",
+   "repo": "paraloom-labs/paraloom-core",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-015",
+    "label": "wrong",
+    "deciding_line": "src/quorum.rs:67",
+    "quote": "if wallet.key == settlement_authority {",
+    "reason": "A wallet equal to the authority only leads to continue, and unsigned wallets skip the line; transact can succeed with such rounds, so the inequality is not enforced in each round."
+   },
+   "reader_b": {
+    "id": "n-015",
+    "label": "wrong",
+    "deciding_line": "src/quorum.rs:67",
+    "quote": "if wallet.key == settlement_authority {",
+    "reason": "When the wallet equals the authority the loop just continues, and non-signer pairs are skipped before the test, so `transact` can succeed although the inequality was false or not evaluated."
+   }
+  },
+  {
+   "id": "n-016",
+   "type": "binding",
+   "repo": "cascade-protocol/splits",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-016",
+    "label": "wrong",
+    "deciding_line": "src/instructions/execute_split.rs:134",
+    "quote": "if amount == 0 {",
+    "reason": "A recipient whose rounded amount is zero is skipped before any transfer; the stated condition omits this, so it can hold (for example with available_to_split 1) while no transfer from vault runs."
+   },
+   "reader_b": {
+    "id": "n-016",
+    "label": "wrong",
+    "deciding_line": "src/instructions/execute_split.rs:134",
+    "quote": "if amount == 0 {",
+    "reason": "A recipient share that rounds to 0 is skipped: with e.g. available_to_split = 1, a valid recipient ATA and a missing protocol ATA, the printed second alternative holds, but no transfer from the vault is made and the instruction succeeds."
+   }
+  },
+  {
+   "id": "n-017",
+   "type": "binding",
+   "repo": "omnipair/omnipair-rs",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-017",
+    "label": "correct",
+    "deciding_line": "src/utils/token.rs:102",
+    "quote": "if amount == 0 {",
+    "reason": "The three token1 transfers move from reserve1_vault with pair as authority, each only when its amount is above zero; the stated condition reduces to at least one of the three being above zero."
+   },
+   "reader_b": {
+    "id": "n-017",
+    "label": "correct",
+    "deciding_line": "src/instructions/futarchy/claim_protocol_fees.rs:278",
+    "quote": "if futarchy_amount1 > 0 {",
+    "reason": "pair signs as authority of each transfer out of reserve1_vault, and the condition reduces to 'at least one of the three token1 amounts is positive', which is exactly when a transfer runs."
+   }
+  },
+  {
+   "id": "n-018",
+   "type": "condition",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-018",
+    "label": "wrong",
+    "deciding_line": "src/instructions/admin.rs:162",
+    "quote": "if msol_token_partner_account.owner != *partner_account.key {",
+    "reason": "The account is a CpiAccount<TokenAccount>, so .owner is the owner field stored in the token account, not the program that owns the account as the claim says."
+   },
+   "reader_b": {
+    "id": "n-018",
+    "label": "wrong",
+    "deciding_line": "src/instructions/admin.rs:162",
+    "quote": "if msol_token_partner_account.owner != *partner_account.key {",
+    "reason": "`msol_token_partner_account` is a `CpiAccount<TokenAccount>`, so `.owner` is the token account's stored owner field, not the program that owns the account."
+   }
+  },
+  {
+   "id": "n-019",
+   "type": "unknown",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-019",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:861",
+    "quote": "chosen_component.class_index == craft_item_class_index,",
+    "reason": "The cited line holds that comparison between the verified component's class index and the instruction argument."
+   },
+   "reader_b": {
+    "id": "n-019",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:861",
+    "quote": "chosen_component.class_index == craft_item_class_index,",
+    "reason": "The line compares the class index of a component chosen by `verify_component` (from item_class data and craft_item_token_mint) with an argument; the component's origin is not on this line."
+   }
+  },
+  {
+   "id": "n-020",
+   "type": "condition",
+   "repo": "wormhole-foundation/multigov",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-020",
+    "label": "wrong",
+    "deciding_line": "src/lib.rs:564",
+    "quote": "if !reading_from_next_account",
+    "reason": "Two of the condition's alternatives are the check itself; and with checkpoint_index < next_index the test may fail, which only switches to the next account and continues to success."
+   },
+   "reader_b": {
+    "id": "n-020",
+    "label": "wrong",
+    "deciding_line": "src/lib.rs:565",
+    "quote": "&& config.max_checkpoints_account_limit == (checkpoint_index as u32) + 1",
+    "reason": "The stated condition contains the check itself (`reading_from_next_account || max != checkpoint_index + 1`) as alternatives, and the test only chooses between switching account and reading on; a false result is not an error."
+   }
+  },
+  {
+   "id": "n-021",
+   "type": "unknown",
+   "repo": "paraloom-labs/paraloom-core",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-021",
+    "label": "correct",
+    "deciding_line": "src/quorum.rs:104",
+    "quote": "require!(counted_stake >= threshold, BridgeError::QuorumNotMet);",
+    "reason": "transact calls verify_validator_quorum, and the cited line is that comparison of two computed stake totals."
+   },
+   "reader_b": {
+    "id": "n-021",
+    "label": "correct",
+    "deciding_line": "src/quorum.rs:104",
+    "quote": "require!(counted_stake >= threshold, BridgeError::QuorumNotMet);",
+    "reason": "The line requires counted_stake >= threshold; both values are computed earlier from the registry and the co-signing validator accounts."
+   }
+  },
+  {
+   "id": "n-022",
+   "type": "disagreement",
+   "repo": "nina-protocol/nina",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-022",
+    "label": "correct",
+    "deciding_line": "src/instructions/release_open_to_limited_edition.rs:17",
+    "quote": "constraint = release.load()?.authority == authority.key(),",
+    "reason": "The instruction takes release as mut and checks only release.authority, never the royalty recipients that the named enforcers require."
+   },
+   "reader_b": {
+    "id": "n-022",
+    "label": "correct",
+    "deciding_line": "src/instructions/release_open_to_limited_edition.rs:17",
+    "quote": "constraint = release.load()?.authority == authority.key(),",
+    "reason": "`release_open_to_limited_edition` takes release as mut and compares only release.authority with the signer, never a royalty recipient, while the three named instructions always do."
+   }
+  },
+  {
+   "id": "n-023",
+   "type": "unknown",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-023",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:128",
+    "quote": "if args.ioc && remaining_order_amount > 0 {",
+    "reason": "The cited line holds that numeric comparison on the unfilled order amount."
+   },
+   "reader_b": {
+    "id": "n-023",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:128",
+    "quote": "if args.ioc && remaining_order_amount > 0 {",
+    "reason": "The line rejects an IOC order with a remaining amount; that amount was reduced in the matching loop from the opposing side's orders and market.base_lot_size, which the line does not show."
+   }
+  },
+  {
+   "id": "n-024",
+   "type": "binding",
+   "repo": "madschristensen99/wrapsynth",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-024",
+    "label": "wrong",
+    "deciding_line": "src/instructions/vault_management.rs:274",
+    "quote": "if let (Some(pr), Some(pool)) = (kicker_pending_returns, program_collateral_pool) {",
+    "reason": "With bond > 0 and no circulating debt the bond is sent to program_collateral_pool instead of vault_collateral_escrow, so the stated condition holds without the stated transfer."
+   },
+   "reader_b": {
+    "id": "n-024",
+    "label": "wrong",
+    "deciding_line": "src/instructions/auction.rs:661",
+    "quote": "if circulating_debt == 0 {",
+    "reason": "When circulating debt is 0 the bond is sent to program_collateral_pool, not to vault_collateral_escrow, so with auction.bond > 0 there is a successful path without this transfer."
+   }
+  },
+  {
+   "id": "n-025",
+   "type": "unknown",
+   "repo": "Synthetify/synthetify-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-025",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:19",
+    "quote": "if assets[index_a].last_update < slot.checked_sub(max_delay.into()).unwrap() {",
+    "reason": "swap passes synthetics[synthetic_in_index].asset_index as index_a and state.max_delay, so the line holds the comparison described on data of assets_list."
+   },
+   "reader_b": {
+    "id": "n-025",
+    "label": "correct",
+    "deciding_line": "src/utils.rs:19",
+    "quote": "if assets[index_a].last_update < slot.checked_sub(max_delay.into()).unwrap() {",
+    "reason": "The line rejects when assets[index_a].last_update is older than slot - max_delay; index_a is the asset_index of the synthetic matching token_in, resolved in `swap`, not on this line."
+   }
+  },
+  {
+   "id": "n-026",
+   "type": "binding",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/create.rs:254",
+    "quote": "mint_to(cpi_context, self.config.governance_token_amount)",
+    "reason": "The match on cancel_authority calls mint_governance_tokens only for Authority::Neither, and the token program's mint_to requires the destination account's mint to be the given mint."
+   },
+   "reader_b": {
+    "id": "n-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/create.rs:254",
+    "quote": "mint_to(cpi_context, self.config.governance_token_amount)",
+    "reason": "`mint_to` with this mint and this token account runs when cancel_authority is `Neither`, and the token program rejects an account of another mint; the extra 'some paths only' alternative states nothing more."
+   }
+  },
+  {
+   "id": "n-027",
+   "type": "condition",
+   "repo": "Phat1911/Tributary",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-027",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1295",
+    "quote": "require_keys_eq!(",
+    "reason": "Every remaining account is visited and matched on its data length; the LEGACY_ROOT_LEN arm always reaches this comparison of legacy.pool with pool.key(), or fails."
+   },
+   "reader_b": {
+    "id": "n-027",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:1295",
+    "quote": "require_keys_eq!(",
+    "reason": "Every remaining account whose data length matches LEGACY_ROOT_LEN goes through this require_keys_eq before anything can succeed, and accounts of the other length take another branch."
+   }
+  },
+  {
+   "id": "n-028",
+   "type": "condition",
+   "repo": "Aurory-Game/comptoir",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-028",
+    "label": "wrong",
+    "deciding_line": "src/lib.rs:215",
+    "quote": "if sell_order_result.is_err() {",
+    "reason": "A round whose account does not parse as a SellOrder continues at :217 before the comparison at :221, so the check is not made in each round of the loop."
+   },
+   "reader_b": {
+    "id": "n-028",
+    "label": "wrong",
+    "deciding_line": "src/lib.rs:215",
+    "quote": "if sell_order_result.is_err() {",
+    "reason": "A loop round where `Account::<SellOrder>::try_from` fails skips the assertion with `continue`, and `buy` can still succeed (a later valid order, or ask_quantity 0), so the check is not made in each round."
+   }
+  },
+  {
+   "id": "n-029",
+   "type": "binding",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/create.rs:254",
+    "quote": "mint_to(cpi_context, self.config.governance_token_amount)",
+    "reason": "Same call read from the mint's side: it runs only for Authority::Neither and the token program requires the destination's mint to be governance_token_mint."
+   },
+   "reader_b": {
+    "id": "n-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/create.rs:254",
+    "quote": "mint_to(cpi_context, self.config.governance_token_amount)",
+    "reason": "`mint_to` in the `Neither` branch makes the token program require creator_governance_ata.mint == governance_token_mint; the vague extra alternative does not claim more."
+   }
+  },
+  {
+   "id": "n-030",
+   "type": "condition",
+   "repo": "restacked-dev/valhalla",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/create.rs:254",
+    "quote": "mint_to(cpi_context, self.config.governance_token_amount)",
+    "reason": "The mint_to call is reached exactly when cancel_authority is Authority::Neither (match at :178), and its failure is propagated."
+   },
+   "reader_b": {
+    "id": "n-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/create.rs:254",
+    "quote": "mint_to(cpi_context, self.config.governance_token_amount)",
+    "reason": "`mint_to` checks destination mint against the mint account and runs when cancel_authority is `Neither`; this holds even for an amount of 0."
+   }
+  },
+  {
+   "id": "n-031",
+   "type": "condition",
+   "repo": "madschristensen99/wrapsynth",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-031",
+    "label": "wrong",
+    "deciding_line": "src/utils/market.rs:169",
+    "quote": "while ts < now {",
+    "reason": "The so-called check is the loop's own condition: it rejects nothing, the loop ends when it is false, and the condition only repeats it."
+   },
+   "reader_b": {
+    "id": "n-031",
+    "label": "wrong",
+    "deciding_line": "src/utils/market.rs:169",
+    "quote": "while ts < now {",
+    "reason": "`ts < now` is the `while` guard itself: when it is false the loop ends and the instruction goes on, so it rejects nothing and the loop condition only repeats it."
+   }
+  },
+  {
+   "id": "n-032",
+   "type": "unknown",
+   "repo": "sunrise-stake/app",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-032",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit_spl_stake_to_liquid.rs:106",
+    "quote": "stake.delegation.deactivation_epoch < clock.epoch,",
+    "reason": "The cited line holds that epoch comparison on data read from the stake account."
+   },
+   "reader_b": {
+    "id": "n-032",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit_spl_stake_to_liquid.rs:106",
+    "quote": "stake.delegation.deactivation_epoch < clock.epoch,",
+    "reason": "The line requires the stake's deactivation epoch to be past; `stake` is deserialized from stake_account's data elsewhere, so the line alone does not say which account it checks."
+   }
+  },
+  {
+   "id": "n-033",
+   "type": "binding",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:170",
+    "quote": "if msol_token_partner_account.mint != *msol_mint_pk {",
+    "reason": "Same comparison read from the other side, reached only inside the branch taken when one of the two stored addresses changes, as stated."
+   },
+   "reader_b": {
+    "id": "n-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:170",
+    "quote": "if msol_token_partner_account.mint != *msol_mint_pk {",
+    "reason": "`check_partner_accounts` rejects when new_msol_token_partner_account.mint != global_state.msol_mint_account, and it is called exactly when one of the two partner keys differs from the stored ones."
+   }
+  },
+  {
+   "id": "n-034",
+   "type": "unknown",
+   "repo": "SRWA-Cypherpunk/SRWA",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-034",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:137",
+    "quote": "instructions::close_admin_registry::handler(ctx)",
+    "reason": "The program's files hold exactly 20 bodies of fn handler, and close_admin_registry.rs itself is absent although mod.rs declares it."
+   },
+   "reader_b": {
+    "id": "n-034",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:137",
+    "quote": "instructions::close_admin_registry::handler(ctx)",
+    "reason": "Exactly 20 instruction files define `pub fn handler` with a body, and the file for the module named here, close_admin_registry.rs, is absent, so the body that runs cannot be known from the files."
+   }
+  },
+  {
+   "id": "n-035",
+   "type": "binding",
+   "repo": "nina-protocol/nina",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-035",
+    "label": "wrong",
+    "deciding_line": "src/state/release.rs:387",
+    "quote": "owed: 0,",
+    "reason": "release is created in this instruction with one recipient whose owed is 0, so owed > 0 can never hold and the transfer at :182 never runs here."
+   },
+   "reader_b": {
+    "id": "n-035",
+    "label": "wrong",
+    "deciding_line": "src/state/release.rs:173",
+    "quote": "if existing_royalty_recipient_unwrapped.owed > 0 {",
+    "reason": "In `release_init_via_hub_v0` the release was created in the same instruction, with every `owed` equal to 0, so the condition owed > 0 can never hold and the transfer at line 182 never runs."
+   }
+  },
+  {
+   "id": "n-036",
+   "type": "unknown",
+   "repo": "tributary-so/tributary",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-036",
+    "label": "correct",
+    "deciding_line": "src/shared/account_close.rs:28",
+    "quote": "require_keys_neq!(*info.key, *destination.key);",
+    "reason": "The cited line holds that inequality of two keys passed to the helper."
+   },
+   "reader_b": {
+    "id": "n-036",
+    "label": "correct",
+    "deciding_line": "src/shared/account_close.rs:28",
+    "quote": "require_keys_neq!(*info.key, *destination.key);",
+    "reason": "`close_account` requires the closed account to differ from the destination, which is owner or rent_payer; which accounts these are is not visible from the line."
+   }
+  },
+  {
+   "id": "n-037",
+   "type": "unknown",
+   "repo": "plutoniansgame/canvas",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-037",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:331",
+    "quote": "if collection.key != canvas_model.collection_mint {",
+    "reason": "The line compares the collection key read from metadata_account with canvas_model.collection_mint, and returns an error when they differ."
+   },
+   "reader_b": {
+    "id": "n-037",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:331",
+    "quote": "if collection.key != canvas_model.collection_mint {",
+    "reason": "The line rejects when the metadata's collection key differs from canvas_model.collection_mint; `collection` was deserialized from metadata_account a few lines earlier."
+   }
+  },
+  {
+   "id": "n-038",
+   "type": "condition",
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-038",
+    "label": "correct",
+    "deciding_line": "src/engine/wide_math.rs:785",
+    "quote": "Some(v) if v <= i128::MAX as u128 => {",
+    "reason": "The product is range-checked whenever delta_p is not zero and a side with open interest has a non-zero A factor, which is what the condition says; any other result is an error."
+   },
+   "reader_b": {
+    "id": "n-038",
+    "label": "correct",
+    "deciding_line": "src/engine/wide_math.rs:785",
+    "quote": "Some(v) if v <= i128::MAX as u128 => {",
+    "reason": "`checked_u128_mul_i128` returns early only for a zero factor, so the bound is checked for the long side when long OI, long_a and delta_p are non-zero and for the short side likewise; the condition is exactly that at least one of them runs."
+   }
+  },
+  {
+   "id": "n-039",
+   "type": "binding",
+   "repo": "VK-RED/clobby",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-039",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:70",
+    "quote": "require_keys_eq!(expected_token_vault.key(), accounts.token_vault.key());",
+    "reason": "Same unconditional comparison read from the other side: token_program's key is a seed of the expected vault address."
+   },
+   "reader_b": {
+    "id": "n-039",
+    "label": "correct",
+    "deciding_line": "src/instructions/place_order.rs:70",
+    "quote": "require_keys_eq!(expected_token_vault.key(), accounts.token_vault.key());",
+    "reason": "token_vault must equal the associated token address derived from market_authority, token_program.key and token_to_trade, before any early success."
+   }
+  },
+  {
+   "id": "n-040",
+   "type": "unknown",
+   "repo": "Kamino-Finance/scope",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-040",
+    "label": "correct",
+    "deciding_line": "src/oracles/exponent_tranching.rs:56",
+    "quote": "TrancheLpSupplies::from_account_data(&data).map_err(|e| map_market_read_error(market.key(), e))",
+    "reason": "The function is reached through get_price for ExponentTranching entries and its body lives in the separate exponent-itf crate; no body exists under programs/scope."
+   },
+   "reader_b": {
+    "id": "n-040",
+    "label": "correct",
+    "deciding_line": "src/oracles/exponent_tranching.rs:56",
+    "quote": "TrancheLpSupplies::from_account_data(&data).map_err(|e| map_market_read_error(market.key(), e))",
+    "reason": "`TrancheLpSupplies` is imported from the external crate `exponent_itf`; no .rs file under programs/scope holds a body of `from_account_data`."
+   }
+  },
+  {
+   "id": "n-041",
+   "type": "condition",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-041",
+    "label": "wrong",
+    "deciding_line": "src/instructions/log_voter_info.rs:37",
+    "quote": "if !deposit.is_used",
+    "reason": "An unused deposit entry only leads to continue; the loop goes on and the instruction succeeds with is_used false, so the check has not passed in each round."
+   },
+   "reader_b": {
+    "id": "n-041",
+    "label": "wrong",
+    "deciding_line": "src/instructions/log_voter_info.rs:37",
+    "quote": "if !deposit.is_used",
+    "reason": "An unused deposit entry is just skipped with `continue`, and the instruction succeeds; `is_used` is a filter, not a check that has passed in each round."
+   }
+  },
+  {
+   "id": "n-042",
+   "type": "condition",
+   "repo": "solana-foundation/vault",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-042",
+    "label": "wrong",
+    "deciding_line": "src/extensions/fifo_queues/fifo_queue.rs:77",
+    "quote": "let Some(mut queue) = read_vault_extension::<Q>(&vault_data)? else {",
+    "reason": "When the vault has no matching queue extension the helper returns Ok before reading the request, so a longer request (space is reserved for either queue) is approved without the check."
+   },
+   "reader_b": {
+    "id": "n-042",
+    "label": "wrong",
+    "deciding_line": "src/extensions/fifo_queues/fifo_queue.rs:77",
+    "quote": "let Some(mut queue) = read_vault_extension::<Q>(&vault_data)? else {",
+    "reason": "If the vault lacks the queue extension for this request type the function returns Ok before reading the request; a deposit request made on a vault with only a RedemptionQueue has data longer than REQUEST_TLV_START, so the condition holds and the check never runs."
+   }
+  },
+  {
+   "id": "n-043",
+   "type": "unknown",
+   "repo": "nina-protocol/nina",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-043",
+    "label": "correct",
+    "deciding_line": "src/state/release.rs:423",
+    "quote": "if royalty_recipient.recipient_authority == pubkey {",
+    "reason": "The cited line holds that comparison inside a search loop, reached from the instruction through the revenue share transfer handler."
+   },
+   "reader_b": {
+    "id": "n-043",
+    "label": "correct",
+    "deciding_line": "src/state/release.rs:423",
+    "quote": "if royalty_recipient.recipient_authority == pubkey {",
+    "reason": "`release_init_via_hub` calls the transfer handler with authority's key, which reaches this comparison through `find_royalty_recipient`; the line itself shows only a parameter `pubkey`."
+   }
+  },
+  {
+   "id": "n-044",
+   "type": "binding",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-044",
+    "label": "wrong",
+    "deciding_line": "src/utils/accounts/user_pending_basket.rs:266",
+    "quote": "if folio_token_account.mint == Pubkey::default() {",
+    "reason": "Same as the reverse direction: the skip depends on the folio_basket entry being empty, not on the user_pending_basket mint named in the condition."
+   },
+   "reader_b": {
+    "id": "n-044",
+    "label": "wrong",
+    "deciding_line": "src/utils/accounts/user_pending_basket.rs:266",
+    "quote": "if folio_token_account.mint == Pubkey::default() {",
+    "reason": "The comparison at line 274 is skipped when the folio_basket mint is default; the condition names user_pending_basket's mint instead, which can be non-default while no comparison is made."
+   }
+  },
+  {
+   "id": "n-045",
+   "type": "unknown",
+   "repo": "pyth-network/governance",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-045",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:550",
+    "quote": "get_proposal_data(&config.governance_program, proposal_account)?;",
+    "reason": "get_proposal_data is imported from another crate and only used here; the program's files hold no body, and config.governance_program is passed to it."
+   },
+   "reader_b": {
+    "id": "n-045",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:550",
+    "quote": "get_proposal_data(&config.governance_program, proposal_account)?;",
+    "reason": "`get_proposal_data` is imported from the external crate spl_governance, and no .rs file in the program directory defines a function of that name."
+   }
+  },
+  {
+   "id": "n-046",
+   "type": "condition",
+   "repo": "Kamino-Finance/scope",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-046",
+    "label": "wrong",
+    "deciding_line": "src/handlers/handler_refresh_prices.rs:180",
+    "quote": "continue;",
+    "reason": "With a reference price set, a failed difference check in a multi-token refresh only skips that token and the instruction succeeds; unset, failed, suspended and frozen entries also skip the check."
+   },
+   "reader_b": {
+    "id": "n-046",
+    "label": "wrong",
+    "deciding_line": "src/handlers/handler_refresh_prices.rs:174",
+    "quote": "if fail_tx_on_error && !oracle_mappings.is_twap_enabled(token_idx) {",
+    "reason": "When the difference check fails in a refresh of several tokens, or for a TWAP-enabled entry, the entry is skipped with `continue` and the instruction succeeds, so the check need not have passed."
+   }
+  },
+  {
+   "id": "n-047",
+   "type": "binding",
+   "repo": "raindrops-protocol/raindrops",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-047",
+    "label": "wrong",
+    "deciding_line": "src/instructions/verify_ingredient.rs:103",
+    "quote": "require!(verified, ErrorCode::IncorrectIngredient);",
+    "reason": "The handler fails unless some round matched ingredient_item_class against build.ingredients, so the tie holds on every success, not only sometimes."
+   },
+   "reader_b": {
+    "id": "n-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/verify_ingredient.rs:75",
+    "quote": ".eq(&ctx.accounts.ingredient_item_class.key())",
+    "reason": "Each round up to the match compares a build ingredient's item_class with ingredient_item_class.key(), and `require!(verified)` rejects when none matched; ingredients can be empty, which only makes the instruction fail."
+   }
+  },
+  {
+   "id": "n-048",
+   "type": "unknown",
+   "repo": "wen-community/wen-program-library",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-048",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint/royalties/modify.rs:114",
+    "quote": ".filter(|(key, _)| !key.starts_with(\"royalty\"))",
+    "reason": "The call is to the standard library's str::starts_with; no body of that name exists in the program."
+   },
+   "reader_b": {
+    "id": "n-048",
+    "label": "correct",
+    "deciding_line": "src/instructions/mint/royalties/modify.rs:114",
+    "quote": ".filter(|(key, _)| !key.starts_with(\"royalty\"))",
+    "reason": "`starts_with` is the standard library string method; no function of that name is defined in the program directory."
+   }
+  },
+  {
+   "id": "n-049",
+   "type": "binding",
+   "repo": "wormhole-foundation/multigov",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-049",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:438",
+    "quote": "transfer(",
+    "reason": "The unconditional transfer uses stake_account_custody as from and custody_authority as authority, so the token program ties the two."
+   },
+   "reader_b": {
+    "id": "n-049",
+    "label": "correct",
+    "deciding_line": "src/context.rs:622",
+    "quote": "authority: accounts.custody_authority.to_account_info(),",
+    "reason": "`withdraw_tokens` always reaches this transfer (amount must be non-zero) from stake_account_custody with custody_authority as the signing authority."
+   }
+  },
+  {
+   "id": "n-050",
+   "type": "binding",
+   "repo": "omnipair/omnipair-rs",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-050",
+    "label": "correct",
+    "deciding_line": "src/utils/token.rs:102",
+    "quote": "if amount == 0 {",
+    "reason": "The three token0 transfers move from reserve0_vault with pair as authority, each only when its amount is above zero; the stated condition reduces to at least one of the three being above zero."
+   },
+   "reader_b": {
+    "id": "n-050",
+    "label": "correct",
+    "deciding_line": "src/instructions/futarchy/claim_protocol_fees.rs:235",
+    "quote": "if futarchy_amount0 > 0 {",
+    "reason": "pair signs as authority of each transfer out of reserve0_vault, and the condition reduces to 'at least one of the three token0 amounts is positive', matching the three guarded calls."
+   }
+  },
+  {
+   "id": "n-051",
+   "type": "disagreement",
+   "repo": "nina-protocol/nina",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/release_claim.rs:23",
+    "quote": "pub release: AccountLoader<'info, Release>,",
+    "reason": "release_claim takes release as mut and never compares any account with release.royalty_recipients; the payer is only compared with the dispatcher address."
+   },
+   "reader_b": {
+    "id": "n-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/release_claim.rs:23",
+    "quote": "pub release: AccountLoader<'info, Release>,",
+    "reason": "The three named instructions fail unless a royalty recipient equals the authority or hub signer; `release_claim` takes release as mut and never looks at royalty_recipients."
+   }
+  },
+  {
+   "id": "n-052",
+   "type": "condition",
+   "repo": "solanabr/solana-vault-standard",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-052",
+    "label": "wrong",
+    "deciding_line": "src/utils.rs:224",
+    "quote": "if our_shares == 0 {",
+    "reason": "Rounds for a disabled child, a default shares account or zero shares continue before read_u64 at :288 is reached, so the check is not made in each round."
+   },
+   "reader_b": {
+    "id": "n-052",
+    "label": "wrong",
+    "deciding_line": "src/utils.rs:204",
+    "quote": "if !allocation.enabled {",
+    "reason": "Rounds for a disabled child or for zero shares `continue` before `read_child_live_balances`, and `deposit` still succeeds, so the length check is not made in each round of the loop."
+   }
+  },
+  {
+   "id": "n-053",
+   "type": "binding",
+   "repo": "nina-protocol/nina",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-053",
+    "label": "correct",
+    "deciding_line": "src/state/release.rs:423",
+    "quote": "if royalty_recipient.recipient_authority == pubkey {",
+    "reason": "The handler passes the hub_signer key as the authority, and a recipient that is not found is an error, so the tie holds on every success."
+   },
+   "reader_b": {
+    "id": "n-053",
+    "label": "correct",
+    "deciding_line": "src/state/release.rs:423",
+    "quote": "if royalty_recipient.recipient_authority == pubkey {",
+    "reason": "The handler passes hub_signer's key to `release_revenue_share_collect_handler`, which returns an error unless a recipient_authority equals it."
+   }
+  },
+  {
+   "id": "n-054",
+   "type": "unknown",
+   "repo": "LayerZero-Labs/monorepo-external",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-054",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/send.rs:141",
+    "quote": "== Pubkey::create_program_address(",
+    "reason": "The require! compares the send library with a PDA made by create_program_address, and the quote instruction calls this helper."
+   },
+   "reader_b": {
+    "id": "n-054",
+    "label": "correct",
+    "deciding_line": "src/instructions/oapp/send.rs:141",
+    "quote": "== Pubkey::create_program_address(",
+    "reason": "`quote` calls `assert_send_library`, which requires the configured library to equal the PDA of MESSAGE_LIB_SEED and the stored bump under send_library_program; the parameters' accounts are not visible on the line."
+   }
+  },
+  {
+   "id": "n-055",
+   "type": "unknown",
+   "repo": "metaplex-foundation/aura-staking",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-055",
+    "label": "correct",
+    "deciding_line": "src/instructions/extend_stake.rs:45",
+    "quote": "require_gte!(",
+    "reason": "The require_gte! at the cited place compares source_available_tokens with additional_amount."
+   },
+   "reader_b": {
+    "id": "n-055",
+    "label": "correct",
+    "deciding_line": "src/instructions/extend_stake.rs:46",
+    "quote": "source_available_tokens,",
+    "reason": "The require_gte compares source_available_tokens, computed earlier from a deposit entry of voter, with the argument additional_amount; the origin is not on these lines."
+   }
+  },
+  {
+   "id": "n-056",
+   "type": "condition",
+   "repo": "nina-protocol/nina",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-056",
+    "label": "correct",
+    "deciding_line": "src/state/release.rs:160",
+    "quote": "if existing_royalty_recipient.is_none() {",
+    "reason": "The not-found branch appends a recipient and fails when the list is full, so a success under the stated condition means the recipient was found."
+   },
+   "reader_b": {
+    "id": "n-056",
+    "label": "correct",
+    "deciding_line": "src/state/release.rs:423",
+    "quote": "if royalty_recipient.recipient_authority == pubkey {",
+    "reason": "If no recipient equals the new one, `append_royalty_recipient` runs and fails once head + 1 > 10, so with head = 10 success needs the comparison to have matched; head = 10 is reachable."
+   }
+  },
+  {
+   "id": "n-057",
+   "type": "binding",
+   "repo": "tributary-so/tributary",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-057",
+    "label": "correct",
+    "deciding_line": "src/instructions/composable/execute_composable.rs:655",
+    "quote": "token_interface::transfer_checked(cpi_ctx, amount, input_mint_decimals)?;",
+    "reason": "Each named transfer moves from the intermediate input account with composable_policy as signing authority, and the stated branches match the ones that reach at least one of them."
+   },
+   "reader_b": {
+    "id": "n-057",
+    "label": "correct",
+    "deciding_line": "src/instructions/composable/execute_composable.rs:655",
+    "quote": "token_interface::transfer_checked(cpi_ctx, amount, input_mint_decimals)?;",
+    "reason": "Each place is a transfer out of intermediate_input signed by the composable_policy PDA, and the condition matches the three settlement shapes: some fee cut, the residue, or the swept amount is positive."
+   }
+  },
+  {
+   "id": "n-058",
+   "type": "disagreement",
+   "repo": "nina-protocol/nina",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-058",
+    "label": "correct",
+    "deciding_line": "src/instructions/release_close_edition.rs:17",
+    "quote": "constraint = release.load()?.authority == authority.key(),",
+    "reason": "The instruction takes release as mut and ties it only to release.authority; it never looks at royalty_recipients, while the named enforcers fail when the recipient is not found in release."
+   },
+   "reader_b": {
+    "id": "n-058",
+    "label": "correct",
+    "deciding_line": "src/instructions/release_close_edition.rs:17",
+    "quote": "constraint = release.load()?.authority == authority.key(),",
+    "reason": "`release_close_edition` takes release as mut and checks release.authority, not royalty_recipients; the three named instructions return an error when no recipient matches."
+   }
+  },
+  {
+   "id": "n-059",
+   "type": "binding",
+   "repo": "tributary-so/tributary",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-059",
+    "label": "correct",
+    "deciding_line": "src/shared/schedule.rs:392",
+    "quote": "signers.caller == signers.owner,",
+    "reason": "caller is fee_payer and owner is user_payment.owner; the require is reached for a milestone with the owner bit and without the gateway bit, as stated."
+   },
+   "reader_b": {
+    "id": "n-059",
+    "label": "correct",
+    "deciding_line": "src/shared/schedule.rs:392",
+    "quote": "signers.caller == signers.owner,",
+    "reason": "`validate_policy_execution` compares caller (fee_payer) with user_payment.owner exactly for a Milestone policy with the owner bit and no gateway bit; the second, contradictory PayAsYouGo-and-Milestone alternative adds nothing false."
+   }
+  },
+  {
+   "id": "n-060",
+   "type": "unknown",
+   "repo": "kai-builds-ai/perk-protocol-public",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-060",
+    "label": "correct",
+    "deciding_line": "src/engine/risk.rs:1646",
+    "quote": "Some(s) => market.vault_balance >= s,",
+    "reason": "check_conservation compares market.vault_balance with a computed sum in a match arm, and claim_fees requires its result."
+   },
+   "reader_b": {
+    "id": "n-060",
+    "label": "correct",
+    "deciding_line": "src/engine/risk.rs:1646",
+    "quote": "Some(s) => market.vault_balance >= s,",
+    "reason": "`check_conservation` compares vault_balance (already reduced by actual_claim in the handler) with the senior sum; the claim amount depends on claimer, market and protocol.admin, which is not visible from the line."
+   }
+  },
+  {
+   "id": "n-061",
+   "type": "condition",
+   "repo": "tributary-so/tributary",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-061",
+    "label": "correct",
+    "deciding_line": "src/shared/referral.rs:395",
+    "quote": "data.gateway == gateway_key,",
+    "reason": "Every round of the referral loop loads the account through load_referral_account, which requires its gateway to be the gateway's key."
+   },
+   "reader_b": {
+    "id": "n-061",
+    "label": "correct",
+    "deciding_line": "src/shared/referral.rs:395",
+    "quote": "data.gateway == gateway_key,",
+    "reason": "Every round over the chain accounts calls `load_referral_account(info, gateway_key)?`, and gateway_key is gateway.key(); no round skips it."
+   }
+  },
+  {
+   "id": "n-062",
+   "type": "unknown",
+   "repo": "madschristensen99/wrapsynth",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-062",
+    "label": "correct",
+    "deciding_line": "src/instructions/reconciliation.rs:44",
+    "quote": "let vault = Vault::try_deserialize(&mut &data[..])",
+    "reason": "Vault is an #[account] type, so try_deserialize is generated by the macro; no body of that name exists in the program's .rs files."
+   },
+   "reader_b": {
+    "id": "n-062",
+    "label": "correct",
+    "deciding_line": "src/instructions/reconciliation.rs:44",
+    "quote": "let vault = Vault::try_deserialize(&mut &data[..])",
+    "reason": "`Vault::try_deserialize` is called here and no .rs file under the program defines a body of that name (it is generated by Anchor's `#[account]`), so the missing-body statement is true."
+   }
+  },
+  {
+   "id": "n-063",
+   "type": "binding",
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "final": "wrong",
+   "reader_a": {
+    "id": "n-063",
+    "label": "wrong",
+    "deciding_line": "src/utils/accounts/user_pending_basket.rs:266",
+    "quote": "if folio_token_account.mint == Pubkey::default() {",
+    "reason": "The skip is decided by the folio_basket entry, not by the user_pending_basket entry as stated: a non-default user mint with an empty folio entry succeeds without the comparison at :274."
+   },
+   "reader_b": {
+    "id": "n-063",
+    "label": "wrong",
+    "deciding_line": "src/utils/accounts/user_pending_basket.rs:266",
+    "quote": "if folio_token_account.mint == Pubkey::default() {",
+    "reason": "The guard is on folio_basket's token mint, not on user_pending_basket's: with a mint in the user's basket and none in the folio basket every round is skipped and the comparison is never made."
+   }
+  },
+  {
+   "id": "n-064",
+   "type": "binding",
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "final": "correct",
+   "reader_a": {
+    "id": "n-064",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:170",
+    "quote": "if msol_token_partner_account.mint != *msol_mint_pk {",
+    "reason": "update_referral calls the helper with global_state.msol_mint_account only inside the branch taken when one of the two stored addresses changes, as stated."
+   },
+   "reader_b": {
+    "id": "n-064",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:170",
+    "quote": "if msol_token_partner_account.mint != *msol_mint_pk {",
+    "reason": "The new token account's mint must equal global_state.msol_mint_account whenever either stored partner key changes, which is the `if` around the call."
+   }
+  }
+ ]
+}

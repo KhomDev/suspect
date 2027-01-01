@@ -1,0 +1,83 @@
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: move (experimental: checks and gaps may be wrong); 4 instructions; 13 accounts; 0 unbound; 82 LOC
+
+instruction deposit [sources/vault.move:41-44]
+  vault                    Account<Vault>               writable  [sources/vault.move:41]
+      constraint: mut                                      [sources/vault.move:41] at attribute
+  payment                  Coin                         read-only  [sources/vault.move:41]
+
+instruction set_fee_recipient [sources/vault.move:46-55]
+  _cap                     Signer                       read-only, signer  [sources/vault.move:47]
+      constraint: signer                                   [sources/vault.move:47] at attribute
+      constraint: capability = AdminCap                    [sources/vault.move:47] at attribute
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:48] at handler
+      bound to:   vault (guard `key-eq`)
+  vault                    Account<Vault>               writable  [sources/vault.move:48]
+      constraint: mut                                      [sources/vault.move:48] at attribute
+      constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:48] at attribute
+      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:48] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:52] at handler
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:48] at handler
+      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [sources/vault.move:49]
+      constraint: constraint = checked(recipient)          [sources/vault.move:49] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:53] at handler
+  tx_sender                Signer                       read-only, signer  [sources/vault.move:46-55]
+      constraint: signer                                   [sources/vault.move:46-55] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:52] at handler
+      bound to:   vault (guard `key-eq`)
+  required signer: _cap [sources/vault.move:47] at attribute
+  required signer: tx_sender [sources/vault.move:46-55] at attribute
+
+instruction withdraw [sources/vault.move:57-70]
+  _cap                     Signer                       read-only, signer  [sources/vault.move:58]
+      constraint: signer                                   [sources/vault.move:58] at attribute
+      constraint: capability = AdminCap                    [sources/vault.move:58] at attribute
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:59] at handler
+      bound to:   vault (guard `key-eq`)
+  vault                    Account<Vault>               writable  [sources/vault.move:59]
+      constraint: mut                                      [sources/vault.move:59] at attribute
+      constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:59] at attribute
+      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:59] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:64] at handler
+      guard:      balance::value(&vault.balance) >= amount [sources/vault.move:66] at handler
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:59] at handler
+      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+  recipient                UncheckedAccount             read-only  [sources/vault.move:61]
+      constraint: constraint = checked(recipient)          [sources/vault.move:61] at attribute
+      guard:      recipient != @0x0                        [sources/vault.move:65] at handler
+  tx_sender                Signer                       read-only, signer  [sources/vault.move:57-70]
+      constraint: signer                                   [sources/vault.move:57-70] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:64] at handler
+      bound to:   vault (guard `key-eq`)
+  required signer: _cap [sources/vault.move:58] at attribute
+  required signer: tx_sender [sources/vault.move:57-70] at attribute
+
+instruction set_fee_bps [sources/vault.move:72-81]
+  _cap                     Signer                       read-only, signer  [sources/vault.move:73]
+      constraint: signer                                   [sources/vault.move:73] at attribute
+      constraint: capability = AdminCap                    [sources/vault.move:73] at attribute
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:74] at handler
+      bound to:   vault (guard `key-eq`)
+  vault                    Account<Vault>               writable  [sources/vault.move:74]
+      constraint: mut                                      [sources/vault.move:74] at attribute
+      constraint: constraint = vault.admin == tx_sender.key() [sources/vault.move:74] at attribute
+      constraint: constraint = vault.capability == _cap.key() [sources/vault.move:74] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:78] at handler
+      guard:      _cap (AdminCap) authorizes vault         [sources/vault.move:74] at handler
+      bound to:   _cap (field equality); _cap (guard `key-eq`); tx_sender (field equality); tx_sender (guard `key-eq`)
+  tx_sender                Signer                       read-only, signer  [sources/vault.move:72-81]
+      constraint: signer                                   [sources/vault.move:72-81] at attribute
+      guard:      vault.admin == tx_sender.key()           [sources/vault.move:78] at handler
+      bound to:   vault (guard `key-eq`)
+  required signer: _cap [sources/vault.move:73] at attribute
+  required signer: tx_sender [sources/vault.move:72-81] at attribute
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+  2 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
+
+bodies read: 4 of 4; places that could not be followed: 0
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

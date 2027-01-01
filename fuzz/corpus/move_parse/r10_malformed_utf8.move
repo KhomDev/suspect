@@ -1,0 +1,3 @@
+ÿþ€
+module fuzz::bad_utf8 { public entry fun f(x: &mut u64) { *x = 1; } }
+Ã(

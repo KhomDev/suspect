@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.KhomDev/suspect",
+  "title": "suspect",
+  "description": "Lists the checks on each account of an Anchor program, and the checks a change removes.",
+  "version": "1.0.0-rc.1",
+  "repository": {
+    "url": "https://github.com/KhomDev/suspect",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "suspect",
+      "version": "1.0.0-rc.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Start the MCP server instead of the command-line tool."
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "SUSPECT_MCP_ROOT",
+          "description": "Refuse a path, or the git data of a repository, that leads outside this directory.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        },
+        {
+          "name": "SUSPECT_MCP_TIMEOUT_SECS",
+          "description": "Stop a run after this many seconds (1 to 3600, default 120).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "number"
+        },
+        {
+          "name": "SUSPECT_BIN",
+          "description": "The suspect program to run (default: next to suspect-mcp, then PATH).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}

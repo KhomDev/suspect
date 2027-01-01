@@ -1,0 +1,494 @@
+{
+ "accepted": [
+  {
+   "number": 4,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "974a7b7e2890519e5f7052999a93d2eb43b240a5",
+   "program_path": "programs/phalnx",
+   "instruction": "agent_transfer",
+   "account": "agent",
+   "check": "vault.has_permission(&ctx.accounts.agent.key(), &ActionType::Transfer),",
+   "place": "programs/phalnx/src/instructions/agent_transfer.rs:87",
+   "what": "The signing agent must now hold the Transfer permission in the vault; before, any registered agent could transfer.",
+   "old_program_path": "programs/agent-shield"
+  },
+  {
+   "number": 8,
+   "repo": "Nexgent-ai/Nexgent-token-lock",
+   "commit": "2c3f76a6e5238cb5ab5467a55d7c7d45a1fa6d4e",
+   "program_path": "programs/nexgent-token-lock-program",
+   "instruction": "initialize_lock",
+   "account": "vault_token_account",
+   "check": "constraint = vault_token_account.key() == NEXGENT_VAULT @ LockError::InvalidVault,",
+   "place": "programs/nexgent-token-lock-program/src/lib.rs:137",
+   "what": "The vault token account must now be the hardcoded vault; before, it was an unchecked AccountInfo.",
+   "old_program_path": "programs/nexgent-token-lock-program"
+  },
+  {
+   "number": 12,
+   "repo": "SolanaAEP/saep",
+   "commit": "ee51423ba86f3f545ff1ce09bd7ea473f2b3eecb",
+   "program_path": "programs/template_registry",
+   "instruction": "claim_rental_revenue",
+   "account": "author_token_account",
+   "check": "constraint = author_token_account.owner == template.author @ TemplateRegistryError::Unauthorized,",
+   "place": "programs/template_registry/src/instructions/claim_rental_revenue.rs:40",
+   "what": "The token account that receives the author's revenue must now belong to the template author; before, only its mint was checked.",
+   "old_program_path": "programs/template_registry"
+  },
+  {
+   "number": 20,
+   "repo": "alrimarleskovar/RoundFinancial",
+   "commit": "44780aa3be528aecb42d40b71ec456371b6248c2",
+   "program_path": "programs/roundfi-yield-kamino",
+   "instruction": "deposit",
+   "account": "reserve_liquidity_mint",
+   "check": "#[account(address = state.underlying_mint @ YieldKaminoError::MintMismatch)]",
+   "place": "programs/roundfi-yield-kamino/src/lib.rs:603",
+   "what": "The instruction now takes the reserve liquidity mint and requires it to be the vault's underlying mint; the account itself is new in this commit.",
+   "old_program_path": "programs/roundfi-yield-kamino"
+  },
+  {
+   "number": 24,
+   "repo": "lamentierschweinchen/kommit",
+   "commit": "65f9c833da08a40544095c3b602d697a5e638f1b",
+   "program_path": "programs/kommit",
+   "instruction": "harvest",
+   "account": "escrow_token_account",
+   "check": "seeds = [Commitment::ESCROW_SEED, project.key().as_ref()],",
+   "place": "programs/kommit/src/instructions/harvest.rs:55",
+   "what": "The instruction now routes through the project's escrow account and requires it to be the project's escrow PDA; the account itself is new to this instruction in this commit.",
+   "old_program_path": "programs/kommit"
+  },
+  {
+   "number": 34,
+   "repo": "KelvinThai/drift_fork",
+   "commit": "1fb6e523e23b5ca3d23c20883e843c766d518472",
+   "program_path": "programs/drift",
+   "instruction": "update_perp_market_oracle",
+   "account": "amm_cache",
+   "check": "seeds = [AMM_POSITIONS_CACHE.as_ref()],",
+   "place": "programs/drift/src/instructions/admin.rs:5770",
+   "what": "The instruction now also updates the AMM cache and requires it to be the cache PDA; the account itself is new to this instruction in this commit.",
+   "old_program_path": "programs/drift"
+  },
+  {
+   "number": 35,
+   "repo": "Tora-Build/soo",
+   "commit": "78280b9d37100b688a9230dafdb810b7de4473c7",
+   "program_path": "packages/programs-core/programs/sooth_launchpad",
+   "instruction": "create_market",
+   "account": "usdc_mint",
+   "check": "#[account(address = sooth_market::USDC_MINT_DEVNET)]",
+   "place": "packages/programs-core/programs/sooth_launchpad/src/instructions/create_market.rs:139",
+   "what": "The USDC mint must now be the pinned mint address; before, any mint account was accepted.",
+   "old_program_path": "packages/programs-core/programs/sooth_launchpad"
+  },
+  {
+   "number": 44,
+   "repo": "ar-io/ar-io-solana-contracts",
+   "commit": "23ec50d822319ed44f9977ceb2bf3b6452e777b1",
+   "program_path": "programs/ario-arns",
+   "instruction": "reassign_name",
+   "account": "ant_asset",
+   "check": "constraint = ant_asset.key() == arns_record.ant @ ArnsError::InvalidAntAsset,",
+   "place": "programs/ario-arns/src/instructions/manage.rs:611",
+   "what": "The caller must now hold the asset bound to the name, and this constraint pins that asset to the record; before, the caller was compared with a stored owner. The account itself is new to this instruction in this commit.",
+   "old_program_path": "programs/ario-arns"
+  },
+  {
+   "number": 55,
+   "repo": "rz1989s/meteora-cp-amm-fee-routing",
+   "commit": "a8a26e972792767e377fe83b3db4a5e3b63b1c73",
+   "program_path": "programs/fee-routing",
+   "instruction": "distribute_fees",
+   "account": "treasury_token_a",
+   "check": "treasury_account_a.mint == ctx.accounts.token_a_mint.key(),",
+   "place": "programs/fee-routing/src/instructions/distribute_fees.rs:150",
+   "what": "The treasury token A account must now hold the mint passed as token_a_mint; before, only its owner was compared.",
+   "old_program_path": "programs/fee-routing"
+  },
+  {
+   "number": 56,
+   "repo": "A2AXdev/solvo",
+   "commit": "58e2223b80296e972d7a22fb7c740b474cacb7b9",
+   "program_path": "programs/solvo",
+   "instruction": "claim",
+   "account": "provider_ata",
+   "check": "token::authority = provider,",
+   "place": "programs/solvo/src/instructions/claim.rs:102",
+   "what": "The token account that receives the claimed amount must now belong to the signing provider; before, any token account of the USDC mint was accepted.",
+   "old_program_path": "programs/solvo"
+  },
+  {
+   "number": 64,
+   "repo": "ayushcodes1729/health_fun",
+   "commit": "60cccb19ea8b3b5704e2334f46d2ec8df09b3442",
+   "program_path": "programs/health_fun",
+   "instruction": "deposit_to_vault",
+   "account": "stake_account",
+   "check": "has_one = mint,",
+   "place": "programs/health_fun/src/instructions/stake.rs:68",
+   "what": "The mint must now be the one stored in the user's stake account; before, the stored mint was never compared.",
+   "old_program_path": "programs/health_fun"
+  },
+  {
+   "number": 65,
+   "repo": "gabrhnz/wira",
+   "commit": "a641343502024958c195cd9eaaa885515b8bc41d",
+   "program_path": "programs/freelance-ve",
+   "instruction": "refund_order",
+   "account": "order",
+   "check": "has_one = client @ FreelanceError::Unauthorized,",
+   "place": "programs/freelance-ve/src/lib.rs:406",
+   "what": "Only the client stored in the order can now sign the refund; before, any signer could.",
+   "old_program_path": "programs/freelance-ve"
+  },
+  {
+   "number": 68,
+   "repo": "skysail-labs/darknyx",
+   "commit": "3b272215f6cc2e59ef99fe031dae1d2ab9643e7c",
+   "program_path": "programs/vault",
+   "instruction": "close_batch_validity_marker",
+   "account": "marker",
+   "check": "constraint = marker.payer == *authority.address() @ VaultError::Unauthorized,",
+   "place": "programs/vault/src/instructions/close_batch_validity_marker.rs:59",
+   "what": "The signer must now be the payer stored in the marker; before, any signer could close an expired marker.",
+   "old_program_path": "programs/vault"
+  },
+  {
+   "number": 74,
+   "repo": "dashmfer/App-Market",
+   "commit": "532b5fc9080311c40c67df55b14f7ef2c0f7b940",
+   "program_path": "programs/app-market",
+   "instruction": "confirm_receipt",
+   "account": "treasury",
+   "check": "ctx.accounts.treasury.key() == ctx.accounts.config.treasury,",
+   "place": "programs/app-market/src/lib.rs:379",
+   "what": "The account that receives the platform fee must now be the treasury stored in the config; before, any account was accepted.",
+   "old_program_path": "programs/app-market"
+  },
+  {
+   "number": 80,
+   "repo": "rade-nugroho/ARES-AGENT",
+   "commit": "75b6c74d6a8ba8efe28a2da4074a93c2970a2ae2",
+   "program_path": "programs/evidence_registry",
+   "instruction": "verify_evidence",
+   "account": "evidence_registry",
+   "check": "has_one = authority,",
+   "place": "programs/evidence_registry/src/lib.rs:127",
+   "what": "The signing authority must now equal the authority stored in the registry; before, it was tied to the registry only through the address seeds.",
+   "old_program_path": "programs/evidence_registry"
+  },
+  {
+   "number": 81,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "77a9ed7031d8130518c779487e46d659d7a478a9",
+   "program_path": "programs/agent-shield",
+   "instruction": "finalize_session",
+   "account": "policy",
+   "check": "seeds = [b\"policy\", vault.key().as_ref()],",
+   "place": "programs/agent-shield/src/instructions/finalize_session.rs:45",
+   "what": "The instruction now takes the policy account and accepts only the one derived from the vault; before, it took no policy account.",
+   "old_program_path": "programs/agent-shield"
+  }
+ ],
+ "rejected": [
+  {
+   "number": 1,
+   "reason": "Token-2022 rebuild: vault_a and vault_b keep the same associated_token constraints (init_if_needed became mut); no new account check on an existing instruction"
+  },
+  {
+   "number": 2,
+   "reason": "Only economic limits on launch configuration values; no account or signer check"
+  },
+  {
+   "number": 3,
+   "reason": "Not Anchor: database backup code"
+  },
+  {
+   "number": 5,
+   "reason": "Not Anchor: swap command line client"
+  },
+  {
+   "number": 6,
+   "reason": "New chat program; the two changes to the existing token bonding program only rename a CPI field"
+  },
+  {
+   "number": 7,
+   "reason": "Refactor: the same upgrade authority constraints moved into a nested struct"
+  },
+  {
+   "number": 9,
+   "reason": "Not Anchor: login service"
+  },
+  {
+   "number": 10,
+   "reason": "Not Anchor: off-chain quote library"
+  },
+  {
+   "number": 11,
+   "reason": "Only CHECK comments, a program id and build shims; no constraint added"
+  },
+  {
+   "number": 13,
+   "reason": "Teaching example: adds instructions that are vulnerable on purpose for a fuzzing demo"
+  },
+  {
+   "number": 14,
+   "reason": "Not Anchor: network transport"
+  },
+  {
+   "number": 15,
+   "reason": "Not Anchor: Soroban contracts"
+  },
+  {
+   "number": 16,
+   "reason": "create_vault's signer rule is loosened (admin and upgrade authority became admin or upgrade authority); migrate_agent is a new instruction"
+  },
+  {
+   "number": 17,
+   "reason": "New demo program for a scanner; no earlier instruction"
+  },
+  {
+   "number": 18,
+   "reason": "No check added: the compliance hook's existing PDA comparison now derives from the token account owner instead of the transfer authority; the rest are amount, price and rent changes"
+  },
+  {
+   "number": 19,
+   "reason": "Only explanatory comments; every check already existed"
+  },
+  {
+   "number": 21,
+   "reason": "Only boxes accounts to save stack; same constraints"
+  },
+  {
+   "number": 22,
+   "reason": "Only removes lint attributes and comments"
+  },
+  {
+   "number": 23,
+   "reason": "Whole program is new in this commit"
+  },
+  {
+   "number": 25,
+   "reason": "Not Anchor: Miden protocol"
+  },
+  {
+   "number": 26,
+   "reason": "Detector source and its sample inputs, not a program"
+  },
+  {
+   "number": 27,
+   "reason": "Not Anchor: git node"
+  },
+  {
+   "number": 28,
+   "reason": "Not Anchor: login service"
+  },
+  {
+   "number": 29,
+   "reason": "Not Anchor: certificate host tools"
+  },
+  {
+   "number": 30,
+   "reason": "Only boxes accounts and renames handlers; same constraints"
+  },
+  {
+   "number": 31,
+   "reason": "Not Anchor: bridge runtime"
+  },
+  {
+   "number": 32,
+   "reason": "Detector source and its sample inputs, not a program"
+  },
+  {
+   "number": 33,
+   "reason": "Not Anchor: build tool"
+  },
+  {
+   "number": 36,
+   "reason": "Test fixture that reproduces a known exploit"
+  },
+  {
+   "number": 37,
+   "reason": "Not Anchor: Tari wallet"
+  },
+  {
+   "number": 38,
+   "reason": "Not Anchor: Tauri plugin"
+  },
+  {
+   "number": 39,
+   "reason": "Only comments change"
+  },
+  {
+   "number": 40,
+   "reason": "Not Anchor: molecular surface library"
+  },
+  {
+   "number": 41,
+   "reason": "Only adds a new instruction, update_coordinator_emission_config"
+  },
+  {
+   "number": 42,
+   "reason": "Detector source (vaultlint) and its vulnerable sample programs, not a program someone built."
+  },
+  {
+   "number": 43,
+   "reason": "update and release get has_one = owner, but their handlers already failed on the same comparison before the commit"
+  },
+  {
+   "number": 45,
+   "reason": "Not Anchor: replication runtime"
+  },
+  {
+   "number": 46,
+   "reason": "Detector source (vaultlint) and a sample input."
+  },
+  {
+   "number": 47,
+   "reason": "The added has_one = smart_wallet repeats a key comparison that validate() already made; the rest is moved code and a rename."
+  },
+  {
+   "number": 48,
+   "reason": "pina framework library, not an Anchor program."
+  },
+  {
+   "number": 49,
+   "reason": "4R3S detector source, not an Anchor program."
+  },
+  {
+   "number": 50,
+   "reason": "The associated_token constraints on recipient_token_account are replaced by equivalent address seeds; no new check."
+  },
+  {
+   "number": 51,
+   "reason": "agent_registry is moved and gets new instructions; the instructions that existed before keep the same account checks."
+  },
+  {
+   "number": 52,
+   "reason": "quasar framework and its test programs, not Anchor."
+  },
+  {
+   "number": 53,
+   "reason": "create_pool loses vault inits and gets boxed accounts; init_pool_vaults is a new instruction."
+  },
+  {
+   "number": 54,
+   "reason": "Companion programs that fail on purpose to make fixtures; the only existing instruction, initialize, gets no check."
+  },
+  {
+   "number": 57,
+   "reason": "quasar framework library, not an Anchor program."
+  },
+  {
+   "number": 58,
+   "reason": "Native pinocchio program, not Anchor."
+  },
+  {
+   "number": 59,
+   "reason": "Not a Solana program (ad server release tooling)."
+  },
+  {
+   "number": 60,
+   "reason": "Not a Solana program (archive tool)."
+  },
+  {
+   "number": 61,
+   "reason": "Adds only a guard against calls from other programs to 28 handlers; it does not decide which account or signer is accepted."
+  },
+  {
+   "number": 62,
+   "reason": "4R3S detector source, not an Anchor program."
+  },
+  {
+   "number": 63,
+   "reason": "Not a Solana program."
+  },
+  {
+   "number": 66,
+   "reason": "Mock lending, staking and swap programs that stand in for real protocols, so a test fixture; the rest is an off-chain solver."
+  },
+  {
+   "number": 67,
+   "reason": "Not a Solana program (eBPF sensor)."
+  },
+  {
+   "number": 69,
+   "reason": "Not a Solana program (DNSSEC library)."
+  },
+  {
+   "number": 70,
+   "reason": "pina framework library, not an Anchor program."
+  },
+  {
+   "number": 71,
+   "reason": "Sample inputs, clean and vulnerable, for a detector."
+  },
+  {
+   "number": 72,
+   "reason": "Not a Solana program (login service)."
+  },
+  {
+   "number": 73,
+   "reason": "Not a Solana program (mesh network hub)."
+  },
+  {
+   "number": 75,
+   "reason": "Not a Solana program (engine fleet transport)."
+  },
+  {
+   "number": 76,
+   "reason": "Not a Solana program (audio editor)."
+  },
+  {
+   "number": 77,
+   "reason": "4R3S detector source, not an Anchor program."
+  },
+  {
+   "number": 78,
+   "reason": "Transaction diagnosis library, not an Anchor program."
+  },
+  {
+   "number": 79,
+   "reason": "Teaching example of a bug, vulnerable on purpose."
+  },
+  {
+   "number": 82,
+   "reason": "Not a Solana program (identity server)."
+  },
+  {
+   "number": 83,
+   "reason": "Not a Solana program (ledger application)."
+  },
+  {
+   "number": 84,
+   "reason": "4R3S detector source, not an Anchor program."
+  },
+  {
+   "number": 85,
+   "reason": "Teaching example of a bug, vulnerable on purpose; this commit also rewrites it without Anchor."
+  },
+  {
+   "number": 86,
+   "reason": "No Anchor code (0 matches for derive(Accounts) and Context<); native program and its libraries."
+  },
+  {
+   "number": 87,
+   "reason": "Detector source (vaultlint), not an Anchor program."
+  },
+  {
+   "number": 88,
+   "reason": "Native pinocchio program, not Anchor."
+  },
+  {
+   "number": 89,
+   "reason": "pina framework, its examples and generated clients, not Anchor."
+  },
+  {
+   "number": 90,
+   "reason": "Learning repository with practice exercises, not a program someone built."
+  }
+ ]
+}

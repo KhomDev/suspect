@@ -1,0 +1,36 @@
+{
+  "D_fix": "1/2",
+  "amendment": "eval/PREREGISTRATION_AMENDMENT_10_ROUTE_L_FIXTURES.md",
+  "dev_runs": "not run: polarity failed (A9.6.1, A10.5)",
+  "insecure": {
+    "fixture": "examples/sx08-lifecycle",
+    "gate_state": "passed",
+    "hypothesis_id": "SX08-18a1e4553523fe52",
+    "note": "control=ok\nattack=ok\n",
+    "observed": "control=ok; attack=ok",
+    "reason": null,
+    "status": "refuted"
+  },
+  "polarity_holds": false,
+  "schema": "suspect.eval.confirm-a10-fixtures/v1",
+  "secure": {
+    "cross_run": {
+      "gate_state": "passed",
+      "observed": "control=err:InstructionError(0, Custom(2003)); attack=err:InstructionError(0, Custom(2003))",
+      "reason": "control-failed",
+      "status": "unconfirmed"
+    },
+    "fixture": "examples/sx08-lifecycle-fixed",
+    "scan_level": "no addressable hypothesis",
+    "scan_mechanisms": [
+      "signer-missing"
+    ]
+  },
+  "toolchain": {
+    "anchor_lang": "=0.31.1",
+    "litesvm": "=0.6.1",
+    "realism_gate": "realism-gate 1.6.0",
+    "solana_cli": "2.1.21",
+    "solana_sdk_runner": "=2.2.1"
+  }
+}

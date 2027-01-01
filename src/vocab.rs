@@ -1,12 +1,3 @@
-//! SX-V: the mechanism vocabulary.
-//!
-//! The closed set is priorart's 20 root-cause ids, verbatim, plus the Solana
-//! extensions. `vocab/mechanisms.yaml` is the committed human-readable copy and
-//! the mapping table; this module is what the code enforces. A unit test keeps
-//! the two in sync by checking counts and the mapping targets.
-
-/// priorart's 20 root-cause ids, verbatim, in the order `vocab/taxonomy.yaml`
-/// lists them.
 pub const PRIORART: [&str; 20] = [
     "reentrancy",
     "rounding-precision",
@@ -30,7 +21,6 @@ pub const PRIORART: [&str; 20] = [
     "pause-freeze",
 ];
 
-/// Solana extensions, each mapping to one priorart root cause.
 pub const SOLANA_EXTENSIONS: [(&str, &str); 16] = [
     ("account-owner-unchecked", "access-control"),
     ("account-type-confusion", "access-control"),
@@ -50,22 +40,16 @@ pub const SOLANA_EXTENSIONS: [(&str, &str); 16] = [
     ("stale-state", "accounting-desync"),
 ];
 
-/// Every mechanism id, priorart first then extensions.
 pub fn all() -> impl Iterator<Item = &'static str> {
     PRIORART
         .into_iter()
         .chain(SOLANA_EXTENSIONS.into_iter().map(|(id, _)| id))
 }
 
-/// Whether `id` is in the closed vocabulary.
 pub fn is_known(id: &str) -> bool {
     all().any(|k| k == id)
 }
 
-/// Collapse a mechanism to its priorart root cause. A priorart id maps to
-/// itself; an extension maps through the committed table; anything unknown
-/// falls back to `access-control` is NOT acceptable, so this returns `None` and
-/// the caller must treat the hypothesis as invalid.
 pub fn maps_to(id: &str) -> Option<&'static str> {
     if let Some(p) = PRIORART.into_iter().find(|k| *k == id) {
         return Some(p);
@@ -76,7 +60,6 @@ pub fn maps_to(id: &str) -> Option<&'static str> {
         .map(|(_, p)| p)
 }
 
-/// A short, human definition for a mechanism (used in `explain` and cards).
 pub fn definition(id: &str) -> &'static str {
     match id {
         "account-owner-unchecked" => {

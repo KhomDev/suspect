@@ -1,0 +1,87 @@
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: solidity (experimental: checks and gaps may be wrong); 7 instructions; 15 accounts; 1 unbound; 72 LOC
+
+instruction receive [src/Vault.sol:32-35]
+  self                     Account<Vault>               writable  [src/Vault.sol:32-35]
+      constraint: mut                                      [src/Vault.sol:32-35] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:33] at handler
+      bound to:   msg_sender (guard `key-eq`)
+  msg_sender               Signer                       read-only, signer  [src/Vault.sol:32-35]
+      constraint: signer                                   [src/Vault.sol:32-35] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:33] at handler
+      bound to:   self (guard `key-eq`)
+  required signer: msg_sender [src/Vault.sol:32-35] at attribute
+
+instruction deposit [src/Vault.sol:37-40]
+  self                     Account<Vault>               writable  [src/Vault.sol:37-40]
+      constraint: mut                                      [src/Vault.sol:37-40] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:38] at handler
+      bound to:   msg_sender (guard `key-eq`)
+  msg_sender               Signer                       read-only, signer  [src/Vault.sol:37-40]
+      constraint: signer                                   [src/Vault.sol:37-40] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:38] at handler
+      bound to:   self (guard `key-eq`)
+  required signer: msg_sender [src/Vault.sol:37-40] at attribute
+
+instruction setFeeRecipient [src/Vault.sol:42-46]
+  self                     Account<Vault>               writable  [src/Vault.sol:42-46]
+      constraint: mut                                      [src/Vault.sol:42-46] at attribute
+  recipient                UncheckedAccount             read-only  [src/Vault.sol:42]
+      constraint: constraint = checked(recipient)          [src/Vault.sol:42] at attribute
+      guard:      recipient != address(0)                  [src/Vault.sol:43] at handler
+
+instruction sweep [src/Vault.sol:48-52]
+  self                     Account<Vault>               read-only  [src/Vault.sol:48-52]
+  token                    Other<IERC20>                read-only  [src/Vault.sol:48]
+      constraint: constraint = checked(token)              [src/Vault.sol:48] at attribute
+      guard:      token.transfer(to, amount)               [src/Vault.sol:50] at handler
+      bound to:   to (guard `require`)
+  to                       UncheckedAccount             read-only  [src/Vault.sol:48]
+      constraint: constraint = checked(to)                 [src/Vault.sol:48] at attribute
+      guard:      token.transfer(to, amount)               [src/Vault.sol:50] at handler
+      bound to:   token (guard `require`)
+  not followed: library/external call `token.balanceOf` not resolved [src/Vault.sol:49]
+
+instruction withdraw [src/Vault.sol:54-60]
+  self                     Account<Vault>               writable  [src/Vault.sol:54-60]
+      constraint: mut                                      [src/Vault.sol:54-60] at attribute
+      guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:55] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:58] at handler
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/Vault.sol:54-60]
+      constraint: signer                                   [src/Vault.sol:54-60] at attribute
+      guard:      self.balances [msg_sender] >= amount     [src/Vault.sol:55] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/Vault.sol:58] at handler
+      bound to:   self (guard `key-eq`); self (guard `signer`)
+  required signer: msg_sender [src/Vault.sol:54-60] at attribute
+  not followed: low-level `sender.call` target/effects not resolved [src/Vault.sol:56]
+
+instruction execute [src/Vault.sol:62-66]
+  self                     Account<Vault>               read-only  [src/Vault.sol:62-66]
+  target                   UncheckedAccount             read-only  [src/Vault.sol:62]
+      bound to:   nothing
+  accounts with no binding to anything: target
+  no signer: this instruction moves tokens or lamports, and no account is declared or checked as a signer [src/Vault.sol:63]
+  not followed: low-level `target.delegatecall` target/effects not resolved [src/Vault.sol:63]
+  examined: src/Vault.sol:62-66
+
+instruction setFeeBps [src/Vault.sol:68-71]
+  self                     Account<Vault>               writable  [src/Vault.sol:68-71]
+      constraint: mut                                      [src/Vault.sol:68-71] at attribute
+      constraint: constraint = self.owner == msg_sender.key() [src/Vault.sol:68-71] at attribute
+      guard:      msg_sender == self.owner                 [src/Vault.sol:22] at helper
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/Vault.sol:68-71]
+      constraint: signer                                   [src/Vault.sol:68-71] at attribute
+      guard:      msg_sender == self.owner                 [src/Vault.sol:22] at helper
+      bound to:   self (guard `signer`)
+  required signer: msg_sender [src/Vault.sol:68-71] at attribute
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+  1 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
+
+bodies read: 7 of 7; places that could not be followed: 3
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

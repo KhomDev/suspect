@@ -1,6 +1,3 @@
-//! Integration tests for `suspect confirm` (Amendment 9). Kill mutants in
-//! src/confirm.rs and the cmd_confirm wiring without needing a .so or LiteSVM.
-
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -330,6 +327,91 @@ fn confirm_resolve_so_picks_up_a_deployed_binary() {
     );
 }
 
+fn initialisation_id(program: &std::path::Path) -> String {
+    let out = run(&[
+        "scan",
+        program.to_str().unwrap(),
+        "--json",
+        "--experimental",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    v["hypotheses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["mechanism"] == "initialisation")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn program_with(root: &std::path::Path, declared_id: &str) -> std::path::PathBuf {
+    let program = root.join("prog");
+    let src = program.join("programs/pool/src");
+    std::fs::create_dir_all(&src).unwrap();
+    let text = std::fs::read_to_string(sx08().join("programs/pool/src/lib.rs")).unwrap();
+    std::fs::write(
+        src.join("lib.rs"),
+        text.replace("SX08MustFire111111111111111111111111111111", declared_id),
+    )
+    .unwrap();
+    program
+}
+
+#[test]
+fn confirm_refuses_to_run_the_harness_inside_the_program_tree() {
+    let root = tempfile::tempdir().unwrap();
+    let program = program_with(root.path(), "11111111111111111111111111111111");
+    let id = initialisation_id(&program);
+    for emit in [program.clone(), program.join("target/new/emit")] {
+        let out = run(&[
+            "confirm",
+            &id,
+            "--program",
+            program.to_str().unwrap(),
+            "--emit",
+            emit.to_str().unwrap(),
+            "--location",
+            "local",
+        ]);
+        assert!(!out.status.success());
+        assert!(
+            stderr(&out).contains("is inside --program"),
+            "{}",
+            stderr(&out)
+        );
+        assert!(!emit.join("runner").exists());
+    }
+}
+
+#[test]
+fn confirm_writes_no_harness_for_an_id_that_is_not_one() {
+    let root = tempfile::tempdir().unwrap();
+    let program = program_with(root.path(), "{std::process::exit(7)}");
+    let id = initialisation_id(&program);
+    let emit = root.path().join("emit");
+    let out = run(&[
+        "confirm",
+        &id,
+        "--program",
+        program.to_str().unwrap(),
+        "--emit",
+        emit.to_str().unwrap(),
+        "--location",
+        "local",
+        "--emit-only",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        v["note"].as_str().unwrap().contains("valid program id"),
+        "{v}"
+    );
+    assert!(!emit.join("route_l_initialisation.rs").exists());
+}
+
 #[cfg(unix)]
 mod fake_tools {
     use super::*;
@@ -343,9 +425,6 @@ mod fake_tools {
         std::fs::set_permissions(&p, perm).unwrap();
     }
 
-    /// Runs confirm (not emit-only) against the insecure fixture with a fake
-    /// .so, a fake `cargo` (prints the harness lines) and an optional fake
-    /// `realism-gate`, all on a private PATH prefix.
     fn confirm_with(cargo_body: &str, gate_body: Option<&str>) -> serde_json::Value {
         let id = scan_init_id();
         let tools = tempfile::tempdir().unwrap();
@@ -389,15 +468,15 @@ mod fake_tools {
 
     #[test]
     fn confirmed_needs_a_passing_gate() {
-        let r = confirm_with(ATTACK_FAILS, Some(GATE_PASS));
+        let r = confirm_with(ATTACK_OK, Some(GATE_PASS));
         assert_eq!(r["status"], "confirmed", "{r}");
         assert_eq!(r["gate"]["state"], "passed");
-        assert!(r["observed"].as_str().unwrap().contains("attack=err"));
+        assert!(r["observed"].as_str().unwrap().contains("attack=ok"));
     }
 
     #[test]
     fn no_gate_on_path_never_confirms() {
-        let r = confirm_with(ATTACK_FAILS, None);
+        let r = confirm_with(ATTACK_OK, None);
         assert_eq!(r["status"], "unconfirmed", "{r}");
         assert_eq!(r["reason"], "harness-gate-failed");
         assert_eq!(r["gate"]["state"], "unavailable");
@@ -405,22 +484,22 @@ mod fake_tools {
 
     #[test]
     fn a_gate_whose_version_probe_fails_is_unavailable() {
-        let r = confirm_with(ATTACK_FAILS, Some(GATE_BROKEN));
+        let r = confirm_with(ATTACK_OK, Some(GATE_BROKEN));
         assert_eq!(r["gate"]["state"], "unavailable", "{r}");
         assert_eq!(r["reason"], "harness-gate-failed");
     }
 
     #[test]
     fn a_failing_gate_blocks_before_running() {
-        let r = confirm_with(ATTACK_FAILS, Some(GATE_FAIL));
+        let r = confirm_with(ATTACK_OK, Some(GATE_FAIL));
         assert_eq!(r["status"], "unconfirmed", "{r}");
         assert_eq!(r["reason"], "harness-gate-failed");
         assert_eq!(r["gate"]["state"], "failed");
     }
 
     #[test]
-    fn attack_success_is_refuted() {
-        let r = confirm_with(ATTACK_OK, Some(GATE_PASS));
+    fn attack_rejection_is_refuted() {
+        let r = confirm_with(ATTACK_FAILS, Some(GATE_PASS));
         assert_eq!(r["status"], "refuted", "{r}");
     }
 

@@ -1,11 +1,10 @@
-//! The `suspect` command tree.
-
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Args, Parser, Subcommand};
 
+use crate::diff::{self, ChangeKind};
 use crate::render;
 use crate::scan::{self, FrameworkChoice};
 
@@ -13,7 +12,7 @@ use crate::scan::{self, FrameworkChoice};
 #[command(
     name = "suspect",
     version,
-    about = "Ranked, falsifiable hypotheses for Solana and Solidity programs. Never a verdict."
+    about = "Maps which checks bind each account in an Anchor program, and shows when a change removes one. It asks questions; it never gives a verdict. Other frameworks are experimental."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -22,75 +21,177 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    /// Scan a target tree and print ranked hypotheses.
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: print ranked hypotheses for a target tree")]
     Scan(ScanArgs),
-    /// Explain why a generator exists and how it can be wrong.
+    #[command(hide = true)]
+    #[command(
+        about = "Experimental and frozen: explain why a generator exists and how it can be wrong"
+    )]
     Explain { id: String },
-    /// Emit the falsifier and the realism-gate/priorart hand-off for a hypothesis.
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: emit the falsifier for a hypothesis")]
     Falsify(FalsifyArgs),
-    /// Run the experiment a hypothesis names (Route L). Never a verdict.
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: run the experiment a hypothesis names")]
     Confirm(ConfirmArgs),
-    /// Print a bounded question card for a hypothesis.
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: print a question card for a hypothesis")]
     Card(CardArgs),
-    /// Kill ledger (local, append-only). Not implemented in this build.
-    Ledger {
-        #[command(subcommand)]
-        cmd: LedgerCmd,
-    },
-    /// Print only the coverage map.
+    #[command(hide = true)]
+    #[command(about = "Experimental and frozen: print what the hypothesis generators examined")]
     Coverage(ScanArgs),
-    /// Print the account-constraint map: every account, the constraints and
-    /// guards bound to it and where each was enforced, the accounts with no
-    /// binding, and the cross-instruction disagreements. Never a verdict.
+    #[command(
+        about = "Map every account of every instruction: what checks it, on which paths, and what no check was found for. Anchor is supported; every other framework is experimental"
+    )]
     Map(MapArgs),
+    #[command(
+        about = "Show which account checks a change removes, weakens or adds, instruction by instruction",
+        after_help = DIFF_EXIT_CODES
+    )]
+    Diff(DiffArgs),
+    #[command(about = "Start the MCP server over stdio; the same as running suspect-mcp")]
+    Mcp,
+}
+
+const DIFF_EXIT_CODES: &str = "Exit codes:
+  0  the two versions were compared
+  2  an error: a path, a revision or an argument was wrong, and nothing was compared; or --fail-on was
+     given and a file of the new version that is not the same in the old one could not be read
+  3  --fail-on was given and the diff holds a change of one of those kinds";
+const FOUND_WHAT_FAIL_ON_NAMES: u8 = 3;
+
+#[derive(Args)]
+pub struct DiffArgs {
+    #[arg(
+        help = "The old and the new version, as two directories or files; with --git, the repository instead (default: the current directory)"
+    )]
+    #[arg(num_args = 0..=2, value_name = "PATH")]
+    pub paths: Vec<PathBuf>,
+    #[arg(
+        long,
+        value_name = "OLD..NEW",
+        help = "Compare two revisions of a git repository; the working tree is not read or changed"
+    )]
+    pub git: Option<String>,
+    #[arg(
+        help = "auto|anchor, or an experimental frontend: native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
+    )]
+    #[arg(long, alias = "frontend", default_value = "auto")]
+    pub framework: String,
+    #[arg(
+        long,
+        value_enum,
+        value_delimiter = ',',
+        value_name = "KIND",
+        help = "Exit with code 3 when the diff holds a change of this kind (repeatable, or separated by commas)"
+    )]
+    pub fail_on: Vec<ChangeKind>,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the diff as JSON (suspect.diff/v1)"
+    )]
+    pub json: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Print the diff as text; this is the default"
+    )]
+    pub text: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the diff as SARIF 2.1.0; every result is level note"
+    )]
+    pub sarif: bool,
 }
 
 #[derive(Args)]
 pub struct MapArgs {
-    /// Target directory or file.
+    #[arg(help = "Target directory or file")]
     #[arg(default_value = ".")]
     pub target: PathBuf,
-    /// Framework: auto|anchor|native|pinocchio|solidity.
-    #[arg(long, default_value = "auto")]
+    #[arg(
+        help = "auto|anchor, or an experimental frontend: native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
+    )]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
-    #[arg(long, group = "format")]
+    #[arg(
+        long,
+        group = "format",
+        help = "Print every account, its checks, and the lines that were examined"
+    )]
+    pub full: bool,
+    #[arg(
+        long,
+        group = "format",
+        value_name = "NAME",
+        help = "Print one instruction in full, with the disagreements that name it"
+    )]
+    pub instruction: Option<String>,
+    #[arg(
+        long,
+        group = "format",
+        help = "Print only what could not be read or followed, instruction by instruction"
+    )]
+    pub unresolved: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the whole map as JSON (suspect.map/v2)"
+    )]
     pub json: bool,
-    #[arg(long, group = "format")]
+    #[arg(
+        long,
+        group = "format",
+        help = "Print the one-screen summary; this is the default"
+    )]
     pub text: bool,
+    #[arg(
+        long,
+        group = "format",
+        help = "Emit the map as SARIF 2.1.0; every result is level note"
+    )]
+    pub sarif: bool,
 }
 
 #[derive(Args, Clone)]
 pub struct ScanArgs {
-    /// Target directory or file.
+    #[arg(help = "Target directory or file")]
     #[arg(default_value = ".")]
     pub target: PathBuf,
-    /// Framework: auto|anchor|native|pinocchio|solidity.
-    #[arg(long, default_value = "auto")]
+    #[arg(
+        help = "auto|anchor, or an experimental frontend: native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm"
+    )]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
-    /// Top-K budget.
+    #[arg(help = "Top-K budget")]
     #[arg(long, default_value_t = 25)]
     pub budget: usize,
-    /// Also emit hypotheses from generators that are gated off by default.
-    /// Each such hypothesis carries `experimental: true` and its gate numbers.
+    #[arg(
+        help = "Also emit hypotheses from generators that are gated off by default. Each such hypothesis carries `experimental: true` and its gate numbers"
+    )]
     #[arg(long)]
     pub experimental: bool,
-    /// priorart dossier (suspect.dossier demotion; not read in this build).
+    #[arg(help = "priorart dossier (suspect.dossier demotion; not read in this build)")]
     #[arg(long)]
     pub dossier: Option<PathBuf>,
-    /// Fork-diff prior, `repo@commit` (not used in this build).
+    #[arg(help = "Fork-diff prior, `repo@commit` (not used in this build)")]
     #[arg(long)]
     pub upstream: Option<String>,
-    /// Kill ledger path (not used in this build).
+    #[arg(help = "Kill ledger path (not used in this build)")]
     #[arg(long)]
     pub ledger: Option<PathBuf>,
-    /// Print the IR JSON instead of a run.
+    #[arg(help = "Print the IR JSON instead of a run")]
     #[arg(long = "dump-ir")]
     pub dump_ir: bool,
-    /// Generator parameter override, `name=value` (repeatable). See
-    /// `data/generator_params.json` for the names and their meanings.
+    #[arg(
+        help = "Generator parameter override, `name=value` (repeatable). See `data/generator_params.json` for the names and their meanings"
+    )]
     #[arg(long = "param", value_name = "NAME=VALUE")]
     pub param: Vec<String>,
-    /// A JSON file of generator parameters (`{"SX06.min_support": 5}`).
+    #[arg(help = "A JSON file of generator parameters (`{\"SX06.min_support\": 5}`)")]
     #[arg(long)]
     pub params: Option<PathBuf>,
     #[arg(long, group = "format")]
@@ -103,45 +204,48 @@ pub struct ScanArgs {
 
 #[derive(Args)]
 pub struct ConfirmArgs {
-    /// Hypothesis id from a run.
+    #[arg(help = "Hypothesis id from a run")]
     pub id: String,
-    /// Program tree to rescan.
+    #[arg(help = "Program tree to rescan")]
     #[arg(long, default_value = ".")]
     pub program: PathBuf,
-    /// Built program binary (.so). When omitted, target/deploy/*.so is tried.
+    #[arg(help = "Built program binary (.so). When omitted, target/deploy/*.so is tried")]
     #[arg(long)]
     pub so: Option<PathBuf>,
-    /// Directory for the generated harness and the JSON result.
+    #[arg(help = "Directory for the generated harness and the JSON result")]
     #[arg(long)]
     pub emit: PathBuf,
-    /// Where confirmation may run: public-ci | local (fail-closed).
+    #[arg(
+        help = "Where this runs: public-ci | local. Recorded in the result; it does not check or restrict the target yet"
+    )]
     #[arg(long)]
     pub location: String,
     #[arg(long, default_value_t = 200)]
     pub budget: usize,
-    /// Include gated-off generators when resolving the hypothesis id.
+    #[arg(help = "Include gated-off generators when resolving the hypothesis id")]
     #[arg(long, default_value_t = true)]
     pub experimental: bool,
-    /// Write the harness but do not compile or run it.
+    #[arg(help = "Write the harness but do not compile or run it")]
     #[arg(long)]
     pub emit_only: bool,
-    /// Generator parameter override, name=value (repeatable), as for scan.
-    /// Needed to resolve ids of shapes that are off by default.
+    #[arg(
+        help = "Generator parameter override (repeatable), as for scan; needed for shapes that are off by default"
+    )]
     #[arg(long = "param", value_name = "NAME=VALUE")]
     pub param: Vec<String>,
 }
 
 #[derive(Args)]
 pub struct FalsifyArgs {
-    /// Hypothesis id from a run.
+    #[arg(help = "Hypothesis id from a run")]
     pub id: String,
-    /// Directory to emit FALSIFY.md, claims.yaml, the skeleton and the stub.
+    #[arg(help = "Directory to emit FALSIFY.md, claims.yaml, the skeleton and the stub")]
     #[arg(long)]
     pub emit: PathBuf,
-    /// Target tree to rescan for the hypothesis.
+    #[arg(help = "Target tree to rescan for the hypothesis")]
     #[arg(long, default_value = ".")]
     pub target: PathBuf,
-    #[arg(long, default_value = "auto")]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
     #[arg(long, default_value_t = 200)]
     pub budget: usize,
@@ -152,33 +256,15 @@ pub struct CardArgs {
     pub id: String,
     #[arg(long, default_value = ".")]
     pub target: PathBuf,
-    #[arg(long, default_value = "auto")]
+    #[arg(long, alias = "frontend", default_value = "auto")]
     pub framework: String,
     #[arg(long, default_value_t = 200)]
     pub budget: usize,
 }
 
-#[derive(Subcommand)]
-pub enum LedgerCmd {
-    Kill {
-        id: String,
-        #[arg(long)]
-        reason: String,
-    },
-    Promote {
-        id: String,
-    },
-    Import {
-        #[arg(long)]
-        file: PathBuf,
-    },
-    Show,
-}
-
-/// Entry point used by the `suspect` binary. Exit 2 on any usage/input error.
 pub fn main_entry() -> ExitCode {
     match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(e) => {
             eprintln!("suspect: {e:#}");
             ExitCode::from(2)
@@ -186,8 +272,10 @@ pub fn main_entry() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<()> {
+fn run(cli: Cli) -> Result<ExitCode> {
     match cli.cmd {
+        Cmd::Diff(args) => return cmd_diff(args),
+        Cmd::Mcp => return cmd_mcp(),
         Cmd::Scan(args) => cmd_scan(args, false),
         Cmd::Coverage(args) => cmd_scan(args, true),
         Cmd::Explain { id } => {
@@ -198,8 +286,87 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Confirm(args) => cmd_confirm(args),
         Cmd::Card(args) => cmd_card(args),
         Cmd::Map(args) => cmd_map(args),
-        Cmd::Ledger { cmd } => cmd_ledger(cmd),
+    }?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn cmd_mcp() -> Result<ExitCode> {
+    let name = format!("suspect-mcp{}", std::env::consts::EXE_SUFFIX);
+    let server = std::env::current_exe()?.with_file_name(name);
+    let status = std::process::Command::new(&server)
+        .status()
+        .with_context(|| format!("cannot start {}", server.display()))?;
+    Ok(if status.success() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
+}
+
+fn cmd_diff(args: DiffArgs) -> Result<ExitCode> {
+    let fw = framework(&args.framework)?;
+    let load = |path: &Path, label: &str| -> Result<crate::ir::Program> {
+        let (program, warnings) =
+            scan::load_program(path, fw).with_context(|| format!("cannot read {label}"))?;
+        for (path, msg) in &warnings {
+            eprintln!("warning: {label}: {path}: {msg}");
+        }
+        Ok(program)
+    };
+    let (labels, old, new) = match (&args.git, args.paths.as_slice()) {
+        (Some(range), repo) if repo.len() < 2 => {
+            let repo = repo.first().map_or(Path::new("."), PathBuf::as_path);
+            let range = diff::git::range(range)?;
+            let read = |rev: &str| -> Result<crate::ir::Program> {
+                let dir = tempfile::tempdir().context("cannot make a temporary directory")?;
+                diff::git::checkout(repo, rev, dir.path())?;
+                load(dir.path(), rev)
+            };
+            let (old, new) = (read(&range.old)?, read(&range.new)?);
+            ((range.old, range.new), old, new)
+        }
+        (None, [old, new]) => {
+            let label = |path: &Path| path.display().to_string().replace('\\', "/");
+            let labels = (label(old), label(new));
+            let (old, new) = (load(old, &labels.0)?, load(new, &labels.1)?);
+            (labels, old, new)
+        }
+        (Some(_), _) => bail!("with --git, give one repository, not two paths"),
+        (None, _) => bail!("give the old and the new version, or --git <old-rev>..<new-rev>"),
+    };
+    let diff = diff::build(
+        &diff::Source {
+            label: &labels.0,
+            program: &old,
+        },
+        &diff::Source {
+            label: &labels.1,
+            program: &new,
+        },
+    )?;
+    if args.json {
+        print!("{}", diff::json(&diff)?);
+    } else if args.sarif {
+        print!("{}", render::sarif::diff_sarif(&diff)?);
+    } else {
+        print!("{}", diff::text(&diff));
     }
+    let not_compared: Vec<String> = diff
+        .new_files_not_compared()
+        .iter()
+        .map(|file| format!("{} ({})", file.file, file.reason))
+        .collect();
+    if !args.fail_on.is_empty() && !not_compared.is_empty() {
+        bail!(
+            "--fail-on cannot be decided, because these files of the new version were not read: {}",
+            not_compared.join(", ")
+        );
+    }
+    Ok(if diff.has_any(&args.fail_on) {
+        ExitCode::from(FOUND_WHAT_FAIL_ON_NAMES)
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
 fn cmd_map(args: MapArgs) -> Result<()> {
@@ -211,15 +378,23 @@ fn cmd_map(args: MapArgs) -> Result<()> {
     let map = crate::map::build(&program);
     if args.json {
         print!("{}", crate::map::json(&map)?);
-    } else {
+    } else if args.sarif {
+        print!("{}", render::sarif::map_sarif(&map)?);
+    } else if args.full {
         print!("{}", crate::map::text(&map));
+    } else if let Some(name) = &args.instruction {
+        print!("{}", crate::map::one_instruction(&map, name)?);
+    } else if args.unresolved {
+        print!("{}", crate::map::unresolved(&map));
+    } else {
+        print!("{}", crate::map::summary(&map));
     }
     Ok(())
 }
 
 fn framework(s: &str) -> Result<FrameworkChoice> {
     FrameworkChoice::parse(s).ok_or_else(|| {
-        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|solidity")
+        anyhow!("unknown framework {s:?}; expected auto|anchor|native|pinocchio|foundry|solidity|vyper|moccasin|move|sui|aptos|cosmwasm")
     })
 }
 
@@ -352,16 +527,6 @@ fn cmd_card(args: CardArgs) -> Result<()> {
     Ok(())
 }
 
-fn cmd_ledger(cmd: LedgerCmd) -> Result<()> {
-    match cmd {
-        LedgerCmd::Show => bail!("ledger support is not implemented in this build"),
-        LedgerCmd::Kill { .. } => bail!("ledger support is not implemented in this build"),
-        LedgerCmd::Promote { .. } => bail!("ledger support is not implemented in this build"),
-        LedgerCmd::Import { .. } => bail!("ledger support is not implemented in this build"),
-    }
-}
-
-/// `suspect explain <SXnn>`: why the generator exists and how it can be wrong.
 pub fn explain(id: &str) -> Result<String> {
     let text = match id {
         "SX01" => {

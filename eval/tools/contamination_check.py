@@ -1,18 +1,4 @@
 #!/usr/bin/env python3
-"""Offline contamination guard for the suspect corpora.
-
-Checks, all offline (prompt 0.3, 3.4 step 6, 4.0):
-  1. No panel repo appears as a benchmark unit, and no benchmark repo appears
-     as a panel program (a panel repo can never be a benchmark unit and the
-     reverse; review 4.0).
-  2. No file under src/, examples/ or tests/ references `eval/**/notes*`, the
-     private labels file name, or a sealed unit id (the private-label firewall).
-  3. Every benchmark unit whose labels are withheld is marked labels_sealed and
-     is not in DEV; every unsealed unit is DEV.
-
-Run: python3 eval/tools/contamination_check.py [--root .]
-Exit 0 iff every check passes.
-"""
 from __future__ import annotations
 
 import argparse
@@ -90,18 +76,6 @@ def _tokens(text: str) -> set[str]:
 
 
 def sensitive_repo_tokens(root: Path) -> dict[str, str]:
-    """Phrases that identify a GATE repo or a live bounty-program panel repo.
-
-    A doc may not name an instruction or state field of one of these next to the
-    repo that holds it: hypotheses on their current code are unpublished (R2-D8,
-    prompt section 7). UNIT-SOURCE repos are deliberately not in this set: a
-    benchmark unit's GT file and function are already published in its sealed
-    inventory, so citing them adds nothing.
-
-    The match is on a distinctive phrase (the program id, or the repo's last
-    path segment), never on a short token: "utils" or "chain" are not evidence
-    that a doc is talking about the repo that owns them.
-    """
     out: dict[str, str] = {}
     pins = root / "eval/panel/pins.json"
     if pins.is_file():
@@ -137,10 +111,13 @@ OUTPUT_COUNT = re.compile(
 )
 
 
+def names_the_repo(line: str, phrase: str) -> bool:
+    inside_an_identifier = "[a-z0-9_]"
+    whole_name = rf"(?<!{inside_an_identifier}){re.escape(phrase)}(?!{inside_an_identifier})"
+    return re.search(whole_name, line) is not None
+
+
 def check_output_counts_on_sensitive_repos(root: Path, errors: list[str]) -> None:
-    """R3-D8, extended: a doc may not put a count of suspect's output next to a
-    live program's name. Class-level wording that does not name the program is
-    the fix, not a narrower rule."""
     phrases = sensitive_repo_tokens(root)
     if not phrases:
         return
@@ -159,7 +136,7 @@ def check_output_counts_on_sensitive_repos(root: Path, errors: list[str]) -> Non
                 continue
             for lineno, line in enumerate(lines, 1):
                 low = line.lower()
-                hit = next((ph for ph in phrases if ph in low), None)
+                hit = next((ph for ph in phrases if names_the_repo(low, ph)), None)
                 if hit is None:
                     continue
                 if OUTPUT_COUNT.search(line):
@@ -188,7 +165,7 @@ def check_named_code_on_sensitive_repos(root: Path, errors: list[str]) -> None:
                 continue
             for lineno, line in enumerate(lines, 1):
                 low = line.lower()
-                hit = next((ph for ph in phrases if ph in low), None)
+                hit = next((ph for ph in phrases if names_the_repo(low, ph)), None)
                 if hit is None:
                     continue
                 code = CODEISH.search(line)
@@ -200,8 +177,6 @@ def check_named_code_on_sensitive_repos(root: Path, errors: list[str]) -> None:
 
 
 def check_privacy(root: Path, errors: list[str]) -> None:
-    """No local path in eval/ or docs/, and no hypothesis text whose span
-    points into a restricted-role repo (prompt section 8)."""
     for base_name in ("eval", "docs"):
         base = root / base_name
         if not base.is_dir():

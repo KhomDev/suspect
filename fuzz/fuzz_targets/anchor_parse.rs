@@ -1,5 +1,4 @@
 #![no_main]
-//! Fuzz the Anchor frontend. It parses untrusted Rust; it must never panic.
 use libfuzzer_sys::fuzz_target;
 use suspect::frontend::anchor;
 

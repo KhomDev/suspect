@@ -1,7 +1,3 @@
-//! Renderer tests for the view paths a fixture happens not to reach: the
-//! BEYOND BUDGET section, a parked sink line, an evidence list, the gate tag,
-//! and the map-first text view.
-
 use std::path::PathBuf;
 
 use suspect::render;

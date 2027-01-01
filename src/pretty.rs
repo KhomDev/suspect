@@ -1,17 +1,3 @@
-//! Display spacing for expression text.
-//!
-//! The frontend keeps expressions as `proc_macro2` token strings
-//! (`vault . authority , authority . key ()`), because every downstream string
-//! parser reads that spelling. This module is the one place that turns that
-//! spelling into ordinary Rust spacing for people. It is a token joiner over
-//! the already-spaced text: deterministic, no parsing, no dependency.
-
-/// Rejoin a `to_token_stream().to_string()` spelling with normal Rust spacing.
-///
-/// `vault . authority , authority . key ()` becomes
-/// `vault.authority, authority.key()`. A `*`, `&`, `-` or `!` is unary (no
-/// space after it) when it starts the text or follows an operator, `(`, `[`
-/// or `,`; otherwise it is a binary operator and keeps one space on each side.
 pub fn rust_spacing(text: &str) -> String {
     let tokens: Vec<&str> = text.split_whitespace().collect();
     let mut out = String::with_capacity(text.len());
@@ -53,8 +39,6 @@ fn is_ident(t: &str) -> bool {
         && t.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
-/// A token a call or index bracket attaches to: an identifier, a closing
-/// bracket, or a macro bang.
 fn is_callee(t: &str) -> bool {
     is_ident(t) || matches!(t, ")" | "]" | ">")
 }

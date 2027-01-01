@@ -1,0 +1,10 @@
+{
+ "n-010": {
+  "label": "wrong",
+  "reason": "The claim says the tie is enforced only sometimes. decrement_build_amount returns an error unless a round of the loop found the mint. So it holds on every path that succeeds, and 'only sometimes' is false."
+ },
+ "n-047": {
+  "label": "wrong",
+  "reason": "The claim says the tie is enforced only sometimes. The handler requires the flag that only a matching round sets. So it holds on every path that succeeds, and 'only sometimes' is false."
+ }
+}

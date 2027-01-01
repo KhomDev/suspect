@@ -1,0 +1,1051 @@
+{
+ "suspect_commit": "0cc123ab04aa440fb3950d087cdabfcc74535885",
+ "drawn_per_type": {
+  "binding": 20,
+  "unbound": 20,
+  "disagreement": 14,
+  "no_signer": 2,
+  "unknown": 20
+ },
+ "claims": [
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "unknown",
+   "claim": "In instruction `create_order` (src/lib.rs:47-53), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:47-53).",
+   "places": [
+    "src/lib.rs:47-53"
+   ],
+   "id": "r4-001",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "magicblock-labs/SOAR",
+   "type": "unbound",
+   "claim": "In instruction `claim_nft_reward` (src/lib.rs:190-192), no check was found for account `new_master_edition` (src/lib.rs:662).",
+   "places": [
+    "src/lib.rs:662",
+    "src/instructions/claim_reward.rs:80-201",
+    "src/lib.rs:190-192",
+    "src/lib.rs:604-675",
+    "src/state/game.rs:40-42",
+    "src/state/player_achievement.rs:34-42",
+    "src/utils.rs:43-74",
+    "src/utils.rs:76-97",
+    "src/utils.rs:99-121",
+    "src/utils.rs:124-187",
+    "src/utils.rs:190-229"
+   ],
+   "id": "r4-002",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "root": "programs/soar"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unbound",
+   "claim": "In instruction `decrease_rewards` (src/lib.rs:205-210), no check was found for account `deposit_mining` (src/instructions/penalties/decrease_rewards.rs:32).",
+   "places": [
+    "src/instructions/penalties/decrease_rewards.rs:32",
+    "src/cpi_instructions.rs:581-610",
+    "src/instructions/penalties/decrease_rewards.rs:10-41",
+    "src/instructions/penalties/decrease_rewards.rs:47-79",
+    "src/lib.rs:205-210"
+   ],
+   "id": "r4-003",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "type": "unknown",
+   "claim": "In instruction `send_message_via_debridge_with_program_sender` (src/lib.rs:307-377), the tool could not follow this place, which may hold a check on `program_sender`, `program_sender_wallet`: the files read hold no body of `sending::set_send_from_account` (src/lib.rs:357-361).",
+   "places": [
+    "src/lib.rs:357-361"
+   ],
+   "id": "r4-004",
+   "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+   "root": "example-program/programs/debridge-solana-sdk-example-program"
+  },
+  {
+   "repo": "magicblock-labs/SOAR",
+   "type": "unbound",
+   "claim": "In instruction `verify_nft_reward` (src/lib.rs:198-200), no check was found for account `collection_metadata` (src/lib.rs:724).",
+   "places": [
+    "src/lib.rs:724",
+    "src/instructions/verify_reward.rs:4-34",
+    "src/lib.rs:198-200",
+    "src/lib.rs:678-732",
+    "src/lib.rs:734-745",
+    "src/utils.rs:36-41",
+    "src/utils.rs:293-330"
+   ],
+   "id": "r4-005",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "root": "programs/soar"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "unknown",
+   "claim": "In instruction `create_event` (src/lib.rs:32-39), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:32-39).",
+   "places": [
+    "src/lib.rs:32-39"
+   ],
+   "id": "r4-006",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (src/lib.rs:101-103), the tool could not follow this place, which may hold a check on `deposit_token`, `registrar`: the files read hold no body of method `voting_mint_config_index` (src/instructions/deposit.rs:77).",
+   "places": [
+    "src/instructions/deposit.rs:77"
+   ],
+   "id": "r4-007",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "no_signer",
+   "claim": "In instruction `close_accounts` (src/lib.rs:73-77), this instruction moves tokens or lamports, and no account is declared or checked as a signer (token-transfer at src/instructions/close_accounts.rs:118).",
+   "places": [
+    "src/instructions/close_accounts.rs:118",
+    "src/instructions/close_accounts.rs:17-62",
+    "src/instructions/close_accounts.rs:64-152",
+    "src/lib.rs:73-77",
+    "src/state/event.rs:51-58",
+    "src/util.rs:71-178",
+    "src/util.rs:180-182",
+    "src/util.rs:184-190",
+    "src/util.rs:192-199",
+    "src/util.rs:201-206",
+    "src/util.rs:208-214",
+    "src/util.rs:216-223",
+    "src/util.rs:225-265"
+   ],
+   "id": "r4-008",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "binding",
+   "claim": "In instruction `kill_folio` (src/lib.rs:176-178), account `folio` is tied to account `actor` by PDA seeds, declared on actor, at src/instructions/owner/kill_folio.rs:22. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/owner/kill_folio.rs:27",
+    "src/instructions/owner/kill_folio.rs:22"
+   ],
+   "id": "r4-009",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "disagreement",
+   "claim": "State type `PoolManager`, relation `admin == admin.key()`. Always enforced in `set_operator` (account `pool_manager`, src/lib.rs:371); `set_beneficiary` (account `pool_manager`, src/lib.rs:380). Instruction `import_pool_as_operator` also takes this state type as writable (account `import_pool.pool_manager`, src/account_validators.rs:61) and enforces it only sometimes: one of: import_pool.pool_manager.admin == admin_or_operator.key() || import_pool.pool_manager.operator == admin_or_operator.key().",
+   "places": [
+    "src/account_validators.rs:61",
+    "src/lib.rs:371",
+    "src/lib.rs:380"
+   ],
+   "id": "r4-010",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "disagreement",
+   "claim": "State type `Event`, relation `event_config == event_config.key()`. Always enforced in `set_lock_price` (account `event`, src/instructions/set_lock_price.rs:29); `create_order` (account `event`, src/instructions/create_order.rs:31); `settle_order` (account `event`, src/instructions/settle_order.rs:34); `close_accounts` (account `event`, src/instructions/close_accounts.rs:42). Instruction `settle_event` also takes this state type as writable (account `event`, src/instructions/settle_event.rs:21) and does not enforce it.",
+   "places": [
+    "src/instructions/settle_event.rs:21",
+    "src/instructions/set_lock_price.rs:29",
+    "src/instructions/create_order.rs:31",
+    "src/instructions/settle_order.rs:34"
+   ],
+   "id": "r4-011",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "unbound",
+   "claim": "In instruction `commit_new_admin` (src/lib.rs:148-164), no check was found for account `new_admin` (src/lib.rs:349).",
+   "places": [
+    "src/lib.rs:349",
+    "src/account_validators.rs:80-86",
+    "src/cpi_helpers.rs:14-23",
+    "src/lib.rs:148-164",
+    "src/lib.rs:338-352"
+   ],
+   "id": "r4-012",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "cascade-protocol/splits",
+   "type": "unknown",
+   "claim": "In instruction `update_split_config` (src/lib.rs:80-85), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:80-85).",
+   "places": [
+    "src/lib.rs:80-85"
+   ],
+   "id": "r4-013",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "repo": "pyth-network/governance",
+   "type": "binding",
+   "claim": "In instruction `create_position` (src/lib.rs:199-276), account `stake_account_positions` is tied to account `stake_account_metadata` by PDA seeds, declared on stake_account_metadata, at src/context.rs:189. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:187",
+    "src/context.rs:189"
+   ],
+   "id": "r4-014",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "disagreement",
+   "claim": "State type `Event`, relation `event_config == event_config.key()`. Always enforced in `set_lock_price` (account `event`, src/instructions/set_lock_price.rs:29); `create_order` (account `event`, src/instructions/create_order.rs:31); `settle_order` (account `event`, src/instructions/settle_order.rs:34); `close_accounts` (account `event`, src/instructions/close_accounts.rs:42). Instruction `settle_expired_event` also takes this state type as writable (account `event`, src/instructions/settle_expired_event.rs:23) and does not enforce it.",
+   "places": [
+    "src/instructions/settle_expired_event.rs:23",
+    "src/instructions/set_lock_price.rs:29",
+    "src/instructions/create_order.rs:31",
+    "src/instructions/settle_order.rs:34"
+   ],
+   "id": "r4-015",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "magicblock-labs/SOAR",
+   "type": "binding",
+   "claim": "In instruction `claim_nft_reward` (src/lib.rs:190-192), account `new_mint` is tied to account `mint_to` by cpi-callee spl_token::mint_to, at src/utils.rs:95. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:657",
+    "src/utils.rs:95"
+   ],
+   "id": "r4-016",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "root": "programs/soar"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "binding",
+   "claim": "In instruction `set_lock_price` (src/lib.rs:41-45), account `event_config` is tied to account `pyth_feed` by field equality, at src/instructions/set_lock_price.rs:17. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/set_lock_price.rs:9",
+    "src/instructions/set_lock_price.rs:17"
+   ],
+   "id": "r4-017",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "usedispatch/msg",
+   "type": "unknown",
+   "claim": "In instruction `vote` (src/lib.rs:146-188), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:146-188).",
+   "places": [
+    "src/lib.rs:146-188"
+   ],
+   "id": "r4-018",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "root": "programs/postbox"
+  },
+  {
+   "repo": "mayflower-systems/mayflower",
+   "type": "binding",
+   "claim": "In instruction `channel_epoch_add_to_reward_pot` (src/lib.rs:59-64), account `channel_epoch` is tied to account `reward_pot_escrow_token_account` by field equality, at src/instructions/channel_epoch_add_to_reward_pot.rs:22. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/channel_epoch_add_to_reward_pot.rs:22"
+   ],
+   "id": "r4-019",
+   "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+   "root": "reward-clearing/sol-programs/reward-clearing/prog"
+  },
+  {
+   "repo": "yuribodo/zksettle",
+   "type": "disagreement",
+   "claim": "State type `Treasury`, relation `pending_admin == new_admin.key()`. Always enforced in `accept_admin` (account `treasury`, src/instructions/propose_accept_admin.rs:34). Instruction `request_redemption` also takes this state type as writable (account `treasury`, src/instructions/request_redemption.rs:17) and does not enforce it.",
+   "places": [
+    "src/instructions/request_redemption.rs:17",
+    "src/instructions/propose_accept_admin.rs:34"
+   ],
+   "id": "r4-020",
+   "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+   "root": "backend/programs/stablecoin"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "unknown",
+   "claim": "In instruction `bid` (src/lib.rs:330-344), the tool could not follow this place, which may hold a check on `dao_fee_config`, `folio_fee_config`: the files read hold no body of method `div` (src/utils/accounts/auction.rs:366-368).",
+   "places": [
+    "src/utils/accounts/auction.rs:366-368"
+   ],
+   "id": "r4-021",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "disagreement",
+   "claim": "State type `Voter`, relation `registrar == registrar.key()`. Always enforced in `create_deposit_entry` (account `voter`, src/instructions/create_deposit_entry.rs:22); `deposit` (account `voter`, src/instructions/deposit.rs:19); `withdraw` (account `voter`, src/instructions/withdraw.rs:25); `unlock_tokens` (account `voter`, src/lib.rs:224); `stake` (account `voter`, src/lib.rs:224); `extend_stake` (account `voter`, src/lib.rs:224); `claim` (account `voter`, src/instructions/claim.rs:42); `change_delegate` (account `voter`, src/instructions/change_delegate.rs:22); `decrease_rewards` (account `voter`, src/instructions/penalties/decrease_rewards.rs:19). Instruction `restrict_batch_minting` also takes this state type as writable (account `voter`, src/instructions/penalties/mod.rs:25) and does not enforce it.",
+   "places": [
+    "src/instructions/penalties/mod.rs:25",
+    "src/instructions/create_deposit_entry.rs:22",
+    "src/instructions/deposit.rs:19",
+    "src/instructions/withdraw.rs:25"
+   ],
+   "id": "r4-022",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "pyth-network/governance",
+   "type": "disagreement",
+   "claim": "State type `StakeAccountMetadataV2`, relation `owner == owner.key()`. Always enforced in `create_position` (account `stake_account_metadata`, src/context.rs:189); `merge_target_positions` (account `stake_account_metadata`, src/context.rs:216); `close_position` (account `stake_account_metadata`, src/context.rs:233); `join_dao_llc` (account `stake_account_metadata`, src/context.rs:399); `recover_account` (account `stake_account_metadata`, src/context.rs:432). Instruction `create_voter_record` also takes this state type as writable (account `stake_account_metadata`, src/context.rs:125) and does not enforce it.",
+   "places": [
+    "src/context.rs:125",
+    "src/context.rs:189",
+    "src/context.rs:216",
+    "src/context.rs:233"
+   ],
+   "id": "r4-023",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_folio_migration` (src/lib.rs:183-188), no check was found for account `new_actor` (src/instructions/owner/migration/start_folio_migration.rs:84).",
+   "places": [
+    "src/instructions/owner/migration/start_folio_migration.rs:84",
+    "src/instructions/owner/migration/start_folio_migration.rs:39-109",
+    "src/instructions/owner/migration/start_folio_migration.rs:121-191",
+    "src/instructions/owner/migration/start_folio_migration.rs:200-303",
+    "src/lib.rs:183-188",
+    "src/utils/accounts/folio.rs:29-61",
+    "src/utils/accounts/folio.rs:69-85",
+    "src/utils/accounts/folio.rs:197-206",
+    "src/utils/external/folio_program.rs:41-56",
+    "src/utils/external/folio_program.rs:70-130",
+    "src/utils/external/metaplex.rs:87-128",
+    "src/utils/structs/folio_status.rs:27-35",
+    "src/utils/structs/roles.rs:27-29"
+   ],
+   "id": "r4-024",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "magicblock-labs/SOAR",
+   "type": "unbound",
+   "claim": "In instruction `verify_nft_reward` (src/lib.rs:198-200), no check was found for account `collection_edition` (src/lib.rs:727).",
+   "places": [
+    "src/lib.rs:727",
+    "src/instructions/verify_reward.rs:4-34",
+    "src/lib.rs:198-200",
+    "src/lib.rs:678-732",
+    "src/lib.rs:734-745",
+    "src/utils.rs:36-41",
+    "src/utils.rs:293-330"
+   ],
+   "id": "r4-025",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "root": "programs/soar"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unbound",
+   "claim": "In instruction `create_registrar` (src/lib.rs:67-74), no check was found for account `reward_pool` (src/instructions/create_registrar.rs:38).",
+   "places": [
+    "src/instructions/create_registrar.rs:38",
+    "src/cpi_instructions.rs:196-245",
+    "src/instructions/create_registrar.rs:9-59",
+    "src/instructions/create_registrar.rs:68-133",
+    "src/lib.rs:67-74"
+   ],
+   "id": "r4-026",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "unbound",
+   "claim": "In instruction `create_event` (src/lib.rs:32-39), no check was found for account `fee_account` (src/instructions/create_event.rs:57).",
+   "places": [
+    "src/instructions/create_event.rs:57",
+    "src/instructions/create_event.rs:20-79",
+    "src/instructions/create_event.rs:81-351",
+    "src/lib.rs:32-39",
+    "src/state/event.rs:51-58",
+    "src/util.rs:26-48",
+    "src/util.rs:71-178",
+    "src/util.rs:180-182",
+    "src/util.rs:184-190",
+    "src/util.rs:192-199",
+    "src/util.rs:201-206",
+    "src/util.rs:208-214",
+    "src/util.rs:216-223",
+    "src/util.rs:225-265"
+   ],
+   "id": "r4-027",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "yuribodo/zksettle",
+   "type": "disagreement",
+   "claim": "State type `Treasury`, relation `operator == operator.key()`. Always enforced in `mint_tokens` (account `treasury`, src/instructions/mint_tokens.rs:17); `approve_redemption` (account `treasury`, src/instructions/approve_redemption.rs:24). Instruction `request_redemption` also takes this state type as writable (account `treasury`, src/instructions/request_redemption.rs:17) and does not enforce it.",
+   "places": [
+    "src/instructions/request_redemption.rs:17",
+    "src/instructions/mint_tokens.rs:17",
+    "src/instructions/approve_redemption.rs:24"
+   ],
+   "id": "r4-028",
+   "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+   "root": "backend/programs/stablecoin"
+  },
+  {
+   "repo": "yuribodo/zksettle",
+   "type": "disagreement",
+   "claim": "State type `Treasury`, relation `admin == admin.key()`. Always enforced in `propose_admin` (account `treasury`, src/instructions/propose_accept_admin.rs:16); `cancel_pending_admin` (account `treasury`, src/instructions/propose_accept_admin.rs:61); `set_operator` (account `treasury`, src/instructions/set_operator.rs:15); `update_mint_cap` (account `treasury`, src/instructions/update_mint_cap.rs:15); `pause` (account `treasury`, src/instructions/pause.rs:15); `unpause` (account `treasury`, src/instructions/pause.rs:15). Instruction `request_redemption` also takes this state type as writable (account `treasury`, src/instructions/request_redemption.rs:17) and does not enforce it.",
+   "places": [
+    "src/instructions/request_redemption.rs:17",
+    "src/instructions/propose_accept_admin.rs:16",
+    "src/instructions/propose_accept_admin.rs:61",
+    "src/instructions/set_operator.rs:15"
+   ],
+   "id": "r4-029",
+   "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+   "root": "backend/programs/stablecoin"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "binding",
+   "claim": "In instruction `create_folio_from_old_program` (src/lib.rs:367-378), account `new_folio` is tied to account `actor` by PDA seeds, declared on actor, at src/instructions/owner/migration/create_folio_from_old_program.rs:49. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/owner/migration/create_folio_from_old_program.rs:36",
+    "src/instructions/owner/migration/create_folio_from_old_program.rs:49"
+   ],
+   "id": "r4-030",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "plutoniansgame/canvas",
+   "type": "unknown",
+   "claim": "In instruction `burn_token_and_claim_canvas_authority` (src/lib.rs:245-315), the tool could not follow this place, which may hold a check on `metadata`: checked in a form this tool does not follow: `metadata.collection.verified` (src/lib.rs:280).",
+   "places": [
+    "src/lib.rs:280"
+   ],
+   "id": "r4-031",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "root": "programs/canvas"
+  },
+  {
+   "repo": "plutoniansgame/canvas",
+   "type": "unknown",
+   "claim": "In instruction `commit_mint` (src/lib.rs:317-376), the tool could not follow this place, which may hold a check on `metadata_account`: checked in a form this tool does not follow: `metadata.collection.key == canvas_model.collection_mint` (src/lib.rs:331).",
+   "places": [
+    "src/lib.rs:331"
+   ],
+   "id": "r4-032",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "root": "programs/canvas"
+  },
+  {
+   "repo": "cascade-protocol/splits",
+   "type": "binding",
+   "claim": "In instruction `update_protocol_config` (src/lib.rs:37-42), account `authority` is tied to account `protocol_config` by field equality, declared on protocol_config, at src/instructions/update_protocol_config.rs:11. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/update_protocol_config.rs:15",
+    "src/instructions/update_protocol_config.rs:11"
+   ],
+   "id": "r4-033",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "unbound",
+   "claim": "In instruction `set_operator` (src/lib.rs:213-218), no check was found for account `operator` (src/lib.rs:374).",
+   "places": [
+    "src/lib.rs:374",
+    "src/account_validators.rs:107-110",
+    "src/lib.rs:213-218",
+    "src/lib.rs:370-376"
+   ],
+   "id": "r4-034",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "yuribodo/zksettle",
+   "type": "binding",
+   "claim": "In instruction `mint_tokens` (src/lib.rs:25-27), account `mint_authority` is tied to account `treasury` by PDA seeds, at src/instructions/mint_tokens.rs:29. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/mint_tokens.rs:27",
+    "src/instructions/mint_tokens.rs:29"
+   ],
+   "id": "r4-035",
+   "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+   "root": "backend/programs/stablecoin"
+  },
+  {
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "type": "unknown",
+   "claim": "In instruction `send_via_debridge` (src/lib.rs:57-76), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:57-76).",
+   "places": [
+    "src/lib.rs:57-76"
+   ],
+   "id": "r4-036",
+   "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+   "root": "example-program/programs/debridge-solana-sdk-example-program"
+  },
+  {
+   "repo": "pyth-network/governance",
+   "type": "disagreement",
+   "claim": "State type `StakeAccountMetadataV2`, relation `owner == owner.key()`. Always enforced in `create_position` (account `stake_account_metadata`, src/context.rs:189); `merge_target_positions` (account `stake_account_metadata`, src/context.rs:216); `close_position` (account `stake_account_metadata`, src/context.rs:233); `join_dao_llc` (account `stake_account_metadata`, src/context.rs:399); `recover_account` (account `stake_account_metadata`, src/context.rs:432). Instruction `transfer_account` also takes this state type as writable (account `stake_account_metadata`, src/context.rs:458) and does not enforce it.",
+   "places": [
+    "src/context.rs:458",
+    "src/context.rs:189",
+    "src/context.rs:216",
+    "src/context.rs:233"
+   ],
+   "id": "r4-037",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "repo": "usedispatch/msg",
+   "type": "disagreement",
+   "claim": "State type `Post`, relation `poster == poster.key()`. Always enforced in `delete_own_post` (account `post`, src/lib.rs:304); `delete_post_by_moderator` (account `post`, src/lib.rs:317); `edit_post` (account `post`, src/lib.rs:406). Instruction `change_post_setting` also takes this state type as writable (account `post`, src/lib.rs:542) and enforces it only sometimes: one of: potentially_moderator_ata.key() != Pubkey::default() && post.poster != editor.key() && postbox.moderator_mint == potentially_moderator_ata.mint && potentially_moderator_ata.owner == editor.key() && potentially_moderator_ata.amount > 0 && owned by the expected program, and deserialises as `TokenAccount` || post.poster == editor.key().",
+   "places": [
+    "src/lib.rs:542",
+    "src/lib.rs:304",
+    "src/lib.rs:317",
+    "src/lib.rs:406"
+   ],
+   "id": "r4-038",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "root": "programs/postbox"
+  },
+  {
+   "repo": "yuribodo/zksettle",
+   "type": "unknown",
+   "claim": "In instruction `request_redemption` (src/lib.rs:29-31), the tool could not follow this place, which may hold a check on `holder_token_account`: checked in a form this tool does not follow: `!holder_token_account.is_frozen()` (src/instructions/request_redemption.rs:82).",
+   "places": [
+    "src/instructions/request_redemption.rs:82"
+   ],
+   "id": "r4-039",
+   "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+   "root": "backend/programs/stablecoin"
+  },
+  {
+   "repo": "usedispatch/msg",
+   "type": "binding",
+   "claim": "In instruction `create_vote_tracker` (src/lib.rs:235-237), account `vote_tracker` is tied to account `voter` by PDA seeds, at src/lib.rs:427. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:423",
+    "src/lib.rs:427"
+   ],
+   "id": "r4-040",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "root": "programs/postbox"
+  },
+  {
+   "repo": "usedispatch/msg",
+   "type": "unknown",
+   "claim": "In instruction `create_post` (src/lib.rs:77-124), the tool could not follow this place, which may hold a check on `poster`: the files read hold a body named `validate_reply_allowed`, but not proof that it is the one that runs here (src/lib.rs:499-503).",
+   "places": [
+    "src/lib.rs:499-503"
+   ],
+   "id": "r4-041",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "root": "programs/postbox"
+  },
+  {
+   "repo": "meditatingsloth/solora-anchor",
+   "type": "binding",
+   "claim": "In instruction `create_event_config` (src/lib.rs:16-22), account `event_config` is tied to account `currency_mint` by PDA seeds, at src/instructions/create_event_config.rs:13-18. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/create_event_config.rs:11",
+    "src/instructions/create_event_config.rs:13-18"
+   ],
+   "id": "r4-042",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "root": "programs/solora-pyth-price"
+  },
+  {
+   "repo": "usedispatch/msg",
+   "type": "binding",
+   "claim": "In instruction `designate_moderator` (src/lib.rs:190-208), account `new_moderator` is tied to account `moderator_ata` by token authority, declared on moderator_ata, at src/lib.rs:384. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:379",
+    "src/lib.rs:384"
+   ],
+   "id": "r4-043",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "root": "programs/postbox"
+  },
+  {
+   "repo": "debridge-finance/debridge-solana-sdk",
+   "type": "unbound",
+   "claim": "In instruction `check_claiming` (src/lib.rs:394-419), no check was found for account `submission_authority` (src/lib.rs:463).",
+   "places": [
+    "src/lib.rs:463",
+    "src/lib.rs:394-419",
+    "src/lib.rs:461-466"
+   ],
+   "id": "r4-044",
+   "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+   "root": "example-program/programs/debridge-solana-sdk-example-program"
+  },
+  {
+   "repo": "mayflower-systems/mayflower",
+   "type": "unknown",
+   "claim": "In instruction `bidder_position_withdraw` (src/lib.rs:81-86), the tool could not follow this place, which may hold a check on `bidder_position`, `channel`, `channel_epoch`, `channel_group`, `epoch`: the files read hold no body of `withdraw_credits` (src/instructions/bidder_position_withdraw.rs:89-109).",
+   "places": [
+    "src/instructions/bidder_position_withdraw.rs:89-109"
+   ],
+   "id": "r4-045",
+   "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+   "root": "reward-clearing/sol-programs/reward-clearing/prog"
+  },
+  {
+   "repo": "usedispatch/msg",
+   "type": "disagreement",
+   "claim": "State type `Post`, relation `poster == poster.key()`. Always enforced in `delete_own_post` (account `post`, src/lib.rs:304); `delete_post_by_moderator` (account `post`, src/lib.rs:317); `edit_post` (account `post`, src/lib.rs:406). Instruction `vote` also takes this state type as writable (account `post`, src/lib.rs:338) and does not enforce it.",
+   "places": [
+    "src/lib.rs:338",
+    "src/lib.rs:304",
+    "src/lib.rs:317",
+    "src/lib.rs:406"
+   ],
+   "id": "r4-046",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "root": "programs/postbox"
+  },
+  {
+   "repo": "mayflower-systems/mayflower",
+   "type": "binding",
+   "claim": "In instruction `channel_create` (src/lib.rs:30-35), account `channel` is tied to account `reward_pot_escrow_account` by PDA seeds, declared on reward_pot_escrow_account, at src/instructions/channel_create.rs:87. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/channel_create.rs:52",
+    "src/instructions/channel_create.rs:87"
+   ],
+   "id": "r4-047",
+   "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+   "root": "reward-clearing/sol-programs/reward-clearing/prog"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "binding",
+   "claim": "In instruction `import_pool_permissionless` (src/lib.rs:78-85), account `pool` is tied to account `swap` by PDA seeds, at src/lib.rs:282-287. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:279",
+    "src/lib.rs:282-287"
+   ],
+   "id": "r4-048",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_folio_migration` (src/lib.rs:183-188), no check was found for account `new_folio` (src/instructions/owner/migration/start_folio_migration.rs:61).",
+   "places": [
+    "src/instructions/owner/migration/start_folio_migration.rs:61",
+    "src/instructions/owner/migration/start_folio_migration.rs:39-109",
+    "src/instructions/owner/migration/start_folio_migration.rs:121-191",
+    "src/instructions/owner/migration/start_folio_migration.rs:200-303",
+    "src/lib.rs:183-188",
+    "src/utils/accounts/folio.rs:29-61",
+    "src/utils/accounts/folio.rs:69-85",
+    "src/utils/accounts/folio.rs:197-206",
+    "src/utils/external/folio_program.rs:41-56",
+    "src/utils/external/folio_program.rs:70-130",
+    "src/utils/external/metaplex.rs:87-128",
+    "src/utils/structs/folio_status.rs:27-35",
+    "src/utils/structs/roles.rs:27-29"
+   ],
+   "id": "r4-049",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_folio_migration` (src/lib.rs:183-188), no check was found for account `new_folio_basket` (src/instructions/owner/migration/start_folio_migration.rs:80).",
+   "places": [
+    "src/instructions/owner/migration/start_folio_migration.rs:80",
+    "src/instructions/owner/migration/start_folio_migration.rs:39-109",
+    "src/instructions/owner/migration/start_folio_migration.rs:121-191",
+    "src/instructions/owner/migration/start_folio_migration.rs:200-303",
+    "src/lib.rs:183-188",
+    "src/utils/accounts/folio.rs:29-61",
+    "src/utils/accounts/folio.rs:69-85",
+    "src/utils/accounts/folio.rs:197-206",
+    "src/utils/external/folio_program.rs:41-56",
+    "src/utils/external/folio_program.rs:70-130",
+    "src/utils/external/metaplex.rs:87-128",
+    "src/utils/structs/folio_status.rs:27-35",
+    "src/utils/structs/roles.rs:27-29"
+   ],
+   "id": "r4-050",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "mayflower-systems/mayflower",
+   "type": "unknown",
+   "claim": "In instruction `create_channel_group` (src/lib.rs:23-28), the tool could not follow this place, which may hold a check on `channel_group`: the files read hold a body named `create_channel_group`, but not proof that it is the one that runs here (src/instructions/create_channel_group.rs:75-79).",
+   "places": [
+    "src/instructions/create_channel_group.rs:75-79"
+   ],
+   "id": "r4-051",
+   "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+   "root": "reward-clearing/sol-programs/reward-clearing/prog"
+  },
+  {
+   "repo": "pyth-network/governance",
+   "type": "unknown",
+   "claim": "In instruction `slash_account` (src/lib.rs:869-907), the tool could not follow this place, which may hold a check on `config`, `governance_target_account`, `publisher`, `stake_account_positions`: the files read hold a body named `slash_positions`, but not proof that it is the one that runs here (src/lib.rs:888-895).",
+   "places": [
+    "src/lib.rs:888-895"
+   ],
+   "id": "r4-052",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "repo": "pyth-network/governance",
+   "type": "unknown",
+   "claim": "In instruction `close_position` (src/lib.rs:310-436), the tool could not follow this place, which may hold a check on `stake_account_positions`: the files read hold a body named `read_position`, but not proof that it is the one that runs here (src/lib.rs:347-348).",
+   "places": [
+    "src/lib.rs:347-348"
+   ],
+   "id": "r4-053",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "binding",
+   "claim": "In instruction `create_deposit_entry` (src/lib.rs:92-99), account `voter` is tied to account `registrar` by field equality, at src/instructions/create_deposit_entry.rs:22. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/create_deposit_entry.rs:18",
+    "src/instructions/create_deposit_entry.rs:22"
+   ],
+   "id": "r4-054",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "disagreement",
+   "claim": "State type `Voter`, relation `voter_authority == voter_authority.key()`. Always enforced in `create_deposit_entry` (account `voter`, src/instructions/create_deposit_entry.rs:23); `withdraw` (account `voter`, src/instructions/withdraw.rs:26); `close_deposit_entry` (account `voter`, src/instructions/close_deposit_entry.rs:15); `unlock_tokens` (account `voter`, src/lib.rs:223); `close_voter` (account `voter`, src/instructions/close_voter.rs:26); `stake` (account `voter`, src/lib.rs:223); `extend_stake` (account `voter`, src/lib.rs:223); `claim` (account `voter`, src/instructions/claim.rs:43); `change_delegate` (account `voter`, src/instructions/change_delegate.rs:21); `decrease_rewards` (account `voter`, src/instructions/penalties/decrease_rewards.rs:20). Instruction `restrict_batch_minting` also takes this state type as writable (account `voter`, src/instructions/penalties/mod.rs:25) and does not enforce it.",
+   "places": [
+    "src/instructions/penalties/mod.rs:25",
+    "src/instructions/create_deposit_entry.rs:23",
+    "src/instructions/withdraw.rs:26",
+    "src/instructions/close_deposit_entry.rs:15"
+   ],
+   "id": "r4-055",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "cascade-protocol/splits",
+   "type": "unknown",
+   "claim": "In instruction `create_split_config` (src/lib.rs:62-68), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:62-68).",
+   "places": [
+    "src/lib.rs:62-68"
+   ],
+   "id": "r4-056",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "repo": "plutoniansgame/canvas",
+   "type": "binding",
+   "claim": "In instruction `create_canvas_model_slot_mint_association` (src/lib.rs:91-109), account `canvas_model_slot_mint_association` is tied to account `canvas_model` by PDA seeds, at src/program_accounts.rs:134-140. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/program_accounts.rs:130",
+    "src/program_accounts.rs:134-140"
+   ],
+   "id": "r4-057",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "root": "programs/canvas"
+  },
+  {
+   "repo": "magicblock-labs/SOAR",
+   "type": "unbound",
+   "claim": "In instruction `claim_nft_reward` (src/lib.rs:190-192), no check was found for account `new_metadata` (src/lib.rs:659).",
+   "places": [
+    "src/lib.rs:659",
+    "src/instructions/claim_reward.rs:80-201",
+    "src/lib.rs:190-192",
+    "src/lib.rs:604-675",
+    "src/state/game.rs:40-42",
+    "src/state/player_achievement.rs:34-42",
+    "src/utils.rs:43-74",
+    "src/utils.rs:76-97",
+    "src/utils.rs:99-121",
+    "src/utils.rs:124-187",
+    "src/utils.rs:190-229"
+   ],
+   "id": "r4-058",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "root": "programs/soar"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "unknown",
+   "claim": "In instruction `mint_folio_token` (src/lib.rs:213-219), the tool could not follow this place, which may hold a check on `dao_fee_config`, `folio_fee_config`: the files read hold no body of method `div` (src/utils/accounts/folio.rs:164-168).",
+   "places": [
+    "src/utils/accounts/folio.rs:164-168"
+   ],
+   "id": "r4-059",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unbound",
+   "claim": "In instruction `decrease_rewards` (src/lib.rs:205-210), no check was found for account `reward_pool` (src/instructions/penalties/decrease_rewards.rs:26).",
+   "places": [
+    "src/instructions/penalties/decrease_rewards.rs:26",
+    "src/cpi_instructions.rs:581-610",
+    "src/instructions/penalties/decrease_rewards.rs:10-41",
+    "src/instructions/penalties/decrease_rewards.rs:47-79",
+    "src/lib.rs:205-210"
+   ],
+   "id": "r4-060",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unbound",
+   "claim": "In instruction `unlock_tokens` (src/lib.rs:120-122), the only checks found for account `rewards_program` (src/lib.rs:251) are `executable`, and none of them says which account it must be.",
+   "places": [
+    "src/lib.rs:251",
+    "src/cpi_instructions.rs:378-417",
+    "src/instructions/mod.rs:37-39",
+    "src/instructions/unlock_tokens.rs:5-62",
+    "src/lib.rs:120-122",
+    "src/lib.rs:214-254",
+    "src/lib.rs:257-266"
+   ],
+   "id": "r4-061",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "unbound",
+   "claim": "In instruction `crank_fee_distribution` (src/lib.rs:262-267), no check was found for account `cranker` (src/instructions/crank/crank_fee_distribution.rs:40).",
+   "places": [
+    "src/instructions/crank/crank_fee_distribution.rs:40",
+    "src/instructions/crank/crank_fee_distribution.rs:32-56",
+    "src/instructions/crank/crank_fee_distribution.rs:66-100",
+    "src/instructions/crank/crank_fee_distribution.rs:112-275",
+    "src/lib.rs:262-267",
+    "src/utils/accounts/fee_distribution.rs:10-14",
+    "src/utils/accounts/folio.rs:29-61",
+    "src/utils/structs/folio_status.rs:27-35"
+   ],
+   "id": "r4-062",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  },
+  {
+   "repo": "cascade-protocol/splits",
+   "type": "no_signer",
+   "claim": "In instruction `execute_split` (src/lib.rs:72-76), this instruction moves tokens or lamports, and no account is declared or checked as a signer (token-transfer-checked at src/instructions/execute_split.rs:253).",
+   "places": [
+    "src/instructions/execute_split.rs:253",
+    "src/instructions/execute_split.rs:16-52",
+    "src/instructions/execute_split.rs:56-360",
+    "src/lib.rs:72-76",
+    "src/utils.rs:34-92",
+    "src/utils.rs:131-135"
+   ],
+   "id": "r4-063",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "repo": "magicblock-labs/SOAR",
+   "type": "binding",
+   "claim": "In instruction `verify_nft_reward` (src/lib.rs:198-200), account `metadata_to_verify` is tied to account `mint` by field equality, at src/instructions/verify_reward.rs:10. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:715",
+    "src/instructions/verify_reward.rs:10"
+   ],
+   "id": "r4-064",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "root": "programs/soar"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "unbound",
+   "claim": "In instruction `set_beneficiary` (src/lib.rs:222-227), no check was found for account `beneficiary` (src/lib.rs:383).",
+   "places": [
+    "src/lib.rs:383",
+    "src/account_validators.rs:114-117",
+    "src/lib.rs:222-227",
+    "src/lib.rs:379-386"
+   ],
+   "id": "r4-065",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "unknown",
+   "claim": "In instruction `send_fees_to_beneficiary` (src/lib.rs:195-209), the tool could not follow this place, which may hold a check on `pool`: macro `gen_pool_signer_seeds!` is not expanded (src/lib.rs:196).",
+   "places": [
+    "src/lib.rs:196"
+   ],
+   "id": "r4-066",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "pyth-network/governance",
+   "type": "binding",
+   "claim": "In instruction `withdraw_stake` (src/lib.rs:438-502), account `custody_authority` is tied to account `stake_account_positions` by PDA seeds, at src/context.rs:158. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:157",
+    "src/context.rs:158"
+   ],
+   "id": "r4-067",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "root": "staking/programs/staking"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "unknown",
+   "claim": "In instruction `unpause_swap` (src/lib.rs:135-144), the tool could not follow this place, which may hold a check on `pool`: macro `gen_pool_signer_seeds!` is not expanded (src/lib.rs:136).",
+   "places": [
+    "src/lib.rs:136"
+   ],
+   "id": "r4-068",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unbound",
+   "claim": "In instruction `slash` (src/lib.rs:196-203), no check was found for account `deposit_mining` (src/instructions/penalties/slash.rs:39).",
+   "places": [
+    "src/instructions/penalties/slash.rs:39",
+    "src/cpi_instructions.rs:546-579",
+    "src/instructions/mod.rs:37-39",
+    "src/instructions/penalties/slash.rs:10-48",
+    "src/instructions/penalties/slash.rs:55-125",
+    "src/lib.rs:196-203"
+   ],
+   "id": "r4-069",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "cascade-protocol/splits",
+   "type": "binding",
+   "claim": "In instruction `transfer_protocol_authority` (src/lib.rs:47-52), account `protocol_config` is tied to account `authority` by field equality, at src/instructions/transfer_protocol_authority.rs:11. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/transfer_protocol_authority.rs:7",
+    "src/instructions/transfer_protocol_authority.rs:11"
+   ],
+   "id": "r4-070",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "repo": "cascade-protocol/splits",
+   "type": "unbound",
+   "claim": "In instruction `execute_split` (src/lib.rs:72-76), no check was found for account `executor` (src/instructions/execute_split.rs:46).",
+   "places": [
+    "src/instructions/execute_split.rs:46",
+    "src/instructions/execute_split.rs:16-52",
+    "src/instructions/execute_split.rs:56-360",
+    "src/lib.rs:72-76",
+    "src/utils.rs:34-92",
+    "src/utils.rs:131-135"
+   ],
+   "id": "r4-071",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "root": "programs/cascade-splits"
+  },
+  {
+   "repo": "saber-hq/pool-manager",
+   "type": "binding",
+   "claim": "In instruction `send_fees_to_beneficiary` (src/lib.rs:195-209), account `fee_account` is tied to account `beneficiary_account` by cpi-callee spl_token::transfer, at src/lib.rs:197-208. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:359",
+    "src/lib.rs:197-208"
+   ],
+   "id": "r4-072",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "root": "programs/pools"
+  },
+  {
+   "repo": "plutoniansgame/canvas",
+   "type": "binding",
+   "claim": "In instruction `create_canvas_model` (src/lib.rs:22-46), account `canvas_model` is tied to account `collection_mint` by PDA seeds, at src/program_accounts.rs:14-19. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/program_accounts.rs:10",
+    "src/program_accounts.rs:14-19"
+   ],
+   "id": "r4-073",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "root": "programs/canvas"
+  },
+  {
+   "repo": "metaplex-foundation/aura-staking",
+   "type": "unbound",
+   "claim": "In instruction `slash` (src/lib.rs:196-203), the only checks found for account `rewards_program` (src/instructions/penalties/slash.rs:45) are `executable`, and none of them says which account it must be.",
+   "places": [
+    "src/instructions/penalties/slash.rs:45",
+    "src/cpi_instructions.rs:546-579",
+    "src/instructions/mod.rs:37-39",
+    "src/instructions/penalties/slash.rs:10-48",
+    "src/instructions/penalties/slash.rs:55-125",
+    "src/lib.rs:196-203"
+   ],
+   "id": "r4-074",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "root": "programs/mpl-staking"
+  },
+  {
+   "repo": "plutoniansgame/canvas",
+   "type": "disagreement",
+   "claim": "State type `Canvas`, relation `creator == creator.key()`. Always enforced in `commit_mint` (account `canvas`, src/program_accounts.rs:257). Instruction `transfer_token_from_canvas_to_account` also takes this state type as writable (account `canvas`, src/program_accounts.rs:242) and does not enforce it.",
+   "places": [
+    "src/program_accounts.rs:242",
+    "src/program_accounts.rs:257"
+   ],
+   "id": "r4-075",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "root": "programs/canvas"
+  },
+  {
+   "repo": "reserve-protocol/reserve-index-dtfs-solana",
+   "type": "disagreement",
+   "claim": "State type `FolioBasket`, relation `basket.token_amounts[..].mint == sell_mint.key()`. Always enforced in `remove_from_basket` (account `folio_basket` with `token_mint`, src/utils/accounts/folio_basket.rs:148). Instruction `update_basket_in_new_folio_program` also takes this state type as writable (account `new_folio_basket`, src/instructions/owner/migration/update_basket_in_new_folio_program.rs:50) and does not enforce it.",
+   "places": [
+    "src/instructions/owner/migration/update_basket_in_new_folio_program.rs:50",
+    "src/utils/accounts/folio_basket.rs:148"
+   ],
+   "id": "r4-076",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "root": "programs/folio"
+  }
+ ]
+}

@@ -1,0 +1,213 @@
+{
+  "schema": "suspect.eval.r10-map-accuracy/v1",
+  "ecosystem": "cosmwasm",
+  "commit": "c4ec8ca",
+  "binary": "/workspace/suspect-r10/r10-suspect",
+  "binary_version": "suspect 0.2.0",
+  "accuracy_definition": "strict = adjudicated correct / n; lenient = (correct + ambiguous) / n",
+  "inter_reader_agreement": {
+    "exact_matches": 12,
+    "total": 13,
+    "rate": 0.9231
+  },
+  "overall": {
+    "stratum": "overall",
+    "n": 13,
+    "counts": {
+      "correct": 8,
+      "ambiguous": 1,
+      "incorrect": 4
+    },
+    "strict_rate": 0.6154,
+    "wilson_95_low": 0.3552,
+    "wilson_95_high": 0.8229,
+    "lenient_rate": 0.6923,
+    "lenient_wilson_95_low": 0.4237,
+    "lenient_wilson_95_high": 0.8732
+  },
+  "non_no_signer": {
+    "stratum": "non_no_signer",
+    "n": 11,
+    "counts": {
+      "correct": 8,
+      "ambiguous": 0,
+      "incorrect": 3
+    },
+    "strict_rate": 0.7273,
+    "wilson_95_low": 0.4344,
+    "wilson_95_high": 0.9025,
+    "lenient_rate": 0.7273,
+    "lenient_wilson_95_low": 0.4344,
+    "lenient_wilson_95_high": 0.9025
+  },
+  "by_claim_type": {
+    "binding": {
+      "stratum": "binding",
+      "n": 10,
+      "counts": {
+        "correct": 7,
+        "ambiguous": 0,
+        "incorrect": 3
+      },
+      "strict_rate": 0.7,
+      "wilson_95_low": 0.3968,
+      "wilson_95_high": 0.8922,
+      "lenient_rate": 0.7,
+      "lenient_wilson_95_low": 0.3968,
+      "lenient_wilson_95_high": 0.8922
+    },
+    "unbound": {
+      "stratum": "unbound",
+      "n": 1,
+      "counts": {
+        "correct": 1,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1,
+      "wilson_95_low": 0.2065,
+      "wilson_95_high": 1,
+      "lenient_rate": 1,
+      "lenient_wilson_95_low": 0.2065,
+      "lenient_wilson_95_high": 1
+    },
+    "disagreement": {
+      "stratum": "disagreement",
+      "n": 0,
+      "counts": {
+        "correct": 0,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 0,
+      "wilson_95_low": 0,
+      "wilson_95_high": 0,
+      "lenient_rate": 0,
+      "lenient_wilson_95_low": 0,
+      "lenient_wilson_95_high": 0
+    },
+    "no_signer": {
+      "stratum": "no_signer",
+      "n": 2,
+      "counts": {
+        "correct": 0,
+        "ambiguous": 1,
+        "incorrect": 1
+      },
+      "strict_rate": 0,
+      "wilson_95_low": 0,
+      "wilson_95_high": 0.6576,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_low": 0.0945,
+      "lenient_wilson_95_high": 0.9055
+    }
+  },
+  "by_program": {
+    "cw-nfts": {
+      "stratum": "cw-nfts",
+      "n": 1,
+      "counts": {
+        "correct": 1,
+        "ambiguous": 0,
+        "incorrect": 0
+      },
+      "strict_rate": 1,
+      "wilson_95_low": 0.2065,
+      "wilson_95_high": 1,
+      "lenient_rate": 1,
+      "lenient_wilson_95_low": 0.2065,
+      "lenient_wilson_95_high": 1
+    },
+    "launchpad": {
+      "stratum": "launchpad",
+      "n": 6,
+      "counts": {
+        "correct": 3,
+        "ambiguous": 0,
+        "incorrect": 3
+      },
+      "strict_rate": 0.5,
+      "wilson_95_low": 0.1876,
+      "wilson_95_high": 0.8124,
+      "lenient_rate": 0.5,
+      "lenient_wilson_95_low": 0.1876,
+      "lenient_wilson_95_high": 0.8124
+    },
+    "skip-go-cosmwasm-contracts": {
+      "stratum": "skip-go-cosmwasm-contracts",
+      "n": 6,
+      "counts": {
+        "correct": 4,
+        "ambiguous": 1,
+        "incorrect": 1
+      },
+      "strict_rate": 0.6667,
+      "wilson_95_low": 0.3,
+      "wilson_95_high": 0.9032,
+      "lenient_rate": 0.8333,
+      "lenient_wilson_95_low": 0.4365,
+      "lenient_wilson_95_high": 0.9699
+    }
+  },
+  "root_cause_counts": {
+    "cross_file_helper_span_file_mismatch": 3,
+    "vm_callback_no_signer_fp": 2
+  },
+  "non_correct_cells": [
+    {
+      "packet_index": 1,
+      "cell_id": "20befa271cd17dd9",
+      "program": "launchpad",
+      "claim_type": "binding",
+      "instruction": "sg721-updatable::migrate",
+      "account": "enable_updatable",
+      "verdict": "incorrect",
+      "root_cause": "cross_file_helper_span_file_mismatch",
+      "evidence": "sg721-updatable::migrate delegates to _migrate in src/contract.rs:201 where ENABLE_UPDATABLE.save occurs, but map attributes span to src/lib.rs:201 (out-of-bounds line in wrong file)"
+    },
+    {
+      "packet_index": 3,
+      "cell_id": "7105cca309707927",
+      "program": "launchpad",
+      "claim_type": "binding",
+      "instruction": "sg721-updatable::instantiate",
+      "account": "enable_updatable",
+      "verdict": "incorrect",
+      "root_cause": "cross_file_helper_span_file_mismatch",
+      "evidence": "sg721-updatable::instantiate delegates to _instantiate in src/contract.rs:44, but map attributes span to src/lib.rs:44 (which is an execute match arm)"
+    },
+    {
+      "packet_index": 4,
+      "cell_id": "7f16f48edc75111a",
+      "program": "launchpad",
+      "claim_type": "binding",
+      "instruction": "sg721-updatable::instantiate",
+      "account": "frozen_token_metadata",
+      "verdict": "incorrect",
+      "root_cause": "cross_file_helper_span_file_mismatch",
+      "evidence": "sg721-updatable::instantiate delegates to _instantiate in src/contract.rs:42, but map attributes span to src/lib.rs:42 (which is match msg in execute)"
+    },
+    {
+      "packet_index": 11,
+      "cell_id": "1a0847483aadae4f",
+      "program": "skip-go-cosmwasm-contracts",
+      "claim_type": "no_signer",
+      "instruction": "ibc-callbacks::ibc_destination_callback",
+      "account": null,
+      "verdict": "ambiguous",
+      "root_cause": "vm_callback_no_signer_fp",
+      "evidence": "ibc-callbacks/src/contract.rs:257-320 ibc_destination_callback is a VM-invoked IBC callback with no MessageInfo in ABI, yet it dispatches a memo-decoded WasmMsg::Execute with funds without a sender check"
+    },
+    {
+      "packet_index": 12,
+      "cell_id": "8fa946ebe6993a6b",
+      "program": "skip-go-cosmwasm-contracts",
+      "claim_type": "no_signer",
+      "instruction": "pryzm::reply",
+      "account": null,
+      "verdict": "incorrect",
+      "root_cause": "vm_callback_no_signer_fp",
+      "evidence": "pryzm/src/contract.rs:182-239 reply is a VM-only SubMsg reply entry point that cannot carry MessageInfo or be called by external users; flagging no_signer is false"
+    }
+  ]
+}

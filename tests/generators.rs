@@ -1,6 +1,3 @@
-//! Generator must-fire / must-not-fire, fix sensitivity in miniature, and
-//! byte-determinism, on the committed synthetic fixtures.
-
 use std::path::PathBuf;
 
 use suspect::render;

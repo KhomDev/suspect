@@ -1,0 +1,63 @@
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: vyper (experimental: checks and gaps may be wrong); 5 instructions; 10 accounts; 0 unbound; 52 LOC
+
+instruction deposit [src/vault.vy:24-28]
+  self                     Account<Vault>               writable  [src/vault.vy:24-28]
+      constraint: mut                                      [src/vault.vy:24-28] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:27] at handler
+      bound to:   msg_sender (guard `key-eq`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:24-28]
+      constraint: signer                                   [src/vault.vy:24-28] at attribute
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:27] at handler
+      bound to:   self (guard `key-eq`)
+  required signer: msg_sender [src/vault.vy:24-28] at attribute
+
+instruction set_fee_recipient [src/vault.vy:30-34]
+  self                     Account<Vault>               writable  [src/vault.vy:30-34]
+      constraint: mut                                      [src/vault.vy:30-34] at attribute
+  recipient                UncheckedAccount             read-only  [src/vault.vy:31]
+      constraint: constraint = checked(recipient)          [src/vault.vy:31] at attribute
+      guard:      recipient != empty(address)              [src/vault.vy:32] at handler
+
+instruction sweep [src/vault.vy:36-39]
+  self                     Account<Vault>               read-only  [src/vault.vy:36-39]
+  to                       UncheckedAccount             read-only  [src/vault.vy:37]
+      constraint: constraint = checked(to)                 [src/vault.vy:37] at attribute
+      guard:      to != empty(address)                     [src/vault.vy:38] at handler
+  no signer: this instruction moves tokens or lamports, and no account is declared or checked as a signer [src/vault.vy:39]
+  examined: src/vault.vy:36-39
+
+instruction withdraw [src/vault.vy:41-46]
+  self                     Account<Vault>               writable  [src/vault.vy:41-46]
+      constraint: mut                                      [src/vault.vy:41-46] at attribute
+      guard:      self.balances[msg_sender] >= amount      [src/vault.vy:43] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:45] at handler
+      bound to:   msg_sender (guard `key-eq`); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:41-46]
+      constraint: signer                                   [src/vault.vy:41-46] at attribute
+      guard:      self.balances[msg_sender] >= amount      [src/vault.vy:43] at handler
+      guard:      self.balances[msg_sender] scoped mutation [src/vault.vy:45] at handler
+      bound to:   self (guard `key-eq`); self (guard `signer`)
+  required signer: msg_sender [src/vault.vy:41-46] at attribute
+  not followed: low-level `raw_call` target/effects not resolved [src/vault.vy:44]
+
+instruction set_fee_bps [src/vault.vy:48-52]
+  self                     Account<Vault>               writable  [src/vault.vy:48-52]
+      constraint: mut                                      [src/vault.vy:48-52] at attribute
+      constraint: constraint = self.owner == msg_sender.key() [src/vault.vy:48-52] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:50] at handler
+      bound to:   msg_sender (field equality); msg_sender (guard `signer`)
+  msg_sender               Signer                       read-only, signer  [src/vault.vy:48-52]
+      constraint: signer                                   [src/vault.vy:48-52] at attribute
+      guard:      msg_sender == self.owner                 [src/vault.vy:50] at handler
+      bound to:   self (guard `signer`)
+  required signer: msg_sender [src/vault.vy:48-52] at attribute
+
+cross-instruction disagreements
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+  1 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
+
+bodies read: 5 of 5; places that could not be followed: 1
+blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

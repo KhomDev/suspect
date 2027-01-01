@@ -1,0 +1,227 @@
+{
+  "baseline_commit": "55c4695d259bbe31f9695b6396b9a6a4377aad34",
+  "eligible_population_after_exclusion": 1430,
+  "excluded_packets": {
+    "eval/r7/map_packet.jsonl": 62,
+    "eval/r7/map_packet_fresh.jsonl": 40
+  },
+  "packet_sha256": "fa0202bcc98302966d64089d7c21d9e82254ddf92ef4d5e16c3a66c7223d3829",
+  "plan": {
+    "binding": {
+      "census": false,
+      "eligible_anchor": 795,
+      "eligible_native": 10,
+      "eligible_population": 805,
+      "sampled": 15,
+      "sampled_anchor": 11,
+      "sampled_native": 4
+    },
+    "disagreement": {
+      "census": false,
+      "eligible_anchor": 23,
+      "eligible_native": 0,
+      "eligible_population": 23,
+      "sampled": 15,
+      "sampled_anchor": 15,
+      "sampled_native": 0
+    },
+    "no_signer": {
+      "census": true,
+      "eligible_anchor": 0,
+      "eligible_native": 0,
+      "eligible_population": 0,
+      "sampled": 0,
+      "sampled_anchor": 0,
+      "sampled_native": 0
+    },
+    "unbound": {
+      "census": false,
+      "eligible_anchor": 116,
+      "eligible_native": 12,
+      "eligible_population": 128,
+      "sampled": 15,
+      "sampled_anchor": 11,
+      "sampled_native": 4
+    },
+    "unknown": {
+      "census": false,
+      "eligible_anchor": 474,
+      "eligible_native": 0,
+      "eligible_population": 474,
+      "sampled": 15,
+      "sampled_anchor": 15,
+      "sampled_native": 0
+    }
+  },
+  "programs": [
+    {
+      "by_claim_type": {
+        "binding": 7,
+        "unbound": 11
+      },
+      "cells": 18,
+      "commit": "9230a38975f6c6c279781c756f62572bfcfa847c",
+      "coverage": "14 of 14 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "light-protocol-v1",
+      "framework": "native",
+      "ir_unknowns": 0,
+      "loc": 25675,
+      "map_footer_unknowns": null,
+      "repo": "github.com/Lightprotocol/light-protocol-v1",
+      "summary": {
+        "accounts": 18,
+        "coverage": "14 of 14 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 2,
+        "unbound_accounts": 11
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 111,
+        "disagreement": 5,
+        "unbound": 33,
+        "unknown": 45
+      },
+      "cells": 194,
+      "commit": "3440b7435bd3a57b473b69477e42aa51455e48ad",
+      "coverage": "231 of 231 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "squads-mpl",
+      "framework": "anchor",
+      "ir_unknowns": 45,
+      "loc": 3165,
+      "map_footer_unknowns": "45 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/Squads-Protocol/squads-mpl",
+      "summary": {
+        "accounts": 150,
+        "coverage": "231 of 231 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 5,
+        "instructions": 33,
+        "unbound_accounts": 33
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 224,
+        "disagreement": 13,
+        "unbound": 6,
+        "unknown": 134
+      },
+      "cells": 377,
+      "commit": "84f200aa089a0b1ac95223cb78d96482a9127e23",
+      "coverage": "343 of 343 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "clockwork",
+      "framework": "anchor",
+      "ir_unknowns": 134,
+      "loc": 14420,
+      "map_footer_unknowns": "134 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/open-clockwork/clockwork",
+      "summary": {
+        "accounts": 231,
+        "coverage": "343 of 343 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 13,
+        "instructions": 49,
+        "unbound_accounts": 6
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 11,
+        "no_signer": 2,
+        "unbound": 7
+      },
+      "cells": 20,
+      "commit": "6234f98229196d1c785dfd2198bb58afc60bca10",
+      "coverage": "28 of 28 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "token-vesting",
+      "framework": "native",
+      "ir_unknowns": 0,
+      "loc": 2477,
+      "map_footer_unknowns": null,
+      "repo": "github.com/Bonfida/token-vesting",
+      "summary": {
+        "accounts": 18,
+        "coverage": "28 of 28 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 4,
+        "unbound_accounts": 7
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 213,
+        "disagreement": 8,
+        "unbound": 24,
+        "unknown": 289
+      },
+      "cells": 534,
+      "commit": "ebfb4972ea5d1cde8580a7e8c7b9dbd1fdb2b002",
+      "coverage": "238 of 238 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "perpetuals",
+      "framework": "anchor",
+      "ir_unknowns": 289,
+      "loc": 13370,
+      "map_footer_unknowns": "289 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/solana-labs/perpetuals",
+      "summary": {
+        "accounts": 245,
+        "coverage": "238 of 238 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 8,
+        "instructions": 34,
+        "unbound_accounts": 24
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 14,
+        "no_signer": 1,
+        "unknown": 4
+      },
+      "cells": 19,
+      "commit": "435d6eb15f10c9e99d81323890bc042cfcaa402f",
+      "coverage": "49 of 49 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "multisig",
+      "framework": "anchor",
+      "ir_unknowns": 4,
+      "loc": 337,
+      "map_footer_unknowns": "4 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/coral-xyz/multisig",
+      "summary": {
+        "accounts": 16,
+        "coverage": "49 of 49 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 0,
+        "instructions": 7,
+        "unbound_accounts": 0
+      }
+    },
+    {
+      "by_claim_type": {
+        "binding": 250,
+        "disagreement": 18,
+        "no_signer": 1,
+        "unbound": 71,
+        "unknown": 24
+      },
+      "cells": 364,
+      "commit": "df6a75aa7fe53236cf41fa8ba7f87657bd9ec7ae",
+      "coverage": "406 of 406 cells read; the map runs no generator, so none is hypothesised over",
+      "dir": "quarry",
+      "framework": "anchor",
+      "ir_unknowns": 24,
+      "loc": 6291,
+      "map_footer_unknowns": "24 IR Unknown(s): an account or check the frontend did not resolve is listed as unknown, never omitted",
+      "repo": "github.com/QuarryProtocol/quarry",
+      "summary": {
+        "accounts": 351,
+        "coverage": "406 of 406 cells read; the map runs no generator, so none is hypothesised over",
+        "disagreements": 18,
+        "instructions": 58,
+        "unbound_accounts": 71
+      }
+    }
+  ],
+  "sampled_total": 60,
+  "schema": "suspect.eval.r8-map-packet-manifest/v1",
+  "seed": 2026122608,
+  "total_population": 1526
+}

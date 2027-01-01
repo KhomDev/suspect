@@ -1,6 +1,10 @@
-//! Language frontends: source -> [`crate::ir::Program`].
-
 pub mod anchor;
+pub mod cosmwasm;
+pub mod foundry;
+pub(crate) mod guard_eval;
+pub mod move_lang;
 pub mod native;
 pub(crate) mod parse;
+pub(crate) mod rejection;
 pub(crate) mod syntax;
+pub mod vyper;
