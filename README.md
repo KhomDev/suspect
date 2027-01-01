@@ -1,5 +1,7 @@
 # suspect
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-khomdev-suspect-9ff4b2e2/badge.svg)](https://www.tensorblock.co/mcp/servers/github-khomdev-suspect-9ff4b2e2)
+
 **Shows which checks bind each account in a Solana Anchor program, and which checks a change removes.**
 
 - `suspect map` lists, for each instruction, every account, what checks it, on which paths, and the accounts it found no
