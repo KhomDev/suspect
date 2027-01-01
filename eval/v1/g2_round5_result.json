@@ -1,0 +1,1720 @@
+{
+ "readers": "ai",
+ "note": "Two separate readers of the same model, so agreement does not show that they are right.",
+ "claims": 84,
+ "raw_agreement_before_adjudication": [
+  81,
+  84
+ ],
+ "correct": 81,
+ "strict_share": 0.9643,
+ "wilson_95_lower": 0.9002,
+ "by_type": {
+  "binding": {
+   "correct": 20
+  },
+  "unbound": {
+   "correct": 17,
+   "wrong": 3
+  },
+  "disagreement": {
+   "correct": 20
+  },
+  "no_signer": {
+   "correct": 4
+  },
+  "unknown": {
+   "correct": 20
+  }
+ },
+ "checks": {
+  "strict_share": true,
+  "wilson_95_lower": true,
+  "share_per_type": true,
+  "repositories": true
+ },
+ "passed": true,
+ "quotes_not_found_at_their_line": [],
+ "labels": [
+  {
+   "id": "r5-001",
+   "type": "disagreement",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-001",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:486",
+    "quote": "pub holder_position_registry: Option<AccountLoader<'info, PositionRegistryPda>>,",
+    "reason": "settle has no holder account; it compares the registry authority only with payoff_token_account.owner (909, 1182), and only if holder_cm is given. track and untrack require registry.authority == holder.key() before any success."
+   },
+   "reader_b": {
+    "id": "r5-001",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:486",
+    "quote": "pub holder_position_registry: Option<AccountLoader<'info, PositionRegistryPda>>,",
+    "reason": "settle has no holder account; only with holder_cm given does it compare registry.authority to payoff_token_account.owner (909, 1182), a different check that is skipped otherwise."
+   }
+  },
+  {
+   "id": "r5-002",
+   "type": "disagreement",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:108",
+    "quote": "#[account(address = config.admin @ LockedInError::Unauthorized)]",
+    "reason": "All five named instructions use AdminOnly, where admin must equal config.admin; claim_reward takes config as mut at reward.rs:249 with seeds only and never looks at config.admin."
+   },
+   "reader_b": {
+    "id": "r5-002",
+    "label": "correct",
+    "deciding_line": "src/instructions/reward.rs:249",
+    "quote": "#[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]",
+    "reason": "claim_reward takes config as mut with no admin account or comparison; the setters use AdminOnly with address = config.admin (admin.rs:108)."
+   }
+  },
+  {
+   "id": "r5-003",
+   "type": "unbound",
+   "repo": "Spkap/Permit402",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-003",
+    "label": "correct",
+    "deciding_line": "src/instructions/record_blocked_attempt.rs:115",
+    "quote": "let receipt_exists = !ctx.accounts.receipt.data_is_empty();",
+    "reason": "receipt is an UncheckedAccount with no attribute; only its emptiness is read and fed to classify_attempt, and its address is never derived or compared although the comment calls it a PDA."
+   },
+   "reader_b": {
+    "id": "r5-003",
+    "label": "correct",
+    "deciding_line": "src/instructions/record_blocked_attempt.rs:115",
+    "quote": "let receipt_exists = !ctx.accounts.receipt.data_is_empty();",
+    "reason": "This emptiness test is the only use of receipt; it feeds classify_attempt and fixes no address, owner or type."
+   }
+  },
+  {
+   "id": "r5-004",
+   "type": "unknown",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-004",
+    "label": "correct",
+    "deciding_line": "src/auction.rs:238",
+    "quote": "let strictly_better = if order.is_bid {",
+    "reason": "This is the strictly_better test of fill_for, called from clear_batch through dual_fill_for with book[cursor] and o.side(..); it picks the pro-rata branch, and its link to market, pool and price_update is not on the line."
+   },
+   "reader_b": {
+    "id": "r5-004",
+    "label": "correct",
+    "deciding_line": "src/auction.rs:238",
+    "quote": "let strictly_better = if order.is_bid {",
+    "reason": "The bid/ask price comparison spans 238-242 and compares book orders handed in from clear_batch (batch.rs:642), which this line alone does not show."
+   }
+  },
+  {
+   "id": "r5-005",
+   "type": "disagreement",
+   "repo": "Dijo-404/axios",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-005",
+    "label": "correct",
+    "deciding_line": "src/instructions/expire.rs:10",
+    "quote": "#[account(mut, has_one = merchant)]",
+    "reason": "expire takes receipt as mut with only has_one = merchant; neither the struct nor the handler compares receipt.buyer with any account, while set_claim_delegate:11 and close_receipt:14 both have has_one = buyer."
+   },
+   "reader_b": {
+    "id": "r5-005",
+    "label": "correct",
+    "deciding_line": "src/instructions/expire.rs:10",
+    "quote": "#[account(mut, has_one = merchant)]",
+    "reason": "expire takes the receipt as mut and has no buyer account or buyer comparison."
+   }
+  },
+  {
+   "id": "r5-006",
+   "type": "unknown",
+   "repo": "Jayant818/perpPrime",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-006",
+    "label": "correct",
+    "deciding_line": "src/state/slab_tree.rs:316",
+    "quote": "if curr_node.crit_bit <= new_crit_bit {",
+    "reason": "Line 316 in Slab::insert, reached from process_request with bids, compares the node's crit_bit with one computed from the request's order_id; it is a loop break and its meaning for request_queue cannot be read from that line."
+   },
+   "reader_b": {
+    "id": "r5-006",
+    "label": "correct",
+    "deciding_line": "src/state/slab_tree.rs:316",
+    "quote": "if curr_node.crit_bit <= new_crit_bit {",
+    "reason": "This break condition of the tree walk exists and compares stored node data with a value from the request's order id, not answerable from the line."
+   }
+  },
+  {
+   "id": "r5-007",
+   "type": "no_signer",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-007",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:121",
+    "quote": "**from.try_borrow_mut_lamports()? -= amount;",
+    "reason": "The Claim struct declares no Signer and no is_signer check exists in claim or its helpers, while claim moves tokens out of escrow and lamports out of batch."
+   },
+   "reader_b": {
+    "id": "r5-007",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:121",
+    "quote": "**from.try_borrow_mut_lamports()? -= amount;",
+    "reason": "The Claim struct (78-101) has no Signer and no is_signer check, and this line moves lamports."
+   }
+  },
+  {
+   "id": "r5-008",
+   "type": "binding",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-008",
+    "label": "correct",
+    "deciding_line": "src/admin_settle.rs:410",
+    "quote": "if computed_payoff > 0 {",
+    "reason": "The transfer from lst_vault_ata signed by lst_vault runs only in the physical sidecar path, in the else of the NATIVE_SOL test, and when computed_payoff > 0, as the claim states."
+   },
+   "reader_b": {
+    "id": "r5-008",
+    "label": "correct",
+    "deciding_line": "src/admin_settle.rs:410",
+    "quote": "if computed_payoff > 0 {",
+    "reason": "The transfer with from = lst_vault_ata and authority = lst_vault runs exactly in the physical-sidecar branch (293), not native SOL (308/365), with a positive payoff."
+   }
+  },
+  {
+   "id": "r5-009",
+   "type": "unbound",
+   "repo": "tnywlf/x-nft",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r5-009",
+    "label": "correct",
+    "deciding_line": "src/instructions/delete_xnft.rs:55",
+    "quote": "pub receiver: UncheckedAccount<'info>,",
+    "reason": "receiver has only #[account(mut)]; it is the close target and the close_account destination and is never compared or derived."
+   },
+   "reader_b": {
+    "id": "r5-009",
+    "label": "ambiguous",
+    "deciding_line": "src/instructions/delete_xnft.rs:27",
+    "quote": "close = receiver,",
+    "reason": "No address, owner or type check on receiver, but Anchor's close = receiver rejects receiver == the closed xnft account, so \"no check\" holds only if that inequality is not counted."
+   }
+  },
+  {
+   "id": "r5-010",
+   "type": "unknown",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-010",
+    "label": "correct",
+    "deciding_line": "src/instructions/ask_question.rs:194",
+    "quote": "question_account_raw[128..contribution_slice_end_byte].clone_from_slice(contribution_buffer_as_slice);",
+    "reason": "clone_from_slice is the standard slice method; a search of the program directory finds no function body with that name."
+   },
+   "reader_b": {
+    "id": "r5-010",
+    "label": "correct",
+    "deciding_line": "src/instructions/ask_question.rs:194",
+    "quote": "question_account_raw[128..contribution_slice_end_byte].clone_from_slice(contribution_buffer_as_slice);",
+    "reason": "clone_from_slice is a standard library method and no body of it exists under the program directory."
+   }
+  },
+  {
+   "id": "r5-011",
+   "type": "unknown",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:211",
+    "quote": "require!(now >= opens_at, LockedInError::CohortNotEnded);",
+    "reason": "The line compares now with opens_at, which is chosen a few lines earlier by caller == config.crank, so what it means for caller and config is not visible on the line."
+   },
+   "reader_b": {
+    "id": "r5-011",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:211",
+    "quote": "require!(now >= opens_at, LockedInError::CohortNotEnded);",
+    "reason": "opens_at is chosen at 206-210 by whether the caller is config.crank, so the line alone does not show the caller check."
+   }
+  },
+  {
+   "id": "r5-012",
+   "type": "binding",
+   "repo": "Spkap/Permit402",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-012",
+    "label": "correct",
+    "deciding_line": "src/instructions/revoke_merchant.rs:15",
+    "quote": "has_one = owner,",
+    "reason": "has_one = owner on policy_vault compares policy_vault.owner with the signing owner account on every path."
+   },
+   "reader_b": {
+    "id": "r5-012",
+    "label": "correct",
+    "deciding_line": "src/instructions/revoke_merchant.rs:15",
+    "quote": "has_one = owner,",
+    "reason": "has_one = owner ties the account to owner on every path."
+   }
+  },
+  {
+   "id": "r5-013",
+   "type": "unknown",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-013",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/initialize_verifier.rs:90",
+    "quote": "#[account(constraint = program.programdata_address()? == Some(program_data.key()))]",
+    "reason": "programdata_address is Anchor's Program method; the program directory holds three calls and no body with that name."
+   },
+   "reader_b": {
+    "id": "r5-013",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/initialize_verifier.rs:90",
+    "quote": "#[account(constraint = program.programdata_address()? == Some(program_data.key()))]",
+    "reason": "The constraint is at this line; a search finds three call sites of programdata_address and no body under the program directory."
+   }
+  },
+  {
+   "id": "r5-014",
+   "type": "binding",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-014",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:21",
+    "quote": "#[account(mut, seeds = [SKR_VAULT_SEED, cohort.key().as_ref()], bump)]",
+    "reason": "skr_vault's address is derived from cohort.key() in the seeds attribute, on every deposit."
+   },
+   "reader_b": {
+    "id": "r5-014",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:21",
+    "quote": "#[account(mut, seeds = [SKR_VAULT_SEED, cohort.key().as_ref()], bump)]",
+    "reason": "Non-optional PDA seeds of skr_vault contain the cohort key."
+   }
+  },
+  {
+   "id": "r5-015",
+   "type": "unbound",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-015",
+    "label": "correct",
+    "deciding_line": "src/route.rs:91",
+    "quote": "pub tick_array_0: UncheckedAccount<'info>,",
+    "reason": "tick_array_0 has only #[account(mut)] and is passed to the Whirlpool CPI; no comparison or derivation of it exists in the program."
+   },
+   "reader_b": {
+    "id": "r5-015",
+    "label": "correct",
+    "deciding_line": "src/route.rs:91",
+    "quote": "pub tick_array_0: UncheckedAccount<'info>,",
+    "reason": "No identity check anywhere; only forwarded to the Orca CPI (174, 191)."
+   }
+  },
+  {
+   "id": "r5-016",
+   "type": "disagreement",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-016",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_comment_on_proposed_contribution_moderator.rs:33",
+    "quote": "#[account(mut, has_one = big_note)]",
+    "reason": "proposed_contribution is mut and bound only to big_note; its user_profile is never compared here, while the six named instructions enforce it in their account attributes."
+   },
+   "reader_b": {
+    "id": "r5-016",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_comment_on_proposed_contribution_moderator.rs:33",
+    "quote": "#[account(mut, has_one = big_note)]",
+    "reason": "The proposed contribution is tied only to big_note here, while the named instructions enforce the other relation with has_one."
+   }
+  },
+  {
+   "id": "r5-017",
+   "type": "unknown",
+   "repo": "kmazanec/meridian",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-017",
+    "label": "correct",
+    "deciding_line": "src/oracle.rs:227",
+    "quote": "let price = read_le!(i64, data, after_feed);",
+    "reason": "The line invokes the local macro read_le! on data, which settle_market passes from price_update; the bounds check is in the macro body at line 173, not on this line."
+   },
+   "reader_b": {
+    "id": "r5-017",
+    "label": "correct",
+    "deciding_line": "src/oracle.rs:227",
+    "quote": "let price = read_le!(i64, data, after_feed);",
+    "reason": "The value is read by a local macro (173) from raw price_update data handed in by settle_market (88-89), which the line alone does not show."
+   }
+  },
+  {
+   "id": "r5-018",
+   "type": "unbound",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-018",
+    "label": "correct",
+    "deciding_line": "src/instructions/leave_comment_on_answer.rs:40",
+    "quote": "pub content_data_hash: AccountInfo<'info>,",
+    "reason": "Plain AccountInfo with no attribute; the handler only stores its key as the content hash."
+   },
+   "reader_b": {
+    "id": "r5-018",
+    "label": "correct",
+    "deciding_line": "src/instructions/leave_comment_on_answer.rs:40",
+    "quote": "pub content_data_hash: AccountInfo<'info>,",
+    "reason": "Bare AccountInfo whose key is only stored (59), never compared."
+   }
+  },
+  {
+   "id": "r5-019",
+   "type": "unknown",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-019",
+    "label": "correct",
+    "deciding_line": "src/schedule.rs:76",
+    "quote": "a && b",
+    "reason": "reveal requires fork_survives, which returns both_turns_survive; its result a && b is built from closures over the SlotHashes data and cannot be understood from this line."
+   },
+   "reader_b": {
+    "id": "r5-019",
+    "label": "correct",
+    "deciding_line": "src/schedule.rs:76",
+    "quote": "a && b",
+    "reason": "`a` and `b` are computed earlier from slot_hashes data, so the line alone does not show what is checked."
+   }
+  },
+  {
+   "id": "r5-020",
+   "type": "unbound",
+   "repo": "Micoh18/x402Warden-Solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-020",
+    "label": "correct",
+    "deciding_line": "src/instructions/initialize_agent.rs:31",
+    "quote": "pub usdc_token_account: AccountInfo<'info>,",
+    "reason": "usdc_token_account is a bare AccountInfo with no attribute; the handler only stores its key in the new agent account."
+   },
+   "reader_b": {
+    "id": "r5-020",
+    "label": "correct",
+    "deciding_line": "src/instructions/initialize_agent.rs:31",
+    "quote": "pub usdc_token_account: AccountInfo<'info>,",
+    "reason": "Bare AccountInfo with no attribute; the handler only stores its key (line 42) and never compares it."
+   }
+  },
+  {
+   "id": "r5-021",
+   "type": "disagreement",
+   "repo": "Spkap/Permit402",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-021",
+    "label": "correct",
+    "deciding_line": "src/instructions/pay_x402.rs:38",
+    "quote": "has_one = vault_ata,",
+    "reason": "pay_x402 takes policy_vault as mut with has_one = vault_ata only; its signer is compared with agent_authority or the keeper, never policy_vault.owner, while fund_policy and close_policy have has_one = owner."
+   },
+   "reader_b": {
+    "id": "r5-021",
+    "label": "correct",
+    "deciding_line": "src/instructions/pay_x402.rs:38",
+    "quote": "has_one = vault_ata,",
+    "reason": "pay_x402 takes policy_vault as mut with no has_one owner and no owner comparison; fund_policy.rs:15 and close_policy.rs:15 have has_one = owner."
+   }
+  },
+  {
+   "id": "r5-022",
+   "type": "binding",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-022",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/verify/processor.rs:169",
+    "quote": "seeds = [verifier_seed::POOL_SIGNER_SEED, &mint.key().to_bytes()],",
+    "reason": "cpi_signer's address is derived from mint.key() by an unconditional seeds attribute, checked before the handler runs."
+   },
+   "reader_b": {
+    "id": "r5-022",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/verify/processor.rs:169",
+    "quote": "seeds = [verifier_seed::POOL_SIGNER_SEED, &mint.key().to_bytes()],",
+    "reason": "cpi_signer is non-optional and its PDA seeds contain the mint key."
+   }
+  },
+  {
+   "id": "r5-023",
+   "type": "unbound",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-023",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:198",
+    "quote": "pub message_transmitter: UncheckedAccount<'info>,",
+    "reason": "No attribute; used only in the account list of the CCTP CPI (487). The address check at 218 is on message_transmitter_program, a different account."
+   },
+   "reader_b": {
+    "id": "r5-023",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:198",
+    "quote": "pub message_transmitter: UncheckedAccount<'info>,",
+    "reason": "No attribute on the field; the handler only forwards it to the CCTP CPI (487)."
+   }
+  },
+  {
+   "id": "r5-024",
+   "type": "disagreement",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-024",
+    "label": "correct",
+    "deciding_line": "src/instructions/batch.rs:728",
+    "quote": "seeds = [POSITION_SEED, market.key().as_ref(), owner.key().as_ref()],",
+    "reason": "settle_order takes position as mut with seeds only; the handler compares order.owner with owner, and position.owner is written for an empty position but never compared."
+   },
+   "reader_b": {
+    "id": "r5-024",
+    "label": "correct",
+    "deciding_line": "src/instructions/batch.rs:728",
+    "quote": "seeds = [POSITION_SEED, market.key().as_ref(), owner.key().as_ref()],",
+    "reason": "settle_order and its helpers never compare the stored position.owner; line 942 compares order.owner and trade.rs:341 only writes the field."
+   }
+  },
+  {
+   "id": "r5-025",
+   "type": "unknown",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-025",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:59",
+    "quote": "constraint = program.programdata_address()? == Some(program_data.key()) @ LockedInError::Unauthorized",
+    "reason": "programdata_address is a method of Anchor's Program type; no function of that name has a body anywhere under the program directory."
+   },
+   "reader_b": {
+    "id": "r5-025",
+    "label": "correct",
+    "deciding_line": "src/instructions/admin.rs:59",
+    "quote": "constraint = program.programdata_address()? == Some(program_data.key()) @ LockedInError::Unauthorized",
+    "reason": "The constraint is there and no body of programdata_address exists under the program directory (it is an Anchor method)."
+   }
+  },
+  {
+   "id": "r5-026",
+   "type": "disagreement",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_comment_on_answer.rs:25",
+    "quote": "#[account(mut, has_one = question)]",
+    "reason": "answer is mut and bound only to question; has_one = user_profile sits on comment, and answer.user_profile is never compared. The five named instructions all enforce it on the answer."
+   },
+   "reader_b": {
+    "id": "r5-026",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_comment_on_answer.rs:25",
+    "quote": "#[account(mut, has_one = question)]",
+    "reason": "The answer is tied only to question here; the relation is enforced by has_one in the instructions named."
+   }
+  },
+  {
+   "id": "r5-027",
+   "type": "unbound",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-027",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:195",
+    "quote": "pub denylist_account: UncheckedAccount<'info>,",
+    "reason": "No attribute; used only in the account list of the CCTP CPI (486), where it is left to the called program to check."
+   },
+   "reader_b": {
+    "id": "r5-027",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:195",
+    "quote": "pub denylist_account: UncheckedAccount<'info>,",
+    "reason": "No attribute on the field; the handler only forwards it to the CCTP CPI (486). The address derived in resolve_accounts.rs:135 belongs to another instruction."
+   }
+  },
+  {
+   "id": "r5-028",
+   "type": "binding",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-028",
+    "label": "correct",
+    "deciding_line": "src/instructions/observe.rs:34",
+    "quote": "#[account(mut, address = market.deployer @ PerpError::NotMarketDeployer)]",
+    "reason": "The address constraint requires payer's key to equal market.deployer on every path."
+   },
+   "reader_b": {
+    "id": "r5-028",
+    "label": "correct",
+    "deciding_line": "src/instructions/observe.rs:34",
+    "quote": "#[account(mut, address = market.deployer @ PerpError::NotMarketDeployer)]",
+    "reason": "The address attribute fixes the account to market.deployer on every path."
+   }
+  },
+  {
+   "id": "r5-029",
+   "type": "disagreement",
+   "repo": "Dijo-404/axios",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/claim.rs:9",
+    "quote": "#[account(constraint = signer.key() == receipt.buyer",
+    "reason": "In claim the buyer comparison is one arm of an OR whose other arm is the non-default claim_delegate, so the buyer relation holds only on that alternative; set_claim_delegate and close_receipt have an unconditional has_one = buyer."
+   },
+   "reader_b": {
+    "id": "r5-029",
+    "label": "correct",
+    "deciding_line": "src/instructions/claim.rs:9",
+    "quote": "#[account(constraint = signer.key() == receipt.buyer",
+    "reason": "claim also accepts a non-default claim_delegate (line 10), so buyer equality is one alternative; set_claim_delegate.rs:11 and close_receipt.rs:14 enforce has_one = buyer always."
+   }
+  },
+  {
+   "id": "r5-030",
+   "type": "binding",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/cohort.rs:169",
+    "quote": "if dust > 0 {",
+    "reason": "The burn signed by cohort from skr_vault runs only inside if dust > 0, where dust is skr_vault.amount; SPL Token then requires cohort to be the vault's owner or delegate."
+   },
+   "reader_b": {
+    "id": "r5-030",
+    "label": "correct",
+    "deciding_line": "src/instructions/cohort.rs:169",
+    "quote": "if dust > 0 {",
+    "reason": "The burn from skr_vault signed by cohort (170-181) runs only when skr_vault.amount, read into dust at 168, is above zero."
+   }
+  },
+  {
+   "id": "r5-031",
+   "type": "unbound",
+   "repo": "tnywlf/x-nft",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r5-031",
+    "label": "correct",
+    "deciding_line": "src/instructions/delete_install.rs:31",
+    "quote": "pub receiver: UncheckedAccount<'info>,",
+    "reason": "receiver has only #[account(mut)] and is the target of close = receiver; the handler is empty, so nothing says which account it must be."
+   },
+   "reader_b": {
+    "id": "r5-031",
+    "label": "ambiguous",
+    "deciding_line": "src/instructions/delete_install.rs:24",
+    "quote": "close = receiver,",
+    "reason": "No address, owner or type check on receiver, but Anchor's close = receiver rejects receiver == the closed install account, so \"no check\" holds only if that inequality is not counted."
+   }
+  },
+  {
+   "id": "r5-032",
+   "type": "unknown",
+   "repo": "Jayant818/perpPrime",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-032",
+    "label": "correct",
+    "deciding_line": "src/handlers/consume_event.rs:250",
+    "quote": "order.set_status(OrderStatus::FREE);",
+    "reason": "The line calls set_status and the files hold one body of that name (src/state/order.rs:77); the receiver type is not visible on the line."
+   },
+   "reader_b": {
+    "id": "r5-032",
+    "label": "correct",
+    "deciding_line": "src/handlers/consume_event.rs:250",
+    "quote": "order.set_status(OrderStatus::FREE);",
+    "reason": "The call is there and exactly one body exists (state/order.rs:77); the receiver type is not visible on the line."
+   }
+  },
+  {
+   "id": "r5-033",
+   "type": "unbound",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_big_note_creator_curated.rs:34",
+    "quote": "pub new_content_data_hash: AccountInfo<'info>,",
+    "reason": "Plain AccountInfo with no attribute; its key is only written into big_note at line 153."
+   },
+   "reader_b": {
+    "id": "r5-033",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_big_note_creator_curated.rs:34",
+    "quote": "pub new_content_data_hash: AccountInfo<'info>,",
+    "reason": "Bare AccountInfo whose key is only stored (153), never compared."
+   }
+  },
+  {
+   "id": "r5-034",
+   "type": "disagreement",
+   "repo": "tnywlf/x-nft",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-034",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_xnft.rs:80",
+    "quote": "md.update_authority,",
+    "reason": "In update_xnft the match arm Kind::Collectible compares md.update_authority with updater while Kind::App compares the token owner instead; Kind has just these two variants, and delete_xnft:35 checks it unconditionally."
+   },
+   "reader_b": {
+    "id": "r5-034",
+    "label": "correct",
+    "deciding_line": "src/instructions/update_xnft.rs:80",
+    "quote": "md.update_authority,",
+    "reason": "The comparison sits only in the Kind::Collectible arm (78-84), and App is the only other kind; delete_xnft.rs:35 always enforces it."
+   }
+  },
+  {
+   "id": "r5-035",
+   "type": "binding",
+   "repo": "kmazanec/meridian",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-035",
+    "label": "correct",
+    "deciding_line": "src/instructions/grow_order_book.rs:45",
+    "quote": "seeds = [ORDER_BOOK_SEED, market.key().as_ref()],",
+    "reason": "order_book's address is derived from market.key() by seeds with the stored bump, on every path."
+   },
+   "reader_b": {
+    "id": "r5-035",
+    "label": "correct",
+    "deciding_line": "src/instructions/grow_order_book.rs:45",
+    "quote": "seeds = [ORDER_BOOK_SEED, market.key().as_ref()],",
+    "reason": "The order book PDA seeds contain the market key, non-optional."
+   }
+  },
+  {
+   "id": "r5-036",
+   "type": "disagreement",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-036",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:50",
+    "quote": "cohort.slot_index(&user).is_err(),",
+    "reason": "slot_index at state.rs:104 returns an error unless a slot has the user and the four named instructions propagate it; deposit takes cohort as mut and requires the opposite (no slot with this user yet)."
+   },
+   "reader_b": {
+    "id": "r5-036",
+    "label": "correct",
+    "deciding_line": "src/instructions/deposit.rs:50",
+    "quote": "cohort.slot_index(&user).is_err(),",
+    "reason": "deposit requires the user to be absent from the slots, while the named enforcing instructions call slot_index(..)?, which errors when absent (state.rs:104)."
+   }
+  },
+  {
+   "id": "r5-037",
+   "type": "unknown",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-037",
+    "label": "correct",
+    "deciding_line": "src/instructions/reject_big_note_verification_application.rs:93",
+    "quote": "close_account(verification_fee_pda_account_info, receiver)?;",
+    "reason": "Exactly one body named close_account exists under programs/forum (the instruction in src/lib.rs:856); the helper that runs is in lib/prog_common, outside the program directory."
+   },
+   "reader_b": {
+    "id": "r5-037",
+    "label": "correct",
+    "deciding_line": "src/instructions/reject_big_note_verification_application.rs:93",
+    "quote": "close_account(verification_fee_pda_account_info, receiver)?;",
+    "reason": "The function called is prog_common::close_account (imported at line 7), whose body lies outside the program directory; lib.rs:856 is an unrelated instruction of the same name."
+   }
+  },
+  {
+   "id": "r5-038",
+   "type": "binding",
+   "repo": "Micoh18/x402Warden-Solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-038",
+    "label": "correct",
+    "deciding_line": "src/instructions/add_merchant.rs:21",
+    "quote": "seeds = [ALLOWLIST_SEED, agent_account.key().as_ref(), &allowlist_account.page_index.to_le_bytes()],",
+    "reason": "allowlist_account's address is derived from agent_account.key() in the seeds attribute, checked on every path."
+   },
+   "reader_b": {
+    "id": "r5-038",
+    "label": "correct",
+    "deciding_line": "src/instructions/add_merchant.rs:21",
+    "quote": "seeds = [ALLOWLIST_SEED, agent_account.key().as_ref(), &allowlist_account.page_index.to_le_bytes()],",
+    "reason": "Non-optional PDA seeds of the allowlist account include the agent_account key, so the tie holds on every path."
+   }
+  },
+  {
+   "id": "r5-039",
+   "type": "unknown",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-039",
+    "label": "correct",
+    "deciding_line": "src/route.rs:141",
+    "quote": "if (a_to_b && sqrt_limit >= now) || (!a_to_b && sqrt_limit <= now) {",
+    "reason": "The printed text is the negation of the first half of this condition; now is read from the raw data of pool a few lines above, so the line alone does not show what it means for pool."
+   },
+   "reader_b": {
+    "id": "r5-039",
+    "label": "correct",
+    "deciding_line": "src/route.rs:141",
+    "quote": "if (a_to_b && sqrt_limit >= now) || (!a_to_b && sqrt_limit <= now) {",
+    "reason": "The comparison is there; `now` comes from raw pool data at 124-127, so the line alone does not answer it."
+   }
+  },
+  {
+   "id": "r5-040",
+   "type": "binding",
+   "repo": "Micoh18/x402Warden-Solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-040",
+    "label": "correct",
+    "deciding_line": "src/instructions/settle_payment.rs:67",
+    "quote": "token::transfer(transfer_ctx, escrow.amount)?;",
+    "reason": "The transfer from escrow_token_account to merchant_token_account is unconditional after the time check, and SPL Token rejects it unless both accounts have the same mint."
+   },
+   "reader_b": {
+    "id": "r5-040",
+    "label": "correct",
+    "deciding_line": "src/instructions/settle_payment.rs:67",
+    "quote": "token::transfer(transfer_ctx, escrow.amount)?;",
+    "reason": "The only success path runs this transfer from the escrow token account to the merchant token account, and the token program requires the same mint."
+   }
+  },
+  {
+   "id": "r5-041",
+   "type": "unknown",
+   "repo": "kmazanec/meridian",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-041",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:109",
+    "quote": "pub fn match_orders<'info>(",
+    "reason": "match_orders passes ctx to its handler, which consumes ctx.remaining_accounts in pairs (match_orders.rs:163, 177, 178); they are not declared in MatchOrders."
+   },
+   "reader_b": {
+    "id": "r5-041",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:109",
+    "quote": "pub fn match_orders<'info>(",
+    "reason": "The handler reads ctx.remaining_accounts (match_orders.rs:163, 177-178), accounts the struct does not declare."
+   }
+  },
+  {
+   "id": "r5-042",
+   "type": "unbound",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-042",
+    "label": "correct",
+    "deciding_line": "src/route.rs:82",
+    "quote": "pub token_mint_b: UncheckedAccount<'info>,",
+    "reason": "token_mint_b has no attribute and is only passed to the Whirlpool CPI; pool_mints, which would read the pool's mints, is not called in route_leftover."
+   },
+   "reader_b": {
+    "id": "r5-042",
+    "label": "correct",
+    "deciding_line": "src/route.rs:82",
+    "quote": "pub token_mint_b: UncheckedAccount<'info>,",
+    "reason": "No attribute and no comparison; only forwarded to the Orca CPI (169, 186)."
+   }
+  },
+  {
+   "id": "r5-043",
+   "type": "unbound",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-043",
+    "label": "correct",
+    "deciding_line": "src/route.rs:97",
+    "quote": "pub tick_array_2: UncheckedAccount<'info>,",
+    "reason": "tick_array_2 has only #[account(mut)] and is passed to the Whirlpool CPI; the program never compares or derives its address."
+   },
+   "reader_b": {
+    "id": "r5-043",
+    "label": "correct",
+    "deciding_line": "src/route.rs:97",
+    "quote": "pub tick_array_2: UncheckedAccount<'info>,",
+    "reason": "No identity check anywhere; only forwarded to the Orca CPI (176, 193)."
+   }
+  },
+  {
+   "id": "r5-044",
+   "type": "disagreement",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-044",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_comment_on_answer_moderator.rs:33",
+    "quote": "#[account(mut, has_one = question)]",
+    "reason": "answer is mut and bound only to question in the moderator version; nothing compares answer.user_profile. The named enforcing instructions carry has_one/constraint on user_profile."
+   },
+   "reader_b": {
+    "id": "r5-044",
+    "label": "correct",
+    "deciding_line": "src/instructions/edit_comment_on_answer_moderator.rs:33",
+    "quote": "#[account(mut, has_one = question)]",
+    "reason": "The answer is tied only to question; user_profile is tied to the comment (38), never to answer.user_profile, which the named instructions enforce."
+   }
+  },
+  {
+   "id": "r5-045",
+   "type": "unknown",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-045",
+    "label": "correct",
+    "deciding_line": "src/pool/instructions/operations_v2/get_fee/processor.rs:14",
+    "quote": "constraint = state.is_latest_version() @ CcipTokenPoolError::InvalidVersion,",
+    "reason": "The constraint on state calls a method whose meaning is not on the line; its body is not in the program directory (the trait comes from ccip_common)."
+   },
+   "reader_b": {
+    "id": "r5-045",
+    "label": "correct",
+    "deciding_line": "src/pool/instructions/operations_v2/get_fee/processor.rs:14",
+    "quote": "constraint = state.is_latest_version() @ CcipTokenPoolError::InvalidVersion,",
+    "reason": "The constraint is a method call whose default body is in the ccip-common crate (state.rs:14), outside the program directory."
+   }
+  },
+  {
+   "id": "r5-046",
+   "type": "unknown",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-046",
+    "label": "correct",
+    "deciding_line": "src/atomic_fill_relay.rs:270",
+    "quote": ".find(|ai| ai.key() == policy.oracle_feed)",
+    "reason": "The line compares a remaining account's key with the oracle_feed read from collateral_policy's data (found, line 1084); it is a find closure whose effect is only decided by the ok_or on the next line."
+   },
+   "reader_b": {
+    "id": "r5-046",
+    "label": "correct",
+    "deciding_line": "src/atomic_fill_relay.rs:270",
+    "quote": ".find(|ai| ai.key() == policy.oracle_feed)",
+    "reason": "The comparison is there; policy.oracle_feed was parsed from raw collateral_policy bytes at 1076-1088 and passed in at 1698, which the line does not show."
+   }
+  },
+  {
+   "id": "r5-047",
+   "type": "binding",
+   "repo": "Dijo-404/axios",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_price_session.rs:73",
+    "quote": "bump = session.bump, has_one = merchant, has_one = session_key @ AxiosError::Unauthorized)]",
+    "reason": "has_one = session_key on session compares session.session_key with the session_key account before the handler runs, on every path."
+   },
+   "reader_b": {
+    "id": "r5-047",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_price_session.rs:73",
+    "quote": "has_one = session_key @ AxiosError::Unauthorized)]",
+    "reason": "has_one = session_key ties the session to the session_key account on every path."
+   }
+  },
+  {
+   "id": "r5-048",
+   "type": "unbound",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-048",
+    "label": "correct",
+    "deciding_line": "src/buy_option.rs:86",
+    "quote": "pub metadata_pda: UncheckedAccount<'info>,",
+    "reason": "Only `mut` is declared. Its key is passed to the Metaplex CPI and stored in option.metadata (269); this program never compares or derives it."
+   },
+   "reader_b": {
+    "id": "r5-048",
+    "label": "correct",
+    "deciding_line": "src/buy_option.rs:86",
+    "quote": "pub metadata_pda: UncheckedAccount<'info>,",
+    "reason": "Only mut; the handler stores its key (269) and forwards it to Metaplex (328, 344), never comparing it."
+   }
+  },
+  {
+   "id": "r5-049",
+   "type": "disagreement",
+   "repo": "Micoh18/x402Warden-Solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-049",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_merchant.rs:40",
+    "quote": ".position(|e| e.merchant_pubkey == merchant)",
+    "reason": "remove_merchant errors with MerchantNotFound unless some entry equals merchant; add_merchant takes the allowlist as mut and only checks the length before pushing, without comparing entries."
+   },
+   "reader_b": {
+    "id": "r5-049",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_merchant.rs:40",
+    "quote": ".position(|e| e.merchant_pubkey == merchant)",
+    "reason": "remove_merchant errors with MerchantNotFound when no entry matches; add_merchant only checks the page length and pushes (add_merchant.rs:45-54)."
+   }
+  },
+  {
+   "id": "r5-050",
+   "type": "binding",
+   "repo": "Spkap/Permit402",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-050",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_policy.rs:60",
+    "quote": "associated_token::mint = usdc_mint,",
+    "reason": "vault_ata is initialised as the associated token account for usdc_mint, so its mint and address come from usdc_mint on every path."
+   },
+   "reader_b": {
+    "id": "r5-050",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_policy.rs:60",
+    "quote": "associated_token::mint = usdc_mint,",
+    "reason": "The associated_token attribute ties the account to usdc_mint on every path."
+   }
+  },
+  {
+   "id": "r5-051",
+   "type": "binding",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/liquidity.rs:323",
+    "quote": "token::mint = lp_mint,",
+    "reason": "escrow_lp is init_if_needed with token::mint = lp_mint, so it is either created with that mint or Anchor checks the existing account's mint."
+   },
+   "reader_b": {
+    "id": "r5-051",
+    "label": "correct",
+    "deciding_line": "src/instructions/liquidity.rs:323",
+    "quote": "token::mint = lp_mint,",
+    "reason": "init_if_needed with token::mint either creates the account with lp_mint or checks its mint, so the tie always holds."
+   }
+  },
+  {
+   "id": "r5-052",
+   "type": "disagreement",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-052",
+    "label": "correct",
+    "deciding_line": "src/instructions/batch.rs:431",
+    "quote": "seeds = [POSITION_SEED, market.key().as_ref(), owner.key().as_ref()],",
+    "reason": "cancel_batch_order has no has_one = market and no comparison of position.market, only seeds; liquidate:36, adl:33 and orders:320 have has_one = market on position."
+   },
+   "reader_b": {
+    "id": "r5-052",
+    "label": "correct",
+    "deciding_line": "src/instructions/batch.rs:431",
+    "quote": "seeds = [POSITION_SEED, market.key().as_ref(), owner.key().as_ref()],",
+    "reason": "cancel_batch_order never compares the stored position.market; liquidate.rs:36, adl.rs:33 and orders.rs:320 have has_one = market."
+   }
+  },
+  {
+   "id": "r5-053",
+   "type": "unbound",
+   "repo": "tnywlf/x-nft",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-053",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_curator.rs:35",
+    "quote": "pub curator: UncheckedAccount<'info>,",
+    "reason": "curator has no attribute and the handler only writes its key into xnft.curator; the earlier xnft.curator test concerns the stored value, not this account."
+   },
+   "reader_b": {
+    "id": "r5-053",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_curator.rs:35",
+    "quote": "pub curator: UncheckedAccount<'info>,",
+    "reason": "No attribute check and no comparison; the key is only stored (48)."
+   }
+  },
+  {
+   "id": "r5-054",
+   "type": "unknown",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-054",
+    "label": "correct",
+    "deciding_line": "src/instructions/backing.rs:816",
+    "quote": "require_keys_eq!(to.owner, ctx.accounts.owner.key(), PerpError::Unauthorized);",
+    "reason": "The line compares the owner of a token account loaded from remaining_accounts with the owner account inside a loop over custodies of pool; its relation to pool is not visible on the line."
+   },
+   "reader_b": {
+    "id": "r5-054",
+    "label": "correct",
+    "deciding_line": "src/instructions/backing.rs:816",
+    "quote": "require_keys_eq!(to.owner, ctx.accounts.owner.key(), PerpError::Unauthorized);",
+    "reason": "The check exists, and `to` is read from payout triples in remaining_accounts (809, 815), so the line does not say which account it is."
+   }
+  },
+  {
+   "id": "r5-055",
+   "type": "binding",
+   "repo": "Jayant818/perpPrime",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-055",
+    "label": "correct",
+    "deciding_line": "src/handlers/place_perp_order.rs:50",
+    "quote": "market.key().as_ref()",
+    "reason": "open_orders_account is derived from owner and market keys by seeds with bump, a declarative check made on every path."
+   },
+   "reader_b": {
+    "id": "r5-055",
+    "label": "correct",
+    "deciding_line": "src/handlers/place_perp_order.rs:50",
+    "quote": "market.key().as_ref()",
+    "reason": "The PDA seeds of open_orders_account (47-51) contain the market key."
+   }
+  },
+  {
+   "id": "r5-056",
+   "type": "disagreement",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-056",
+    "label": "correct",
+    "deciding_line": "src/instructions/batch.rs:431",
+    "quote": "seeds = [POSITION_SEED, market.key().as_ref(), owner.key().as_ref()],",
+    "reason": "cancel_batch_order takes position as mut with seeds only; the handler compares order.owner, never position.owner, while liquidate, auto_deleverage and execute_order have has_one = owner."
+   },
+   "reader_b": {
+    "id": "r5-056",
+    "label": "correct",
+    "deciding_line": "src/instructions/batch.rs:431",
+    "quote": "seeds = [POSITION_SEED, market.key().as_ref(), owner.key().as_ref()],",
+    "reason": "cancel_batch_order only derives the position address and never compares position.owner; liquidate.rs:37, adl.rs:34 and orders.rs:321 have has_one = owner."
+   }
+  },
+  {
+   "id": "r5-057",
+   "type": "binding",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-057",
+    "label": "correct",
+    "deciding_line": "src/order.rs:71",
+    "quote": "seeds = [b\"commit\", market.key().as_ref(), owner.key().as_ref(), hash.as_ref()],",
+    "reason": "commitment is initialised at a PDA whose seeds include owner.key(), on every commit."
+   },
+   "reader_b": {
+    "id": "r5-057",
+    "label": "correct",
+    "deciding_line": "src/order.rs:71",
+    "quote": "seeds = [b\"commit\", market.key().as_ref(), owner.key().as_ref(), hash.as_ref()],",
+    "reason": "The commitment PDA seeds contain the stated account key on every path."
+   }
+  },
+  {
+   "id": "r5-058",
+   "type": "disagreement",
+   "repo": "Dijo-404/axios",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-058",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_price_session.rs:57",
+    "quote": "#[account(mut, has_one = merchant)]",
+    "reason": "RevokeSession takes session as mut bound only to merchant and its handler just sets active = false, while SetPriceSession:73 has has_one = session_key."
+   },
+   "reader_b": {
+    "id": "r5-058",
+    "label": "correct",
+    "deciding_line": "src/instructions/set_price_session.rs:57",
+    "quote": "#[account(mut, has_one = merchant)]",
+    "reason": "revoke_session ties the session only to merchant; it has no session_key account or check."
+   }
+  },
+  {
+   "id": "r5-059",
+   "type": "disagreement",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-059",
+    "label": "correct",
+    "deciding_line": "src/instructions/refund_big_note_bounty_supplementor_moderator.rs:89",
+    "quote": "x.bounty_contributor == supplementor_profile_key).is_none()",
+    "reason": "The refund errors unless some contribution names supplementor_profile; supplement_big_note_bounty takes big_note as mut and only pushes a new contribution without requiring an existing one."
+   },
+   "reader_b": {
+    "id": "r5-059",
+    "label": "correct",
+    "deciding_line": "src/instructions/refund_big_note_bounty_supplementor_moderator.rs:89",
+    "quote": "if bounty_contributions.iter().find(|&&x| x.bounty_contributor == supplementor_profile_key).is_none() {",
+    "reason": "The refund rejects when no contribution matches; supplement_big_note_bounty pushes one (142) without requiring that one exists."
+   }
+  },
+  {
+   "id": "r5-060",
+   "type": "binding",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-060",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_moderator.rs:18",
+    "quote": "#[account(mut, seeds = [b\"user_profile\".as_ref(), forum.key().as_ref(), profile_owner.key().as_ref()],",
+    "reason": "The user_profile address is derived from profile_owner (and forum) by an attribute checked before the handler on every path."
+   },
+   "reader_b": {
+    "id": "r5-060",
+    "label": "correct",
+    "deciding_line": "src/instructions/remove_moderator.rs:18",
+    "quote": "#[account(mut, seeds = [b\"user_profile\".as_ref(), forum.key().as_ref(), profile_owner.key().as_ref()],",
+    "reason": "The user_profile PDA seeds contain the stated account keys, non-optional."
+   }
+  },
+  {
+   "id": "r5-061",
+   "type": "no_signer",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-061",
+    "label": "correct",
+    "deciding_line": "src/instructions/crank.rs:209",
+    "quote": "transfer_checked(",
+    "reason": "CollectChainFees has no Signer and no signer check; the pool PDA signs a transfer_checked from usdc_vault to destination_usdc."
+   },
+   "reader_b": {
+    "id": "r5-061",
+    "label": "correct",
+    "deciding_line": "src/instructions/crank.rs:209",
+    "quote": "transfer_checked(",
+    "reason": "CollectChainFees (172-193) declares no Signer and nothing checks is_signer; the transfer is signed by the pool PDA."
+   }
+  },
+  {
+   "id": "r5-062",
+   "type": "disagreement",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-062",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:662",
+    "quote": "registry.contains(&ctx.accounts.option.key()),",
+    "reason": "settle looks the option up in position_registry only when creator_cm is Some (contains at 662, remove at 880 and 1151); with None nothing is checked. untrack (remove), rebalance_pm_lock and liquidate (contains) do it unconditionally."
+   },
+   "reader_b": {
+    "id": "r5-062",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:1142",
+    "quote": "if let Some(cm) = ctx.accounts.creator_cm.as_deref_mut() {",
+    "reason": "In settle the registry is searched for the option only when creator_cm is given (880, 1151, also 662); untrack (182), rebalance (286) and liquidate (375) do it unconditionally."
+   }
+  },
+  {
+   "id": "r5-063",
+   "type": "binding",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-063",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:98",
+    "quote": "#[account(mut, seeds = [b\"escrow\", market.key().as_ref(), market.quote_mint.as_ref()], bump)]",
+    "reason": "quote_escrow's address is derived from market.key() and market.quote_mint in the seeds attribute, on every claim."
+   },
+   "reader_b": {
+    "id": "r5-063",
+    "label": "correct",
+    "deciding_line": "src/settle.rs:98",
+    "quote": "#[account(mut, seeds = [b\"escrow\", market.key().as_ref(), market.quote_mint.as_ref()], bump)]",
+    "reason": "The escrow PDA seeds contain the market key, non-optional."
+   }
+  },
+  {
+   "id": "r5-064",
+   "type": "no_signer",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-064",
+    "label": "correct",
+    "deciding_line": "src/rfq_auction_ix.rs:921",
+    "quote": "close = refund_target,",
+    "reason": "The struct has no Signer and the handler checks none; it closes the escrow with the auction PDA's own signature and sends both rents to refund_target, so anyone can send it once the auction is terminal and the escrow empty."
+   },
+   "reader_b": {
+    "id": "r5-064",
+    "label": "correct",
+    "deciding_line": "src/rfq_auction_ix.rs:921",
+    "quote": "close = refund_target,",
+    "reason": "CloseRfqAuction (914-943) has no Signer and the handler checks none; lamports of the auction and the escrow go to refund_target with a PDA signature."
+   }
+  },
+  {
+   "id": "r5-065",
+   "type": "unbound",
+   "repo": "tnywlf/x-nft",
+   "final": "wrong",
+   "reader_a": {
+    "id": "r5-065",
+    "label": "correct",
+    "deciding_line": "src/instructions/delete_review.rs:35",
+    "quote": "pub receiver: UncheckedAccount<'info>,",
+    "reason": "receiver has only #[account(mut)] and is the close target of review; the handler touches only xnft and review."
+   },
+   "reader_b": {
+    "id": "r5-065",
+    "label": "ambiguous",
+    "deciding_line": "src/instructions/delete_review.rs:24",
+    "quote": "close = receiver,",
+    "reason": "No address, owner or type check on receiver, but Anchor's close = receiver rejects receiver == the closed review account, so \"no check\" holds only if that inequality is not counted."
+   }
+  },
+  {
+   "id": "r5-066",
+   "type": "disagreement",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-066",
+    "label": "correct",
+    "deciding_line": "src/order.rs:130",
+    "quote": "#[account(mut, seeds = [b\"batch\", market.key().as_ref(), &commitment.batch.to_le_bytes()], bump = batch.bump)]",
+    "reason": "reveal takes batch as mut with seeds from market but never compares batch.market with market; settle:18, claim:80, carry:182 and route:70 each have has_one = market on the batch."
+   },
+   "reader_b": {
+    "id": "r5-066",
+    "label": "correct",
+    "deciding_line": "src/order.rs:130",
+    "quote": "#[account(mut, seeds = [b\"batch\", market.key().as_ref(), &commitment.batch.to_le_bytes()], bump = batch.bump)]",
+    "reason": "reveal derives the batch address but never compares the stored batch.market; settle.rs:18, 80, 182 and route.rs:70 use has_one = market."
+   }
+  },
+  {
+   "id": "r5-067",
+   "type": "unbound",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-067",
+    "label": "correct",
+    "deciding_line": "src/instructions/answer_question.rs:36",
+    "quote": "pub content_data_hash: AccountInfo<'info>,",
+    "reason": "Plain AccountInfo with no attribute; the handler only stores its key in the new answer."
+   },
+   "reader_b": {
+    "id": "r5-067",
+    "label": "correct",
+    "deciding_line": "src/instructions/answer_question.rs:36",
+    "quote": "pub content_data_hash: AccountInfo<'info>,",
+    "reason": "Bare AccountInfo whose key is only stored (54), never compared."
+   }
+  },
+  {
+   "id": "r5-068",
+   "type": "unbound",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-068",
+    "label": "correct",
+    "deciding_line": "src/register_option_metadata.rs:94",
+    "quote": "pub metadata_pda: UncheckedAccount<'info>,",
+    "reason": "Only `mut` is declared. The key goes into the Metaplex CPI, option.metadata and the event; the derivation is left to the called program, as the source comment says."
+   },
+   "reader_b": {
+    "id": "r5-068",
+    "label": "correct",
+    "deciding_line": "src/register_option_metadata.rs:94",
+    "quote": "pub metadata_pda: UncheckedAccount<'info>,",
+    "reason": "Only mut; the handler stores its key (140) and forwards it to Metaplex (199, 215), and only Metaplex checks the address."
+   }
+  },
+  {
+   "id": "r5-069",
+   "type": "disagreement",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-069",
+    "label": "correct",
+    "deciding_line": "src/rfq_auction_ix.rs:375",
+    "quote": "constraint = auction.is_open() @ SkewError::RfqAuctionNotOpen,",
+    "reason": "submit_rfq_quote takes auction as mut with only the is_open constraint and its handler never reads auction.buyer. cancel (814), close with refund_target (916) and take_best_quote (1009) tie auction.buyer by attribute."
+   },
+   "reader_b": {
+    "id": "r5-069",
+    "label": "correct",
+    "deciding_line": "src/rfq_auction_ix.rs:375",
+    "quote": "constraint = auction.is_open() @ SkewError::RfqAuctionNotOpen,",
+    "reason": "submit_rfq_quote takes auction as mut with only this state check and never compares auction.buyer; the relation is enforced by attributes at 814, 916 and 1009."
+   }
+  },
+  {
+   "id": "r5-070",
+   "type": "binding",
+   "repo": "tnywlf/x-nft",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-070",
+    "label": "correct",
+    "deciding_line": "src/instructions/delete_xnft.rs:28",
+    "quote": "has_one = master_metadata,",
+    "reason": "has_one = master_metadata on xnft compares xnft.master_metadata with the passed account's key on every path."
+   },
+   "reader_b": {
+    "id": "r5-070",
+    "label": "correct",
+    "deciding_line": "src/instructions/delete_xnft.rs:28",
+    "quote": "has_one = master_metadata,",
+    "reason": "has_one ties the xnft to master_metadata on every path."
+   }
+  },
+  {
+   "id": "r5-071",
+   "type": "unknown",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-071",
+    "label": "correct",
+    "deciding_line": "src/state/clearing_member.rs:414",
+    "quote": "if anchor_lang::AnchorSerialize::serialize(self, writer).is_err() {",
+    "reason": "adl_step reaches this line through write_cm_collateral_decrement and try_serialize, with the decoded cm as self and the remaining account's data as writer; it returns an error on failure, and the callee's result is not visible on the line."
+   },
+   "reader_b": {
+    "id": "r5-071",
+    "label": "correct",
+    "deciding_line": "src/state/clearing_member.rs:414",
+    "quote": "if anchor_lang::AnchorSerialize::serialize(self, writer).is_err() {",
+    "reason": "adl_step reaches this through write_cm_collateral_decrement (default_recovery.rs:469) with a cm and the data of a remaining account; the line alone does not say what it checks."
+   }
+  },
+  {
+   "id": "r5-072",
+   "type": "binding",
+   "repo": "Dijo-404/axios",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-072",
+    "label": "correct",
+    "deciding_line": "src/instructions/claim.rs:24",
+    "quote": "#[account(mut, associated_token::mint = merchant.mint, associated_token::authority = receipt.buyer)]",
+    "reason": "buyer_ata must be the associated token account whose authority is receipt.buyer, so the data of receipt fixes buyer_ata's owner on every path."
+   },
+   "reader_b": {
+    "id": "r5-072",
+    "label": "correct",
+    "deciding_line": "src/instructions/claim.rs:24",
+    "quote": "associated_token::authority = receipt.buyer",
+    "reason": "buyer_ata must be the associated token account of receipt.buyer, a non-optional attribute."
+   }
+  },
+  {
+   "id": "r5-073",
+   "type": "unknown",
+   "repo": "Jayant818/perpPrime",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-073",
+    "label": "correct",
+    "deciding_line": "src/handlers/consume_event.rs:234",
+    "quote": "let order_idx = open_orders_account.find_order_by_order_id(order_id)?;",
+    "reason": "The line calls find_order_by_order_id with an order id taken from an event, and exactly one body of that name exists in the program (src/state/open_orders.rs:41); the line itself does not show which body runs."
+   },
+   "reader_b": {
+    "id": "r5-073",
+    "label": "correct",
+    "deciding_line": "src/handlers/consume_event.rs:234",
+    "quote": "let order_idx = open_orders_account.find_order_by_order_id(order_id)?;",
+    "reason": "The call is there and exactly one body exists (state/open_orders.rs:41); the receiver type is not visible on the line."
+   }
+  },
+  {
+   "id": "r5-074",
+   "type": "unbound",
+   "repo": "skew-labs/skewarchive",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-074",
+    "label": "correct",
+    "deciding_line": "src/create_option.rs:75",
+    "quote": "pub metadata_pda: UncheckedAccount<'info>,",
+    "reason": "Only `mut` is declared and the handler (90-310) never mentions the account; option.metadata is set to the default key."
+   },
+   "reader_b": {
+    "id": "r5-074",
+    "label": "correct",
+    "deciding_line": "src/create_option.rs:75",
+    "quote": "pub metadata_pda: UncheckedAccount<'info>,",
+    "reason": "Only mut; the create_option handler (90-310) never mentions the account."
+   }
+  },
+  {
+   "id": "r5-075",
+   "type": "unbound",
+   "repo": "SolCharms/xAndria",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-075",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_about_me.rs:27",
+    "quote": "pub content_data_hash: AccountInfo<'info>,",
+    "reason": "Plain AccountInfo with no attribute; the handler only stores its key in about_me."
+   },
+   "reader_b": {
+    "id": "r5-075",
+    "label": "correct",
+    "deciding_line": "src/instructions/create_about_me.rs:27",
+    "quote": "pub content_data_hash: AccountInfo<'info>,",
+    "reason": "Bare AccountInfo whose key is only stored (42), never compared."
+   }
+  },
+  {
+   "id": "r5-076",
+   "type": "unbound",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-076",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:204",
+    "quote": "pub remote_token_messenger: UncheckedAccount<'info>,",
+    "reason": "No attribute; used only in the account list of the CCTP CPI (489); it is not derived from the remote domain or compared here."
+   },
+   "reader_b": {
+    "id": "r5-076",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:204",
+    "quote": "pub remote_token_messenger: UncheckedAccount<'info>,",
+    "reason": "No attribute on the field; the handler only forwards it to the CCTP CPI (489)."
+   }
+  },
+  {
+   "id": "r5-077",
+   "type": "disagreement",
+   "repo": "Jayant818/perpPrime",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-077",
+    "label": "correct",
+    "deciding_line": "src/handlers/liquidate_position.rs:16",
+    "quote": "#[account(",
+    "reason": "liquidate_position takes user_account as mut with seeds from the user account only; user_account.owner is never compared, whereas place_perp_order:24 has has_one = owner."
+   },
+   "reader_b": {
+    "id": "r5-077",
+    "label": "correct",
+    "deciding_line": "src/handlers/liquidate_position.rs:22",
+    "quote": "bump = user_account.bump,",
+    "reason": "The liquidated user_account has only seeds and bump, no has_one owner and no handler comparison; place_perp_order.rs:24 has has_one = owner."
+   }
+  },
+  {
+   "id": "r5-078",
+   "type": "unknown",
+   "repo": "Trong-Tra/TwoPeek",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-078",
+    "label": "correct",
+    "deciding_line": "src/order.rs:166",
+    "quote": "require!(from.amount >= amount && approved >= amount, TwoPeekError::NotEnough);",
+    "reason": "from is owner_quote or owner_base depending on side, so the amount comparison on this line may concern either account and the line does not say which."
+   },
+   "reader_b": {
+    "id": "r5-078",
+    "label": "correct",
+    "deciding_line": "src/order.rs:166",
+    "quote": "require!(from.amount >= amount && approved >= amount, TwoPeekError::NotEnough);",
+    "reason": "`from` is owner_quote or owner_base depending on the side (160-164), which the line does not show."
+   }
+  },
+  {
+   "id": "r5-079",
+   "type": "no_signer",
+   "repo": "Nakshatra480/SolFit",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-079",
+    "label": "correct",
+    "deciding_line": "src/instructions/cohort.rs:133",
+    "quote": "#[account(mut, close = creator)]",
+    "reason": "CloseCohort declares no Signer and the handler checks no signer; the instruction burns dust, closes the vault and sends the cohort's lamports to creator."
+   },
+   "reader_b": {
+    "id": "r5-079",
+    "label": "correct",
+    "deciding_line": "src/instructions/cohort.rs:133",
+    "quote": "#[account(mut, close = creator)]",
+    "reason": "CloseCohort has no Signer and no is_signer check, yet it returns rent lamports and burns/closes with a PDA signature."
+   }
+  },
+  {
+   "id": "r5-080",
+   "type": "unbound",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-080",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:201",
+    "quote": "pub token_messenger: UncheckedAccount<'info>,",
+    "reason": "No attribute; used only in the account list of the CCTP CPI (488). The contains() at 538 only sets the signer flag, so no check in this program says which account it is."
+   },
+   "reader_b": {
+    "id": "r5-080",
+    "label": "correct",
+    "deciding_line": "src/verifier/instructions/start_verification_at_source/processor.rs:201",
+    "quote": "pub token_messenger: UncheckedAccount<'info>,",
+    "reason": "No attribute on the field; the handler only forwards it to the CCTP CPI (488)."
+   }
+  },
+  {
+   "id": "r5-081",
+   "type": "unknown",
+   "repo": "unwindfi/unwind-protocol",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-081",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:86",
+    "quote": "pub fn create_observation(",
+    "reason": "create_observation forwards ctx to a handler that reads ctx.remaining_accounts at observe.rs:124-127 and 152; those accounts are not declared in CreateObservation."
+   },
+   "reader_b": {
+    "id": "r5-081",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:86",
+    "quote": "pub fn create_observation(",
+    "reason": "The handler reads ctx.remaining_accounts (observe.rs:124-127, 152), accounts the struct does not declare."
+   }
+  },
+  {
+   "id": "r5-082",
+   "type": "unknown",
+   "repo": "tnywlf/x-nft",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-082",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:103",
+    "quote": "pub fn donate<'info>(",
+    "reason": "donate passes its ctx to donate_handler, which reads ctx.remaining_accounts at donate.rs:51 and 56; these accounts are not in the Donate struct."
+   },
+   "reader_b": {
+    "id": "r5-082",
+    "label": "correct",
+    "deciding_line": "src/lib.rs:103",
+    "quote": "pub fn donate<'info>(",
+    "reason": "The handler reads remaining_accounts (donate.rs:51, 56), accounts the struct does not declare."
+   }
+  },
+  {
+   "id": "r5-083",
+   "type": "binding",
+   "repo": "tnywlf/x-nft",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-083",
+    "label": "correct",
+    "deciding_line": "src/instructions/revoke_access.rs:41",
+    "quote": "xnft.key().as_ref(),",
+    "reason": "access is a PDA whose seeds include xnft.key(), checked for every revoke_access call."
+   },
+   "reader_b": {
+    "id": "r5-083",
+    "label": "correct",
+    "deciding_line": "src/instructions/revoke_access.rs:41",
+    "quote": "xnft.key().as_ref(),",
+    "reason": "The access PDA seeds (38-42) contain the xnft key."
+   }
+  },
+  {
+   "id": "r5-084",
+   "type": "binding",
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "final": "correct",
+   "reader_a": {
+    "id": "r5-084",
+    "label": "correct",
+    "deciding_line": "src/pool/instructions/operations_v1/burn_tokens.rs:219",
+    "quote": "seeds::program = cctp_token_messenger_minter,",
+    "reason": "cctp_event_authority is a PDA derived under cctp_token_messenger_minter as the deriving program; the attribute is unconditional, so it holds on every successful path."
+   },
+   "reader_b": {
+    "id": "r5-084",
+    "label": "correct",
+    "deciding_line": "src/pool/instructions/operations_v1/burn_tokens.rs:219",
+    "quote": "seeds::program = cctp_token_messenger_minter,",
+    "reason": "cctp_event_authority must be the __event_authority PDA of cctp_token_messenger_minter, a non-optional attribute."
+   }
+  }
+ ]
+}

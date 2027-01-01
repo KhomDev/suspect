@@ -1,0 +1,14 @@
+{
+ "r5-009": {
+  "label": "wrong",
+  "reason": "src/instructions/delete_xnft.rs:27 has `close = receiver` on `xnft`. Anchor 0.28.0, the version in Cargo.lock, generates from it a comparison that refuses the instruction when `receiver` is `xnft` (ConstraintClose, lang/syn/src/codegen/accounts/constraints.rs:233). It does not say which account `receiver` must be, but the claim says that no check was found, and that is not so."
+ },
+ "r5-031": {
+  "label": "wrong",
+  "reason": "src/instructions/delete_install.rs:24 has `close = receiver` on `install`. Anchor 0.28.0, the version in Cargo.lock, generates from it a comparison that refuses the instruction when `receiver` is `install` (ConstraintClose, lang/syn/src/codegen/accounts/constraints.rs:233). It does not say which account `receiver` must be, but the claim says that no check was found, and that is not so."
+ },
+ "r5-065": {
+  "label": "wrong",
+  "reason": "src/instructions/delete_review.rs:24 has `close = receiver` on `review`. Anchor 0.28.0, the version in Cargo.lock, generates from it a comparison that refuses the instruction when `receiver` is `review` (ConstraintClose, lang/syn/src/codegen/accounts/constraints.rs:233). It does not say which account `receiver` must be, but the claim says that no check was found, and that is not so."
+ }
+}
