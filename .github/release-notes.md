@@ -6,9 +6,10 @@ the accuracy numbers in the README are not confirmed by a person. 1.0.0 will not
 
 **Read before you rely on it**
 
-- The accuracy gate passed in round 4, after three failed rounds. The engine has changed since: it now says under which
-  condition a check runs. Two samples of the lines that are new since then had 45 of 64 and 61 of 66 correct. Later fixes have
-  not been sampled.
+- The accuracy gate passed in round 5 on commit `1b3d301`: 81 of 84 sampled claims were correct. Claims that no check was found
+  were at 17 of 20, exactly the bar. Rounds 1 to 3 failed and round 4 passed. Changes to the engine after that commit have not
+  been sampled.
+- Conditions ("this check runs only when ..") were sampled apart, on an earlier engine: 17 of 20 were right.
 - A condition points to the line to read. It is not proof that the check runs.
 - Only Anchor is supported. Everything else is marked experimental.
 

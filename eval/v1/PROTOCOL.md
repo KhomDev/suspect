@@ -239,3 +239,27 @@ and thresholds are those of rounds 1 to 4. The engine is not changed between the
 The draw first gave three copies of the Whirlpool program with renamed or changed files, which the comparison of whole files does not
 find, and an early version of the MetaDAO program. All four programs were used before. They were taken out, with the reason in
 `candidates.py`, before the tool was run on any of the 12. `copies.py` now also compares line by line; it finds no copy among the 74.
+
+### Result
+
+Passed, on the engine of commit `1b3d301`: 81 of 84 claims are correct (96.4%), the lower end of the 95% interval is 90.0%.
+
+| Kind | Correct | Share |
+|---|---|---|
+| binding | 20 of 20 | 100% |
+| unbound | 17 of 20 | 85%, exactly the bar |
+| disagreement | 20 of 20 | 100% |
+| no_signer | 4 of 4, all that the tool printed on these repositories | 100% |
+| unknown | 20 of 20 | 100% |
+
+- The readers agreed on 81 of 84 claims before adjudication. Reader A called all 84 correct. Reader B called three "unbound" claims
+  ambiguous, and neither called one wrong.
+- The three are one defect in one program: "no check was found" for an account that is the target of `close = receiver`. Anchor
+  generates a comparison there that refuses the closed account itself. Anchor's source was read to settle it, and the three were
+  counted as wrong. One more wrong "unbound" claim would have failed the gate.
+- The other 17 "unbound" claims were read again for checks that Anchor generates. None was found.
+- Claim `r2-076` of round 2 is the same case, and both readers of that round called it correct. Round 2 had failed anyway; its
+  numbers are left as they were. So the readers can miss a check that is not written in the source.
+- The first two readers were cut off after 57 and 49 labels. They had written them within about three minutes, too fast for reading
+  each source, so none was used. All 106 said "correct". Two new readers labelled all 84 claims.
+- Changes to the engine after `1b3d301` are not measured by this round.

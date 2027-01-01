@@ -124,13 +124,17 @@ must reach 80%, and each kind of claim 85%.
 | 2 | 81 | 74 (91.4%) | 83.2% | failed: 15 of 20 "could not be followed" claims |
 | 3 | 83 | 80 (96.4%) | 89.9% | failed: 2 of 3 "no signer" claims |
 | 4 | 76 | 75 (98.7%) | 92.9% | passed |
+| 5 | 84 | 81 (96.4%) | 90.0% | passed: 17 of 20 "no check was found" claims, exactly the bar of 85% |
+
+Round 5 was run on the engine of commit `1b3d301`. Changes to the engine after that commit are not measured. The three wrong claims
+of round 5 are one defect: Anchor itself refuses some accounts as the target of `close = ..`, and the tool said "no check was found".
 
 The sample takes up to 20 claims of each kind, so the share is not that of all lines the tool prints. "No signer" claims are rare:
-round 4 had two. Both readers agreed on every claim, but they are the same model, so that does not show they are right. A check by
-a person (30 claims of round 4) is **not done yet**. The one wrong claim of round 4 was fixed after the round.
+round 5 had four. The two readers agreed on 81 of 84 claims, but they are the same model, so that does not show they are right. A
+check by a person (30 claims of round 5) is **not done yet**.
 
-After round 4 the tool learned to say under which condition a check runs. Two samples were drawn of only the lines that are new
-since then, on repositories used before. In the first, 45 of 64 were correct (70.3%); the causes were fixed. In the second, 61 of
+Between rounds 4 and 5 the tool learned to say under which condition a check runs. Two samples were drawn of only the lines that were
+new, on repositories used before. In the first, 45 of 64 were correct (70.3%); the causes were fixed. In the second, 61 of
 66 were (92.4%, interval from 83.5%), and 17 of 20 of its conditions. So read a condition as a pointer to the line, not as proof.
 
 **Does the diff show a removed or added check?** In 13 of 16 public commits that add a missing check (81%, bar 70%), the diff named the
@@ -139,7 +143,8 @@ right account in the right instruction. A reader called 7 of the 16 weak example
 **Is the diff quiet otherwise?** For 50 of 50 commits that change no access check, from 14 repositories, it printed no change
 (bar 90%).
 
-**Does it hold up?** No crash or hang on 89 public programs, the same bytes on two runs, and 0.26 s for 25,000 lines.
+**Does it hold up?** No crash or hang on 101 public programs, and the same bytes on two runs. 25,000 lines took 0.58 s on a busy
+computer, and 0.30 s on a quiet one with an earlier build. The largest program, 148,919 lines, took 21 s.
 
 What was not measured: how many checks the tool fails to follow and lists as undecided, and anything about frameworks other than
 Anchor. Results, samples and pinned commits are in [eval/v1](https://github.com/KhomDev/suspect/tree/main/eval/v1).
