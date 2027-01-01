@@ -1476,6 +1476,7 @@ fn build_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: format!("{}::{}", module.name, func.name),
         body_resolved: true,
@@ -2320,7 +2321,15 @@ impl MoveWalkCtx<'_> {
                         }
                     }
 
+                    let known = self.res.assert_helper_calls.len();
                     detect_assert_helper_calls(stmt, &span, &mut self.res);
+                    if eff_in_cond {
+                        for (name, _, at) in self.res.assert_helper_calls.split_off(known) {
+                            self.res
+                                .unknowns
+                                .push(Unknown::at(format!("conditional check: {name}(..)"), at));
+                        }
+                    }
 
                     if let Some((obj, field)) = extract_field_write(stmt) {
                         let resolved_obj =
@@ -3432,7 +3441,7 @@ module demo::aptos_vault {
         assert!(drain.no_signer.is_some());
         assert!(drain.unbound_accounts.contains(&"recipient".to_string()));
         assert!(
-            !m.disagreements.is_empty(),
+            !m.minority_relations.is_empty(),
             "expected disagreement between set_admin and drain_unchecked on Vault"
         );
     }

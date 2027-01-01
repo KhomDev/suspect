@@ -1,0 +1,361 @@
+{
+ "suspect_commit": "b89e5ec1c9e7ae2a233d9128c4cdfa703411b354",
+ "rounds": {
+  "1": {
+   "tally": {
+    "ambiguous, no longer printed": 2,
+    "correct, no longer printed": 38,
+    "correct, still printed": 36,
+    "wrong, no longer printed": 9
+   },
+   "correct_but_gone_or_wrong_but_there": [
+    {
+     "id": "r1-006",
+     "repo": "omnipair/omnipair-rs",
+     "label": "correct",
+     "claim": "In instruction `add_liquidity` (src/lib.rs:115-120), the tool could not follow this place, which may hold a check on `instructions_sysvar`: the body of `load_instruction_at_checked` is not in this source tree (src/utils/liquidity_delta_circuit_breaker.rs:33)."
+    },
+    {
+     "id": "r1-007",
+     "repo": "circlefin/solana-cctp-contracts",
+     "label": "correct",
+     "claim": "State type `TokenMinter`, relation `pauser == pauser.key()`. Always enforced in `pause` (account `token_minter`, src/token_minter_v2/instructions/pause.rs:35); `unpause` (account `token_minter`, src/token_minter_v2/instructions/unpause.rs:35). Instruction `update_pauser` also writes this state type (account `token_minter`, src/token_minter_v2/instructions/update_pauser.rs:41) and does not enforce it."
+    },
+    {
+     "id": "r1-008",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "In instruction `migrate_validator_account` (src/lib.rs:1753-1799), the tool could not follow this place, which may hold a check on `validator_account`: checked in a form this tool does not follow: `validator_account.data == ValidatorAccount::DISCRIMINATOR` (src/lib.rs:1763)."
+    },
+    {
+     "id": "r1-010",
+     "repo": "tributary-so/tributary",
+     "label": "correct",
+     "claim": "State type `UserPayment`, relation `owner == owner.key()`. Always enforced in `create_payment_policy` (account `user_payment` with `user`, src/instructions/payment/create_payment_policy.rs:13); `delete_payment_policy` (account `user_payment`, src/instructions/payment/delete_payment_policy.rs:20); `delete_user_payment` (account `user_payment`, src/instructions/user/delete_user_payment.rs:19); `create_composable_policy` (account `user_payment` with `user`, src/instructions/composable/create_composable_policy.rs:41); `delete_composable_policy` (account `user_payment`, src/instructions/composable/delete_composable_policy.rs:19); `change_composable_status` (account `user_payment`, src/instructions/composable/change_composable_status.rs:14). Instruction `execute_payment` also writes this state type (account `user_payment`, src/shared/schedule.rs:392) and enforces it only sometimes: payment_policy.policy_type is `PolicyType::Milestone { milestone_amounts, milestone_timestamp...."
+    },
+    {
+     "id": "r1-012",
+     "repo": "tributary-so/tributary",
+     "label": "correct",
+     "claim": "In instruction `execute_composable` (src/lib.rs:181-187), account `output_mint` is tied to account `system_program` by key equality, at src/instructions/composable/execute_composable.rs:892. Enforced only sometimes: composable_policy.forward_config.instruction_constraint.program_id != Pubkey::default() && co...."
+    },
+    {
+     "id": "r1-013",
+     "repo": "Phat1911/Tributary",
+     "label": "correct",
+     "claim": "State type `SettlementRoot`, relation `victim == destination.owner`. Always enforced in `slash_bond` (account `settlement_root`, src/lib.rs:1491). Instruction `claim` also writes this state type (account `settlement_root`, src/settlement.rs:482) and does not enforce it."
+    },
+    {
+     "id": "r1-015",
+     "repo": "nina-protocol/nina",
+     "label": "correct",
+     "claim": "State type `Release`, relation `release_signer == release_signer.key()`. Always enforced in `release_purchase` (account `release`, src/instructions/release_purchase.rs:18); `release_purchase_via_hub` (account `release`, src/instructions/release_purchase_via_hub.rs:22); `release_revenue_share_collect` (account `release`, src/instructions/release_revenue_share_collect.rs:36); `release_revenue_share_collect_via_hub` (account `release`, src/instructions/release_revenue_share_collect_via_hub.rs:25); `release_revenue_share_transfer` (account `release`, src/instructions/release_revenue_share_transfer.rs:35); `release_claim` (account `release`, src/instructions/release_claim.rs:19). Instruction `release_open_to_limited_edition` also writes this state type (account `release`, src/instructions/release_open_to_limited_edition.rs:14) and does not enforce it."
+    },
+    {
+     "id": "r1-016",
+     "repo": "madschristensen99/wrapsynth",
+     "label": "correct",
+     "claim": "State type `Vault`, relation `lp_address == lp.key()`. Always enforced in `deposit_collateral` (account `vault`, src/instructions/vault_management.rs:805); `withdraw_collateral` (account `vault`, src/instructions/vault_management.rs:837); `set_mint_griefing_deposit` (account `vault`, src/instructions/vault_management.rs:891); `set_vault_market_metrics` (account `vault`, src/instructions/vault_management.rs:891); `set_threshold` (account `vault`, src/instructions/vault_management.rs:891); `set_max_mint_wsxmr` (account `vault`, src/instructions/vault_management.rs:891); `repay_debt` (account `vault`, src/instructions/vault_management.rs:857); `set_min_burn_amount` (account `vault`, src/instructions/vault_management.rs:891); `set_mint_timeout` (account `vault`, src/instructions/vault_management.rs:891); `set_burn_timeout` (account `vault`, src/instructions/vault_management.rs:891); `set_minter_whitelist` (account `vault`, src/instructions/vault_management.rs:891); `batch_set_minter_whitelist` (account `vault`, src/instructions/vault_management.rs:891); `deactivate_vault` (account `vault`, src/instructions/vault_management.rs:899); `reactivate_vault` (account `vault`, src/instructions/vault_management.rs:909); `provide_lp_key` (account `vault`, src/instructions/mint_flow.rs:223); `set_mint_ready` (account `vault`, src/instructions/mint_flow.rs:357); `abandon_key_provided_mint` (account `vault`, src/instructions/mint_flow.rs:801); `claim_griefing_deposit` (account `vault`, src/instructions/mint_flow.rs:959); `backstop_vault` (account `new_vault` with `new_lp`, src/instructions/auction.rs:1091); `set_max_co_lp_range` (account `vault`, src/instructions/co_lp.rs:1609); `user_open_co_lp` (account `vault`, src/instructions/co_lp.rs:1415); `fulfill_co_lp` (account `vault`, src/instructions/co_lp.rs:1495). Instruction `sweep_unclaimed_expired_mint` also writes this state type (account `vault`, src/instructions/mint_flow.rs:1439) and does not enforce it."
+    },
+    {
+     "id": "r1-017",
+     "repo": "madschristensen99/wrapsynth",
+     "label": "correct",
+     "claim": "In instruction `request_burn` (src/lib.rs:206-224), the tool could not follow this place, which may hold a check on `user`: checked in a form this tool does not follow: `user.key() or user_pending_returns.owner == user.key()` (src/state/pending_returns.rs:32)."
+    },
+    {
+     "id": "r1-018",
+     "repo": "StockpileLabs/stockpile",
+     "label": "correct",
+     "claim": "In instruction `withdraw_project` (src/lib.rs:316-320), tokens or lamports move (other at src/instructions/withdraw_project.rs:42) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r1-020",
+     "repo": "omnipair/omnipair-rs",
+     "label": "correct",
+     "claim": "State type `UserPosition`, relation `pair == pair.key()`. Always enforced in `remove_collateral` (account `user_position`, src/instructions/lending/common.rs:41); `borrow` (account `user_position`, src/instructions/lending/borrow.rs:42); `repay` (account `user_position`, src/instructions/lending/common.rs:133). Instruction `liquidate` also writes this state type (account `user_position`, src/instructions/lending/liquidate.rs:38) and does not enforce it."
+    },
+    {
+     "id": "r1-021",
+     "repo": "nina-protocol/nina",
+     "label": "correct",
+     "claim": "State type `Release`, relation `release_signer == release_signer.key()`. Always enforced in `release_purchase` (account `release`, src/instructions/release_purchase.rs:18); `release_purchase_via_hub` (account `release`, src/instructions/release_purchase_via_hub.rs:22); `release_revenue_share_collect` (account `release`, src/instructions/release_revenue_share_collect.rs:36); `release_revenue_share_collect_via_hub` (account `release`, src/instructions/release_revenue_share_collect_via_hub.rs:25); `release_revenue_share_transfer` (account `release`, src/instructions/release_revenue_share_transfer.rs:35); `release_claim` (account `release`, src/instructions/release_claim.rs:19). Instruction `release_close_edition` also writes this state type (account `release`, src/instructions/release_close_edition.rs:14) and does not enforce it."
+    },
+    {
+     "id": "r1-023",
+     "repo": "wen-community/wen-program-library",
+     "label": "correct",
+     "claim": "State type `TokenGroup`, relation `update_authority == authority.key()`. Always enforced in `add_mint_to_group` (account `group`, src/instructions/mint/group/add.rs:21); `remove_mint_from_group` (account `group`, src/instructions/mint/group/remove.rs:21). Instruction `update_group_account` also writes this state type (account `group`, src/instructions/group/update.rs:25) and does not enforce it."
+    },
+    {
+     "id": "r1-024",
+     "repo": "circlefin/solana-cctp-contracts",
+     "label": "correct",
+     "claim": "In instruction `initialize` (src/lib.rs:47-49), the tool could not follow this place, which may hold a check on `token_messenger_minter_program`: the body of method `programdata_address` is not in this source tree (src/token_messenger_v2/instructions/initialize.rs:93-96)."
+    },
+    {
+     "id": "r1-031",
+     "repo": "A-Network-2026/A-Network-2026",
+     "label": "correct",
+     "claim": "State type `PortalConfig`, relation `admin == admin.key()`. Always enforced in `set_signers` (account `config`, src/lib.rs:570); `set_caps` (account `config`, src/lib.rs:570); `set_pauser` (account `config`, src/lib.rs:570); `transfer_admin` (account `config`, src/lib.rs:570). Instruction `set_paused` also writes this state type (account `config`, src/lib.rs:251) and enforces it only sometimes: one of: config.admin == authority.key() || config.pauser == authority.key()."
+    },
+    {
+     "id": "r1-032",
+     "repo": "nina-protocol/nina",
+     "label": "correct",
+     "claim": "In instruction `exchange_accept` (src/lib.rs:161-166), the tool could not follow this place, which may hold a check on `exchange`: the body of method `try_lamports` is not in this source tree (src/instructions/exchange_accept.rs:215)."
+    },
+    {
+     "id": "r1-033",
+     "repo": "StockpileLabs/stockpile",
+     "label": "correct",
+     "claim": "In instruction `withdraw_charity` (src/lib.rs:298-302), tokens or lamports move (other at src/instructions/withdraw_charity.rs:42) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r1-035",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "In instruction `reset_validator_registry` (src/lib.rs:1492-1623), the tool could not follow this place, which may hold a check on `validator_registry`: checked in a form this tool does not follow: `validator_registry.data == ValidatorRegistry::DISCRIMINATOR` (src/lib.rs:1516)."
+    },
+    {
+     "id": "r1-036",
+     "repo": "kai-builds-ai/perk-protocol-public",
+     "label": "correct",
+     "claim": "State type `TriggerOrder`, relation `authority == user.key()`. Always enforced in `cancel_trigger_order` (account `trigger_order`, src/instructions/cancel_trigger_order.rs:27). Instruction `execute_trigger_order` also writes this state type (account `trigger_order`, src/instructions/execute_trigger_order.rs:37) and does not enforce it."
+    },
+    {
+     "id": "r1-038",
+     "repo": "Phat1911/Tributary",
+     "label": "correct",
+     "claim": "In instruction `slash_bond` (src/lib.rs:1477-1536), tokens or lamports move (token-transfer at src/lib.rs:1502) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r1-039",
+     "repo": "StockpileLabs/stockpile",
+     "label": "correct",
+     "claim": "In instruction `withdraw_grant` (src/lib.rs:304-308), tokens or lamports move (other at src/instructions/withdraw_grant.rs:42) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r1-044",
+     "repo": "madschristensen99/wrapsynth",
+     "label": "correct",
+     "claim": "State type `Vault`, relation `lp_address == lp_wsxmr_ata.owner`. Always enforced in `finalize_mint` (account `vault`, src/instructions/mint_flow.rs:1210); `cancel_mint` (account `vault`, src/instructions/mint_flow.rs:1552). Instruction `unwind_co_lp` also writes this state type (account `vault`, src/instructions/co_lp.rs:1577) and enforces it only sometimes: the optional account `lp_wsxmr_ata` is given."
+    },
+    {
+     "id": "r1-048",
+     "repo": "nina-protocol/nina",
+     "label": "correct",
+     "claim": "In instruction `exchange_accept` (src/lib.rs:161-166), the tool could not follow this place, which may hold a check on `exchange`: the body of method `try_lamports` is not in this source tree (src/instructions/exchange_accept.rs:273)."
+    },
+    {
+     "id": "r1-049",
+     "repo": "tributary-so/tributary",
+     "label": "correct",
+     "claim": "In instruction `create_user_payment` (src/lib.rs:42-44), the tool could not follow this place, which may hold a check on `token_mint`: the body of method `get_extension` is not in this source tree (src/shared/mint.rs:48)."
+    },
+    {
+     "id": "r1-050",
+     "repo": "wen-community/wen-program-library",
+     "label": "correct",
+     "claim": "In instruction `add_royalties` (src/lib.rs:65-67), the tool could not follow this place, which may hold a check on `extra_metas_account`: the body of `ExtraAccountMetaList::init` is not in this source tree (src/instructions/mint/royalties/add.rs:98)."
+    },
+    {
+     "id": "r1-051",
+     "repo": "StockpileLabs/stockpile",
+     "label": "correct",
+     "claim": "In instruction `withdraw_individual` (src/lib.rs:310-314), tokens or lamports move (other at src/instructions/withdraw_individual.rs:42) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r1-053",
+     "repo": "Phat1911/Tributary",
+     "label": "correct",
+     "claim": "In instruction `initialize` (src/lib.rs:208-349), the tool could not follow this place, which may hold a check on `program_data`: checked in a form this tool does not follow: `program_data.data == [3, 0, 0, 0]` (src/lib.rs:247)."
+    },
+    {
+     "id": "r1-054",
+     "repo": "madschristensen99/wrapsynth",
+     "label": "correct",
+     "claim": "In instruction `kick` (src/lib.rs:313-315), the tool could not follow this place, which may hold a check on `kicker`: checked in a form this tool does not follow: `kicker.key() or kicker_pending_returns.owner == kicker.key()` (src/state/pending_returns.rs:32)."
+    },
+    {
+     "id": "r1-055",
+     "repo": "tributary-so/tributary",
+     "label": "correct",
+     "claim": "State type `UserPayment`, relation `token_account == user_token_account.key()`. Always enforced in `execute_payment` (account `user_payment`, src/instructions/payment/execute_payment.rs:68). Instruction `execute_composable` also writes this state type (account `user_payment`, src/instructions/composable/execute_composable.rs:699) and does not enforce it."
+    },
+    {
+     "id": "r1-060",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "State type `ValidatorAccount`, relation `validator == validator.key()`. Always enforced in `unregister_validator` (account `validator_account`, src/lib.rs:2444); `claim_rewards` (account `validator_account`, src/lib.rs:2487); `withdraw_unbonded_stake` (account `validator_account`, src/lib.rs:2530). Instruction `deactivate_validator` also writes this state type (account `validator_account`, src/lib.rs:2506) and does not enforce it."
+    },
+    {
+     "id": "r1-062",
+     "repo": "circlefin/solana-cctp-contracts",
+     "label": "correct",
+     "claim": "State type `TokenMinter`, relation `pauser == pauser.key()`. Always enforced in `pause` (account `token_minter`, src/token_minter_v2/instructions/pause.rs:35); `unpause` (account `token_minter`, src/token_minter_v2/instructions/unpause.rs:35). Instruction `set_token_controller` also writes this state type (account `token_minter`, src/token_minter_v2/instructions/set_token_controller.rs:43) and does not enforce it."
+    },
+    {
+     "id": "r1-063",
+     "repo": "wen-community/wen-program-library",
+     "label": "correct",
+     "claim": "In instruction `approve_transfer` (src/lib.rs:113-115), the tool could not follow this place, which may hold a check on `mint`: the body of method `get_variable_len_extension` is not in this source tree (src/instructions/royalty/approve.rs:106)."
+    },
+    {
+     "id": "r1-064",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "In instruction `transact` (src/lib.rs:296-509), the tool could not follow this place, which may hold a check on `recipient`: the body of `Fr::from_le_bytes_mod_order` is not in this source tree (src/transact_verifier.rs:92)."
+    },
+    {
+     "id": "r1-067",
+     "repo": "A-Network-2026/A-Network-2026",
+     "label": "correct",
+     "claim": "State type `PortalConfig`, relation `admin == admin.key()`. Always enforced in `set_signers` (account `config`, src/lib.rs:570); `set_caps` (account `config`, src/lib.rs:570); `set_pauser` (account `config`, src/lib.rs:570); `transfer_admin` (account `config`, src/lib.rs:570). Instruction `bridge_in` also writes this state type (account `config`, src/lib.rs:509) and does not enforce it."
+    },
+    {
+     "id": "r1-068",
+     "repo": "circlefin/solana-cctp-contracts",
+     "label": "correct",
+     "claim": "In instruction `deposit_for_burn` (src/lib.rs:115-120), the tool could not follow this place, which may hold a check on `denylist_account`: checked in a form this tool does not follow: `denylist_account.data.len() == 0` (src/token_messenger_v2/instructions/deposit_for_burn.rs:160-164)."
+    },
+    {
+     "id": "r1-069",
+     "repo": "omnipair/omnipair-rs",
+     "label": "correct",
+     "claim": "State type `FutarchyAuthority`, relation `authority == authority_signer.key()`. Always enforced in `update_futarchy_authority` (account `futarchy_authority`, src/instructions/futarchy/update_futarchy_authority.rs:16); `update_protocol_revenue` (account `futarchy_authority`, src/instructions/futarchy/update_protocol_revenue.rs:18); `update_revenue_recipients` (account `futarchy_authority`, src/instructions/futarchy/update_revenue_recipients.rs:17). Instruction `set_global_reduce_only` also writes this state type (account `futarchy_authority`, src/instructions/futarchy/set_global_reduce_only.rs:19) and does not enforce it."
+    },
+    {
+     "id": "r1-076",
+     "repo": "Phat1911/Tributary",
+     "label": "correct",
+     "claim": "State type `Pool`, relation `backend_authority == backend_authority.key()`. Always enforced in `record_contribution` (account `pool`, src/lib.rs:1701); `post_root` (account `pool`, src/settlement.rs:419). Instruction `claim` also writes this state type (account `pool`, src/lib.rs:167) and enforces it only sometimes: one of: authority.key() == depositor || pool.backend_authority == authority.key()."
+    },
+    {
+     "id": "r1-083",
+     "repo": "paraloom-labs/paraloom-core",
+     "label": "correct",
+     "claim": "State type `ValidatorAccount`, relation `validator == validator.key()`. Always enforced in `unregister_validator` (account `validator_account`, src/lib.rs:2444); `claim_rewards` (account `validator_account`, src/lib.rs:2487); `withdraw_unbonded_stake` (account `validator_account`, src/lib.rs:2530). Instruction `transact_spl` also writes this state type (account `validator_account`, src/lib.rs:1943) and does not enforce it."
+    }
+   ]
+  },
+  "2": {
+   "tally": {
+    "ambiguous, no longer printed": 1,
+    "correct, no longer printed": 9,
+    "correct, still printed": 65,
+    "wrong, no longer printed": 6
+   },
+   "correct_but_gone_or_wrong_but_there": [
+    {
+     "id": "r2-009",
+     "repo": "raindrops-protocol/raindrops",
+     "label": "correct",
+     "claim": "In instruction `create_item_class` (src/lib.rs:299-465), the tool could not follow this place, which may hold a check on `item_class`: checked in a form this tool does not follow: `key == remaining_accounts[2].key` (src/utils.rs:1171)."
+    },
+    {
+     "id": "r2-019",
+     "repo": "solana-foundation/vault",
+     "label": "correct",
+     "claim": "In instruction `initialize_deposit_fee` (src/lib.rs:89-94), the tool could not follow this place, which may hold a check on `vault`: checked in a form this tool does not follow: `entry_type != 0` (src/extensions/tlv.rs:145)."
+    },
+    {
+     "id": "r2-028",
+     "repo": "bucket-dao/bucket-program",
+     "label": "correct",
+     "claim": "In instruction `deposit` (src/lib.rs:134-138), the tool could not follow this place, which may hold a check on `oracle`: the body of method `gt` is not in this source tree (src/state/oracle/mod.rs:69)."
+    },
+    {
+     "id": "r2-034",
+     "repo": "solana-foundation/vault",
+     "label": "correct",
+     "claim": "In instruction `skip_canceled_queue_request` (src/lib.rs:240-242), tokens or lamports move (other at src/extensions/fifo_queues/skip_canceled_queue_request.rs:17) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r2-056",
+     "repo": "bucket-dao/bucket-program",
+     "label": "correct",
+     "claim": "State type `Bucket`, relation `authority == authority.key()`. Always enforced in `update_rebalance_authority` (account `bucket`, src/context.rs:118); `authorize_collateral` (account `bucket`, src/context.rs:118); `remove_collateral` (account `bucket`, src/context.rs:118); `set_collateral_allocations` (account `bucket`, src/context.rs:118). Instruction `rebalance` also takes this state type as writable (account `bucket`, src/context.rs:132) and does not enforce it."
+    },
+    {
+     "id": "r2-061",
+     "repo": "wormhole-foundation/multigov",
+     "label": "correct",
+     "claim": "In instruction `receive_message` (src/lib.rs:804-875), the tool could not follow this place, which may hold a check on `posted_vaa`: the body of method `emitter_chain` is not in this source tree (src/context.rs:662)."
+    },
+    {
+     "id": "r2-071",
+     "repo": "wormhole-foundation/multigov",
+     "label": "correct",
+     "claim": "In instruction `receive_message` (src/lib.rs:804-875), the tool could not follow this place, which may hold a check on `posted_vaa`: checked in a form this tool does not follow: `posted_vaa.emitter_address() == message_executor.hub_dispatcher` (src/context.rs:673)."
+    },
+    {
+     "id": "r2-072",
+     "repo": "bucket-dao/bucket-program",
+     "label": "correct",
+     "claim": "In instruction `deposit` (src/lib.rs:134-138), the tool could not follow this place, which may hold a check on `oracle`: the body of `from_bytes_mut` is not in this source tree (src/state/oracle/pyth.rs:146)."
+    },
+    {
+     "id": "r2-074",
+     "repo": "proxycapital/solana-civ",
+     "label": "correct",
+     "claim": "In instruction `create_gems` (src/lib.rs:103-110), the tool could not follow this place, which may hold a check on `mint_account`: the body of `find_metadata_account` is not in this source tree (src/instructions/mint.rs:103)."
+    }
+   ]
+  },
+  "3": {
+   "tally": {
+    "correct, no longer printed": 5,
+    "correct, still printed": 75,
+    "wrong, no longer printed": 3
+   },
+   "correct_but_gone_or_wrong_but_there": [
+    {
+     "id": "r3-009",
+     "repo": "gks2022004/dark-bridge",
+     "label": "correct",
+     "claim": "In instruction `deposit_to_confidential_vault` (src/lib.rs:692-697), the tool could not follow this place, which may hold a check on `owner`: checked in a form this tool does not follow: `vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key()).0` (src/confidential/instructions.rs:1017)."
+    },
+    {
+     "id": "r3-035",
+     "repo": "gks2022004/dark-bridge",
+     "label": "correct",
+     "claim": "In instruction `relay_message` (src/lib.rs:180-184), tokens or lamports move (invoke-signed at src/base_to_solana/instructions/relay_message.rs:73) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r3-045",
+     "repo": "solace-labs/Solace-Wallet",
+     "label": "correct",
+     "claim": "In instruction `execute_transfer` (src/lib.rs:117-119), tokens or lamports move (token-transfer at src/utils.rs:64) and no account is declared or checked as a signer."
+    },
+    {
+     "id": "r3-070",
+     "repo": "VK-RED/clobby",
+     "label": "correct",
+     "claim": "In instruction `place_order` (src/lib.rs:32-35), the tool could not follow this place, which may hold a check on `asks`, `bids`: the files read hold 2 bodies named `get_side_in_enum`, and which one runs here is not known (src/instructions/place_order.rs:110)."
+    },
+    {
+     "id": "r3-077",
+     "repo": "gks2022004/dark-bridge",
+     "label": "correct",
+     "claim": "In instruction `bridge_private_with_commitment` (src/lib.rs:728-734), the tool could not follow this place, which may hold a check on `owner`: checked in a form this tool does not follow: `vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key()).0` (src/confidential/instructions.rs:1099)."
+    }
+   ]
+  },
+  "4": {
+   "tally": {
+    "correct, no longer printed": 1,
+    "correct, still printed": 74,
+    "wrong, no longer printed": 1
+   },
+   "correct_but_gone_or_wrong_but_there": [
+    {
+     "id": "r4-032",
+     "repo": "plutoniansgame/canvas",
+     "label": "correct",
+     "claim": "In instruction `commit_mint` (src/lib.rs:317-376), the tool could not follow this place, which may hold a check on `metadata_account`: checked in a form this tool does not follow: `metadata.collection.key == canvas_model.collection_mint` (src/lib.rs:331)."
+    }
+   ]
+  }
+ }
+}

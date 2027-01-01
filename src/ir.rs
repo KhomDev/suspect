@@ -33,6 +33,16 @@ pub struct Program {
     pub unknowns: Vec<Unknown>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chain_invoked: Vec<String>,
+    #[serde(skip)]
+    pub files_not_read: Vec<FileNotRead>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct FileNotRead {
+    pub file: String,
+    pub reason: String,
+    #[serde(skip)]
+    pub sha256: String,
 }
 
 impl Program {
@@ -50,6 +60,7 @@ impl Program {
             state_types: Vec::new(),
             unknowns: Vec::new(),
             chain_invoked: Vec::new(),
+            files_not_read: Vec::new(),
         }
     }
 
@@ -79,6 +90,8 @@ pub struct EntryPoint {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub handler_spans: Vec<Span>,
     pub unknowns: Vec<Unknown>,
+    #[serde(skip)]
+    pub checks: Option<crate::checks::CheckReport>,
 }
 
 impl EntryPoint {
@@ -135,6 +148,15 @@ pub enum AccountKind {
     Other {
         ty: String,
     },
+}
+
+impl AccountKind {
+    pub fn says_nothing_about_the_account(&self) -> bool {
+        matches!(
+            self,
+            AccountKind::UncheckedAccount | AccountKind::AccountInfo
+        )
+    }
 }
 
 impl AccountKind {
@@ -395,6 +417,7 @@ mod tests {
 
     fn ep_with_unknowns(reasons: &[&str]) -> EntryPoint {
         EntryPoint {
+            checks: None,
             name: "go".into(),
             handler: String::new(),
             body_resolved: true,

@@ -71,6 +71,7 @@
       "name": "meteora-damm-v2",
       "repo": "https://github.com/MeteoraAg/damm-v2",
       "commit": "ca5cc75a691520751e0942808a2ec02602ce5380",
+      "not_on_github_since": "2026-12-30",
       "language": "solana",
       "framework": "solana-anchor",
       "path": "programs/cp-amm",

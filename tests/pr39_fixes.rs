@@ -602,11 +602,11 @@ contract GuardDetails {
         .expect("self");
     assert!(
         role_self
-            .constraints
+            .guards
             .iter()
-            .any(|c| c.detail.contains("self.roles == msg_sender.key()")),
-        "roles[msg.sender] at token index >= 3 must bind self.roles; got: {:?}",
-        role_self.constraints
+            .any(|g| g.detail.contains("roles") && g.detail.contains("msg_sender")),
+        "roles[msg.sender] at token index >= 3 must be listed on self; got: {:?}",
+        role_self.guards
     );
 
     let neg_ep = m

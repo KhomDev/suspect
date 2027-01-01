@@ -613,6 +613,7 @@ fn arm_instruction(
                 )
             };
             return Some(EntryPoint {
+                checks: None,
                 name,
                 handler: detail.clone(),
                 body_resolved: false,
@@ -700,6 +701,7 @@ fn entry_point_for(
         ));
     }
     EntryPoint {
+        checks: None,
         name,
         handler,
         body_resolved,

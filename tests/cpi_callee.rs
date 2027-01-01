@@ -69,8 +69,9 @@ fn a_token_transfer_binds_authority_to_source_and_destination_to_source() {
             .all(|g| g["enforced_at"] == "cpi-callee" && g["kind"] == "cpi-callee")
     );
     assert_eq!(guards.len(), 2);
-    // The callee table says what it does not validate, and the token program itself stays unbound.
-    assert_eq!(account(&m, "token_program")["unbound"], true);
+    let program = account(&m, "token_program");
+    assert_eq!(program["unbound"], false);
+    assert_eq!(program["status"], "checked");
 }
 
 #[test]

@@ -349,7 +349,7 @@ pub(crate) fn macro_name(m: &syn::Macro) -> String {
         .unwrap_or_default()
 }
 
-fn macro_arguments(tokens: proc_macro2::TokenStream) -> Option<Vec<syn::Expr>> {
+pub(crate) fn macro_arguments(tokens: proc_macro2::TokenStream) -> Option<Vec<syn::Expr>> {
     use syn::parse::Parser;
     let parser = syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
     Some(parser.parse2(tokens).ok()?.into_iter().collect())

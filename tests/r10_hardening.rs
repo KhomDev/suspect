@@ -220,7 +220,7 @@ fn move_sui_vault_example_polarity_cli_schema_sarif_and_mcp() {
     let vuln = repo().join("examples/move-sui-vault");
     let fixed = repo().join("examples/move-sui-vault-fixed");
     let schema: Value = serde_json::from_str(
-        &fs::read_to_string(repo().join("schemas/suspect.map.v1.schema.json")).unwrap(),
+        &fs::read_to_string(repo().join("schemas/suspect.map.v2.schema.json")).unwrap(),
     )
     .expect("schema json");
 
@@ -235,23 +235,38 @@ fn move_sui_vault_example_polarity_cli_schema_sarif_and_mcp() {
     let m_fixed = map::build(&p_fixed);
 
     assert!(
-        m_vuln.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "set_fee_bps")
-                && d.missing_in.iter().any(|s| s == "set_fee_recipient")
-                && d.missing_in.iter().any(|s| s == "withdraw")
-        }),
+        m_vuln
+            .disagreements
+            .iter()
+            .chain(&m_vuln.minority_relations)
+            .any(|d| {
+                d.enforced_in.iter().any(|s| s.instruction == "set_fee_bps")
+                    && d.missing_in
+                        .iter()
+                        .any(|s| s.instruction == "set_fee_recipient")
+                    && d.missing_in.iter().any(|s| s.instruction == "withdraw")
+            }),
         "sui vulnerable vault must flag set_fee_recipient and withdraw missing relative to set_fee_bps: {:?}",
         m_vuln.disagreements
     );
 
     assert!(
-        m_fixed.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "set_fee_bps")
-                && d.enforced_in.iter().any(|s| s == "set_fee_recipient")
-                && d.enforced_in.iter().any(|s| s == "withdraw")
-                && !d.missing_in.iter().any(|s| s == "set_fee_recipient")
-                && !d.missing_in.iter().any(|s| s == "withdraw")
-        }),
+        m_fixed
+            .disagreements
+            .iter()
+            .chain(&m_fixed.minority_relations)
+            .any(|d| {
+                d.enforced_in.iter().any(|s| s.instruction == "set_fee_bps")
+                    && d.enforced_in
+                        .iter()
+                        .any(|s| s.instruction == "set_fee_recipient")
+                    && d.enforced_in.iter().any(|s| s.instruction == "withdraw")
+                    && !d
+                        .missing_in
+                        .iter()
+                        .any(|s| s.instruction == "set_fee_recipient")
+                    && !d.missing_in.iter().any(|s| s.instruction == "withdraw")
+            }),
         "sui fixed vault must move set_fee_recipient and withdraw into enforced_in: {:?}",
         m_fixed.disagreements
     );
@@ -318,7 +333,7 @@ fn move_sui_vault_example_polarity_cli_schema_sarif_and_mcp() {
     assert_eq!(resps.len(), 1);
     let txt = resps[0]["result"]["content"][0]["text"].as_str().unwrap();
     let mcp_doc: Value = serde_json::from_str(txt).expect("valid mcp map json");
-    assert_eq!(mcp_doc["schema"], "suspect.map/v1");
+    assert_eq!(mcp_doc["schema"], "suspect.map/v2");
     assert_eq!(mcp_doc["framework"], "move");
 }
 
@@ -327,7 +342,7 @@ fn move_aptos_vault_example_polarity_cli_schema_sarif_and_mcp() {
     let vuln = repo().join("examples/move-aptos-vault");
     let fixed = repo().join("examples/move-aptos-vault-fixed");
     let schema: Value = serde_json::from_str(
-        &fs::read_to_string(repo().join("schemas/suspect.map.v1.schema.json")).unwrap(),
+        &fs::read_to_string(repo().join("schemas/suspect.map.v2.schema.json")).unwrap(),
     )
     .expect("schema json");
 
@@ -342,23 +357,38 @@ fn move_aptos_vault_example_polarity_cli_schema_sarif_and_mcp() {
     let m_fixed = map::build(&p_fixed);
 
     assert!(
-        m_vuln.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "set_fee_bps")
-                && d.missing_in.iter().any(|s| s == "set_fee_recipient")
-                && d.missing_in.iter().any(|s| s == "withdraw")
-        }),
+        m_vuln
+            .disagreements
+            .iter()
+            .chain(&m_vuln.minority_relations)
+            .any(|d| {
+                d.enforced_in.iter().any(|s| s.instruction == "set_fee_bps")
+                    && d.missing_in
+                        .iter()
+                        .any(|s| s.instruction == "set_fee_recipient")
+                    && d.missing_in.iter().any(|s| s.instruction == "withdraw")
+            }),
         "aptos vulnerable vault must flag set_fee_recipient and withdraw missing: {:?}",
         m_vuln.disagreements
     );
 
     assert!(
-        m_fixed.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "set_fee_bps")
-                && d.enforced_in.iter().any(|s| s == "set_fee_recipient")
-                && d.enforced_in.iter().any(|s| s == "withdraw")
-                && !d.missing_in.iter().any(|s| s == "set_fee_recipient")
-                && !d.missing_in.iter().any(|s| s == "withdraw")
-        }),
+        m_fixed
+            .disagreements
+            .iter()
+            .chain(&m_fixed.minority_relations)
+            .any(|d| {
+                d.enforced_in.iter().any(|s| s.instruction == "set_fee_bps")
+                    && d.enforced_in
+                        .iter()
+                        .any(|s| s.instruction == "set_fee_recipient")
+                    && d.enforced_in.iter().any(|s| s.instruction == "withdraw")
+                    && !d
+                        .missing_in
+                        .iter()
+                        .any(|s| s.instruction == "set_fee_recipient")
+                    && !d.missing_in.iter().any(|s| s.instruction == "withdraw")
+            }),
         "aptos fixed vault must enforce authority in set_fee_recipient and withdraw: {:?}",
         m_fixed.disagreements
     );
@@ -399,7 +429,7 @@ fn move_aptos_vault_example_polarity_cli_schema_sarif_and_mcp() {
     assert_eq!(resps.len(), 1);
     let txt = resps[0]["result"]["content"][0]["text"].as_str().unwrap();
     let mcp_doc: Value = serde_json::from_str(txt).expect("valid mcp aptos map json");
-    assert_eq!(mcp_doc["schema"], "suspect.map/v1");
+    assert_eq!(mcp_doc["schema"], "suspect.map/v2");
     assert_eq!(mcp_doc["framework"], "move");
 }
 
@@ -411,7 +441,7 @@ fn cosmwasm_vault_example_polarity_cli_schema_sarif_and_mcp() {
         return;
     }
     let schema: Value = serde_json::from_str(
-        &fs::read_to_string(repo().join("schemas/suspect.map.v1.schema.json")).unwrap(),
+        &fs::read_to_string(repo().join("schemas/suspect.map.v2.schema.json")).unwrap(),
     )
     .expect("schema json");
 
@@ -440,29 +470,46 @@ fn cosmwasm_vault_example_polarity_cli_schema_sarif_and_mcp() {
     let m_fixed = map::build(&p_fixed);
 
     assert!(
-        m_vuln.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "execute::set_fee_bps")
-                && d.missing_in
+        m_vuln
+            .disagreements
+            .iter()
+            .chain(&m_vuln.minority_relations)
+            .any(|d| {
+                d.enforced_in
                     .iter()
-                    .any(|s| s == "execute::set_fee_recipient")
-        }),
+                    .any(|s| s.instruction == "execute::set_fee_bps")
+                    && d.missing_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::set_fee_recipient")
+            }),
         "cosmwasm vulnerable vault must flag execute::set_fee_recipient missing: {:?}",
         m_vuln.disagreements
     );
 
     assert!(
-        m_fixed.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "execute::set_fee_bps")
-                && d.enforced_in
+        m_fixed
+            .disagreements
+            .iter()
+            .chain(&m_fixed.minority_relations)
+            .any(|d| {
+                d.enforced_in
                     .iter()
-                    .any(|s| s == "execute::set_fee_recipient")
-                && d.enforced_in.iter().any(|s| s == "execute::withdraw")
-                && !d
-                    .missing_in
-                    .iter()
-                    .any(|s| s == "execute::set_fee_recipient")
-                && !d.missing_in.iter().any(|s| s == "execute::withdraw")
-        }),
+                    .any(|s| s.instruction == "execute::set_fee_bps")
+                    && d.enforced_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::set_fee_recipient")
+                    && d.enforced_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::withdraw")
+                    && !d
+                        .missing_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::set_fee_recipient")
+                    && !d
+                        .missing_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::withdraw")
+            }),
         "cosmwasm fixed vault must enforce authority in set_fee_recipient and withdraw: {:?}",
         m_fixed.disagreements
     );
@@ -506,7 +553,7 @@ fn cosmwasm_vault_example_polarity_cli_schema_sarif_and_mcp() {
     assert_eq!(resps.len(), 1);
     let txt = resps[0]["result"]["content"][0]["text"].as_str().unwrap();
     let mcp_doc: Value = serde_json::from_str(txt).expect("valid mcp cw map json");
-    assert_eq!(mcp_doc["schema"], "suspect.map/v1");
+    assert_eq!(mcp_doc["schema"], "suspect.map/v2");
     assert_eq!(mcp_doc["framework"], "cosmwasm");
 }
 
@@ -1026,11 +1073,20 @@ mod tests {
 
     let m = map::build(&p);
     assert!(
-        m.disagreements.iter().any(|d| {
-            d.enforced_in.iter().any(|s| s == "execute::withdraw")
-                && d.enforced_in.iter().any(|s| s == "execute::pause")
-                && d.missing_in.iter().any(|s| s == "execute::unprotected")
-        }),
+        m.disagreements
+            .iter()
+            .chain(&m.minority_relations)
+            .any(|d| {
+                d.enforced_in
+                    .iter()
+                    .any(|s| s.instruction == "execute::withdraw")
+                    && d.enforced_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::pause")
+                    && d.missing_in
+                        .iter()
+                        .any(|s| s.instruction == "execute::unprotected")
+            }),
         "expected disagreement between execute::update_fee and execute::unprotected: {:?}",
         m.disagreements
     );

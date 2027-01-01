@@ -1,0 +1,1115 @@
+{
+ "suspect_commit": "6fe50eecb78ec7b7e64335091f398134b7b3084b",
+ "drawn_per_type": {
+  "binding": 20,
+  "unbound": 20,
+  "disagreement": 20,
+  "no_signer": 3,
+  "unknown": 20
+ },
+ "claims": [
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "unbound",
+   "claim": "In instruction `initialize_config` (src/lib.rs:244-262), no check was found for account `bot` (src/lib.rs:838).",
+   "places": [
+    "src/lib.rs:838",
+    "src/lib.rs:244-262",
+    "src/lib.rs:835-851"
+   ],
+   "id": "r3-001",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "unknown",
+   "claim": "In instruction `init_config` (src/lib.rs:140-145), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:140-145).",
+   "places": [
+    "src/lib.rs:140-145"
+   ],
+   "id": "r3-002",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "binding",
+   "claim": "In instruction `close_offer` (src/lib.rs:75-80), account `authority` is tied to account `auction_house` by field equality, declared on auction_house, at src/offers/close/mod.rs:100. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/offers/close/mod.rs:75",
+    "src/offers/close/mod.rs:100"
+   ],
+   "id": "r3-003",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "rodrigooler/raxion",
+   "type": "binding",
+   "claim": "In instruction `submit_dissent` (src/lib.rs:305-345), account `inference_record` is tied to account `agent` by PDA seeds, at src/lib.rs:631. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:630",
+    "src/lib.rs:631"
+   ],
+   "id": "r3-004",
+   "commit": "76bc7a1c3950d00f121f094b0b45600acd123508",
+   "root": "programs/raxion-poiq"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "no_signer",
+   "claim": "In instruction `quote` (src/lib.rs:154-159), tokens or lamports move (invoke-signed at src/instructions/oapp/quote.rs:96) and no account is declared or checked as a signer.",
+   "places": [
+    "src/instructions/oapp/quote.rs:96",
+    "src/instructions/oapp/quote.rs:8-46",
+    "src/instructions/oapp/quote.rs:49-105",
+    "src/instructions/oapp/send.rs:132-149",
+    "src/instructions/oapp/send.rs:151-160",
+    "src/instructions/oapp/send.rs:162-180",
+    "src/lib.rs:154-159"
+   ],
+   "id": "r3-005",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "disagreement",
+   "claim": "State type `BuyerReputation`, relation `wallet == buyer.key()`. Always enforced in `mint_tier_badge` (account `buyer_rep`, src/lib.rs:1115). Instruction `award_xp` also takes this state type as writable (account `buyer_rep`, src/lib.rs:1070) and does not enforce it.",
+   "places": [
+    "src/lib.rs:1070",
+    "src/lib.rs:1115"
+   ],
+   "id": "r3-006",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "disagreement",
+   "claim": "State type `Bridge`, relation `guardian == guardian.key()`. Always enforced in `transfer_guardian` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_minimum_base_fee` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_window_duration` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_target` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_adjustment_denominator` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler_dp` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_fee_receiver` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_per_call` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_block_interval_requirement` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_max_call_buffer_size` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_pause_status` (account `bridge`, src/common/instructions/config/mod.rs:37). Instruction `bridge_sol_with_buffered_call` also takes this state type as writable (account `bridge`, src/solana_to_base/instructions/buffered/bridge_sol.rs:45) and does not enforce it.",
+   "places": [
+    "src/solana_to_base/instructions/buffered/bridge_sol.rs:45",
+    "src/common/instructions/config/mod.rs:37"
+   ],
+   "id": "r3-007",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "rodrigooler/raxion",
+   "type": "binding",
+   "claim": "In instruction `submit_challenge_response` (src/lib.rs:232-285), account `agent_stake` is tied to account `agent` by field equality, at src/lib.rs:604. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:601",
+    "src/lib.rs:604"
+   ],
+   "id": "r3-008",
+   "commit": "76bc7a1c3950d00f121f094b0b45600acd123508",
+   "root": "programs/raxion-poiq"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "unknown",
+   "claim": "In instruction `deposit_to_confidential_vault` (src/lib.rs:692-697), the tool could not follow this place, which may hold a check on `owner`: checked in a form this tool does not follow: `vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key()).0` (src/confidential/instructions.rs:1017).",
+   "places": [
+    "src/confidential/instructions.rs:1017"
+   ],
+   "id": "r3-009",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "Kamino-Finance/scope",
+   "type": "unbound",
+   "claim": "In instruction `refresh_chainlink_price` (src/lib.rs:61-71), no check was found for account `config_account` (src/handlers/handler_refresh_chainlink_price.rs:47).",
+   "places": [
+    "src/handlers/handler_refresh_chainlink_price.rs:47",
+    "src/handlers/handler_refresh_chainlink_price.rs:24-54",
+    "src/handlers/handler_refresh_chainlink_price.rs:56-248",
+    "src/lib.rs:61-71",
+    "src/oracles/chainlink.rs:132-136",
+    "src/oracles/chainlink.rs:167-179",
+    "src/oracles/chainlink.rs:228-237",
+    "src/oracles/chainlink.rs:239-258",
+    "src/oracles/chainlink.rs:260-311",
+    "src/oracles/chainlink.rs:313-359",
+    "src/oracles/chainlink.rs:361-391",
+    "src/oracles/chainlink.rs:393-432",
+    "src/oracles/chainlink.rs:434-479",
+    "src/oracles/chainlink.rs:481-687",
+    "src/oracles/chainlink.rs:779-790",
+    "src/oracles/chainlink.rs:794-812",
+    "src/oracles/chainlink.rs:816-830",
+    "src/oracles/chainlink.rs:835-854",
+    "src/oracles/chainlink.rs:860-873",
+    "src/oracles/chainlink.rs:875-889",
+    "src/oracles/chainlink.rs:969-998",
+    "src/oracles/twap.rs:27-47",
+    "src/oracles/twap.rs:99-119",
+    "src/oracles/twap.rs:121-179",
+    "src/oracles/twap.rs:183-236",
+    "src/states/oracle_mappings.rs:44-46",
+    "src/states/oracle_mappings.rs:49-52",
+    "src/states/oracle_mappings.rs:54-56",
+    "src/states/oracle_mappings.rs:66-69",
+    "src/states/oracle_mappings.rs:71-73",
+    "src/states/oracle_mappings.rs:91-115",
+    "src/states/oracle_mappings.rs:145-152",
+    "src/states/oracle_twaps.rs:137-139",
+    "src/states/oracle_twaps.rs:141-144",
+    "src/utils/math.rs:227-237",
+    "src/utils/math.rs:269-274",
+    "src/utils/math.rs:276-282",
+    "src/utils/price_impl.rs:31-55",
+    "src/utils/price_impl.rs:186-188"
+   ],
+   "id": "r3-010",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "repo": "defi0x1/token-swap-program",
+   "type": "disagreement",
+   "claim": "State type `PoolConfigAccount`, relation `authority == authority.key()`. Always enforced in `update_config_instruction` (account `pool_config_account`, src/instructions/update_pool_config.rs:20); `withdraw_native_instruction` (account `pool_config_account`, src/instructions/withdraw_native_pool.rs:33); `drain_native_instruction` (account `pool_config_account`, src/instructions/withdraw_native_pool.rs:33). Instruction `swap_token` also takes this state type as writable (account `pool_config_account`, src/instructions/swap_token.rs:44) and does not enforce it.",
+   "places": [
+    "src/instructions/swap_token.rs:44",
+    "src/instructions/update_pool_config.rs:20",
+    "src/instructions/withdraw_native_pool.rs:33"
+   ],
+   "id": "r3-011",
+   "commit": "39639904f69cec7dc2a8ad0bf7d977bc258e9f17",
+   "root": "programs/swap"
+  },
+  {
+   "repo": "VK-RED/clobby",
+   "type": "unbound",
+   "claim": "In instruction `create_market` (src/lib.rs:14-17), no check was found for account `asks` (src/instructions/create_market.rs:60).",
+   "places": [
+    "src/instructions/create_market.rs:60",
+    "src/instructions/create_market.rs:7-30",
+    "src/instructions/create_market.rs:33-90",
+    "src/lib.rs:14-17"
+   ],
+   "id": "r3-012",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "unknown",
+   "claim": "In instruction `withdraw_reward_center_funds` (src/lib.rs:41-46), the tool could not follow this place, which may hold a check on `destination_reward_token_account`: checked in a form this tool does not follow: `destination_reward_token_account.is_initialized()` (src/withdraw/reward_center/mod.rs:44-45).",
+   "places": [
+    "src/withdraw/reward_center/mod.rs:44-45"
+   ],
+   "id": "r3-013",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "disagreement",
+   "claim": "State type `Wallet`, relation `owner == owner.key()`. Always enforced in `end_incubation` (account `wallet`, src/lib.rs:206); `request_instant_sol_transfer` (account `wallet`, src/instructions/transfers.rs:287); `add_guardians` (account `wallet`, src/lib.rs:206); `set_guardian_threshold` (account `wallet`, src/lib.rs:206); `remove_guardians` (account `wallet`, src/instructions/guardians.rs:130); `approve_recovery_by_solace` (account `guardian_wallet`, src/instructions/recovery.rs:97); `add_trusted_pubkey` (account `wallet`, src/lib.rs:206). Instruction `request_instant_spl_transfer` also takes this state type as writable (account `wallet`, src/instructions/transfers.rs:261) and does not enforce it.",
+   "places": [
+    "src/instructions/transfers.rs:261",
+    "src/lib.rs:206",
+    "src/instructions/transfers.rs:287"
+   ],
+   "id": "r3-014",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "unbound",
+   "claim": "In instruction `quote` (src/lib.rs:154-159), no check was found for account `send_library_program` (src/instructions/oapp/quote.rs:9).",
+   "places": [
+    "src/instructions/oapp/quote.rs:9",
+    "src/instructions/oapp/quote.rs:8-46",
+    "src/instructions/oapp/quote.rs:49-105",
+    "src/instructions/oapp/send.rs:132-149",
+    "src/instructions/oapp/send.rs:151-160",
+    "src/instructions/oapp/send.rs:162-180",
+    "src/lib.rs:154-159"
+   ],
+   "id": "r3-015",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "VK-RED/clobby",
+   "type": "unbound",
+   "claim": "In instruction `create_market` (src/lib.rs:14-17), no check was found for account `market_events` (src/instructions/create_market.rs:55).",
+   "places": [
+    "src/instructions/create_market.rs:55",
+    "src/instructions/create_market.rs:7-30",
+    "src/instructions/create_market.rs:33-90",
+    "src/lib.rs:14-17"
+   ],
+   "id": "r3-016",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "binding",
+   "claim": "In instruction `change_authority` (src/lib.rs:83-85), account `admin_account` is tied to account `global_state` by field equality, declared on global_state, at src/instructions/admin.rs:185. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/admin.rs:189",
+    "src/instructions/admin.rs:185"
+   ],
+   "id": "r3-017",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "disagreement",
+   "claim": "State type `Order`, relation `buyer == buyer.key()`. Always enforced in `complete_order` (account `order`, src/lib.rs:916); `cancel_order` (account `order`, src/lib.rs:965); `raise_dispute` (account `order`, src/lib.rs:990). Instruction `set_risk_score` also takes this state type as writable (account `order`, src/lib.rs:1028) and does not enforce it.",
+   "places": [
+    "src/lib.rs:1028",
+    "src/lib.rs:916",
+    "src/lib.rs:965",
+    "src/lib.rs:990"
+   ],
+   "id": "r3-018",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "disagreement",
+   "claim": "State type `Bridge`, relation `guardian == guardian.key()`. Always enforced in `transfer_guardian` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_minimum_base_fee` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_window_duration` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_target` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_adjustment_denominator` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler_dp` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_fee_receiver` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_per_call` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_block_interval_requirement` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_max_call_buffer_size` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_pause_status` (account `bridge`, src/common/instructions/config/mod.rs:37). Instruction `bridge_wrapped_token_with_buffered_call` also takes this state type as writable (account `bridge`, src/solana_to_base/instructions/buffered/bridge_wrapped_token.rs:55) and does not enforce it.",
+   "places": [
+    "src/solana_to_base/instructions/buffered/bridge_wrapped_token.rs:55",
+    "src/common/instructions/config/mod.rs:37"
+   ],
+   "id": "r3-019",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "defi0x1/token-swap-program",
+   "type": "unbound",
+   "claim": "In instruction `init_instruction` (src/lib.rs:17-23), the only checks found for account `master_authority` (src/instructions/init_pool.rs:56) are `constraint = master_authority.data_is_empty()`, and none of them says which account it must be.",
+   "places": [
+    "src/instructions/init_pool.rs:56",
+    "src/instructions/init_pool.rs:12-62",
+    "src/instructions/init_pool.rs:64-84",
+    "src/instructions/init_pool.rs:87-115",
+    "src/lib.rs:17-23"
+   ],
+   "id": "r3-020",
+   "commit": "39639904f69cec7dc2a8ad0bf7d977bc258e9f17",
+   "root": "programs/swap"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "binding",
+   "claim": "In instruction `close_call_buffer` (src/lib.rs:393-395), account `call_buffer` is tied to account `owner` by field equality, at src/solana_to_base/instructions/buffered/close_call_buffer.rs:16. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/solana_to_base/instructions/buffered/close_call_buffer.rs:12",
+    "src/solana_to_base/instructions/buffered/close_call_buffer.rs:16"
+   ],
+   "id": "r3-021",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "Kamino-Finance/scope",
+   "type": "binding",
+   "claim": "In instruction `create_mint_map` (src/lib.rs:117-125), account `configuration` is tied to account `mappings` by PDA seeds, declared on mappings, at src/handlers/handler_create_mint_map.rs:23. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/handlers/handler_create_mint_map.rs:19",
+    "src/handlers/handler_create_mint_map.rs:23"
+   ],
+   "id": "r3-022",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "unbound",
+   "claim": "In instruction `request_instant_sol_transfer` (src/lib.rs:67-72), no check was found for account `to_account` (src/instructions/transfers.rs:283).",
+   "places": [
+    "src/instructions/transfers.rs:283",
+    "src/instructions/transfers.rs:13-28",
+    "src/instructions/transfers.rs:282-293",
+    "src/lib.rs:67-72"
+   ],
+   "id": "r3-023",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "Kamino-Finance/scope",
+   "type": "unknown",
+   "claim": "In instruction `reset_twap` (src/lib.rs:98-103), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:98-103).",
+   "places": [
+    "src/lib.rs:98-103"
+   ],
+   "id": "r3-024",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "repo": "defi0x1/token-swap-program",
+   "type": "disagreement",
+   "claim": "State type `PoolConfigAccount`, relation `master_authority == master_authority.key()`. Always enforced in `withdraw_native_instruction` (account `pool_config_account`, src/instructions/withdraw_native_pool.rs:32); `drain_native_instruction` (account `pool_config_account`, src/instructions/withdraw_native_pool.rs:32). Instruction `swap_token` also takes this state type as writable (account `pool_config_account`, src/instructions/swap_token.rs:44) and does not enforce it.",
+   "places": [
+    "src/instructions/swap_token.rs:44",
+    "src/instructions/withdraw_native_pool.rs:32"
+   ],
+   "id": "r3-025",
+   "commit": "39639904f69cec7dc2a8ad0bf7d977bc258e9f17",
+   "root": "programs/swap"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "binding",
+   "claim": "In instruction `init_nonce` (src/lib.rs:101-103), account `delegate` is tied to account `oapp_registry` by field equality, declared on oapp_registry, at src/instructions/oapp/init_nonce.rs:12. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/oapp/init_nonce.rs:6",
+    "src/instructions/oapp/init_nonce.rs:12"
+   ],
+   "id": "r3-026",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "binding",
+   "claim": "In instruction `transfer_guardian` (src/lib.rs:403-408), account `bridge` is tied to account `guardian` by field equality, at src/common/instructions/config/mod.rs:37. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/common/instructions/config/mod.rs:34",
+    "src/common/instructions/config/mod.rs:37"
+   ],
+   "id": "r3-027",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "restacked-dev/valhalla",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `recipient == recipient.key()`. Always enforced in `cancel` (account `vault`, src/instructions/cancel.rs:20). Instruction `disburse` also takes this state type as writable (account `vault`, src/instructions/disburse.rs:26) and does not enforce it.",
+   "places": [
+    "src/instructions/disburse.rs:26",
+    "src/instructions/cancel.rs:20"
+   ],
+   "id": "r3-028",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "disagreement",
+   "claim": "State type `Bridge`, relation `guardian == guardian.key()`. Always enforced in `transfer_guardian` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_minimum_base_fee` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_window_duration` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_target` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_adjustment_denominator` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler_dp` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_fee_receiver` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_per_call` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_block_interval_requirement` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_max_call_buffer_size` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_pause_status` (account `bridge`, src/common/instructions/config/mod.rs:37). Instruction `bridge_call` also takes this state type as writable (account `bridge`, src/solana_to_base/instructions/bridge_call.rs:33) and does not enforce it.",
+   "places": [
+    "src/solana_to_base/instructions/bridge_call.rs:33",
+    "src/common/instructions/config/mod.rs:37"
+   ],
+   "id": "r3-029",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "disagreement",
+   "claim": "State type `Wallet`, relation `approved_guardians[..] == guardian.key()`. Always enforced in `approve_and_execute_spl_transfer` (account `wallet`, src/validators.rs:91); `approve_and_execute_sol_transfer` (account `wallet`, src/validators.rs:78); `remove_guardians` (account `wallet`, src/instructions/guardians.rs:133); `approve_recovery_by_keypair` (account `wallet_to_recover`, src/validators.rs:29); `approve_recovery_by_solace` (account `wallet_to_recover` with `guardian_wallet`, src/validators.rs:49). Instruction `request_guarded_spl_transfer` also takes this state type as writable (account `wallet`, src/instructions/transfers.rs:322) and does not enforce it.",
+   "places": [
+    "src/instructions/transfers.rs:322",
+    "src/validators.rs:91",
+    "src/validators.rs:78",
+    "src/instructions/guardians.rs:133"
+   ],
+   "id": "r3-030",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "unknown",
+   "claim": "In instruction `remove_guardians` (src/lib.rs:144-146), the tool could not follow this place, which may hold a check on `guardian`, `owner`, `wallet`: this instruction always returns an error (src/lib.rs:144-146).",
+   "places": [
+    "src/lib.rs:144-146"
+   ],
+   "id": "r3-031",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "advent-labs/advent",
+   "type": "binding",
+   "claim": "In instruction `variable_deposit_collateral` (src/lib.rs:33-38), account `deposit_note_user` is tied to account `authority` by cpi-callee spl_token::transfer, at src/instructions/variable_deposit_collateral.rs:34. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/variable_deposit_collateral.rs:21",
+    "src/instructions/variable_deposit_collateral.rs:34"
+   ],
+   "id": "r3-032",
+   "commit": "065e332d13f2c4539dad85d1827d32d9ce5e1293",
+   "root": "programs/advent"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "binding",
+   "claim": "In instruction `create_offer` (src/lib.rs:68-73), account `auction_house_fee_account` is tied to account `auction_house` by field equality, declared on auction_house, at src/offers/create/mod.rs:98. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/offers/create/mod.rs:102",
+    "src/offers/create/mod.rs:98"
+   ],
+   "id": "r3-033",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "disagreement",
+   "claim": "State type `Bridge`, relation `guardian == guardian.key()`. Always enforced in `transfer_guardian` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_minimum_base_fee` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_window_duration` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_target` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_adjustment_denominator` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler_dp` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_fee_receiver` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_per_call` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_block_interval_requirement` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_max_call_buffer_size` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_pause_status` (account `bridge`, src/common/instructions/config/mod.rs:37). Instruction `bridge_call_buffered` also takes this state type as writable (account `bridge`, src/solana_to_base/instructions/buffered/bridge_call.rs:33) and does not enforce it.",
+   "places": [
+    "src/solana_to_base/instructions/buffered/bridge_call.rs:33",
+    "src/common/instructions/config/mod.rs:37"
+   ],
+   "id": "r3-034",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "no_signer",
+   "claim": "In instruction `relay_message` (src/lib.rs:180-184), tokens or lamports move (invoke-signed at src/base_to_solana/instructions/relay_message.rs:73) and no account is declared or checked as a signer.",
+   "places": [
+    "src/base_to_solana/instructions/relay_message.rs:73",
+    "src/base_to_solana/instructions/relay_message.rs:16-28",
+    "src/base_to_solana/instructions/relay_message.rs:30-81",
+    "src/lib.rs:180-184"
+   ],
+   "id": "r3-035",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "unknown",
+   "claim": "In instruction `relay_message` (src/lib.rs:180-184), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:180-184).",
+   "places": [
+    "src/lib.rs:180-184"
+   ],
+   "id": "r3-036",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "disagreement",
+   "claim": "State type `Wallet`, relation `approved_guardians[..] == guardian.key()`. Always enforced in `approve_and_execute_spl_transfer` (account `wallet`, src/validators.rs:91); `approve_and_execute_sol_transfer` (account `wallet`, src/validators.rs:78); `remove_guardians` (account `wallet`, src/instructions/guardians.rs:133); `approve_recovery_by_keypair` (account `wallet_to_recover`, src/validators.rs:29); `approve_recovery_by_solace` (account `wallet_to_recover` with `guardian_wallet`, src/validators.rs:49). Instruction `approve_transfer` also takes this state type as writable (account `wallet`, src/instructions/transfers.rs:344) and does not enforce it.",
+   "places": [
+    "src/instructions/transfers.rs:344",
+    "src/validators.rs:91",
+    "src/validators.rs:78",
+    "src/instructions/guardians.rs:133"
+   ],
+   "id": "r3-037",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "VK-RED/clobby",
+   "type": "unknown",
+   "claim": "In instruction `consume_events` (src/lib.rs:49-52), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:49-52).",
+   "places": [
+    "src/lib.rs:49-52"
+   ],
+   "id": "r3-038",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "unknown",
+   "claim": "In instruction `reject_recovery` (src/lib.rs:169-171), the tool could not follow this place, which may hold a check on `wallet`: this instruction always returns an error (src/lib.rs:169-171).",
+   "places": [
+    "src/lib.rs:169-171"
+   ],
+   "id": "r3-039",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "unknown",
+   "claim": "In instruction `init_referral_account` (src/lib.rs:51-59), the tool could not follow this place, which may hold a check on `global_state`: `ProgramAccount` is a type this tool does not know; it may check the account (src/instructions/admin.rs:59).",
+   "places": [
+    "src/instructions/admin.rs:59"
+   ],
+   "id": "r3-040",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "binding",
+   "claim": "In instruction `remove_guardians` (src/lib.rs:144-146), account `wallet` is tied to account `owner` by field equality, at src/instructions/guardians.rs:130. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/guardians.rs:130"
+   ],
+   "id": "r3-041",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "restacked-dev/valhalla",
+   "type": "unknown",
+   "claim": "In instruction `create_config` (src/lib.rs:43-65), the tool could not follow this place, which may hold a check on `governance_token_mint`, `metadata`, `token_metadata_program`: the files read hold no body of method `mint` (src/instructions/admin/create_config.rs:110-112).",
+   "places": [
+    "src/instructions/admin/create_config.rs:110-112"
+   ],
+   "id": "r3-042",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "unbound",
+   "claim": "In instruction `initialize_confidential_vault` (src/lib.rs:586-590), no check was found for account `bridge_authority` (src/confidential/instructions.rs:854).",
+   "places": [
+    "src/confidential/instructions.rs:854",
+    "src/confidential/instructions.rs:18-20",
+    "src/confidential/instructions.rs:23-59",
+    "src/confidential/instructions.rs:846-874",
+    "src/lib.rs:586-590"
+   ],
+   "id": "r3-043",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "disagreement",
+   "claim": "State type `Order`, relation `buyer == buyer.key()`. Always enforced in `complete_order` (account `order`, src/lib.rs:916); `cancel_order` (account `order`, src/lib.rs:965); `raise_dispute` (account `order`, src/lib.rs:990). Instruction `release_escrow` also takes this state type as writable (account `order`, src/lib.rs:937) and does not enforce it.",
+   "places": [
+    "src/lib.rs:937",
+    "src/lib.rs:916",
+    "src/lib.rs:965",
+    "src/lib.rs:990"
+   ],
+   "id": "r3-044",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "no_signer",
+   "claim": "In instruction `execute_transfer` (src/lib.rs:117-119), tokens or lamports move (token-transfer at src/utils.rs:64) and no account is declared or checked as a signer.",
+   "places": [
+    "src/utils.rs:64",
+    "src/instructions/transfers.rs:229-257",
+    "src/instructions/transfers.rs:409-426",
+    "src/lib.rs:117-119",
+    "src/utils.rs:41-72",
+    "src/validators.rs:59-69"
+   ],
+   "id": "r3-045",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "unbound",
+   "claim": "In instruction `deposit_stake_account` (src/lib.rs:28-33), no check was found for account `rent` (src/instructions/deposit_stake_account.rs:33).",
+   "places": [
+    "src/instructions/deposit_stake_account.rs:33",
+    "src/instructions/common.rs:7-9",
+    "src/instructions/common.rs:11-14",
+    "src/instructions/common.rs:16-52",
+    "src/instructions/deposit_stake_account.rs:11-45",
+    "src/instructions/deposit_stake_account.rs:48-106",
+    "src/instructions/deposit_stake_account.rs:108-130",
+    "src/lib.rs:28-33"
+   ],
+   "id": "r3-046",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "binding",
+   "claim": "In instruction `update_operation_fees` (src/lib.rs:67-80), account `global_state` is tied to account `signer` by field equality, at src/instructions/admin.rs:259. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/admin.rs:258",
+    "src/instructions/admin.rs:259"
+   ],
+   "id": "r3-047",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "disagreement",
+   "claim": "State type `Wallet`, relation `ongoing_transfers[..] == transfer.key()`. Always enforced in `approve_and_execute_spl_transfer` (account `wallet`, src/validators.rs:90); `approve_and_execute_sol_transfer` (account `wallet`, src/validators.rs:77); `execute_transfer` (account `wallet` with `transfer_account`, src/validators.rs:64). Instruction `approve_transfer` also takes this state type as writable (account `wallet`, src/instructions/transfers.rs:344) and does not enforce it.",
+   "places": [
+    "src/instructions/transfers.rs:344",
+    "src/validators.rs:90",
+    "src/validators.rs:77",
+    "src/validators.rs:64"
+   ],
+   "id": "r3-048",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "VK-RED/clobby",
+   "type": "binding",
+   "claim": "In instruction `place_order` (src/lib.rs:32-35), account `market_authority` is tied to account `market` by field equality, declared on market, at src/instructions/place_order.rs:300. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/place_order.rs:304",
+    "src/instructions/place_order.rs:300"
+   ],
+   "id": "r3-049",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "unknown",
+   "claim": "In instruction `approve_recovery_by_solace` (src/lib.rs:164-166), the tool could not follow this place, which may hold a check on `guardian_wallet`, `owner`, `recovery_attempt`, `wallet_to_recover`: this instruction always returns an error (src/lib.rs:164-166).",
+   "places": [
+    "src/lib.rs:164-166"
+   ],
+   "id": "r3-050",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "defi0x1/token-swap-program",
+   "type": "binding",
+   "claim": "In instruction `init_instruction` (src/lib.rs:17-23), account `pool_native_account` is tied to account `pool_config_account` by PDA seeds, at src/instructions/init_pool.rs:30-35. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/init_pool.rs:28",
+    "src/instructions/init_pool.rs:30-35"
+   ],
+   "id": "r3-051",
+   "commit": "39639904f69cec7dc2a8ad0bf7d977bc258e9f17",
+   "root": "programs/swap"
+  },
+  {
+   "repo": "restacked-dev/valhalla",
+   "type": "binding",
+   "claim": "In instruction `close` (src/lib.rs:218-220), account `mint` is tied to account `vault` by PDA seeds, declared on vault, at src/instructions/close.rs:16-21. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/close.rs:38",
+    "src/instructions/close.rs:16-21"
+   ],
+   "id": "r3-052",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "disagreement",
+   "claim": "State type `EndpointSettings`, relation `admin == admin.key()`. Always enforced in `transfer_admin` (account `endpoint`, src/instructions/admin/transfer_admin.rs:7); `set_lz_token` (account `endpoint`, src/instructions/admin/set_lz_token.rs:7); `withdraw_rent` (account `endpoint`, src/instructions/admin/withdraw_rent.rs:7). Instruction `skip` also takes this state type as writable (account `endpoint`, src/instructions/oapp/skip.rs:55) and does not enforce it.",
+   "places": [
+    "src/instructions/oapp/skip.rs:55",
+    "src/instructions/admin/transfer_admin.rs:7",
+    "src/instructions/admin/set_lz_token.rs:7",
+    "src/instructions/admin/withdraw_rent.rs:7"
+   ],
+   "id": "r3-053",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "binding",
+   "claim": "In instruction `raise_dispute` (src/lib.rs:556-582), account `order` is tied to account `buyer` by PDA seeds, at src/lib.rs:988. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:986",
+    "src/lib.rs:988"
+   ],
+   "id": "r3-054",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "advent-labs/advent",
+   "type": "binding",
+   "claim": "In instruction `fixed_borrow` (src/lib.rs:54-56), account `user_reserve` is tied to account `reserve_vault` by cpi-callee spl_token::transfer, at src/instructions/fixed_borrow.rs:51-56. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/fixed_borrow.rs:27",
+    "src/instructions/fixed_borrow.rs:51-56"
+   ],
+   "id": "r3-055",
+   "commit": "065e332d13f2c4539dad85d1827d32d9ce5e1293",
+   "root": "programs/advent"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "unbound",
+   "claim": "In instruction `init_config` (src/lib.rs:140-145), no check was found for account `message_lib_program` (src/instructions/oapp/init_config.rs:29).",
+   "places": [
+    "src/instructions/oapp/init_config.rs:29",
+    "src/instructions/oapp/init_config.rs:6-31",
+    "src/instructions/oapp/init_config.rs:34-52",
+    "src/lib.rs:140-145"
+   ],
+   "id": "r3-056",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "Kamino-Finance/scope",
+   "type": "unknown",
+   "claim": "In instruction `create_mint_map` (src/lib.rs:117-125), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:117-125).",
+   "places": [
+    "src/lib.rs:117-125"
+   ],
+   "id": "r3-057",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "binding",
+   "claim": "In instruction `cancel_order` (src/lib.rs:506-550), account `escrow_account` is tied to account `buyer` by PDA seeds, at src/lib.rs:970. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:968",
+    "src/lib.rs:970"
+   ],
+   "id": "r3-058",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "unbound",
+   "claim": "In instruction `create_inco_private_claim` (src/lib.rs:784-800), no check was found for account `token_mint` (src/confidential/instructions.rs:1200).",
+   "places": [
+    "src/confidential/instructions.rs:1200",
+    "src/confidential/instructions.rs:708-753",
+    "src/confidential/instructions.rs:1187-1219",
+    "src/lib.rs:784-800"
+   ],
+   "id": "r3-059",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "disagreement",
+   "claim": "State type `Wallet`, relation `approved_guardians[..] == guardian.key()`. Always enforced in `approve_and_execute_spl_transfer` (account `wallet`, src/validators.rs:91); `approve_and_execute_sol_transfer` (account `wallet`, src/validators.rs:78); `remove_guardians` (account `wallet`, src/instructions/guardians.rs:133); `approve_recovery_by_keypair` (account `wallet_to_recover`, src/validators.rs:29); `approve_recovery_by_solace` (account `wallet_to_recover` with `guardian_wallet`, src/validators.rs:49). Instruction `request_guarded_sol_transfer` also takes this state type as writable (account `wallet`, src/instructions/transfers.rs:300) and does not enforce it.",
+   "places": [
+    "src/instructions/transfers.rs:300",
+    "src/validators.rs:91",
+    "src/validators.rs:78",
+    "src/instructions/guardians.rs:133"
+   ],
+   "id": "r3-060",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "unbound",
+   "claim": "In instruction `liquid_unstake` (src/lib.rs:36-38), no check that rejects account `liq_pool_sol_leg_pda` (src/instructions/liquid_unstake.rs:17) was found; it only takes part in `user_remove_lamports < max_lamports`, `user_remove_lamports >= max_lamports`, which picks a branch and rejects nothing by itself.",
+   "places": [
+    "src/instructions/liquid_unstake.rs:17",
+    "src/instructions/common.rs:11-14",
+    "src/instructions/common.rs:16-52",
+    "src/instructions/liquid_unstake.rs:11-39",
+    "src/instructions/liquid_unstake.rs:42-109",
+    "src/instructions/liquid_unstake.rs:110-127",
+    "src/lib.rs:36-38"
+   ],
+   "id": "r3-061",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "unbound",
+   "claim": "In instruction `buy_listing` (src/lib.rs:82-87), no check was found for account `authority` (src/listings/buy/mod.rs:118).",
+   "places": [
+    "src/listings/buy/mod.rs:118",
+    "src/lib.rs:82-87",
+    "src/listings/buy/mod.rs:36-290",
+    "src/listings/buy/mod.rs:292-468",
+    "src/metaplex_cpi/auction_house/mod.rs:12-48",
+    "src/state/mod.rs:46-66",
+    "src/state/mod.rs:68-84"
+   ],
+   "id": "r3-062",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "binding",
+   "claim": "In instruction `init_default_send_library` (src/lib.rs:57-62), account `endpoint` is tied to account `admin` by field equality, at src/instructions/admin/init_default_send_library.rs:9. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/admin/init_default_send_library.rs:9"
+   ],
+   "id": "r3-063",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "unbound",
+   "claim": "In instruction `create_confidential_claim` (src/lib.rs:746-754), no check was found for account `token_mint` (src/confidential/instructions.rs:1134).",
+   "places": [
+    "src/confidential/instructions.rs:1134",
+    "src/confidential/instructions.rs:605-640",
+    "src/confidential/instructions.rs:1114-1153",
+    "src/lib.rs:746-754"
+   ],
+   "id": "r3-064",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "unknown",
+   "claim": "In instruction `close_listing` (src/lib.rs:62-66), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:62-66).",
+   "places": [
+    "src/lib.rs:62-66"
+   ],
+   "id": "r3-065",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "unbound",
+   "claim": "In instruction `initialize_config` (src/lib.rs:244-262), no check was found for account `treasury` (src/lib.rs:840).",
+   "places": [
+    "src/lib.rs:840",
+    "src/lib.rs:244-262",
+    "src/lib.rs:835-851"
+   ],
+   "id": "r3-066",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "unknown",
+   "claim": "In instruction `deposit_stake_account` (src/lib.rs:28-33), the tool could not follow this place, which may hold a check on `referral_state`: `ProgramAccount` is a type this tool does not know; it may check the account (src/instructions/deposit_stake_account.rs:41).",
+   "places": [
+    "src/instructions/deposit_stake_account.rs:41"
+   ],
+   "id": "r3-067",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "marinade-finance/liquid-staking-referral-program",
+   "type": "unknown",
+   "claim": "In instruction `liquid_unstake` (src/lib.rs:36-38), the tool could not follow this place, which may hold a check on `referral_state`: `ProgramAccount` is a type this tool does not know; it may check the account (src/instructions/liquid_unstake.rs:35).",
+   "places": [
+    "src/instructions/liquid_unstake.rs:35"
+   ],
+   "id": "r3-068",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "root": "programs/marinade-referral"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "disagreement",
+   "claim": "State type `EndpointSettings`, relation `admin == admin.key()`. Always enforced in `transfer_admin` (account `endpoint`, src/instructions/admin/transfer_admin.rs:7); `set_lz_token` (account `endpoint`, src/instructions/admin/set_lz_token.rs:7); `withdraw_rent` (account `endpoint`, src/instructions/admin/withdraw_rent.rs:7). Instruction `burn` also takes this state type as writable (account `endpoint`, src/instructions/oapp/burn.rs:43) and does not enforce it.",
+   "places": [
+    "src/instructions/oapp/burn.rs:43",
+    "src/instructions/admin/transfer_admin.rs:7",
+    "src/instructions/admin/set_lz_token.rs:7",
+    "src/instructions/admin/withdraw_rent.rs:7"
+   ],
+   "id": "r3-069",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "VK-RED/clobby",
+   "type": "unknown",
+   "claim": "In instruction `place_order` (src/lib.rs:32-35), the tool could not follow this place, which may hold a check on `asks`, `bids`: the files read hold 2 bodies named `get_side_in_enum`, and which one runs here is not known (src/instructions/place_order.rs:110).",
+   "places": [
+    "src/instructions/place_order.rs:110"
+   ],
+   "id": "r3-070",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "repo": "rodrigooler/raxion",
+   "type": "unbound",
+   "claim": "In instruction `submit_convergence` (src/lib.rs:153-227), no check was found for account `slot_hashes` (src/lib.rs:574).",
+   "places": [
+    "src/lib.rs:574",
+    "src/challenge.rs:48-57",
+    "src/challenge.rs:119-128",
+    "src/lib.rs:153-227",
+    "src/lib.rs:480-498",
+    "src/lib.rs:523-529",
+    "src/lib.rs:531-541",
+    "src/lib.rs:556-593"
+   ],
+   "id": "r3-071",
+   "commit": "76bc7a1c3950d00f121f094b0b45600acd123508",
+   "root": "programs/raxion-poiq"
+  },
+  {
+   "repo": "restacked-dev/valhalla",
+   "type": "unknown",
+   "claim": "In instruction `create_config` (src/lib.rs:43-65), the tool could not follow this place, which may hold a check on `admin`, `governance_token_mint`, `metadata`, `system_program`, `sysvar_instruction`, `token_metadata_program`: the files read hold no body of method `sysvar_instructions` (src/instructions/admin/create_config.rs:110-117).",
+   "places": [
+    "src/instructions/admin/create_config.rs:110-117"
+   ],
+   "id": "r3-072",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "root": "anchor/programs/valhalla"
+  },
+  {
+   "repo": "solace-labs/Solace-Wallet",
+   "type": "binding",
+   "claim": "In instruction `execute_transfer` (src/lib.rs:117-119), account `wallet` is tied to account `transfer_account` by field equality, at src/validators.rs:64. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/transfers.rs:412",
+    "src/validators.rs:64"
+   ],
+   "id": "r3-073",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "root": "programs/solace"
+  },
+  {
+   "repo": "VK-RED/clobby",
+   "type": "unbound",
+   "claim": "In instruction `create_market` (src/lib.rs:14-17), no check was found for account `bids` (src/instructions/create_market.rs:58).",
+   "places": [
+    "src/instructions/create_market.rs:58",
+    "src/instructions/create_market.rs:7-30",
+    "src/instructions/create_market.rs:33-90",
+    "src/lib.rs:14-17"
+   ],
+   "id": "r3-074",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "root": "programs/clobby"
+  },
+  {
+   "repo": "Kamino-Finance/scope",
+   "type": "unknown",
+   "claim": "In instruction `refresh_price_list` (src/lib.rs:54-59), the tool could not follow this place, which may hold a check on `instruction_sysvar_account_info`: checked in a form this tool does not follow: `ix.program_id == COMPUTE_BUDGET_ID` (src/handlers/handler_refresh_prices.rs:228).",
+   "places": [
+    "src/handlers/handler_refresh_prices.rs:228"
+   ],
+   "id": "r3-075",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "root": "programs/scope"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "unknown",
+   "claim": "In instruction `quote` (src/lib.rs:154-159), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:154-159).",
+   "places": [
+    "src/lib.rs:154-159"
+   ],
+   "id": "r3-076",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "unknown",
+   "claim": "In instruction `bridge_private_with_commitment` (src/lib.rs:728-734), the tool could not follow this place, which may hold a check on `owner`: checked in a form this tool does not follow: `vault.owner_hash == anchor_lang::solana_program::keccak::hash(owner.key()).0` (src/confidential/instructions.rs:1099).",
+   "places": [
+    "src/confidential/instructions.rs:1099"
+   ],
+   "id": "r3-077",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "disagreement",
+   "claim": "State type `Order`, relation `buyer == buyer.key()`. Always enforced in `complete_order` (account `order`, src/lib.rs:916); `cancel_order` (account `order`, src/lib.rs:965); `raise_dispute` (account `order`, src/lib.rs:990). Instruction `resolve_dispute` also takes this state type as writable (account `order`, src/lib.rs:1000) and does not enforce it.",
+   "places": [
+    "src/lib.rs:1000",
+    "src/lib.rs:916",
+    "src/lib.rs:965",
+    "src/lib.rs:990"
+   ],
+   "id": "r3-078",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "Outlier1217/quilvion-multichain-testnet",
+   "type": "unbound",
+   "claim": "In instruction `create_order` (src/lib.rs:293-397), no check was found for account `merchant_wallet` (src/lib.rs:869).",
+   "places": [
+    "src/lib.rs:869",
+    "src/lib.rs:293-397",
+    "src/lib.rs:866-907"
+   ],
+   "id": "r3-079",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "root": "quilvion_solana/programs/commerce-core"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "unbound",
+   "claim": "In instruction `accept_offer` (src/lib.rs:89-94), no check was found for account `authority` (src/offers/accept/mod.rs:103).",
+   "places": [
+    "src/offers/accept/mod.rs:103",
+    "src/lib.rs:89-94",
+    "src/metaplex_cpi/auction_house/mod.rs:12-48",
+    "src/offers/accept/mod.rs:33-275",
+    "src/offers/accept/mod.rs:277-434",
+    "src/state/mod.rs:46-66",
+    "src/state/mod.rs:68-84"
+   ],
+   "id": "r3-080",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "holaplex/reward-center-program",
+   "type": "unbound",
+   "claim": "In instruction `close_offer` (src/lib.rs:75-80), no check was found for account `receipt_account` (src/offers/close/mod.rs:50).",
+   "places": [
+    "src/offers/close/mod.rs:50",
+    "src/lib.rs:75-80",
+    "src/metaplex_cpi/auction_house/mod.rs:12-48",
+    "src/offers/close/mod.rs:34-141",
+    "src/offers/close/mod.rs:143-259",
+    "src/offers/close/mod.rs:261-266"
+   ],
+   "id": "r3-081",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "root": "program"
+  },
+  {
+   "repo": "gks2022004/dark-bridge",
+   "type": "disagreement",
+   "claim": "State type `Bridge`, relation `guardian == guardian.key()`. Always enforced in `transfer_guardian` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_minimum_base_fee` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_window_duration` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_target` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_adjustment_denominator` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_cost_scaler_dp` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_fee_receiver` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_gas_per_call` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_block_interval_requirement` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_max_call_buffer_size` (account `bridge`, src/common/instructions/config/mod.rs:37); `set_pause_status` (account `bridge`, src/common/instructions/config/mod.rs:37). Instruction `set_oracle_signers` also takes this state type as writable (account `bridge`, src/common/instructions/config/mod.rs:54) and does not enforce it.",
+   "places": [
+    "src/common/instructions/config/mod.rs:54",
+    "src/common/instructions/config/mod.rs:37"
+   ],
+   "id": "r3-082",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "root": "solana/programs/bridge"
+  },
+  {
+   "repo": "LayerZero-Labs/monorepo-external",
+   "type": "disagreement",
+   "claim": "State type `EndpointSettings`, relation `admin == admin.key()`. Always enforced in `transfer_admin` (account `endpoint`, src/instructions/admin/transfer_admin.rs:7); `set_lz_token` (account `endpoint`, src/instructions/admin/set_lz_token.rs:7); `withdraw_rent` (account `endpoint`, src/instructions/admin/withdraw_rent.rs:7). Instruction `clear` also takes this state type as writable (account `endpoint`, src/instructions/oapp/clear.rs:46) and does not enforce it.",
+   "places": [
+    "src/instructions/oapp/clear.rs:46",
+    "src/instructions/admin/transfer_admin.rs:7",
+    "src/instructions/admin/set_lz_token.rs:7",
+    "src/instructions/admin/withdraw_rent.rs:7"
+   ],
+   "id": "r3-083",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint"
+  }
+ ]
+}

@@ -1,6 +1,9 @@
+mod support;
+
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use support::validate;
 use suspect::map;
 use suspect::scan::{FrameworkChoice, load_program};
 
@@ -98,113 +101,10 @@ fn the_map_never_carries_a_verdict() {
     }
 }
 
-fn validate(
-    value: &Value,
-    schema: &Value,
-    root_schema: &Value,
-    path: &str,
-    errors: &mut Vec<String>,
-) {
-    if let Some(Value::String(r)) = schema.get("$ref") {
-        let name = r.rsplit('/').next().unwrap_or_default();
-        let target = root_schema
-            .get("$defs")
-            .and_then(|d| d.get(name))
-            .unwrap_or_else(|| panic!("unresolved $ref {r}"));
-        return validate(value, target, root_schema, path, errors);
-    }
-    if let Some(types) = schema.get("type") {
-        let names: Vec<&str> = match types {
-            Value::String(s) => vec![s.as_str()],
-            Value::Array(a) => a.iter().filter_map(|v| v.as_str()).collect(),
-            _ => Vec::new(),
-        };
-        let ok = names.iter().any(|t| match *t {
-            "object" => value.is_object(),
-            "array" => value.is_array(),
-            "string" => value.is_string(),
-            "number" => value.is_number(),
-            "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
-            "boolean" => value.is_boolean(),
-            "null" => value.is_null(),
-            _ => true,
-        });
-        if !ok {
-            errors.push(format!("{path}: expected type {names:?}, got {value}"));
-            return;
-        }
-    }
-    if let Some(Value::String(c)) = schema.get("const")
-        && value.as_str() != Some(c.as_str())
-    {
-        errors.push(format!("{path}: expected const {c:?}"));
-    }
-    if let Some(Value::Array(allowed)) = schema.get("enum")
-        && !allowed.contains(value)
-    {
-        errors.push(format!("{path}: {value} is not in enum {allowed:?}"));
-    }
-    if let Some(min) = schema.get("minimum").and_then(Value::as_f64)
-        && let Some(n) = value.as_f64()
-        && n < min
-    {
-        errors.push(format!("{path}: {n} < minimum {min}"));
-    }
-    if let Some(max) = schema.get("maximum").and_then(Value::as_f64)
-        && let Some(n) = value.as_f64()
-        && n > max
-    {
-        errors.push(format!("{path}: {n} > maximum {max}"));
-    }
-    if let (Some(Value::String(pat)), Some(s)) = (schema.get("pattern"), value.as_str()) {
-        // Only the two patterns the schemas use: a hex-64 shape and a plain
-        // non-empty string; a full regex engine is not worth a dependency.
-        if pat == "^[0-9a-f]{64}$"
-            && !(s.len() == 64
-                && s.chars()
-                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
-        {
-            errors.push(format!("{path}: {s:?} does not match {pat}"));
-        }
-    }
-    if let Some(Value::Object(props)) = schema.get("properties")
-        && let Some(obj) = value.as_object()
-    {
-        if let Some(req) = schema.get("required").and_then(Value::as_array) {
-            for r in req.iter().filter_map(Value::as_str) {
-                if !obj.contains_key(r) {
-                    errors.push(format!("{path}: missing required property {r:?}"));
-                }
-            }
-        }
-        for (k, v) in obj {
-            match props.get(k) {
-                Some(sub) => validate(v, sub, root_schema, &format!("{path}.{k}"), errors),
-                None => {
-                    if schema.get("additionalProperties") == Some(&Value::Bool(false)) {
-                        errors.push(format!("{path}: unexpected property {k:?}"));
-                    }
-                }
-            }
-        }
-    }
-    if let (Some(Value::Object(items)), Some(arr)) = (schema.get("items"), value.as_array()) {
-        for (i, v) in arr.iter().enumerate() {
-            validate(
-                v,
-                &Value::Object(items.clone()),
-                root_schema,
-                &format!("{path}[{i}]"),
-                errors,
-            );
-        }
-    }
-}
-
 #[test]
 fn the_map_validates_against_its_committed_schema() {
     let schema: Value = serde_json::from_str(
-        &std::fs::read_to_string(root().join("schemas/suspect.map.v1.schema.json")).unwrap(),
+        &std::fs::read_to_string(root().join("schemas/suspect.map.v2.schema.json")).unwrap(),
     )
     .expect("schema parses");
     for (name, dir) in fixtures() {
@@ -212,7 +112,7 @@ fn the_map_validates_against_its_committed_schema() {
         let mut errors = Vec::new();
         validate(&m, &schema, &schema, &name, &mut errors);
         assert!(errors.is_empty(), "{name}: {errors:#?}");
-        assert_eq!(m["schema"], "suspect.map/v1", "{name}");
+        assert_eq!(m["schema"], "suspect.map/v2", "{name}");
     }
 }
 
@@ -272,9 +172,21 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
         "the lattice shape must produce a disagreement"
     );
     let d = &m.disagreements[0];
-    assert!(d.enforced_in.contains(&"guarded".to_string()), "{d:?}");
-    assert!(d.missing_in.contains(&"unguarded".to_string()), "{d:?}");
-    assert!(d.note.contains("disagrees with itself"), "{}", d.note);
+    assert!(
+        d.enforced_in.iter().any(|at| at.instruction == "guarded"),
+        "{d:?}"
+    );
+    assert!(
+        d.missing_in
+            .iter()
+            .any(|at| at.instruction == "unguarded" && !at.examined.is_empty()),
+        "{d:?}"
+    );
+    assert!(
+        d.note.contains("a question to answer, not a finding"),
+        "{}",
+        d.note
+    );
     assert!(!d.note.to_lowercase().contains("vulnerable"));
 }
 

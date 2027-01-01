@@ -1,0 +1,453 @@
+{
+  "seed": "suspect-1.0-gates",
+  "candidates_after_metadata": 158,
+  "looked_at": 154,
+  "second_pool_candidates_after_metadata": 117,
+  "second_pool_looked_at": 24,
+  "accepted": [
+    {
+      "repo": "NadirAliOfficial/Char-Coin",
+      "commit": "703c916936124aac7f11e5aa52ac17f619de891c",
+      "root": "programs/charcoin",
+      "instructions": 17
+    },
+    {
+      "repo": "A-Network-2026/A-Network-2026",
+      "commit": "d1e1ca234277e05c8db4666f26b0bdcf98b0106c",
+      "root": "solana/programs/anet_portal",
+      "instructions": 9
+    },
+    {
+      "repo": "nina-protocol/nina",
+      "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+      "root": "programs/nina",
+      "instructions": 35
+    },
+    {
+      "repo": "kai-builds-ai/perk-protocol-public",
+      "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+      "root": "programs/perk-protocol",
+      "instructions": 33
+    },
+    {
+      "repo": "Phat1911/Tributary",
+      "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+      "root": "programs/pool",
+      "instructions": 17
+    },
+    {
+      "repo": "omnipair/omnipair-rs",
+      "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+      "root": "programs/omnipair",
+      "instructions": 21
+    },
+    {
+      "repo": "paraloom-labs/paraloom-core",
+      "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+      "root": "programs/paraloom",
+      "instructions": 25
+    },
+    {
+      "repo": "wen-community/wen-program-library",
+      "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+      "root": "programs/wen_new_standard",
+      "instructions": 15
+    },
+    {
+      "repo": "madschristensen99/wrapsynth",
+      "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+      "root": "solana/anchor-program/programs/wrapsynth-vault-manager",
+      "instructions": 69
+    },
+    {
+      "repo": "circlefin/solana-cctp-contracts",
+      "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+      "root": "programs/v2/token-messenger-minter-v2",
+      "instructions": 25
+    },
+    {
+      "repo": "StockpileLabs/stockpile",
+      "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+      "root": "programs/Stockpile",
+      "instructions": 18
+    },
+    {
+      "repo": "tributary-so/tributary",
+      "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+      "root": "programs/tributary",
+      "instructions": 24
+    },
+    {
+      "repo": "upsideos/upsideos-solana-rwa",
+      "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+      "root": "programs/transfer-restrictions",
+      "instructions": 20
+    },
+    {
+      "repo": "solanabr/solana-vault-standard",
+      "commit": "ceb54f34b683404f51459538777b85695018b28f",
+      "root": "programs/svs-9",
+      "instructions": 43
+    },
+    {
+      "repo": "RohanKapurDEV/orion",
+      "commit": "a029868ee56161b90589bbe3ddc629aa3a42ddaf",
+      "root": "programs/recurring",
+      "instructions": 10
+    },
+    {
+      "repo": "step-finance/reward-pool",
+      "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+      "root": "programs/reward-pool",
+      "instructions": 12
+    },
+    {
+      "repo": "Synthetify/synthetify-protocol",
+      "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+      "root": "programs/exchange",
+      "instructions": 62
+    },
+    {
+      "repo": "proxycapital/solana-civ",
+      "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+      "root": "programs/solciv",
+      "instructions": 18
+    },
+    {
+      "repo": "raindrops-protocol/raindrops",
+      "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+      "root": "rust/item",
+      "instructions": 39
+    },
+    {
+      "repo": "bucket-dao/bucket-program",
+      "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+      "root": "programs/bucket-program",
+      "instructions": 8
+    },
+    {
+      "repo": "solana-foundation/vault",
+      "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+      "root": "programs/async_vault",
+      "instructions": 31
+    },
+    {
+      "repo": "wormhole-foundation/multigov",
+      "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+      "root": "solana/programs/staking",
+      "instructions": 31
+    },
+    {
+      "repo": "cubik-so/v2",
+      "commit": "478f558696bc07db62d2d1ccbc88d54588f72fc6",
+      "root": "programs/cubik",
+      "instructions": 19
+    },
+    {
+      "repo": "raresloth/carbon",
+      "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+      "root": "carbon-anchor/programs/carbon",
+      "instructions": 14
+    },
+    {
+      "repo": "rodrigooler/raxion",
+      "commit": "76bc7a1c3950d00f121f094b0b45600acd123508",
+      "root": "programs/raxion-poiq",
+      "instructions": 9
+    },
+    {
+      "repo": "defi0x1/token-swap-program",
+      "commit": "39639904f69cec7dc2a8ad0bf7d977bc258e9f17",
+      "root": "programs/swap",
+      "instructions": 8
+    },
+    {
+      "repo": "gks2022004/dark-bridge",
+      "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+      "root": "solana/programs/bridge",
+      "instructions": 48
+    },
+    {
+      "repo": "solace-labs/Solace-Wallet",
+      "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+      "root": "programs/solace",
+      "instructions": 19
+    },
+    {
+      "repo": "Outlier1217/quilvion-multichain-testnet",
+      "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+      "root": "quilvion_solana/programs/commerce-core",
+      "instructions": 16
+    },
+    {
+      "repo": "LayerZero-Labs/monorepo-external",
+      "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+      "root": "apps/project-types/protocol-app/contracts/solana/programs/endpoint",
+      "instructions": 32
+    },
+    {
+      "repo": "marinade-finance/liquid-staking-referral-program",
+      "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+      "root": "programs/marinade-referral",
+      "instructions": 9
+    },
+    {
+      "repo": "Kamino-Finance/scope",
+      "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+      "root": "programs/scope",
+      "instructions": 17
+    },
+    {
+      "repo": "VK-RED/clobby",
+      "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+      "root": "programs/clobby",
+      "instructions": 8
+    },
+    {
+      "repo": "holaplex/reward-center-program",
+      "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+      "root": "program",
+      "instructions": 10
+    },
+    {
+      "repo": "advent-labs/advent",
+      "commit": "065e332d13f2c4539dad85d1827d32d9ce5e1293",
+      "root": "programs/advent",
+      "instructions": 10
+    },
+    {
+      "repo": "restacked-dev/valhalla",
+      "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+      "root": "anchor/programs/valhalla",
+      "instructions": 11
+    },
+    {
+      "repo": "smartcontractkit/chainlink-solana",
+      "commit": "2b8b24ffb4a3fce4f890a8280558368283e30d23",
+      "root": "contracts/programs/ocr_2",
+      "instructions": 21
+    },
+    {
+      "repo": "AdrenaFoundation/sablier",
+      "commit": "90aa5079adca3353e4804442701d28e89eae3ff0",
+      "root": "programs/network",
+      "instructions": 36
+    },
+    {
+      "repo": "across-protocol/contracts",
+      "commit": "1cf673d8df1b8c5d46a15953e598010987028b54",
+      "root": "programs/svm-spoke",
+      "instructions": 22
+    },
+    {
+      "repo": "mithraiclabs/spl-token-staking",
+      "commit": "f86382d587a7b5baeae48e6215dac89e70d4767e",
+      "root": "programs/spl-token-staking",
+      "instructions": 9
+    },
+    {
+      "repo": "metaDAOproject/openbook-twap",
+      "commit": "8af06ad6fa8e83638651d3cef6eb7c72d84cbaaf",
+      "root": "programs/openbook-twap",
+      "instructions": 11
+    },
+    {
+      "repo": "snowflake-so/snowflake-safe-program",
+      "commit": "f7881693707185b0cb6fbea36cca24fac23a3b29",
+      "root": "snowflake-rust-v2/programs/snowflake",
+      "instructions": 12
+    },
+    {
+      "repo": "SAID-Protocol/said",
+      "commit": "7db0c1043631b67001a71d5e9b34ea8a6629f783",
+      "root": "programs/said",
+      "instructions": 21
+    },
+    {
+      "repo": "LibrePlex/libreplex-program-library",
+      "commit": "3524949456fc75a90b4b7417682efca337b52ded",
+      "root": "programs/libreplex_inscriptions",
+      "instructions": 10
+    },
+    {
+      "repo": "sablier-labs/solsab",
+      "commit": "de2c7c89b19e83f01f617a2c9cefd1dcc0466f0e",
+      "root": "programs/lockup",
+      "instructions": 15
+    },
+    {
+      "repo": "SRWA-Cypherpunk/SRWA",
+      "commit": "fab67ef08b3fbd49518f1bcb32ab15efe58173f8",
+      "root": "programs/srwa_factory",
+      "instructions": 21
+    },
+    {
+      "repo": "Aurory-Game/comptoir",
+      "commit": "0e7229a20e106e33d90531f38c5ed7df80673b9e",
+      "root": "programs/comptoir",
+      "instructions": 12
+    },
+    {
+      "repo": "port-finance/sundial",
+      "commit": "9395556b5742f80fb8dfd3d0d1d0cdf933547318",
+      "root": "programs/sundial",
+      "instructions": 17
+    },
+    {
+      "repo": "StrataFoundation/strata",
+      "commit": "d7f5dc684659d5be8bfda48fffba60403c57e114",
+      "root": "programs/spl-token-bonding",
+      "instructions": 15
+    },
+    {
+      "repo": "sunrise-stake/app",
+      "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
+      "root": "programs/sunrise-stake",
+      "instructions": 28
+    },
+    {
+      "repo": "usedispatch/msg",
+      "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+      "root": "programs/postbox",
+      "instructions": 10
+    },
+    {
+      "repo": "yuribodo/zksettle",
+      "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+      "root": "backend/programs/stablecoin",
+      "instructions": 14
+    },
+    {
+      "repo": "plutoniansgame/canvas",
+      "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+      "root": "programs/canvas",
+      "instructions": 9
+    },
+    {
+      "repo": "pyth-network/governance",
+      "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+      "root": "staking/programs/staking",
+      "instructions": 24
+    },
+    {
+      "repo": "debridge-finance/debridge-solana-sdk",
+      "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+      "root": "example-program/programs/debridge-solana-sdk-example-program",
+      "instructions": 9
+    },
+    {
+      "repo": "magicblock-labs/SOAR",
+      "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+      "root": "programs/soar",
+      "instructions": 18
+    },
+    {
+      "repo": "metaplex-foundation/aura-staking",
+      "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+      "root": "programs/mpl-staking",
+      "instructions": 20
+    },
+    {
+      "repo": "cascade-protocol/splits",
+      "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+      "root": "programs/cascade-splits",
+      "instructions": 8
+    },
+    {
+      "repo": "saber-hq/pool-manager",
+      "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+      "root": "programs/pools",
+      "instructions": 13
+    },
+    {
+      "repo": "reserve-protocol/reserve-index-dtfs-solana",
+      "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+      "root": "programs/folio",
+      "instructions": 28
+    },
+    {
+      "repo": "meditatingsloth/solora-anchor",
+      "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+      "root": "programs/solora-pyth-price",
+      "instructions": 9
+    },
+    {
+      "repo": "mayflower-systems/mayflower",
+      "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+      "root": "reward-clearing/sol-programs/reward-clearing/prog",
+      "instructions": 13
+    },
+    {
+      "repo": "tnywlf/x-nft",
+      "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+      "root": "programs/xnft",
+      "instructions": 16
+    },
+    {
+      "repo": "SolCharms/xAndria",
+      "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+      "root": "programs/forum",
+      "instructions": 74
+    },
+    {
+      "repo": "skew-labs/skewarchive",
+      "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+      "root": "skew/skew-master/programs/skew-master",
+      "instructions": 126
+    },
+    {
+      "repo": "Dijo-404/axios",
+      "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+      "root": "programs/axios",
+      "instructions": 18
+    },
+    {
+      "repo": "smartcontractkit/chainlink-ccip-solana",
+      "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+      "root": "contracts/programs/cctp-token-pool",
+      "instructions": 59
+    },
+    {
+      "repo": "Nakshatra480/SolFit",
+      "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+      "root": "onchain/programs/locked_in",
+      "instructions": 16
+    },
+    {
+      "repo": "Trong-Tra/TwoPeek",
+      "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+      "root": "program/programs/twopeek",
+      "instructions": 8
+    },
+    {
+      "repo": "unwindfi/unwind-protocol",
+      "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+      "root": "programs/unwind",
+      "instructions": 52
+    },
+    {
+      "repo": "Spkap/Permit402",
+      "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+      "root": "programs/permit402",
+      "instructions": 10
+    },
+    {
+      "repo": "Jayant818/perpPrime",
+      "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+      "root": "programs/perp-prime",
+      "instructions": 10
+    },
+    {
+      "repo": "kmazanec/meridian",
+      "commit": "bf628e5de755e07f36325a0dafc9cb5a860ee364",
+      "root": "programs/meridian",
+      "instructions": 14
+    },
+    {
+      "repo": "Micoh18/x402Warden-Solana",
+      "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+      "root": "programs/x402warden",
+      "instructions": 14
+    }
+  ]
+}

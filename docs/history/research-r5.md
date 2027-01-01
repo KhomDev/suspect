@@ -24,7 +24,7 @@ and where the program disagrees with itself. It is deterministic, never produces
 public programs, and examines 83.6% to 100% of the cells on a 8-program production panel with the unexamined cells listed.
 
 The contribution of R5 is mainly negative and methodological: a measured ceiling for the corroboration-based design on
-production code (`SUSPECT_CEILING_R5.md`), a benchmark that cannot be gamed by a tool that has seen it, and a tool whose
+production code (`docs/history/SUSPECT_CEILING_R5.md`), a benchmark that cannot be gamed by a tool that has seen it, and a tool whose
 default output makes no claim it cannot support.
 
 ## 1. Problem and non-goals
@@ -118,7 +118,7 @@ v4, Tensor marketplace; 416 kLOC), 18 operators, K=25: **10 detected (3.1%)** ag
 class exists but nothing new is reported, 101 something new appears elsewhere in the file, 38 no generator for the class. At
 least 53% of mutants produce nothing the tool reports (target: at most 25%). All 10 detections come from two operators: `drop_account_mut` 5/23 (21.7%) and `init_to_init_if_needed` 5/22 (22.7%); the other 16 operators detect 0. A peer-consistency lattice prototype (compare an
 instruction with every instruction that touches the same account type; not shipped) reaches **28/320 (8.8%)**, still short
-by an order of magnitude. R5 §7's stop rule (T1 under 30%) triggered; `SUSPECT_CEILING_R5.md` follows.
+by an order of magnitude. R5 §7's stop rule (T1 under 30%) triggered; `docs/history/SUSPECT_CEILING_R5.md` follows.
 
 The frontend is not the bottleneck: the frontend examined 83.6% to 100% of map cells per program. The failing conjunct is
 corroboration: a lone weakened check on a production instruction has no peer to deviate from.

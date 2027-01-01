@@ -6,14 +6,7 @@ use support::{
 const SAME: &str = "ctx.accounts.vault.authority == ctx.accounts.authority.key()";
 const DIFFERENT: &str = "ctx.accounts.vault.authority != ctx.accounts.authority.key()";
 
-const EQUAL: [&str; 2] = [
-    "authority via field equality",
-    "authority via guard `key-eq`",
-];
-const UNEQUAL: [&str; 2] = [
-    "authority via field inequality",
-    "authority via guard `key-neq`",
-];
+const EQUAL: &str = "authority via field equality";
 
 fn vault_bindings(body: &str) -> Vec<String> {
     let m = map_of(&anchor_go(body, VAULT_AND_AUTHORITY));
@@ -35,11 +28,11 @@ fn an_if_that_rejects_a_difference_enforces_equality() {
     ] {
         let bindings = vault_bindings(&body);
         assert!(
-            bindings.contains(&EQUAL[0].to_string()),
+            bindings.contains(&EQUAL.to_string()),
             "{body}: {bindings:?}"
         );
         assert!(
-            !bindings.contains(&UNEQUAL[0].to_string()),
+            !bindings.iter().any(|b| b.contains("inequality")),
             "{body}: {bindings:?}"
         );
     }
@@ -52,7 +45,13 @@ fn an_if_that_rejects_equality_enforces_a_difference() {
         format!("require!(!({SAME}), E::X);"),
         format!("require!({DIFFERENT}, E::X);"),
     ] {
-        assert_eq!(vault_bindings(&body), UNEQUAL, "{body}");
+        let map = map_of(&anchor_go(&body, VAULT_AND_AUTHORITY));
+        assert_eq!(
+            guard_lines(&map, "go", "vault"),
+            ["key-neq vault.authority != authority.key()"],
+            "{body}"
+        );
+        assert_eq!(vault_bindings(&body), Vec::<String>::new(), "{body}");
     }
 }
 
@@ -77,7 +76,7 @@ fn a_condition_that_only_sometimes_rejects_is_shown_but_claims_no_equality() {
         let m = map_of(&anchor_go(&body, VAULT_AND_AUTHORITY));
         let guards = guard_lines(&m, "go", "vault");
         assert_eq!(guards.len(), 1, "{guards:?}");
-        assert!(guards[0].starts_with("require "), "{guards:?}");
+        assert!(guards[0].starts_with("one-of "), "{guards:?}");
         assert!(
             !bound_to(&m, "go", "vault")
                 .iter()

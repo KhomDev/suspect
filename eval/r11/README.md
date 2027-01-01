@@ -6,10 +6,10 @@ labeled.
 
 ## Why they are out of date
 
-1. Population counts in `docs/research-r11.md` do not all match the committed
+1. Population counts in `docs/history/research-r11.md` do not all match the committed
    files here, and neither matches the merged R11 build:
 
-   | Ecosystem | `docs/research-r11.md` | Committed file | Merged R11 build |
+   | Ecosystem | `docs/history/research-r11.md` | Committed file | Merged R11 build |
    |---|---:|---:|---:|
    | Foundry | 1,355 | 1,242 | 2,074 |
    | Vyper | 1,932 | 1,962 | 2,206 |

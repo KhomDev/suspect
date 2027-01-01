@@ -19,11 +19,11 @@ fn a_helper_called_twice_checks_both_sets_of_accounts() {
     ));
     assert_eq!(
         guard_lines(&m, "go", "vault_a"),
-        ["key-eq vault_a.authority, alice.key()"]
+        ["key-eq vault_a.authority == alice.key()"]
     );
     assert_eq!(
         guard_lines(&m, "go", "vault_b"),
-        ["key-eq vault_b.authority, bob.key()"]
+        ["key-eq vault_b.authority == bob.key()"]
     );
 }
 
@@ -36,7 +36,7 @@ fn a_field_with_the_name_of_a_parameter_keeps_its_name() {
     ));
     assert_eq!(
         guard_lines(&m, "go", "vault"),
-        ["key-eq vault.owner, authority.key()"]
+        ["key-eq vault.owner == authority.key()"]
     );
 }
 
@@ -49,7 +49,7 @@ fn swapped_parameter_names_are_substituted_at_once() {
     ));
     assert_eq!(
         guard_lines(&m, "go", "vault_a"),
-        ["require vault_b.owner == crate::ID && vault_a.admin == crate::ID, E::X"]
+        ["key-eq vault_a.admin == crate::ID"]
     );
 }
 
@@ -63,10 +63,7 @@ fn an_access_control_function_is_followed_with_its_arguments() {
     ));
     assert_eq!(
         bound_to(&m, "go", "vault"),
-        [
-            "authority via field equality",
-            "authority via guard `key-eq`"
-        ]
+        ["authority via field equality"]
     );
 }
 

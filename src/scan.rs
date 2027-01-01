@@ -7,12 +7,16 @@ use crate::coverage;
 use crate::facts::Facts;
 use crate::frontend::{anchor, cosmwasm, foundry, move_lang, native, vyper};
 use crate::generators;
-use crate::ir::{Framework, Program};
+use crate::ir::{FileNotRead, Framework, Program, Unknown};
 use crate::rank;
 use crate::run::{Input, Run, Tool};
 
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
+const TOO_LARGE: &str = "file exceeds the size cap; skipped";
+const NOT_UTF8: &str = "not read as UTF-8";
+const PARSE_ABORTED: &str = "parse aborted";
+const NOT_PARSED: [&str; 3] = ["parse error: ", "syn parse error: ", "nesting "];
 type SourceFile = (String, String);
 type Warning = (String, String);
 
@@ -85,15 +89,12 @@ fn collect(target: &Path) -> Result<(Vec<SourceFile>, Vec<Warning>)> {
             continue;
         }
         if entry.metadata().map(|m| m.len()).unwrap_or(0) > MAX_FILE_BYTES {
-            warnings.push((
-                rel(&root, path),
-                "file exceeds the size cap; skipped".into(),
-            ));
+            warnings.push((rel(&root, path), TOO_LARGE.into()));
             continue;
         }
         match std::fs::read_to_string(path) {
             Ok(src) => files.push((rel(&root, path), src)),
-            Err(e) => warnings.push((rel(&root, path), format!("not read as UTF-8: {e}"))),
+            Err(e) => warnings.push((rel(&root, path), format!("{NOT_UTF8}: {e}"))),
         }
     }
     warnings.extend(
@@ -635,6 +636,11 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             cosmwasm::parse_files_with_crates(&cw, Some("cosmwasm".to_string()), crate_names)
         }
     };
+    program.files_not_read = files_not_parsed(&program.unknowns, &files);
+    program
+        .files_not_read
+        .extend(files_not_opened(target, framework, &warnings));
+    program.files_not_read.sort();
     program.unknowns.extend(
         warnings
             .iter()
@@ -647,6 +653,53 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
         ));
     }
     Ok((program, warnings))
+}
+
+fn files_not_parsed(unknowns: &[Unknown], files: &[SourceFile]) -> Vec<FileNotRead> {
+    let why = |path: &str| {
+        unknowns.iter().find_map(|unknown| {
+            let reason = unknown.reason.as_str();
+            if reason.starts_with(PARSE_ABORTED) {
+                return Some(reason);
+            }
+            let reason = reason.strip_prefix(path)?.strip_prefix(": ")?;
+            let is_about_the_file = NOT_PARSED.iter().any(|start| reason.starts_with(start));
+            is_about_the_file.then_some(reason)
+        })
+    };
+    files
+        .iter()
+        .filter_map(|(path, src)| {
+            Some(FileNotRead {
+                file: path.clone(),
+                reason: why(path)?.to_string(),
+                sha256: crate::sha256::hex(src.as_bytes()),
+            })
+        })
+        .collect()
+}
+
+fn files_not_opened(target: &Path, framework: Framework, warnings: &[Warning]) -> Vec<FileNotRead> {
+    let extension = match framework {
+        Framework::Solidity => ".sol",
+        Framework::Vyper => ".vy",
+        Framework::Move => ".move",
+        Framework::Anchor | Framework::Native | Framework::Pinocchio | Framework::Cosmwasm => ".rs",
+    };
+    warnings
+        .iter()
+        .filter(|(path, why)| {
+            path.ends_with(extension) && (why.starts_with(NOT_UTF8) || why == TOO_LARGE)
+        })
+        .map(|(path, why)| {
+            let bytes = std::fs::read(target.join(path)).or_else(|_| std::fs::read(target));
+            FileNotRead {
+                file: path.clone(),
+                reason: why.clone(),
+                sha256: crate::sha256::hex(&bytes.unwrap_or_default()),
+            }
+        })
+        .collect()
 }
 
 fn tree_has_native_entrypoint(files: &[(String, String)]) -> bool {
@@ -975,12 +1028,83 @@ mod extra_tests {
         assert!(!is_skipped_dir(std::path::Path::new("programs")));
     }
 
+    fn unread(program: &Program) -> Vec<(&str, &str)> {
+        program
+            .files_not_read
+            .iter()
+            .map(|f| (f.file.as_str(), f.reason.split(": ").next().unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn every_frontend_names_the_files_it_could_not_parse() {
+        let deep = format!("fn f() {{ {}1{} }}", "(".repeat(900), ")".repeat(900));
+        let deep_move = format!("module a::m {{ {}{} }}", "(".repeat(900), ")".repeat(900));
+        for (choice, file, source, reason) in [
+            (FrameworkChoice::Anchor, "a.rs", "fn (", "parse error"),
+            (FrameworkChoice::Native, "a.rs", "fn (", "parse error"),
+            (FrameworkChoice::Cosmwasm, "a.rs", "fn (", "syn parse error"),
+            (FrameworkChoice::Anchor, "a.rs", &deep, "nesting exceeds"),
+            (FrameworkChoice::Cosmwasm, "a.rs", &deep, "nesting depth"),
+            (FrameworkChoice::Move, "a.move", &deep_move, "nesting depth"),
+        ] {
+            let dir = tempdir().unwrap();
+            fs::write(dir.path().join(file), source).unwrap();
+            fs::write(dir.path().join("fine.rs"), "fn fine() {}").unwrap();
+            let (program, _) = load_program(dir.path(), choice).unwrap();
+            let found = unread(&program);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].0, file);
+            assert!(found[0].1.starts_with(reason), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_of_another_language_or_a_place_inside_a_file_is_not_an_unread_file() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("a.sol"), [0xff, 0xfe, 0x00]).unwrap();
+        fs::write(dir.path().join("lib.rs"), "mod missing; other!{}").unwrap();
+        let (program, _) = load_program(dir.path(), FrameworkChoice::Anchor).unwrap();
+        assert!(program.unknowns.len() > 1, "{:?}", program.unknowns);
+        assert_eq!(unread(&program), []);
+    }
+
+    #[test]
+    fn a_file_over_the_size_cap_is_not_read_and_keeps_its_own_hash() {
+        let dir = tempdir().unwrap();
+        let big = " ".repeat(MAX_FILE_BYTES as usize + 1);
+        fs::write(dir.path().join("big.rs"), &big).unwrap();
+        fs::write(dir.path().join("whole.rs"), &big[1..]).unwrap();
+        for target in [dir.path().to_path_buf(), dir.path().join("big.rs")] {
+            let (program, _) = load_program(&target, FrameworkChoice::Anchor).unwrap();
+            assert_eq!(program.files_not_read.len(), 1, "{}", target.display());
+            assert_eq!(program.files_not_read[0].reason, TOO_LARGE);
+            assert_eq!(
+                program.files_not_read[0].sha256,
+                crate::sha256::hex(big.as_bytes())
+            );
+        }
+    }
+
+    #[test]
+    fn when_parsing_is_given_up_no_file_counts_as_read() {
+        let files = [("a.rs".to_string(), String::new())];
+        let unknowns = [Unknown::new("parse aborted: no thread")];
+        assert_eq!(files_not_parsed(&unknowns, &files).len(), 1);
+        assert_eq!(files_not_parsed(&[], &files), []);
+    }
+
     #[test]
     fn non_utf8_source_is_reported_not_read() {
         let dir = tempdir().unwrap();
         fs::write(dir.path().join("bad.rs"), [0xff, 0xfe, 0x00]).unwrap();
         let (_run, program, warnings) = scan(dir.path(), FrameworkChoice::Anchor, 25).unwrap();
         assert!(program.files.is_empty());
+        assert_eq!(unread(&program), [("bad.rs", "not read as UTF-8")]);
+        assert_eq!(
+            program.files_not_read[0].sha256,
+            crate::sha256::hex(&[0xff, 0xfe, 0x00])
+        );
         assert!(
             warnings
                 .iter()

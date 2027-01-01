@@ -1,3 +1,7 @@
+mod checks;
+mod not_read;
+mod value;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::rejection::{Demand, Needed, Outcomes, Returns};
@@ -46,12 +50,15 @@ pub fn parse_files(files: &[(String, String)], anchor_version: Option<String>) -
 
 fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String>) -> Program {
     let mut model = Model::default();
+    let read = not_read::Files::new(files);
     for (path, src) in files {
         match syn::parse_file(src) {
             Ok(ast) => {
+                model.unknowns.extend(read.not_read_from(path, &ast.items));
                 model.files.push(path.clone());
                 let mut module = module_prefix(path);
                 collect_items(path, &ast.items, &mut module, false, &mut model);
+                NamesOfBodies(&mut model.bodies).visit_file(&ast);
             }
             Err(e) => model.unknowns.push(Unknown::at(
                 format!("{path}: parse error: {e}"),
@@ -71,6 +78,8 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
     let mut instructions: Vec<&FnDef> = model.free.iter().filter(|f| f.is_instruction).collect();
     instructions.sort_by(|a, b| (&a.span.file, a.span.start).cmp(&(&b.span.file, b.span.start)));
 
+    let expander = Expander::new(&model);
+    let resolver = checks::Resolver::new(&model);
     for f in instructions {
         let accounts_type = f.ctx_type.clone();
         let mut accounts: Vec<AccountParam> = Vec::new();
@@ -110,7 +119,7 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
             .map(|a| (a.name.clone(), a.clone()))
             .collect();
 
-        let expanded = Expander::new(&model).expand(f, &map, accounts_type.as_deref());
+        let expanded = expander.expand(f, &map, accounts_type.as_deref());
 
         // A close constraint is a lamport sink on the closing account.
         let mut sinks = expanded.effects.sinks;
@@ -159,7 +168,9 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
             ));
         }
 
+        let checked = checks::report(&resolver, f, &accounts);
         program.entry_points.push(EntryPoint {
+            checks: Some(checked),
             name: f.name.clone(),
             handler,
             body_resolved,
@@ -214,6 +225,8 @@ fn parse_on_this_stack(files: &[(String, String)], anchor_version: Option<String
 // Crate model
 // ---------------------------------------------------------------------------
 
+type PlainStruct = (String, BTreeMap<String, String>);
+
 #[derive(Default)]
 struct Model {
     free: Vec<FnDef>,
@@ -224,6 +237,8 @@ struct Model {
     unknowns: Vec<Unknown>,
     imports: Vec<Import>,
     type_aliases: BTreeMap<String, Type>,
+    structs: BTreeMap<String, Vec<PlainStruct>>,
+    bodies: BTreeMap<String, usize>,
 }
 
 #[derive(Clone)]
@@ -231,6 +246,7 @@ struct Import {
     module: Vec<String>,
     target: Vec<String>,
     glob: bool,
+    public: bool,
     name: Option<String>,
     alias: Option<String>,
 }
@@ -245,6 +261,9 @@ struct FnDef {
     is_instruction: bool,
     ctx_type: Option<String>,
     params: Vec<(String, String)>,
+    inputs: Vec<String>,
+    input_types: Vec<Option<String>>,
+    output: Option<String>,
     attrs: Vec<syn::Attribute>,
     span: Span,
     returns: Returns,
@@ -279,8 +298,20 @@ impl Model {
 struct RawAccounts {
     name: String,
     span: Span,
+    module: Vec<String>,
     params: Vec<AccountParam>,
+    attributes: Vec<Vec<AttributeItem>>,
     fields: Vec<String>,
+}
+
+#[derive(Clone)]
+struct AttributeItem {
+    key: String,
+    may_exist_already: bool,
+    target: Option<String>,
+    value: Option<Expr>,
+    text: String,
+    span: Span,
 }
 
 fn module_prefix(path: &str) -> Vec<String> {
@@ -307,7 +338,7 @@ fn module_prefix(path: &str) -> Vec<String> {
     parts
 }
 
-fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
+fn collect_use(module: &[String], item: &syn::ItemUse, out: &mut Vec<Import>) {
     fn walk(
         module: &[String],
         tree: &syn::UseTree,
@@ -324,6 +355,7 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
                 module: module.to_vec(),
                 target: prefix.clone(),
                 glob: true,
+                public: false,
                 name: None,
                 alias: None,
             }),
@@ -331,6 +363,7 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
                 module: module.to_vec(),
                 target: prefix.clone(),
                 glob: false,
+                public: false,
                 name: Some(n.ident.to_string()),
                 alias: None,
             }),
@@ -338,6 +371,7 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
                 module: module.to_vec(),
                 target: prefix.clone(),
                 glob: false,
+                public: false,
                 name: Some(r.ident.to_string()),
                 alias: Some(r.rename.to_string()),
             }),
@@ -348,7 +382,12 @@ fn collect_use(module: &[String], tree: &syn::UseTree, out: &mut Vec<Import>) {
             }
         }
     }
-    walk(module, tree, &mut Vec::new(), out);
+    let known = out.len();
+    walk(module, &item.tree, &mut Vec::new(), out);
+    let public = !matches!(item.vis, syn::Visibility::Inherited);
+    for import in &mut out[known..] {
+        import.public = public;
+    }
 }
 
 fn resolve_use_target(from: &[String], target: &[String]) -> Option<Vec<String>> {
@@ -378,6 +417,56 @@ fn resolve_use_target(from: &[String], target: &[String]) -> Option<Vec<String>>
     Some(base)
 }
 
+struct NamesOfBodies<'a>(&'a mut BTreeMap<String, usize>);
+
+impl NamesOfBodies<'_> {
+    fn add(&mut self, name: String) {
+        *self.0.entry(name).or_default() += 1;
+    }
+
+    fn add_from_macro(&mut self, tokens: proc_macro2::TokenStream) {
+        let mut after_fn = false;
+        for token in tokens {
+            match token {
+                proc_macro2::TokenTree::Group(group) => {
+                    self.add_from_macro(group.stream());
+                    after_fn = false;
+                }
+                proc_macro2::TokenTree::Ident(ident) => {
+                    if after_fn {
+                        self.add(ident.to_string());
+                    }
+                    after_fn = ident == "fn";
+                }
+                _ => after_fn = false,
+            }
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for NamesOfBodies<'_> {
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.add(node.sig.ident.to_string());
+        syn::visit::visit_item_fn(self, node);
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.add(node.sig.ident.to_string());
+        syn::visit::visit_impl_item_fn(self, node);
+    }
+
+    fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
+        if node.default.is_some() {
+            self.add(node.sig.ident.to_string());
+        }
+        syn::visit::visit_trait_item_fn(self, node);
+    }
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        self.add_from_macro(node.tokens.clone());
+    }
+}
+
 fn collect_items(
     path: &str,
     items: &[Item],
@@ -386,6 +475,25 @@ fn collect_items(
     model: &mut Model,
 ) {
     for item in items {
+        if let Item::Struct(s) = item {
+            let fields = s
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(i, f)| {
+                    let name = f
+                        .ident
+                        .as_ref()
+                        .map_or_else(|| i.to_string(), |n| n.to_string());
+                    (name, type_to_string(&f.ty))
+                })
+                .collect();
+            model
+                .structs
+                .entry(s.ident.to_string())
+                .or_default()
+                .push((path.to_string(), fields));
+        }
         match item {
             Item::Type(t) => {
                 model
@@ -394,7 +502,7 @@ fn collect_items(
                     .or_insert_with(|| (*t.ty).clone());
             }
             Item::Use(u) => {
-                collect_use(module, &u.tree, &mut model.imports);
+                collect_use(module, u, &mut model.imports);
             }
             Item::Mod(m) => {
                 if let Some((_, sub)) = &m.content {
@@ -429,9 +537,11 @@ fn collect_items(
                 let name = s.ident.to_string();
                 let span = struct_span(path, s);
                 let mut params = Vec::new();
+                let mut attributes = Vec::new();
                 let mut fields = Vec::new();
                 if let syn::Fields::Named(named) = &s.fields {
                     for f in &named.named {
+                        attributes.push(attribute_items(path, f));
                         fields.push(f.ident.as_ref().map(|i| i.to_string()).unwrap_or_default());
                         params.push(parse_account_param(path, f, &model.type_aliases));
                     }
@@ -448,7 +558,9 @@ fn collect_items(
                     .push(RawAccounts {
                         name,
                         span,
+                        module: module.clone(),
                         params,
+                        attributes,
                         fields,
                     });
             }
@@ -508,8 +620,41 @@ fn make_fn(
             }
         }
     }
+    let mut inputs = Vec::new();
+    let mut input_types = Vec::new();
+    for input in &f.sig.inputs {
+        match input {
+            FnArg::Receiver(_) => {
+                inputs.push("self".to_string());
+                input_types.push(impl_ty.clone());
+            }
+            FnArg::Typed(pt) => {
+                inputs.push(pat_ident(&pt.pat));
+                input_types.push(Some(type_to_string(&pt.ty)));
+            }
+        }
+    }
+    let output = match &f.sig.output {
+        syn::ReturnType::Default => None,
+        syn::ReturnType::Type(_, ty) => {
+            let generics: BTreeSet<String> = f
+                .sig
+                .generics
+                .type_params()
+                .map(|p| p.ident.to_string())
+                .collect();
+            let text = type_to_string(ty);
+            let is_generic = text
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| generics.contains(word));
+            (!is_generic).then_some(text)
+        }
+    };
     let span = span_of(path, f.sig.ident.span(), f.block.brace_token.span.close());
     FnDef {
+        inputs,
+        input_types,
+        output,
         file: path.to_string(),
         module: module.to_vec(),
         name: f.sig.ident.to_string(),
@@ -594,11 +739,15 @@ fn effective_accounts_type(def: &FnDef, top: Option<&str>) -> Option<String> {
 
 struct Expander<'a> {
     model: &'a Model,
+    modules: std::cell::OnceCell<BTreeSet<Vec<String>>>,
 }
 
 impl<'a> Expander<'a> {
     fn new(model: &'a Model) -> Self {
-        Expander { model }
+        Expander {
+            model,
+            modules: std::cell::OnceCell::new(),
+        }
     }
 
     fn expand(
@@ -1191,7 +1340,11 @@ impl<'a> Expander<'a> {
         Resolve::Ambiguous
     }
 
-    fn known_modules(&self) -> BTreeSet<Vec<String>> {
+    fn known_modules(&self) -> &BTreeSet<Vec<String>> {
+        self.modules.get_or_init(|| self.modules_with_items())
+    }
+
+    fn modules_with_items(&self) -> BTreeSet<Vec<String>> {
         let mut out = BTreeSet::new();
         for f in self.model.free.iter().chain(self.model.methods.iter()) {
             for k in 0..=f.module.len() {
@@ -2614,6 +2767,49 @@ fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) 
     }
 }
 
+fn attribute_items(path: &str, f: &Field) -> Vec<AttributeItem> {
+    let mut out = Vec::new();
+    for attr in &f.attrs {
+        let Meta::List(list) = &attr.meta else {
+            continue;
+        };
+        if !list.path.is_ident("account") {
+            continue;
+        }
+        for part in split_top_commas(list.tokens.clone()) {
+            if part.is_empty() {
+                continue;
+            }
+            let span = Span::new(
+                path,
+                part.span().start().line as u32,
+                part.span().end().line as u32,
+            );
+            let (key, value) = match split_assign(&part) {
+                Some((key, value)) => (key.to_string(), Some(value)),
+                None => (tokens_before_at(part).to_string(), None),
+            };
+            let key = key.replace(' ', "");
+            let may_exist_already = key == "init_if_needed";
+            let key = if may_exist_already {
+                "init".to_string()
+            } else {
+                key
+            };
+            let value = value.map(tokens_before_at);
+            out.push(AttributeItem {
+                may_exist_already,
+                target: value.clone().and_then(first_ident_before_at),
+                text: value.as_ref().map(ToString::to_string).unwrap_or_default(),
+                value: value.and_then(|tokens| syn::parse2(tokens).ok()),
+                key,
+                span,
+            });
+        }
+    }
+    out
+}
+
 fn parse_account_constraints(list: &syn::MetaList) -> Vec<Constraint> {
     let mut out = Vec::new();
     let mut seeds: Option<Vec<String>> = None;
@@ -2752,6 +2948,10 @@ fn split_assign(
 }
 
 fn strip_at(ts: proc_macro2::TokenStream) -> String {
+    tokens_before_at(ts).to_string()
+}
+
+fn tokens_before_at(ts: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
     use proc_macro2::{TokenStream, TokenTree};
     let mut kept = TokenStream::new();
     for tt in ts {
@@ -2762,7 +2962,7 @@ fn strip_at(ts: proc_macro2::TokenStream) -> String {
         }
         kept.extend(std::iter::once(tt));
     }
-    kept.to_string()
+    kept
 }
 
 fn first_ident_before_at(ts: proc_macro2::TokenStream) -> Option<String> {
@@ -4211,6 +4411,9 @@ pub struct Vault { pub authority: Pubkey, pub total: u64, pub fee: u64 }
             is_instruction: false,
             ctx_type: None,
             params: Vec::new(),
+            inputs: Vec::new(),
+            input_types: Vec::new(),
+            output: None,
             attrs: Vec::new(),
             span: Span::new("src/lib.rs", 1, 1),
             returns: Returns::Nothing,

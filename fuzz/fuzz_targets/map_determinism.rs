@@ -29,7 +29,7 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(text_a, text_b, "map text differs across two runs");
     assert_eq!(json_a, json_b, "map JSON differs across two runs");
     assert!(
-        json_a.contains("\"schema\": \"suspect.map/v1\""),
-        "map JSON does not declare suspect.map/v1"
+        json_a.contains("\"schema\": \"suspect.map/v2\""),
+        "map JSON does not declare suspect.map/v2"
     );
 });

@@ -259,6 +259,7 @@ mod tests {
 
     fn writer(p: &mut Program, name: &str, fields: &[&str]) {
         p.entry_points.push(EntryPoint {
+            checks: None,
             name: name.into(),
             handler: name.into(),
             body_resolved: true,

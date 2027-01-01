@@ -296,7 +296,7 @@ fn the_map_survives_pathological_input() {
         String::from_utf8_lossy(&out.stderr)
     );
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(v["schema"], "suspect.map/v1");
+    assert_eq!(v["schema"], "suspect.map/v2");
 }
 
 // ---------------------------------------------------------------------------

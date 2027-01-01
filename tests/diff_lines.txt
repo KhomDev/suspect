@@ -1,0 +1,244 @@
+== optional signer, there
+weakened go 10>10 | on who | was who must sign | now who must sign | why now only when the optional account `who` is given
+no-signer go 3>4 | now this instruction moves tokens or lamports, and no account was found that has to sign every time
+== optional signer, back
+strengthened go 10>10 | on who | was who must sign | now who must sign | why before, only when the optional account `who` is given
+== sysvar, there
+changed go 8>8 | on who | was address is the `Rent` sysvar (about who) | now address is the `Clock` sysvar (about who)
+== sysvar, back
+changed go 8>8 | on who | was address is the `Clock` sysvar (about who) | now address is the `Rent` sysvar (about who)
+== own constant, there
+renamed check in go: who.key() == ADMIN > who.key() == TREASURY
+== own constant, back
+renamed check in go: who.key() == TREASURY > who.key() == ADMIN
+== signer or, there
+weakened go 10>4 | on who | was who must sign | now who.is_signer || n == 0 | why it is now one of several alternatives
+no-signer go 3>5 | now this instruction moves tokens or lamports, and no account was found that has to sign every time
+== signer or, back
+strengthened go 4>10 | on who | was who.is_signer || n == 0 | now who.is_signer | why before, it was one of several alternatives
+== one of several, there
+weakened go 4>4 | was vault.owner == who.key() | now vault.owner == who.key() || n == 0 | why it is now one of several alternatives
+== one of several, back
+strengthened go 4>4 | was vault.owner == who.key() || n == 0 | now vault.owner == who.key() | why before, it was one of several alternatives
+== pair, there
+weakened go 4>4 | was vault.owner == who.key() | now who.is_signer && vault.owner == who.key() || n == 0 | why it is now one of several alternatives
+weakened go 5>4 | on who | was who must sign | now who.is_signer && vault.owner == who.key() || n == 0 | why it is now one of several alternatives
+== pair, back
+strengthened go 4>5 | was who.is_signer && vault.owner == who.key() || n == 0 | now who.is_signer && vault.owner == who.key() | why before, it was one of several alternatives
+== renamed and one of, there
+weakened go 4>4 | was vault.owner == boss.key() | now vault.owner == boss.key() || n == 0 | why it is now one of several alternatives
+renamed account in go: who > boss
+== renamed and one of, back
+strengthened go 4>4 | was vault.owner == who.key() || n == 0 | now vault.owner == who.key() | why before, it was one of several alternatives
+renamed account in go: boss > who
+== renamed field, there
+renamed check in go: vault.owner == who.key() > vault.keeper == who.key()
+== renamed field, back
+renamed check in go: vault.keeper == who.key() > vault.owner == who.key()
+== an instruction without a signer is new, there
+unbound open ->16 | on any | now no check was found for it
+no-signer open ->8 | now this instruction moves tokens or lamports, and no account is declared or checked as a signer
+instruction-added open ->7
+renamed instruction in pay: go > pay
+== an instruction without a signer is new, back
+instruction-removed open 7>-
+renamed instruction in go: pay > go
+== an instruction has a new name, there
+renamed instruction in finish: settle > finish
+== an instruction has a new name, back
+renamed instruction in settle: finish > settle
+== two instructions swap to names with other rules, there
+renamed instruction in close: open > close
+renamed instruction in finish: settle > finish
+== two instructions swap to names with other rules, back
+renamed instruction in open: close > open
+renamed instruction in settle: finish > settle
+== an instruction with a new name and one more account, there
+unbound finish ->16 | on any | now no check was found for it
+instruction-removed settle 7>-
+instruction-added finish ->7
+== an instruction with a new name and one more account, back
+instruction-removed finish 7>-
+instruction-added settle ->7
+== the type of an account, there
+changed go 10>10 | on item | was item: owned by the program that declares `Vault`, with its discriminator | now item: owned by the program that declares `Config`, with its discriminator
+== the type of an account, back
+changed go 10>10 | on item | was item: owned by the program that declares `Config`, with its discriminator | now item: owned by the program that declares `Vault`, with its discriminator
+== a token account becomes a mint, there
+changed go 9>9 | was item.mint == vault.key() | now item.mint_authority == vault.key()
+changed go 9>9 | on item | was item: owned by a token program, and deserialises as `TokenAccount` | now item: owned by a token program, and deserialises as `Mint`
+== a token account becomes a mint, back
+changed go 9>9 | was item.mint_authority == vault.key() | now item.mint == vault.key()
+changed go 9>9 | on item | was item: owned by a token program, and deserialises as `Mint` | now item: owned by a token program, and deserialises as `TokenAccount`
+== init becomes init_if_needed, there
+unbound go 9>9 | on item | was checked | now none of its checks says which account it must be
+changed go 9>9 | on item | was item is created by this instruction | now item is created by this instruction if it does not exist yet
+== init becomes init_if_needed, back
+changed go 9>9 | on item | was item is created by this instruction if it does not exist yet | now item is created by this instruction
+== init is gone, there
+removed go 9>10 | on item | was item is created by this instruction
+unbound go 9>10 | on item | was checked | now only its type is checked
+== init is gone, back
+added go ->9 | on item | now item is created by this instruction
+== not equal to another account, there
+removed go 4>8 | was vault.key() != who.key()
+== not equal to another account, back
+added go ->4 | now vault.key() != who.key()
+== equal turns into not equal, there
+removed go 4>9 | was vault.owner == who.key()
+unbound go 9>9 | on vault | was bound to who | now none of its checks says which account it must be
+unbound go 10>10 | on who | was bound to vault | now none of its checks says which account it must be
+added go ->4 | now vault.owner != who.key()
+== equal turns into not equal, back
+removed go 4>9 | was vault.owner != who.key()
+added go ->4 | now vault.owner == who.key()
+== a check of an optional account, there
+== a check of an optional account, back
+== a check of another account that needs the optional one, there
+weakened go 8>9 | on vault | was vault.owner == ADMIN | now vault.owner == ADMIN | why now only when the optional account `who` is given
+== a check of another account that needs the optional one, back
+strengthened go 9>8 | on vault | was vault.owner == ADMIN | now vault.owner == ADMIN | why before, only when the optional account `who` is given
+== the same check twice, once only sometimes, there
+weakened go 5>4 | was vault.owner == who.key() | now vault.owner == who.key() | why now only when n == 0
+== the same check twice, once only sometimes, back
+strengthened go 4>5 | was vault.owner == who.key() | now vault.owner == who.key() | why before, only when n == 0
+== the same check twice, first always, there
+weakened go 4>5 | was vault.owner == who.key() | now vault.owner == who.key() | why now only when n == 0
+== the same check twice, first always, back
+strengthened go 5>4 | was vault.owner == who.key() | now vault.owner == who.key() | why before, only when n == 0
+== the checked field is another one, there
+changed go 4>4 | was vault.owner == who.key() | now vault.admin == who.key()
+== the checked field is another one, back
+changed go 4>4 | was vault.admin == who.key() | now vault.owner == who.key()
+== two checks can take the place of one, there
+removed go 4>10 | was vault.owner == who.key()
+added go ->4 | now vault.admin == who.key()
+added go ->5 | now vault.authority == who.key()
+== two checks can take the place of one, back
+removed go 5>9 | was vault.authority == who.key()
+changed go 4>4 | was vault.admin == who.key() | now vault.owner == who.key()
+== the check now needs an unread call, there
+unclear go 4>4 | was vault.owner == who.key() | why the files read hold no body of `other::check`
+unclear go 9>4 | on vault | why the files read hold no body of `other::check`
+unclear go 10>4 | on who | why the files read hold no body of `other::check`
+== the check now needs an unread call, back
+added go ->4 | now vault.owner == who.key()
+== the signer check now needs an unread call, there
+unclear go 10>4 | on who | why the files read hold no body of `other::check`
+unclear go 4>4 | on who | was who must sign | why the files read hold no body of `other::check`
+== the signer check now needs an unread call, back
+added go ->4 | on who | now who must sign
+== an unread call takes another account, there
+removed go 4>9 | was vault.owner == who.key()
+unbound go 9>9 | on vault | was bound to who | now only its type is checked
+unbound go 10>10 | on who | was bound to vault | now no check was found for it
+== an unread call takes another account, back
+added go ->4 | now vault.owner == who.key()
+== an account and its checks are gone, there
+removed go 4>8 | was vault.owner == who.key()
+unbound go 9>8 | on vault | was bound to who | now only its type is checked
+== an account and its checks are gone, back
+added go ->4 | now vault.owner == who.key()
+== two accounts and the check between them are gone, there
+== two accounts and the check between them are gone, back
+== a check that is always there turns undecided, there
+weakened go 4>5 | on who | was who.key() == ADMIN | now who.key() == ADMIN | why now only when ok
+== a check that is always there turns undecided, back
+strengthened go 5>4 | on who | was who.key() == ADMIN | now who.key() == ADMIN | why before, only when ok
+== an account is only tested to pick a branch, there
+removed go 4>9 | on who | was who.key() == ADMIN
+unbound go 9>9 | on who | was checked | now it is only tested to pick a branch; the test rejects nothing by itself
+== an account is only tested to pick a branch, back
+added go ->4 | on who | now who.key() == ADMIN
+== an account is only checked for its data, there
+removed go 4>9 | on who | was who.key() == ADMIN
+unbound go 9>9 | on who | was checked | now none of its checks says which account it must be
+== an account is only checked for its data, back
+added go ->4 | on who | now who.key() == ADMIN
+== an account loses its partner, there
+removed go 4>8 | was vault.owner == who.key()
+unbound go 9>8 | on vault | was bound to who | now only its type is checked
+unbound go 10>9 | on who | was bound to vault | now no check was found for it
+== an account loses its partner, back
+added go ->4 | now vault.owner == who.key()
+== an account of a type loses its partner, there
+removed go 9>8 | was item.vault == vault.key()
+unbound go 9>9 | on item | was bound to vault | now only its type is checked
+unbound go 8>8 | on vault | was bound to item | now only its type is checked
+== an account of a type loses its partner, back
+added go ->9 | now item.vault == vault.key()
+== a new account has no check, there
+unbound go ->9 | on who | now no check was found for it
+== a new account has no check, back
+== the body cannot be read any more, there
+unclear go 3>3 | why the body of this instruction could be read before and cannot now
+== the body cannot be read any more, back
+== accounts move into a group, there
+renamed account in go: vault > base.vault
+renamed account in go: who > base.who
+== accounts move into a group, back
+renamed account in go: base.vault > vault
+renamed account in go: base.who > who
+== two accounts get new names and swap types, there
+renamed account in go: one > left
+renamed account in go: two > right
+== two accounts get new names and swap types, back
+renamed account in go: left > one
+renamed account in go: right > two
+== a read-only account gets a new name and becomes writable, there
+renamed account in go: one > left
+== a read-only account gets a new name and becomes writable, back
+renamed account in go: left > one
+== a renamed field is only compared with another field of its own account, there
+renamed check in go: vault.admin == vault.owner > vault.owner == vault.zone
+== a renamed field is only compared with another field of its own account, back
+renamed check in go: vault.owner == vault.zone > vault.admin == vault.owner
+== an account of another type has the same check, there
+renamed account in go: who > boss
+== an account of another type has the same check, back
+renamed account in go: boss > who
+== a writable account has the same check, there
+renamed account in go: who > boss
+== a writable account has the same check, back
+renamed account in go: boss > who
+== one of two accounts that nothing checks has another name, there
+renamed account in go: who > boss
+== one of two accounts that nothing checks has another name, back
+renamed account in go: boss > who
+== a renamed account with a check that is now made sometimes, there
+weakened go 4>4 | was vault.owner == whoever.key() | now vault.owner == whoever.key() | why now only when n == 0
+renamed account in go: who > whoever
+== a renamed account with a check that is now made sometimes, back
+strengthened go 4>4 | was vault.owner == who.key() | now vault.owner == who.key() | why before, only when n == 0
+renamed account in go: whoever > who
+== a renamed signer that must sign sometimes, there
+weakened go 4>4 | on boss | was boss must sign | now boss must sign | why now only when n == 1
+renamed account in go: who > boss
+== a renamed signer that must sign sometimes, back
+strengthened go 4>4 | on who | was who must sign | now who must sign | why before, only when n == 1
+renamed account in go: boss > who
+== one account goes and another of its kind comes with another check, there
+removed go 4>9 | was vault.owner == who.key()
+unbound go 9>9 | on vault | was bound to who | now only its type is checked
+== one account goes and another of its kind comes with another check, back
+removed go 10>3 | on who_else | was who_else must sign
+changed go 4>4 | on who | was who.key() == ADMIN | now vault.owner == who.key()
+renamed account in go: boss > who
+== a renamed signer need not sign any more, there
+removed go 10>10 | on boss | was boss must sign
+renamed account in go: who > boss
+== a renamed signer need not sign any more, back
+added go ->10 | on who | now who must sign
+renamed account in go: boss > who
+== a renamed account loses one of two checks, there
+removed go 5>10 | on boss | was boss.key() != ADMIN
+renamed account in go: who > boss
+== a renamed account loses one of two checks, back
+added go ->5 | on who | now who.key() != ADMIN
+renamed account in go: boss > who
+== a native program loses its checks, there
+removed process_instruction 7>3 | was who.is_signer
+removed process_instruction 7>6 | on who | was who: signer
+unbound process_instruction 6>6 | on who | was checked | now no check was found for it
+== a native program loses its checks, back
+added process_instruction ->7 | on who | now who: signer

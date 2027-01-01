@@ -1,0 +1,1674 @@
+{
+ "note": "Not a gate.",
+ "key_checks": {
+  "deleted": 108,
+  "programs": 32,
+  "listed": 98,
+  "rows": [
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/instructions/move_spl_liquid_to_marinade.rs",
+    "line": 106,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "Nakshatra480/SolFit",
+    "file": "src/instructions/cohort.rs",
+    "line": 149,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/meteora_dlmm.rs",
+    "line": 42,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "skew-labs/skewarchive",
+    "file": "src/admin_settle.rs",
+    "line": 457,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "skew-labs/skewarchive",
+    "file": "src/atomic_fill_relay.rs",
+    "line": 1285,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "skew-labs/skewarchive",
+    "file": "src/admin_settle.rs",
+    "line": 268,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "added",
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/operations_v1/mint_tokens.rs",
+    "line": 355,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/state.rs",
+    "line": 236,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Nakshatra480/SolFit",
+    "file": "src/ore.rs",
+    "line": 33,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "unwindfi/unwind-protocol",
+    "file": "src/instructions/backing.rs",
+    "line": 432,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/nested_resolution.rs",
+    "line": 46,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/verifier/instructions/verify/processor.rs",
+    "line": 127,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/crank/merge_stakes.rs",
+    "line": 90,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/token_withdraw.rs",
+    "line": 128,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "unwindfi/unwind-protocol",
+    "file": "src/oracle.rs",
+    "line": 184,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "changed",
+     "removed",
+     "unclear"
+    ]
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/marginfi_account/rebalance.rs",
+    "line": 628,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unclear"
+    ]
+   },
+   {
+    "program": "skew-labs/skewarchive",
+    "file": "src/atomic_fill_relay.rs",
+    "line": 409,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/token_liq_bankruptcy.rs",
+    "line": 148,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/state/price.rs",
+    "line": 1033,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_operations.rs",
+    "line": 1798,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unclear"
+    ]
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/futarchy/init_futarchy_authority.rs",
+    "line": 79,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/token_deregister.rs",
+    "line": 36,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/perp_edit_market.rs",
+    "line": 68,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "unwindfi/unwind-protocol",
+    "file": "src/instructions/backing.rs",
+    "line": 443,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/lending/liquidate.rs",
+    "line": 159,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/spot/swap.rs",
+    "line": 114,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "changed",
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/handlers/handler_refresh_obligation_farms_for_reserve.rs",
+    "line": 50,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/futarchy/init_futarchy_authority.rs",
+    "line": 54,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/operations_v1/derive.rs",
+    "line": 123,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/state/stake_system.rs",
+    "line": 229,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/sunrise_spl/deposit_sol.rs",
+    "line": 90,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/state/price.rs",
+    "line": 1692,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/update_xnft.rs",
+    "line": 72,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/squads-v4",
+    "file": "src/instructions/multisig_remove_spending_limit.rs",
+    "line": 35,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/state/price.rs",
+    "line": 1922,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "Spkap/Permit402",
+    "file": "src/instructions/record_blocked_attempt.rs",
+    "line": 194,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/collect_remaining_rewards.rs",
+    "line": 90,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/securitize.rs",
+    "line": 108,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/handlers/handler_refresh_obligation_farms_for_reserve.rs",
+    "line": 26,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/swap_router_base_in.rs",
+    "line": 78,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Phat1911/Tributary",
+    "file": "src/lib.rs",
+    "line": 1295,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_operations.rs",
+    "line": 3703,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "kmazanec/meridian",
+    "file": "src/instructions/cancel_order.rs",
+    "line": 115,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/decrease_liquidity.rs",
+    "line": 348,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "kmazanec/meridian",
+    "file": "src/instructions/settle_market.rs",
+    "line": 79,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/sunrise_spl/deposit_stake.rs",
+    "line": 112,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "Nakshatra480/SolFit",
+    "file": "src/ore.rs",
+    "line": 34,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "across-protocol/contracts",
+    "file": "src/v5/fill_status.rs",
+    "line": 76,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/states/tick_array.rs",
+    "line": 77,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "unwindfi/unwind-protocol",
+    "file": "src/amm.rs",
+    "line": 675,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "added",
+     "weakened"
+    ]
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/bond/mint_bond.rs",
+    "line": 98,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/management/remove_validator.rs",
+    "line": 60,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "VK-RED/clobby",
+    "file": "src/instructions/place_order.rs",
+    "line": 43,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/squads-v4",
+    "file": "src/instructions/transaction_accounts_close.rs",
+    "line": 303,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "panel/squads-v4",
+    "file": "src/state/proposal.rs",
+    "line": 139,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/voter.rs",
+    "line": 17,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "sweep/kfarms",
+    "file": "programs/kfarms/src/handlers/handler_update_farm_config.rs",
+    "line": 29,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear",
+     "weakened"
+    ]
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/checks.rs",
+    "line": 31,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/penalties/decrease_rewards.rs",
+    "line": 53,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "across-protocol/contracts",
+    "file": "src/instructions/v5_adapter/token.rs",
+    "line": 64,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/admin/initialize.rs",
+    "line": 241,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "across-protocol/contracts",
+    "file": "src/v5/transfer.rs",
+    "line": 43,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Jayant818/perpPrime",
+    "file": "src/handlers/process_request.rs",
+    "line": 202,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "panel/squads-v4",
+    "file": "src/instructions/program_config.rs",
+    "line": 41,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Phat1911/Tributary",
+    "file": "src/lib.rs",
+    "line": 1239,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "sweep/kfarms",
+    "file": "programs/kfarms/src/handlers/handler_initialize_user.rs",
+    "line": 33,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/orca_whirlpool.rs",
+    "line": 33,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/penalties/restrict_batch_minting.rs",
+    "line": 9,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "A-Network-2026/A-Network-2026",
+    "file": "src/lib.rs",
+    "line": 322,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "sweep/kfarms",
+    "file": "programs/kfarms/src/handlers/handler_transfer_ownership.rs",
+    "line": 74,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Nakshatra480/SolFit",
+    "file": "src/ore.rs",
+    "line": 57,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unbound",
+     "unclear"
+    ]
+   },
+   {
+    "program": "kmazanec/meridian",
+    "file": "src/instructions/redeem.rs",
+    "line": 87,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "sweep/kfarms",
+    "file": "programs/kfarms/src/handlers/handler_initialize_user.rs",
+    "line": 28,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "gks2022004/dark-bridge",
+    "file": "src/base_to_solana/instructions/token/finalize_wrapped_token_transfer.rs",
+    "line": 59,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "gks2022004/dark-bridge",
+    "file": "src/base_to_solana/instructions/token/finalize_spl_transfer.rs",
+    "line": 52,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/update_xnft.rs",
+    "line": 79,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "tributary-so/tributary",
+    "file": "src/shared/account_close.rs",
+    "line": 65,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unclear"
+    ]
+   },
+   {
+    "program": "gks2022004/dark-bridge",
+    "file": "src/common/internal/metadata.rs",
+    "line": 168,
+    "macro": "require_keys_eq!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/donate.rs",
+    "line": 57,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/canary.rs",
+    "line": 81,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/close_voter.rs",
+    "line": 89,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "across-protocol/contracts",
+    "file": "src/v5/fill_status.rs",
+    "line": 75,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "Phat1911/Tributary",
+    "file": "src/lib.rs",
+    "line": 1377,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/update_xnft.rs",
+    "line": 94,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/bond/refund_bond_balance.rs",
+    "line": 65,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "SRWA-Cypherpunk/SRWA",
+    "file": "src/instructions/open_offering.rs",
+    "line": 35,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/settlement/close_settlement.rs",
+    "line": 159,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "Phat1911/Tributary",
+    "file": "src/lib.rs",
+    "line": 1304,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "VK-RED/clobby",
+    "file": "src/instructions/place_order.rs",
+    "line": 70,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "gks2022004/dark-bridge",
+    "file": "src/base_to_solana/instructions/register_output_root.rs",
+    "line": 88,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/initialize.rs",
+    "line": 98,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "kmazanec/meridian",
+    "file": "src/instructions/cancel_order.rs",
+    "line": 86,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "magicblock-labs/SOAR",
+    "file": "src/instructions/verify_reward.rs",
+    "line": 10,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "A-Network-2026/A-Network-2026",
+    "file": "src/lib.rs",
+    "line": 131,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "solanabr/solana-vault-standard",
+    "file": "src/instructions/rebalance.rs",
+    "line": 100,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "unclear"
+    ]
+   },
+   {
+    "program": "magicblock-labs/SOAR",
+    "file": "src/instructions/submit_score.rs",
+    "line": 55,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "weakened"
+    ]
+   },
+   {
+    "program": "solanabr/solana-vault-standard",
+    "file": "src/utils.rs",
+    "line": 163,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "cubik-so/v2",
+    "file": "src/instructions/event_team_close.rs",
+    "line": 32,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "solanabr/solana-vault-standard",
+    "file": "src/utils.rs",
+    "line": 155,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "VK-RED/clobby",
+    "file": "src/instructions/cancel_order.rs",
+    "line": 34,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "magicblock-labs/SOAR",
+    "file": "src/instructions/add_reward.rs",
+    "line": 94,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "VK-RED/clobby",
+    "file": "src/instructions/place_order.rs",
+    "line": 55,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "magicblock-labs/SOAR",
+    "file": "src/instructions/claim_reward.rs",
+    "line": 40,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "cubik-so/v2",
+    "file": "src/instructions/event_participant_create.rs",
+    "line": 39,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/handle_receive_finalized_message.rs",
+    "line": 182,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "solana-foundation/vault",
+    "file": "src/instructions/accept_authority_invitation.rs",
+    "line": 20,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed",
+     "unbound"
+    ]
+   },
+   {
+    "program": "solanabr/solana-vault-standard",
+    "file": "src/instructions/harvest.rs",
+    "line": 95,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "cubik-so/v2",
+    "file": "src/instructions/event_team_create.rs",
+    "line": 44,
+    "macro": "require_keys_eq!",
+    "kinds": [
+     "removed"
+    ]
+   }
+  ]
+ },
+ "amount_checks": {
+  "deleted": 97,
+  "programs": 19,
+  "listed": 1,
+  "rows": [
+   {
+    "program": "sweep/nosana-programs",
+    "file": "programs/nosana-jobs/src/instructions/extend.rs",
+    "line": 41,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/token_pool_management/funds.rs",
+    "line": 193,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/flash_loan.rs",
+    "line": 29,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/perp_force_close_position.rs",
+    "line": 21,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/set_reward_params.rs",
+    "line": 53,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/lending/repay.rs",
+    "line": 39,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/swap.rs",
+    "line": 362,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/token_liq_with_token.rs",
+    "line": 190,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/state/mango_account.rs",
+    "line": 784,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/create_app_xnft.rs",
+    "line": 166,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/libraries/liquidity_math.rs",
+    "line": 250,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/liquidity/initialize.rs",
+    "line": 252,
+    "macro": "require_gt!",
+    "kinds": [
+     "removed"
+    ]
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/set_min_fee.rs",
+    "line": 49,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/kfarms",
+    "file": "programs/kfarms/src/farm_operations.rs",
+    "line": 834,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/states/tickarray_bitmap_extension.rs",
+    "line": 96,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_checks.rs",
+    "line": 821,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/handlers/handler_update_mapping_and_metadata.rs",
+    "line": 331,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/settlement/fund_settlement.rs",
+    "line": 194,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/instructions/recover_tickets.rs",
+    "line": 119,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/update_xnft.rs",
+    "line": 159,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/verifier/instructions/admin/processor.rs",
+    "line": 189,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/create_deposit_entry.rs",
+    "line": 95,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/nosana-programs",
+    "file": "programs/nosana-nodes/src/state.rs",
+    "line": 64,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/marginfi_account/rebalance.rs",
+    "line": 612,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/bond/refund_bond_balance.rs",
+    "line": 85,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_operations.rs",
+    "line": 2002,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/handlers/handler_deposit_and_withdraw.rs",
+    "line": 29,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_operations.rs",
+    "line": 902,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/marginfi_account/rebalance.rs",
+    "line": 638,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/utils/bitmap.rs",
+    "line": 89,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/token_pool_management/fee_withdrawal.rs",
+    "line": 62,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/deposit_for_burn.rs",
+    "line": 156,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/withdraw/claim_withdraw_request.rs",
+    "line": 110,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/deposit_for_burn.rs",
+    "line": 172,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/configure_voting_mint.rs",
+    "line": 43,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/nosana-programs",
+    "file": "programs/nosana-nodes/src/state.rs",
+    "line": 65,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/handlers/handler_refresh_chainlink_price.rs",
+    "line": 106,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/nosana-programs",
+    "file": "programs/nosana-nodes/src/state.rs",
+    "line": 66,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/states/oracle_mappings.rs",
+    "line": 133,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/deposit_for_burn_with_hook.rs",
+    "line": 52,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/handlers/handler_freeze_price.rs",
+    "line": 26,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "VK-RED/clobby",
+    "file": "src/instructions/create_market.rs",
+    "line": 9,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/token_pool_management/fee_withdrawal.rs",
+    "line": 66,
+    "macro": "require_gt!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/instructions/token_edit.rs",
+    "line": 373,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/bond/init_bond.rs",
+    "line": 124,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "pyth-network/governance",
+    "file": "src/state/positions.rs",
+    "line": 286,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/swap_router_base_in.rs",
+    "line": 110,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/admin/initialize.rs",
+    "line": 145,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/spl_stake.rs",
+    "line": 80,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/state/bank.rs",
+    "line": 397,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/state/bank.rs",
+    "line": 420,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/delayed_unstake/order_unstake.rs",
+    "line": 68,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/user/deposit_stake_account.rs",
+    "line": 116,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/mango-v4",
+    "file": "programs/mango-v4/src/state/bank.rs",
+    "line": 400,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/lending/borrow.rs",
+    "line": 200,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/lending/liquidate.rs",
+    "line": 221,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marinade-liquid-staking",
+    "file": "src/instructions/admin/config_marinade.rs",
+    "line": 77,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "defi0x1/token-swap-program",
+    "file": "src/instructions/withdraw_native_pool.rs",
+    "line": 53,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/instructions/recover_tickets.rs",
+    "line": 126,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/open_position.rs",
+    "line": 566,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/drift/withdraw.rs",
+    "line": 139,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/admin/create_amm_config.rs",
+    "line": 45,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/handlers/handler_set_borrow_order.rs",
+    "line": 46,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/donate.rs",
+    "line": 58,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/raydium-clmm",
+    "file": "src/instructions/swap_v2.rs",
+    "line": 364,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/drift/init_user.rs",
+    "line": 36,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_operations.rs",
+    "line": 907,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/state/reserve.rs",
+    "line": 512,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/spl_stake.rs",
+    "line": 90,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/kamino/init_obligation.rs",
+    "line": 31,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/burn_message.rs",
+    "line": 52,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/lending/repay.rs",
+    "line": 32,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "omnipair/omnipair-rs",
+    "file": "src/instructions/lending/add_collateral.rs",
+    "line": 93,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/verifier/instructions/verify/processor.rs",
+    "line": 295,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/oracles/token_2022_multiplier.rs",
+    "line": 344,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/withdraw.rs",
+    "line": 129,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "defi0x1/token-swap-program",
+    "file": "src/instructions/withdraw_token_pool.rs",
+    "line": 61,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/deposit_for_burn.rs",
+    "line": 179,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/token_pool_management/fee_withdrawal.rs",
+    "line": 71,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/verifier/instructions/admin/processor.rs",
+    "line": 103,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "Kamino-Finance/scope",
+    "file": "src/handlers/handler_update_mapping_and_metadata.rs",
+    "line": 375,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "smartcontractkit/chainlink-ccip-solana",
+    "file": "src/pool/instructions/operations_v1/burn_tokens.rs",
+    "line": 260,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/marginfi-v2",
+    "file": "src/instructions/marginfi_account/rebalance.rs",
+    "line": 681,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/kamino-klend",
+    "file": "src/lending_market/lending_operations.rs",
+    "line": 3725,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "tnywlf/x-nft",
+    "file": "src/instructions/donate.rs",
+    "line": 61,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/penalties/slash.rs",
+    "line": 73,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/kfarms",
+    "file": "programs/kfarms/src/farm_operations.rs",
+    "line": 230,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/extend_stake.rs",
+    "line": 45,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sunrise-stake/app",
+    "file": "src/instructions/update_state.rs",
+    "line": 63,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "panel/squads-v4",
+    "file": "src/state/batch.rs",
+    "line": 36,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/utils/bitmap.rs",
+    "line": 16,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/utils/marinade_liquid.rs",
+    "line": 34,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "metaplex-foundation/aura-staking",
+    "file": "src/instructions/withdraw.rs",
+    "line": 141,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/nosana-programs",
+    "file": "programs/nosana-nodes/src/state.rs",
+    "line": 63,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_messenger_v2/instructions/handle_receive_unfinalized_message.rs",
+    "line": 50,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "circlefin/solana-cctp-contracts",
+    "file": "src/token_minter_v2/state.rs",
+    "line": 74,
+    "macro": "require_gte!",
+    "kinds": []
+   },
+   {
+    "program": "sweep/validator-bonds",
+    "file": "programs/validator-bonds/src/instructions/settlement/init_settlement.rs",
+    "line": 107,
+    "macro": "require_gte!",
+    "kinds": []
+   }
+  ]
+ },
+ "suspect_commit": "a976a084278f7c006e19d8dc0cbc239edfc04dfa"
+}

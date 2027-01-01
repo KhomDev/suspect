@@ -84,18 +84,13 @@ anchor-lang = "0.30"
     let d = m
         .disagreements
         .iter()
+        .chain(&m.minority_relations)
         .find(|d| d.state_type == "Vault" && d.relation.contains("authority == authority.key()"))
         .unwrap_or_else(|| panic!("missing Vault authority disagreement:\n{rendered}"));
-    assert_eq!(d.enforced_in, vec!["checked".to_string()]);
-    assert_eq!(
-        d.missing_in,
-        vec!["only_logs".to_string(), "bypass".to_string()]
-    );
-    assert!(rendered.contains("enforced in: checked"), "{rendered}");
-    assert!(
-        rendered.contains("missing in:  only_logs, bypass"),
-        "{rendered}"
-    );
+    assert_eq!(names(&d.enforced_in), ["checked"]);
+    assert_eq!(names(&d.missing_in), ["only_logs"]);
+    assert_eq!(names(&d.sometimes_in), ["bypass"]);
+    assert!(m.disagreements.is_empty(), "one of three is a minority");
 }
 
 #[test]
@@ -144,4 +139,8 @@ solana-program = "1.18"
         !rendered.contains("vault.key != authority.key"),
         "{rendered}"
     );
+}
+
+fn names(sites: &[suspect::map::Site]) -> Vec<&str> {
+    sites.iter().map(|at| at.instruction.as_str()).collect()
 }

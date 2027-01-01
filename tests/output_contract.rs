@@ -119,7 +119,7 @@ fn every_emitted_document_has_a_committed_schema() {
     let schemas = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas");
     let ids = [
         ("suspect.run/v1", "suspect.run.v1.schema.json"),
-        ("suspect.map/v1", "suspect.map.v1.schema.json"),
+        ("suspect.map/v2", "suspect.map.v2.schema.json"),
         ("suspect.coverage/v1", "suspect.coverage.v1.schema.json"),
         ("suspect.hypothesis/v1", "suspect.hypothesis.v1.schema.json"),
     ];
@@ -160,9 +160,9 @@ fn every_emitted_document_has_a_committed_schema() {
 #[test]
 fn the_map_matches_the_committed_schema() {
     let schema_text = std::fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas/suspect.map.v1.schema.json"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas/suspect.map.v2.schema.json"),
     )
-    .expect("schemas/suspect.map.v1.schema.json");
+    .expect("schemas/suspect.map.v2.schema.json");
     let schema: serde_json::Value = serde_json::from_str(&schema_text).unwrap();
 
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/vault-anchor");

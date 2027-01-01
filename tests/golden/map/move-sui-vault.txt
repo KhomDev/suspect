@@ -1,19 +1,19 @@
-suspect map - account-constraint map (suspect 0.4.0)
-framework: move; 4 instructions; 9 accounts; 0 unbound; 78 LOC
+suspect map - account-constraint map (suspect 1.0.0-rc.1)
+framework: move (experimental: checks and gaps may be wrong); 4 instructions; 9 accounts; 0 unbound; 78 LOC
 
-instruction deposit
+instruction deposit [sources/vault.move:41-44]
   vault                    Account<Vault>               writable  [sources/vault.move:41]
       constraint: mut                                      [sources/vault.move:41] at attribute
   payment                  Coin                         read-only  [sources/vault.move:41]
 
-instruction set_fee_recipient
+instruction set_fee_recipient [sources/vault.move:46-53]
   vault                    Account<Vault>               writable  [sources/vault.move:47]
       constraint: mut                                      [sources/vault.move:47] at attribute
   recipient                UncheckedAccount             read-only  [sources/vault.move:48]
       constraint: constraint = checked(recipient)          [sources/vault.move:48] at attribute
       guard:      recipient != @0x0                        [sources/vault.move:51] at handler
 
-instruction withdraw
+instruction withdraw [sources/vault.move:55-66]
   vault                    Account<Vault>               writable  [sources/vault.move:56]
       constraint: mut                                      [sources/vault.move:56] at attribute
       guard:      balance::value(&vault.balance) >= amount [sources/vault.move:62] at handler
@@ -21,8 +21,9 @@ instruction withdraw
       constraint: constraint = checked(recipient)          [sources/vault.move:58] at attribute
       guard:      recipient != @0x0                        [sources/vault.move:61] at handler
   no signer: this instruction moves tokens or lamports, and no account is declared or checked as a signer [sources/vault.move:63]
+  examined: sources/vault.move:55-66
 
-instruction set_fee_bps
+instruction set_fee_bps [sources/vault.move:68-77]
   _cap                     Signer                       read-only, signer  [sources/vault.move:69]
       constraint: signer                                   [sources/vault.move:69] at attribute
       constraint: capability = AdminCap                    [sources/vault.move:69] at attribute
@@ -39,19 +40,14 @@ instruction set_fee_bps
       constraint: signer                                   [sources/vault.move:68-77] at attribute
       guard:      vault.admin == tx_sender.key()           [sources/vault.move:74] at handler
       bound to:   vault (guard `key-eq`)
+  required signer: _cap [sources/vault.move:69] at attribute
+  required signer: tx_sender [sources/vault.move:68-77] at attribute
 
 cross-instruction disagreements
-  Vault: admin == tx_sender.key()
-    enforced in: set_fee_bps
-    missing in:  deposit, set_fee_recipient, withdraw
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
-  Vault: capability == admin_cap.key()
-    enforced in: set_fee_bps
-    missing in:  deposit, set_fee_recipient, withdraw
-    your code disagrees with itself here: at least one instruction enforces this relation and at least one writer of the same state type does not. Both sides are listed; this is not a finding.
+  none: no relation is enforced by at least half of the comparable instructions of a state type and left out by another
+  2 more relation(s) are enforced by fewer than half of the comparable instructions; they are in the JSON output under `minority_relations`
 
-coverage: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
+bodies read: 4 of 4; places that could not be followed: 0
 blind spot: a map, not a verdict: it states what each instruction checks and what it does not, and grades nothing
-blind spot: offline: deployed state (admin-set config, live oracle accounts, upgrade authority, deployed program hashes) is invisible
-blind spot: deterministic and offline: no network, no LLM, no wall-clock field
-blind spot: 28 of 28 cells read; the map runs no generator, so none is hypothesised over
+blind spot: it reads source only: deployed state (stored settings, live oracle accounts, upgrade authority, deployed program hashes) is invisible
+blind spot: arithmetic, ordering and economic rules are not examined

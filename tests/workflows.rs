@@ -214,3 +214,48 @@ fn ci_enforces_fmt_clippy_test_and_contamination_check() {
         "ci.yml does not run eval/tools/contamination_check.py"
     );
 }
+
+#[test]
+fn the_mutation_job_does_not_hide_an_error_of_its_tool() {
+    let text = ci();
+    let hiding: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("cargo mutants") && line.contains("2>/dev/null"))
+        .collect();
+    assert!(hiding.is_empty(), "{hiding:?}");
+}
+
+#[test]
+fn every_mutant_exclusion_is_one_complete_pattern() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".cargo/mutants.toml");
+    let text = std::fs::read_to_string(path).expect("read .cargo/mutants.toml");
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    assert_eq!(lines.next(), Some("exclude_re = ["));
+    let mut entries: Vec<&str> = lines.collect();
+    assert_eq!(entries.pop(), Some("]"));
+    assert!(!entries.is_empty());
+    for entry in entries {
+        let is_complete = [("'^src/", "$',"), ("\"^src/", "$\",")]
+            .iter()
+            .any(|(start, end)| entry.starts_with(start) && entry.ends_with(end));
+        assert!(is_complete, "{entry}");
+    }
+}
+
+#[test]
+fn a_release_is_only_ever_a_draft_made_from_a_tag() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/release.yml");
+    let text = std::fs::read_to_string(path).expect("read release.yml");
+    assert_eq!(text.matches("gh release create").count(), 1);
+    assert_eq!(text.matches("contents: write").count(), 1);
+    let (_, draft_job) = text.split_once("\n  draft:\n").expect("draft job");
+    assert!(draft_job.contains("if: github.ref_type == 'tag'"));
+    assert!(draft_job.contains("contents: write"));
+    assert!(draft_job.contains("--draft"));
+    for publishes in ["cargo publish", "mcp-publisher", "--draft=false"] {
+        assert!(!text.contains(publishes), "{publishes}");
+    }
+}

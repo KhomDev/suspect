@@ -817,13 +817,14 @@ pub mod vault {
             require_keys_eq!(ctx.accounts.vault.owner, ctx.accounts.authority.key());
         }
         token::transfer(
-            CpiContext::new(
+            CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
                 Transfer {
                     from: ctx.accounts.from.to_account_info(),
                     to: ctx.accounts.to.to_account_info(),
                     authority: ctx.accounts.authority.to_account_info(),
                 },
+                &[&[b"vault"]],
             ),
             amount,
         )
@@ -837,13 +838,14 @@ pub mod vault {
             _ => {}
         }
         token::transfer(
-            CpiContext::new(
+            CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
                 Transfer {
                     from: ctx.accounts.from.to_account_info(),
                     to: ctx.accounts.to.to_account_info(),
                     authority: ctx.accounts.authority.to_account_info(),
                 },
+                &[&[b"vault"]],
             ),
             amount,
         )
@@ -854,13 +856,14 @@ pub mod vault {
             require!(ctx.accounts.authority.is_signer, ErrorCode::Unauthorized);
         }
         token::transfer(
-            CpiContext::new(
+            CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
                 Transfer {
                     from: ctx.accounts.from.to_account_info(),
                     to: ctx.accounts.to.to_account_info(),
                     authority: ctx.accounts.authority.to_account_info(),
                 },
+                &[&[b"vault"]],
             ),
             amount,
         )
@@ -870,13 +873,14 @@ pub mod vault {
         #[cfg(feature = "strict")]
         require!(ctx.accounts.authority.is_signer, ErrorCode::Unauthorized);
         token::transfer(
-            CpiContext::new(
+            CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
                 Transfer {
                     from: ctx.accounts.from.to_account_info(),
                     to: ctx.accounts.to.to_account_info(),
                     authority: ctx.accounts.authority.to_account_info(),
                 },
+                &[&[b"vault"]],
             ),
             amount,
         )

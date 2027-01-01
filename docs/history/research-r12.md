@@ -87,7 +87,7 @@ Historical summary of the R12 changes (originally developed on `s/r12-guard-pola
 
 ### 4.3 Clean Back-to-Back Idle-Box Runtime Benchmark (15 Rotated Trials, All 22 `examples/`)
 
-Resolves the open idle-box timing item in `docs/research-r11.md` (§3) by running all three release binaries back-to-back in rotated order (`main`, `r11`, `r12`) with warmup on an idle box:
+Resolves the open idle-box timing item in `docs/history/research-r11.md` (§3) by running all three release binaries back-to-back in rotated order (`main`, `r11`, `r12`) with warmup on an idle box:
 
 | Ecosystem | Examples | `main` median (ms) | `s/r11-integration` median (ms) | `s/r12-guard-polarity` median (ms) | R12 vs. `main` | R12 vs. R11 |
 |---|---:|---:|---:|---:|---:|---:|

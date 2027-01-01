@@ -1,0 +1,1194 @@
+{
+ "suspect_commit": "1b3d301d2e4e2ef80e99a5bc0ac3dad6109e6fd7",
+ "drawn_per_type": {
+  "binding": 20,
+  "unbound": 20,
+  "disagreement": 20,
+  "no_signer": 4,
+  "unknown": 20
+ },
+ "claims": [
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "disagreement",
+   "claim": "State type `PositionRegistryPda`, relation `authority == holder.key()`. Always enforced in `track_held_position` (account `position_registry`, src/pm_position_ix.rs:107); `untrack_held_position` (account `position_registry`, src/pm_position_ix.rs:179). Instruction `settle` also takes this state type as writable (account `holder_position_registry`, src/settle.rs:485) and does not enforce it.",
+   "places": [
+    "src/settle.rs:485",
+    "src/pm_position_ix.rs:107",
+    "src/pm_position_ix.rs:179"
+   ],
+   "id": "r5-001",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "disagreement",
+   "claim": "State type `Config`, relation `admin == admin.key()`. Always enforced in `set_admin` (account `config`, src/instructions/admin.rs:108); `set_roles` (account `config`, src/instructions/admin.rs:108); `set_limits` (account `config`, src/instructions/admin.rs:108); `set_fee_wallet` (account `config`, src/instructions/admin.rs:108); `pause_deposits` (account `config`, src/instructions/admin.rs:108). Instruction `claim_reward` also takes this state type as writable (account `config`, src/instructions/reward.rs:249) and does not enforce it.",
+   "places": [
+    "src/instructions/reward.rs:249",
+    "src/instructions/admin.rs:108"
+   ],
+   "id": "r5-002",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "Spkap/Permit402",
+   "type": "unbound",
+   "claim": "In instruction `record_blocked_attempt` (src/lib.rs:65-70), the only checks found for account `receipt` (src/instructions/record_blocked_attempt.rs:58) are `receipt.data_is_empty()`, and none of them says which account it must be.",
+   "places": [
+    "src/instructions/record_blocked_attempt.rs:58",
+    "src/instructions/record_blocked_attempt.rs:27-77",
+    "src/instructions/record_blocked_attempt.rs:79-183",
+    "src/instructions/record_blocked_attempt.rs:185-203",
+    "src/lib.rs:65-70",
+    "src/policy_logic.rs:27-29",
+    "src/policy_logic.rs:31-33",
+    "src/policy_logic.rs:35-41",
+    "src/policy_logic.rs:43-133"
+   ],
+   "id": "r5-003",
+   "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+   "root": "programs/permit402"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "unknown",
+   "claim": "In instruction `clear_batch` (src/lib.rs:160-162), the tool could not follow this place, which may hold a check on `market`, `pool`, `price_update`: checked in a form this tool does not follow: `!book[cursor].is_bid && book[cursor].price < o.side(book[cursor].is_bid).price || book[cursor].is_bid && book[cursor].price > o.side(book[cursor].is_bid).price` (src/auction.rs:238).",
+   "places": [
+    "src/auction.rs:238"
+   ],
+   "id": "r5-004",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "Dijo-404/axios",
+   "type": "disagreement",
+   "claim": "State type `Receipt`, relation `buyer == buyer.key()`. Always enforced in `set_claim_delegate` (account `receipt`, src/instructions/set_claim_delegate.rs:11); `close_receipt` (account `receipt`, src/instructions/close_receipt.rs:14). Instruction `expire` also takes this state type as writable (account `receipt`, src/instructions/expire.rs:10) and does not enforce it.",
+   "places": [
+    "src/instructions/expire.rs:10",
+    "src/instructions/set_claim_delegate.rs:11",
+    "src/instructions/close_receipt.rs:14"
+   ],
+   "id": "r5-005",
+   "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+   "root": "programs/axios"
+  },
+  {
+   "repo": "Jayant818/perpPrime",
+   "type": "unknown",
+   "claim": "In instruction `process_request` (src/lib.rs:77-80), the tool could not follow this place, which may hold a check on `request_queue`: checked in a form this tool does not follow: `bids.crit_bit > new_crit_bit` (src/state/slab_tree.rs:316).",
+   "places": [
+    "src/state/slab_tree.rs:316"
+   ],
+   "id": "r5-006",
+   "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+   "root": "programs/perp-prime"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "no_signer",
+   "claim": "In instruction `claim` (src/lib.rs:60-62), this instruction moves tokens or lamports, and no account is declared or checked as a signer (other at src/settle.rs:121).",
+   "places": [
+    "src/settle.rs:121",
+    "src/lib.rs:60-62",
+    "src/route.rs:58-63",
+    "src/schedule.rs:42-47",
+    "src/settle.rs:78-101",
+    "src/settle.rs:103-118",
+    "src/settle.rs:120-124",
+    "src/settle.rs:126-169",
+    "src/state.rs:41-43",
+    "src/state.rs:46-48"
+   ],
+   "id": "r5-007",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "binding",
+   "claim": "In instruction `admin_settle` (src/lib.rs:1865-1867), account `lst_vault_ata` is tied to account `lst_vault` by cpi-callee spl_token::transfer, at src/admin_settle.rs:411-422. Enforced only sometimes: matches!(sidecar_kind, Some (OPTION_COLLATERAL_KIND_NATIVE_SOL | OPTION_COLLATERAL_KIND_JITOSOL)) && option_collateral_lock.collateral_kind != OPTION_COLLATERAL_KIND_NATIVE_SOL && computed_payoff > 0.",
+   "places": [
+    "src/admin_settle.rs:131",
+    "src/admin_settle.rs:411-422"
+   ],
+   "id": "r5-008",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "unbound",
+   "claim": "In instruction `delete_xnft` (src/lib.rs:98-100), no check was found for account `receiver` (src/instructions/delete_xnft.rs:53).",
+   "places": [
+    "src/instructions/delete_xnft.rs:53",
+    "src/instructions/delete_xnft.rs:24-60",
+    "src/instructions/delete_xnft.rs:63-71",
+    "src/instructions/delete_xnft.rs:73-81",
+    "src/instructions/delete_xnft.rs:84-102",
+    "src/lib.rs:98-100"
+   ],
+   "id": "r5-009",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "unknown",
+   "claim": "In instruction `ask_question` (src/lib.rs:147-164), the tool could not follow this place, which may hold a check on `question`: the files read hold no body of method `clone_from_slice` (src/instructions/ask_question.rs:194).",
+   "places": [
+    "src/instructions/ask_question.rs:194"
+   ],
+   "id": "r5-010",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "unknown",
+   "claim": "In instruction `return_deposit` (src/lib.rs:90-92), the tool could not follow this place, which may hold a check on `caller`, `config`: checked in a form this tool does not follow: `now >= opens_at` (src/instructions/deposit.rs:211).",
+   "places": [
+    "src/instructions/deposit.rs:211"
+   ],
+   "id": "r5-011",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "Spkap/Permit402",
+   "type": "binding",
+   "claim": "In instruction `revoke_merchant` (src/lib.rs:49-51), account `owner` is tied to account `policy_vault` by field equality, declared on policy_vault, at src/instructions/revoke_merchant.rs:15. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/revoke_merchant.rs:10",
+    "src/instructions/revoke_merchant.rs:15"
+   ],
+   "id": "r5-012",
+   "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+   "root": "programs/permit402"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "unknown",
+   "claim": "In instruction `initialize_verifier` (src/lib.rs:504-508), the tool could not follow this place, which may hold a check on `program`: the files read hold no body of method `programdata_address` (src/verifier/instructions/initialize_verifier.rs:90).",
+   "places": [
+    "src/verifier/instructions/initialize_verifier.rs:90"
+   ],
+   "id": "r5-013",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "binding",
+   "claim": "In instruction `deposit` (src/lib.rs:82-84), account `skr_vault` is tied to account `cohort` by PDA seeds, at src/instructions/deposit.rs:21. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/deposit.rs:21"
+   ],
+   "id": "r5-014",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "unbound",
+   "claim": "In instruction `route_leftover` (src/lib.rs:71-73), no check was found for account `tick_array_0` (src/route.rs:89).",
+   "places": [
+    "src/route.rs:89",
+    "src/lib.rs:71-73",
+    "src/route.rs:28-30",
+    "src/route.rs:32-44",
+    "src/route.rs:47-54",
+    "src/route.rs:58-63",
+    "src/route.rs:66-108",
+    "src/route.rs:110-232",
+    "src/state.rs:46-48"
+   ],
+   "id": "r5-015",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "disagreement",
+   "claim": "State type `ProposedContribution`, relation `user_profile == user_profile.key()`. Always enforced in `accept_proposed_contribution` (account `proposed_contribution` with `proposal_user_profile`, src/instructions/accept_proposed_contribution.rs:43); `reject_proposed_contribution` (account `proposed_contribution` with `proposal_user_profile`, src/instructions/reject_proposed_contribution.rs:38); `edit_proposed_contribution` (account `proposed_contribution`, src/instructions/edit_proposed_contribution.rs:26); `edit_proposed_contribution_moderator` (account `proposed_contribution`, src/instructions/edit_proposed_contribution_moderator.rs:34); `delete_proposed_contribution` (account `proposed_contribution`, src/instructions/delete_proposed_contribution.rs:27); `delete_proposed_contribution_moderator` (account `proposed_contribution`, src/instructions/delete_proposed_contribution_moderator.rs:35). Instruction `edit_comment_on_proposed_contribution_moderator` also takes this state type as writable (account `proposed_contribution`, src/instructions/edit_comment_on_proposed_contribution_moderator.rs:33) and does not enforce it.",
+   "places": [
+    "src/instructions/edit_comment_on_proposed_contribution_moderator.rs:33",
+    "src/instructions/accept_proposed_contribution.rs:43",
+    "src/instructions/reject_proposed_contribution.rs:38",
+    "src/instructions/edit_proposed_contribution.rs:26"
+   ],
+   "id": "r5-016",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "kmazanec/meridian",
+   "type": "unknown",
+   "claim": "In instruction `settle_market` (src/lib.rs:118-120), the tool could not follow this place, which may hold a check on `price_update`: macro `read_le!` is not expanded (src/oracle.rs:227).",
+   "places": [
+    "src/oracle.rs:227"
+   ],
+   "id": "r5-017",
+   "commit": "bf628e5de755e07f36325a0dafc9cb5a860ee364",
+   "root": "programs/meridian"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "unbound",
+   "claim": "In instruction `leave_comment_on_answer` (src/lib.rs:349-355), no check was found for account `content_data_hash` (src/instructions/leave_comment_on_answer.rs:38).",
+   "places": [
+    "src/instructions/leave_comment_on_answer.rs:38",
+    "src/instructions/leave_comment_on_answer.rs:8-43",
+    "src/instructions/leave_comment_on_answer.rs:45-84",
+    "src/lib.rs:349-355"
+   ],
+   "id": "r5-018",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "unknown",
+   "claim": "In instruction `reveal` (src/lib.rs:48-50), the tool could not follow this place, which may hold a check on `slot_hashes`: checked in a form this tool does not follow: `a` (src/schedule.rs:76).",
+   "places": [
+    "src/schedule.rs:76"
+   ],
+   "id": "r5-019",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "Micoh18/x402Warden-Solana",
+   "type": "unbound",
+   "claim": "In instruction `initialize_agent_account` (src/lib.rs:17-22), no check was found for account `usdc_token_account` (src/instructions/initialize_agent.rs:30).",
+   "places": [
+    "src/instructions/initialize_agent.rs:30",
+    "src/instructions/initialize_agent.rs:8-34",
+    "src/instructions/initialize_agent.rs:36-72",
+    "src/lib.rs:17-22"
+   ],
+   "id": "r5-020",
+   "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+   "root": "programs/x402warden"
+  },
+  {
+   "repo": "Spkap/Permit402",
+   "type": "disagreement",
+   "claim": "State type `PolicyVault`, relation `owner == owner.key()`. Always enforced in `fund_policy` (account `policy_vault`, src/instructions/fund_policy.rs:15); `close_policy` (account `policy_vault`, src/instructions/close_policy.rs:15). Instruction `pay_x402` also takes this state type as writable (account `policy_vault`, src/instructions/pay_x402.rs:34) and does not enforce it.",
+   "places": [
+    "src/instructions/pay_x402.rs:34",
+    "src/instructions/fund_policy.rs:15",
+    "src/instructions/close_policy.rs:15"
+   ],
+   "id": "r5-021",
+   "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+   "root": "programs/permit402"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "binding",
+   "claim": "In instruction `verify` (src/lib.rs:644-646), account `mint` is tied to account `cpi_signer` by PDA seeds, declared on cpi_signer, at src/verifier/instructions/verify/processor.rs:169. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/verifier/instructions/verify/processor.rs:164",
+    "src/verifier/instructions/verify/processor.rs:169"
+   ],
+   "id": "r5-022",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_verification_at_source` (src/lib.rs:637-642), no check was found for account `message_transmitter` (src/verifier/instructions/start_verification_at_source/processor.rs:197).",
+   "places": [
+    "src/verifier/instructions/start_verification_at_source/processor.rs:197",
+    "src/lib.rs:637-642",
+    "src/verifier/instructions/mod.rs:41-44",
+    "src/verifier/instructions/mod.rs:53-64",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:24-87",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:96-223",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:240-242",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:245-267",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:269-311",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:313-336",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:338-416",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:418-466",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:468-556",
+    "src/verifier/state.rs:156-166"
+   ],
+   "id": "r5-023",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "disagreement",
+   "claim": "State type `Position`, relation `owner == owner.key()`. Always enforced in `liquidate` (account `position`, src/instructions/liquidate.rs:37); `auto_deleverage` (account `position`, src/instructions/adl.rs:34); `execute_order` (account `position`, src/instructions/orders.rs:321). Instruction `settle_order` also takes this state type as writable (account `position`, src/instructions/batch.rs:726) and does not enforce it.",
+   "places": [
+    "src/instructions/batch.rs:726",
+    "src/instructions/liquidate.rs:37",
+    "src/instructions/adl.rs:34",
+    "src/instructions/orders.rs:321"
+   ],
+   "id": "r5-024",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "unknown",
+   "claim": "In instruction `init_config` (src/lib.rs:32-40), the tool could not follow this place, which may hold a check on `program`: the files read hold no body of method `programdata_address` (src/instructions/admin.rs:59).",
+   "places": [
+    "src/instructions/admin.rs:59"
+   ],
+   "id": "r5-025",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "disagreement",
+   "claim": "State type `Answer`, relation `user_profile == user_profile.key()`. Always enforced in `accept_answer` (account `answer` with `answer_user_profile`, src/instructions/accept_answer.rs:43); `edit_answer` (account `answer`, src/instructions/edit_answer.rs:26); `edit_answer_moderator` (account `answer`, src/instructions/edit_answer_moderator.rs:34); `delete_answer` (account `answer`, src/instructions/delete_answer.rs:27); `delete_answer_moderator` (account `answer`, src/instructions/delete_answer_moderator.rs:35). Instruction `edit_comment_on_answer` also takes this state type as writable (account `answer`, src/instructions/edit_comment_on_answer.rs:25) and does not enforce it.",
+   "places": [
+    "src/instructions/edit_comment_on_answer.rs:25",
+    "src/instructions/accept_answer.rs:43",
+    "src/instructions/edit_answer.rs:26",
+    "src/instructions/edit_answer_moderator.rs:34"
+   ],
+   "id": "r5-026",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_verification_at_source` (src/lib.rs:637-642), no check was found for account `denylist_account` (src/verifier/instructions/start_verification_at_source/processor.rs:194).",
+   "places": [
+    "src/verifier/instructions/start_verification_at_source/processor.rs:194",
+    "src/lib.rs:637-642",
+    "src/verifier/instructions/mod.rs:41-44",
+    "src/verifier/instructions/mod.rs:53-64",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:24-87",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:96-223",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:240-242",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:245-267",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:269-311",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:313-336",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:338-416",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:418-466",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:468-556",
+    "src/verifier/state.rs:156-166"
+   ],
+   "id": "r5-027",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "binding",
+   "claim": "In instruction `create_observation` (src/lib.rs:86-91), account `payer` is tied to account `market` by field equality, at src/instructions/observe.rs:34. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/observe.rs:30",
+    "src/instructions/observe.rs:34"
+   ],
+   "id": "r5-028",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "Dijo-404/axios",
+   "type": "disagreement",
+   "claim": "State type `Receipt`, relation `buyer == buyer.key()`. Always enforced in `set_claim_delegate` (account `receipt`, src/instructions/set_claim_delegate.rs:11); `close_receipt` (account `receipt`, src/instructions/close_receipt.rs:14). Instruction `claim` also takes this state type as writable (account `receipt`, src/instructions/claim.rs:9) and enforces it only sometimes: one of: receipt.buyer == signer.key() || receipt.claim_delegate != Pubkey::default() && receipt.claim_delegate == signer.key().",
+   "places": [
+    "src/instructions/claim.rs:9",
+    "src/instructions/set_claim_delegate.rs:11",
+    "src/instructions/close_receipt.rs:14"
+   ],
+   "id": "r5-029",
+   "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+   "root": "programs/axios"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "binding",
+   "claim": "In instruction `close_cohort` (src/lib.rs:114-116), account `cohort` is tied to account `skr_vault` by cpi-callee spl_token::burn, at src/instructions/cohort.rs:170-181. Enforced only sometimes: skr_vault.amount > 0.",
+   "places": [
+    "src/instructions/cohort.rs:133",
+    "src/instructions/cohort.rs:170-181"
+   ],
+   "id": "r5-030",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "unbound",
+   "claim": "In instruction `delete_install` (src/lib.rs:88-90), no check was found for account `receiver` (src/instructions/delete_install.rs:29).",
+   "places": [
+    "src/instructions/delete_install.rs:29",
+    "src/instructions/delete_install.rs:21-34",
+    "src/instructions/delete_install.rs:36-38",
+    "src/lib.rs:88-90"
+   ],
+   "id": "r5-031",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "Jayant818/perpPrime",
+   "type": "unknown",
+   "claim": "In instruction `consume_events` (src/lib.rs:82-85), the tool could not follow this place, which may hold a check on the instruction: the files read hold a body named `set_status`, but not proof that it is the one that runs here (src/handlers/consume_event.rs:250).",
+   "places": [
+    "src/handlers/consume_event.rs:250"
+   ],
+   "id": "r5-032",
+   "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+   "root": "programs/perp-prime"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "unbound",
+   "claim": "In instruction `edit_big_note_creator_curated` (src/lib.rs:434-449), no check was found for account `new_content_data_hash` (src/instructions/edit_big_note_creator_curated.rs:32).",
+   "places": [
+    "src/instructions/edit_big_note_creator_curated.rs:32",
+    "src/instructions/edit_big_note_creator_curated.rs:11-37",
+    "src/instructions/edit_big_note_creator_curated.rs:40-50",
+    "src/instructions/edit_big_note_creator_curated.rs:53-162",
+    "src/lib.rs:434-449"
+   ],
+   "id": "r5-033",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "disagreement",
+   "claim": "State type `MetadataAccount`, relation `update_authority == authority.key()`. Always enforced in `delete_xnft` (account `master_metadata`, src/instructions/delete_xnft.rs:35). Instruction `update_xnft` also takes this state type as writable (account `master_metadata`, src/instructions/update_xnft.rs:79-83) and enforces it only sometimes: !(xnft.kind is `Kind::App`).",
+   "places": [
+    "src/instructions/update_xnft.rs:79-83",
+    "src/instructions/delete_xnft.rs:35"
+   ],
+   "id": "r5-034",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "kmazanec/meridian",
+   "type": "binding",
+   "claim": "In instruction `grow_order_book` (src/lib.rs:90-92), account `market` is tied to account `order_book` by PDA seeds, declared on order_book, at src/instructions/grow_order_book.rs:45. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/grow_order_book.rs:23",
+    "src/instructions/grow_order_book.rs:45"
+   ],
+   "id": "r5-035",
+   "commit": "bf628e5de755e07f36325a0dafc9cb5a860ee364",
+   "root": "programs/meridian"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "disagreement",
+   "claim": "State type `Cohort`, relation `slots[..].user == user.key()`. Always enforced in `withdraw` (account `cohort`, src/state.rs:104); `return_deposit` (account `cohort` with `depositor`, src/state.rs:104); `pick_square` (account `cohort`, src/state.rs:104); `claim_reward` (account `cohort`, src/state.rs:104). Instruction `deposit` also takes this state type as writable (account `cohort`, src/instructions/deposit.rs:19) and does not enforce it.",
+   "places": [
+    "src/instructions/deposit.rs:19",
+    "src/state.rs:104"
+   ],
+   "id": "r5-036",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "unknown",
+   "claim": "In instruction `reject_big_note_verification_application` (src/lib.rs:577-587), the tool could not follow this place, which may hold a check on `profile_owner`, `verification_fee_pda`: the files read hold a body named `close_account`, but not proof that it is the one that runs here (src/instructions/reject_big_note_verification_application.rs:93).",
+   "places": [
+    "src/instructions/reject_big_note_verification_application.rs:93"
+   ],
+   "id": "r5-037",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "Micoh18/x402Warden-Solana",
+   "type": "binding",
+   "claim": "In instruction `add_merchant_to_allowlist` (src/lib.rs:32-39), account `agent_account` is tied to account `allowlist_account` by PDA seeds, declared on allowlist_account, at src/instructions/add_merchant.rs:21. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/add_merchant.rs:12",
+    "src/instructions/add_merchant.rs:21"
+   ],
+   "id": "r5-038",
+   "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+   "root": "programs/x402warden"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "unknown",
+   "claim": "In instruction `route_leftover` (src/lib.rs:71-73), the tool could not follow this place, which may hold a check on `pool`: checked in a form this tool does not follow: `!a_to_b || sqrt_limit < now` (src/route.rs:141).",
+   "places": [
+    "src/route.rs:141"
+   ],
+   "id": "r5-039",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "Micoh18/x402Warden-Solana",
+   "type": "binding",
+   "claim": "In instruction `settle_payment` (src/lib.rs:57-59), account `merchant_token_account` is tied to account `escrow_token_account` by cpi-callee spl_token::transfer, at src/instructions/settle_payment.rs:67. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/settle_payment.rs:28",
+    "src/instructions/settle_payment.rs:67"
+   ],
+   "id": "r5-040",
+   "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+   "root": "programs/x402warden"
+  },
+  {
+   "repo": "kmazanec/meridian",
+   "type": "unknown",
+   "claim": "In instruction `match_orders` (src/lib.rs:109-114), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:109-114).",
+   "places": [
+    "src/lib.rs:109-114"
+   ],
+   "id": "r5-041",
+   "commit": "bf628e5de755e07f36325a0dafc9cb5a860ee364",
+   "root": "programs/meridian"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "unbound",
+   "claim": "In instruction `route_leftover` (src/lib.rs:71-73), no check was found for account `token_mint_b` (src/route.rs:81).",
+   "places": [
+    "src/route.rs:81",
+    "src/lib.rs:71-73",
+    "src/route.rs:28-30",
+    "src/route.rs:32-44",
+    "src/route.rs:47-54",
+    "src/route.rs:58-63",
+    "src/route.rs:66-108",
+    "src/route.rs:110-232",
+    "src/state.rs:46-48"
+   ],
+   "id": "r5-042",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "unbound",
+   "claim": "In instruction `route_leftover` (src/lib.rs:71-73), no check was found for account `tick_array_2` (src/route.rs:95).",
+   "places": [
+    "src/route.rs:95",
+    "src/lib.rs:71-73",
+    "src/route.rs:28-30",
+    "src/route.rs:32-44",
+    "src/route.rs:47-54",
+    "src/route.rs:58-63",
+    "src/route.rs:66-108",
+    "src/route.rs:110-232",
+    "src/state.rs:46-48"
+   ],
+   "id": "r5-043",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "disagreement",
+   "claim": "State type `Answer`, relation `user_profile == user_profile.key()`. Always enforced in `accept_answer` (account `answer` with `answer_user_profile`, src/instructions/accept_answer.rs:43); `edit_answer` (account `answer`, src/instructions/edit_answer.rs:26); `edit_answer_moderator` (account `answer`, src/instructions/edit_answer_moderator.rs:34); `delete_answer` (account `answer`, src/instructions/delete_answer.rs:27); `delete_answer_moderator` (account `answer`, src/instructions/delete_answer_moderator.rs:35). Instruction `edit_comment_on_answer_moderator` also takes this state type as writable (account `answer`, src/instructions/edit_comment_on_answer_moderator.rs:33) and does not enforce it.",
+   "places": [
+    "src/instructions/edit_comment_on_answer_moderator.rs:33",
+    "src/instructions/accept_answer.rs:43",
+    "src/instructions/edit_answer.rs:26",
+    "src/instructions/edit_answer_moderator.rs:34"
+   ],
+   "id": "r5-044",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "unknown",
+   "claim": "In instruction `get_pool_fee` (src/lib.rs:485-490), the tool could not follow this place, which may hold a check on `state`: checked in a form this tool does not follow: `state.is_latest_version()` (src/pool/instructions/operations_v2/get_fee/processor.rs:14).",
+   "places": [
+    "src/pool/instructions/operations_v2/get_fee/processor.rs:14"
+   ],
+   "id": "r5-045",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "unknown",
+   "claim": "In instruction `atomic_fill_from_relay` (src/lib.rs:1833-1838), the tool could not follow this place, which may hold a check on `collateral_policy`: checked in a form this tool does not follow: `remaining_accounts[..].key() == found.oracle_feed` (src/atomic_fill_relay.rs:270).",
+   "places": [
+    "src/atomic_fill_relay.rs:270"
+   ],
+   "id": "r5-046",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "Dijo-404/axios",
+   "type": "binding",
+   "claim": "In instruction `set_price_session` (src/lib.rs:128-130), account `session_key` is tied to account `session` by field equality, declared on session, at src/instructions/set_price_session.rs:73. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/set_price_session.rs:68",
+    "src/instructions/set_price_session.rs:73"
+   ],
+   "id": "r5-047",
+   "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+   "root": "programs/axios"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "unbound",
+   "claim": "In instruction `buy_option` (src/lib.rs:1231-1233), no check was found for account `metadata_pda` (src/buy_option.rs:82).",
+   "places": [
+    "src/buy_option.rs:82",
+    "src/buy_option.rs:28-143",
+    "src/buy_option.rs:145-289",
+    "src/buy_option.rs:295-357",
+    "src/buy_option.rs:359-362",
+    "src/buy_option.rs:364-379",
+    "src/events.rs:401-410",
+    "src/events.rs:412-414",
+    "src/fee.rs:59-80",
+    "src/fee.rs:103-121",
+    "src/fee.rs:129-133",
+    "src/lib.rs:1231-1233",
+    "src/pm_engine.rs:360-373",
+    "src/pm_engine.rs:415-461",
+    "src/pm_engine.rs:480-488",
+    "src/sigma_iv.rs:98-112",
+    "src/sigma_iv.rs:122-147",
+    "src/sigma_iv.rs:150-163",
+    "src/state/collateral_policy.rs:80-83",
+    "src/state/collateral_policy.rs:85-87",
+    "src/state/collateral_policy.rs:89-100",
+    "src/state/collateral_policy.rs:102-115",
+    "src/state/volume_tracker.rs:87-103",
+    "src/state/volume_tracker.rs:129-142",
+    "src/state/volume_tracker.rs:150-157"
+   ],
+   "id": "r5-048",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "Micoh18/x402Warden-Solana",
+   "type": "disagreement",
+   "claim": "State type `MerchantAllowlistAccount`, relation `merchants[..].merchant_pubkey == merchant`. Always enforced in `remove_merchant_from_allowlist` (account `allowlist_account`, src/instructions/remove_merchant.rs:40). Instruction `add_merchant_to_allowlist` also takes this state type as writable (account `allowlist_account`, src/instructions/add_merchant.rs:19) and does not enforce it.",
+   "places": [
+    "src/instructions/add_merchant.rs:19",
+    "src/instructions/remove_merchant.rs:40"
+   ],
+   "id": "r5-049",
+   "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+   "root": "programs/x402warden"
+  },
+  {
+   "repo": "Spkap/Permit402",
+   "type": "binding",
+   "claim": "In instruction `create_policy` (src/lib.rs:30-32), account `vault_ata` is tied to account `usdc_mint` by token mint, at src/instructions/create_policy.rs:60. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/create_policy.rs:57",
+    "src/instructions/create_policy.rs:60"
+   ],
+   "id": "r5-050",
+   "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+   "root": "programs/permit402"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "binding",
+   "claim": "In instruction `request_withdraw` (src/lib.rs:276-278), account `lp_mint` is tied to account `escrow_lp` by token mint, declared on escrow_lp, at src/instructions/liquidity.rs:323. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/liquidity.rs:297",
+    "src/instructions/liquidity.rs:323"
+   ],
+   "id": "r5-051",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "disagreement",
+   "claim": "State type `Position`, relation `market == market.key()`. Always enforced in `liquidate` (account `position`, src/instructions/liquidate.rs:36); `auto_deleverage` (account `position`, src/instructions/adl.rs:33); `execute_order` (account `position`, src/instructions/orders.rs:320). Instruction `cancel_batch_order` also takes this state type as writable (account `position`, src/instructions/batch.rs:426) and does not enforce it.",
+   "places": [
+    "src/instructions/batch.rs:426",
+    "src/instructions/liquidate.rs:36",
+    "src/instructions/adl.rs:33",
+    "src/instructions/orders.rs:320"
+   ],
+   "id": "r5-052",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "unbound",
+   "claim": "In instruction `set_curator` (src/lib.rs:123-125), no check was found for account `curator` (src/instructions/set_curator.rs:34).",
+   "places": [
+    "src/instructions/set_curator.rs:34",
+    "src/instructions/set_curator.rs:23-38",
+    "src/instructions/set_curator.rs:40-53",
+    "src/lib.rs:123-125"
+   ],
+   "id": "r5-053",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "unknown",
+   "claim": "In instruction `unback_market` (src/lib.rs:187-192), the tool could not follow this place, which may hold a check on `pool`: checked in a form this tool does not follow: `owner.key() == remaining_accounts[..].owner` (src/instructions/backing.rs:816).",
+   "places": [
+    "src/instructions/backing.rs:816"
+   ],
+   "id": "r5-054",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "Jayant818/perpPrime",
+   "type": "binding",
+   "claim": "In instruction `place_perp_order` (src/lib.rs:50-65), account `market` is tied to account `open_orders_account` by PDA seeds, declared on open_orders_account, at src/handlers/place_perp_order.rs:47-51. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/handlers/place_perp_order.rs:38",
+    "src/handlers/place_perp_order.rs:47-51"
+   ],
+   "id": "r5-055",
+   "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+   "root": "programs/perp-prime"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "disagreement",
+   "claim": "State type `Position`, relation `owner == owner.key()`. Always enforced in `liquidate` (account `position`, src/instructions/liquidate.rs:37); `auto_deleverage` (account `position`, src/instructions/adl.rs:34); `execute_order` (account `position`, src/instructions/orders.rs:321). Instruction `cancel_batch_order` also takes this state type as writable (account `position`, src/instructions/batch.rs:426) and does not enforce it.",
+   "places": [
+    "src/instructions/batch.rs:426",
+    "src/instructions/liquidate.rs:37",
+    "src/instructions/adl.rs:34",
+    "src/instructions/orders.rs:321"
+   ],
+   "id": "r5-056",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "binding",
+   "claim": "In instruction `commit` (src/lib.rs:42-44), account `owner` is tied to account `commitment` by PDA seeds, declared on commitment, at src/order.rs:71. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/order.rs:52",
+    "src/order.rs:71"
+   ],
+   "id": "r5-057",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "Dijo-404/axios",
+   "type": "disagreement",
+   "claim": "State type `PriceSession`, relation `session_key == session_key.key()`. Always enforced in `set_price_session` (account `session`, src/instructions/set_price_session.rs:73). Instruction `revoke_session` also takes this state type as writable (account `session`, src/instructions/set_price_session.rs:57) and does not enforce it.",
+   "places": [
+    "src/instructions/set_price_session.rs:57",
+    "src/instructions/set_price_session.rs:73"
+   ],
+   "id": "r5-058",
+   "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+   "root": "programs/axios"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "disagreement",
+   "claim": "State type `BigNote`, relation `bounty_contributions[..].bounty_contributor == supplementor_profile.key()`. Always enforced in `refund_big_note_bounty_supplementor_moderator` (account `big_note`, src/instructions/refund_big_note_bounty_supplementor_moderator.rs:89). Instruction `supplement_big_note_bounty` also takes this state type as writable (account `big_note`, src/instructions/supplement_big_note_bounty.rs:38) and does not enforce it.",
+   "places": [
+    "src/instructions/supplement_big_note_bounty.rs:38",
+    "src/instructions/refund_big_note_bounty_supplementor_moderator.rs:89"
+   ],
+   "id": "r5-059",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "binding",
+   "claim": "In instruction `remove_moderator` (src/lib.rs:137-143), account `profile_owner` is tied to account `user_profile` by PDA seeds, declared on user_profile, at src/instructions/remove_moderator.rs:18. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/remove_moderator.rs:14",
+    "src/instructions/remove_moderator.rs:18"
+   ],
+   "id": "r5-060",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "no_signer",
+   "claim": "In instruction `collect_chain_fees` (src/lib.rs:172-174), this instruction moves tokens or lamports, and no account is declared or checked as a signer (token-transfer-checked at src/instructions/crank.rs:209).",
+   "places": [
+    "src/instructions/crank.rs:209",
+    "src/instructions/crank.rs:172-193",
+    "src/instructions/crank.rs:201-230",
+    "src/lib.rs:172-174"
+   ],
+   "id": "r5-061",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "disagreement",
+   "claim": "State type `PositionRegistryPda`, relation `positions[..] == option.key()`. Always enforced in `untrack_held_position` (account `position_registry`, src/state/position_registry.rs:85); `rebalance_pm_lock` (account `position_registry`, src/state/position_registry.rs:66); `liquidate` (account `position_registry`, src/state/position_registry.rs:66). Instruction `settle` also takes this state type as writable (account `position_registry`, src/state/position_registry.rs:85) and enforces it only sometimes: creator_cm is `Some (cm)` || creator_cm.is_some().",
+   "places": [
+    "src/state/position_registry.rs:85",
+    "src/state/position_registry.rs:66"
+   ],
+   "id": "r5-062",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "binding",
+   "claim": "In instruction `claim` (src/lib.rs:60-62), account `market` is tied to account `quote_escrow` by PDA seeds, declared on quote_escrow, at src/settle.rs:98. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/settle.rs:79",
+    "src/settle.rs:98"
+   ],
+   "id": "r5-063",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "no_signer",
+   "claim": "In instruction `close_rfq_auction` (src/lib.rs:1694-1696), this instruction moves tokens or lamports, and no account is declared or checked as a signer (other at src/rfq_auction_ix.rs:919).",
+   "places": [
+    "src/rfq_auction_ix.rs:919",
+    "src/lib.rs:1694-1696",
+    "src/rfq_auction_ix.rs:914-943",
+    "src/rfq_auction_ix.rs:945-964"
+   ],
+   "id": "r5-064",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "unbound",
+   "claim": "In instruction `delete_review` (src/lib.rs:93-95), no check was found for account `receiver` (src/instructions/delete_review.rs:33).",
+   "places": [
+    "src/instructions/delete_review.rs:33",
+    "src/instructions/delete_review.rs:21-38",
+    "src/instructions/delete_review.rs:40-47",
+    "src/lib.rs:93-95"
+   ],
+   "id": "r5-065",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "disagreement",
+   "claim": "State type `Batch`, relation `market == market.key()`. Always enforced in `settle` (account `batch`, src/settle.rs:18); `claim` (account `batch`, src/settle.rs:80); `carry` (account `from`, src/settle.rs:182); `route_leftover` (account `batch`, src/route.rs:70). Instruction `reveal` also takes this state type as writable (account `batch`, src/order.rs:130) and does not enforce it.",
+   "places": [
+    "src/order.rs:130",
+    "src/settle.rs:18",
+    "src/settle.rs:80",
+    "src/settle.rs:182"
+   ],
+   "id": "r5-066",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "unbound",
+   "claim": "In instruction `answer_question` (src/lib.rs:253-259), no check was found for account `content_data_hash` (src/instructions/answer_question.rs:34).",
+   "places": [
+    "src/instructions/answer_question.rs:34",
+    "src/instructions/answer_question.rs:8-39",
+    "src/instructions/answer_question.rs:41-78",
+    "src/lib.rs:253-259"
+   ],
+   "id": "r5-067",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "unbound",
+   "claim": "In instruction `register_option_metadata` (src/lib.rs:1294-1296), no check was found for account `metadata_pda` (src/register_option_metadata.rs:88).",
+   "places": [
+    "src/register_option_metadata.rs:88",
+    "src/buy_option.rs:359-362",
+    "src/buy_option.rs:364-379",
+    "src/lib.rs:1294-1296",
+    "src/register_option_metadata.rs:60-105",
+    "src/register_option_metadata.rs:107-153",
+    "src/register_option_metadata.rs:165-228"
+   ],
+   "id": "r5-068",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "disagreement",
+   "claim": "State type `RfqAuctionPda`, relation `buyer == buyer.key()`. Always enforced in `cancel_rfq_auction` (account `auction`, src/rfq_auction_ix.rs:814); `close_rfq_auction` (account `auction` with `refund_target`, src/rfq_auction_ix.rs:916); `take_best_quote` (account `auction`, src/rfq_auction_ix.rs:1009). Instruction `submit_rfq_quote` also takes this state type as writable (account `auction`, src/rfq_auction_ix.rs:373) and does not enforce it.",
+   "places": [
+    "src/rfq_auction_ix.rs:373",
+    "src/rfq_auction_ix.rs:814",
+    "src/rfq_auction_ix.rs:916",
+    "src/rfq_auction_ix.rs:1009"
+   ],
+   "id": "r5-069",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "binding",
+   "claim": "In instruction `delete_xnft` (src/lib.rs:98-100), account `master_metadata` is tied to account `xnft` by field equality, declared on xnft, at src/instructions/delete_xnft.rs:28. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/delete_xnft.rs:33",
+    "src/instructions/delete_xnft.rs:28"
+   ],
+   "id": "r5-070",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "unknown",
+   "claim": "In instruction `adl_step` (src/lib.rs:1177-1182), the tool could not follow this place, which may hold a check on the instruction: checked in a form this tool does not follow: `anchor_lang::AnchorSerialize::serialize(cm, remaining_accounts[..]).is_ok()` (src/state/clearing_member.rs:414).",
+   "places": [
+    "src/state/clearing_member.rs:414"
+   ],
+   "id": "r5-071",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "Dijo-404/axios",
+   "type": "binding",
+   "claim": "In instruction `claim` (src/lib.rs:92-94), account `receipt` is tied to account `buyer_ata` by token authority, declared on buyer_ata, at src/instructions/claim.rs:24. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/claim.rs:18",
+    "src/instructions/claim.rs:24"
+   ],
+   "id": "r5-072",
+   "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+   "root": "programs/axios"
+  },
+  {
+   "repo": "Jayant818/perpPrime",
+   "type": "unknown",
+   "claim": "In instruction `consume_events` (src/lib.rs:82-85), the tool could not follow this place, which may hold a check on `event_queue`: the files read hold a body named `find_order_by_order_id`, but not proof that it is the one that runs here (src/handlers/consume_event.rs:234).",
+   "places": [
+    "src/handlers/consume_event.rs:234"
+   ],
+   "id": "r5-073",
+   "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+   "root": "programs/perp-prime"
+  },
+  {
+   "repo": "skew-labs/skewarchive",
+   "type": "unbound",
+   "claim": "In instruction `create_option` (src/lib.rs:593-623), no check was found for account `metadata_pda` (src/create_option.rs:72).",
+   "places": [
+    "src/create_option.rs:72",
+    "src/create_option.rs:46-87",
+    "src/create_option.rs:90-310",
+    "src/lib.rs:593-623",
+    "src/pm_engine.rs:360-373",
+    "src/pm_engine.rs:415-461",
+    "src/pm_engine.rs:480-488",
+    "src/pricing.rs:41-44",
+    "src/pricing.rs:69-83",
+    "src/pricing.rs:98-107",
+    "src/pricing.rs:110-113",
+    "src/pricing.rs:120-131",
+    "src/pricing.rs:134-145",
+    "src/pricing.rs:153-155",
+    "src/pricing.rs:159-161",
+    "src/pricing.rs:168-195",
+    "src/pricing.rs:513-630",
+    "src/pricing.rs:644-676",
+    "src/pricing.rs:680-684",
+    "src/state/asset.rs:88-97",
+    "src/state/asset.rs:172-174",
+    "src/state/asset.rs:545-547",
+    "src/state/collateral_policy.rs:80-83",
+    "src/state/collateral_policy.rs:85-87",
+    "src/state/collateral_policy.rs:89-100",
+    "src/state/collateral_policy.rs:102-115",
+    "src/validation.rs:44-50",
+    "src/validation.rs:57-64",
+    "src/validation.rs:71-73",
+    "src/validation.rs:78-104",
+    "src/validation.rs:116-144",
+    "src/validation.rs:148-155",
+    "src/validation.rs:184-194",
+    "src/validation.rs:201-207",
+    "src/validation.rs:211-223",
+    "src/validation.rs:234-249",
+    "src/validation.rs:256-273",
+    "src/validation.rs:304-317"
+   ],
+   "id": "r5-074",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "root": "skew/skew-master/programs/skew-master"
+  },
+  {
+   "repo": "SolCharms/xAndria",
+   "type": "unbound",
+   "claim": "In instruction `create_about_me` (src/lib.rs:92-98), no check was found for account `content_data_hash` (src/instructions/create_about_me.rs:25).",
+   "places": [
+    "src/instructions/create_about_me.rs:25",
+    "src/instructions/create_about_me.rs:8-30",
+    "src/instructions/create_about_me.rs:32-58",
+    "src/lib.rs:92-98"
+   ],
+   "id": "r5-075",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "root": "programs/forum"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_verification_at_source` (src/lib.rs:637-642), no check was found for account `remote_token_messenger` (src/verifier/instructions/start_verification_at_source/processor.rs:203).",
+   "places": [
+    "src/verifier/instructions/start_verification_at_source/processor.rs:203",
+    "src/lib.rs:637-642",
+    "src/verifier/instructions/mod.rs:41-44",
+    "src/verifier/instructions/mod.rs:53-64",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:24-87",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:96-223",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:240-242",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:245-267",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:269-311",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:313-336",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:338-416",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:418-466",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:468-556",
+    "src/verifier/state.rs:156-166"
+   ],
+   "id": "r5-076",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "Jayant818/perpPrime",
+   "type": "disagreement",
+   "claim": "State type `UserAccount`, relation `owner == owner.key()`. Always enforced in `place_perp_order` (account `user_account`, src/handlers/place_perp_order.rs:24). Instruction `liquidate_position` also takes this state type as writable (account `user_account`, src/handlers/liquidate_position.rs:16) and does not enforce it.",
+   "places": [
+    "src/handlers/liquidate_position.rs:16",
+    "src/handlers/place_perp_order.rs:24"
+   ],
+   "id": "r5-077",
+   "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+   "root": "programs/perp-prime"
+  },
+  {
+   "repo": "Trong-Tra/TwoPeek",
+   "type": "unknown",
+   "claim": "In instruction `reveal` (src/lib.rs:48-50), the tool could not follow this place, which may hold a check on `owner_base`, `owner_quote`: checked in a form this tool does not follow: `from.amount >= amount` (src/order.rs:166).",
+   "places": [
+    "src/order.rs:166"
+   ],
+   "id": "r5-078",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "root": "program/programs/twopeek"
+  },
+  {
+   "repo": "Nakshatra480/SolFit",
+   "type": "no_signer",
+   "claim": "In instruction `close_cohort` (src/lib.rs:114-116), this instruction moves tokens or lamports, and no account is declared or checked as a signer (other at src/instructions/cohort.rs:133).",
+   "places": [
+    "src/instructions/cohort.rs:133",
+    "src/instructions/cohort.rs:130-143",
+    "src/instructions/cohort.rs:145-206",
+    "src/lib.rs:114-116"
+   ],
+   "id": "r5-079",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "root": "onchain/programs/locked_in"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "unbound",
+   "claim": "In instruction `start_verification_at_source` (src/lib.rs:637-642), no check was found for account `token_messenger` (src/verifier/instructions/start_verification_at_source/processor.rs:200).",
+   "places": [
+    "src/verifier/instructions/start_verification_at_source/processor.rs:200",
+    "src/lib.rs:637-642",
+    "src/verifier/instructions/mod.rs:41-44",
+    "src/verifier/instructions/mod.rs:53-64",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:24-87",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:96-223",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:240-242",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:245-267",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:269-311",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:313-336",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:338-416",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:418-466",
+    "src/verifier/instructions/start_verification_at_source/processor.rs:468-556",
+    "src/verifier/state.rs:156-166"
+   ],
+   "id": "r5-080",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  },
+  {
+   "repo": "unwindfi/unwind-protocol",
+   "type": "unknown",
+   "claim": "In instruction `create_observation` (src/lib.rs:86-91), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:86-91).",
+   "places": [
+    "src/lib.rs:86-91"
+   ],
+   "id": "r5-081",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "root": "programs/unwind"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "unknown",
+   "claim": "In instruction `donate` (src/lib.rs:103-108), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:103-108).",
+   "places": [
+    "src/lib.rs:103-108"
+   ],
+   "id": "r5-082",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "tnywlf/x-nft",
+   "type": "binding",
+   "claim": "In instruction `revoke_access` (src/lib.rs:118-120), account `access` is tied to account `xnft` by PDA seeds, at src/instructions/revoke_access.rs:38-42. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/revoke_access.rs:35",
+    "src/instructions/revoke_access.rs:38-42"
+   ],
+   "id": "r5-083",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "root": "programs/xnft"
+  },
+  {
+   "repo": "smartcontractkit/chainlink-ccip-solana",
+   "type": "binding",
+   "claim": "In instruction `lock_or_burn_tokens` (src/lib.rs:396-401), account `cctp_token_messenger_minter` is tied to account `cctp_event_authority` by PDA seeds, declared on cctp_event_authority, at src/pool/instructions/operations_v1/burn_tokens.rs:217. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/pool/instructions/operations_v1/burn_tokens.rs:173",
+    "src/pool/instructions/operations_v1/burn_tokens.rs:217"
+   ],
+   "id": "r5-084",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "root": "contracts/programs/cctp-token-pool"
+  }
+ ]
+}

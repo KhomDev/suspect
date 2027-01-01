@@ -22,9 +22,7 @@ fn write_tree(dir: &Path, files: &[(&str, &str)]) {
 fn run_map(dir: &Path, json: bool) -> Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_suspect"));
     cmd.args(["map", dir.to_str().unwrap()]);
-    if json {
-        cmd.arg("--json");
-    }
+    cmd.arg(if json { "--json" } else { "--full" });
     cmd.output().expect("spawn suspect map")
 }
 
@@ -63,7 +61,7 @@ fn map_tree(files: &[(&str, &str)]) -> Mapped {
         }
     }
     let value: Value = serde_json::from_str(&json).expect("JSON map parses");
-    assert_eq!(value["schema"], "suspect.map/v1");
+    assert_eq!(value["schema"], "suspect.map/v2");
     Mapped { text, json, value }
 }
 
@@ -128,15 +126,13 @@ fn has_no_signer(ix: &Value) -> bool {
 }
 
 fn unknown_count(m: &Mapped) -> usize {
-    m.text
-        .lines()
-        .find_map(|l| {
-            let l = l.trim_start_matches("blind spot: ");
-            let (n, rest) = l.split_once(' ')?;
-            rest.starts_with("IR Unknown(s)")
-                .then(|| n.parse().unwrap())
-        })
-        .unwrap_or(0)
+    let in_instructions: usize = m.value["instructions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["unresolved"].as_array().unwrap().len())
+        .sum();
+    in_instructions + m.value["not_read"].as_array().unwrap().len()
 }
 
 const LOADER: &[(&str, &str)] = &[(
@@ -681,7 +677,7 @@ fn duplicate_handler_names_in_different_modules_resolve_by_module_path() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|n| n == "drain")),
+            .any(|n| n["instruction"] == "drain")),
         "{d:?}"
     );
 }
@@ -882,7 +878,7 @@ pub struct Vault { pub amount: u64 }
 "#;
     let m = map_tree(&[("src/lib.rs", src)]);
     assert!(
-        m.text.contains("key inequality"),
+        m.text.contains("from_vault.key() != to_vault.key()"),
         "expected key inequality in map text:\n{}",
         m.text
     );

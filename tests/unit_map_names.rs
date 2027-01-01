@@ -19,6 +19,7 @@ fn account(name: &str, kind: AccountKind) -> AccountParam {
 
 fn entry_point(name: &str, accounts: Vec<AccountParam>) -> EntryPoint {
     EntryPoint {
+        checks: None,
         name: name.into(),
         handler: name.into(),
         body_resolved: true,
@@ -143,7 +144,7 @@ fn every_sink_kind_has_a_distinct_stable_name() {
 }
 
 #[test]
-fn a_long_guard_detail_is_truncated_in_the_text_view() {
+fn a_long_guard_detail_is_printed_whole_in_the_full_view() {
     let long = format!("vault == {}", "a".repeat(80));
     let mut p = Program::empty(Framework::Anchor);
     let mut ep = entry_point("go", vec![account("vault", AccountKind::UncheckedAccount)]);
@@ -154,8 +155,7 @@ fn a_long_guard_detail_is_truncated_in_the_text_view() {
     });
     p.entry_points.push(ep);
     let text = map::text(&map::build(&p));
-    assert!(text.contains("..."), "a long detail is truncated: {text}");
-    assert!(!text.contains(&long), "the full detail is not printed");
+    assert!(text.contains(&long), "{text}");
 
     let mut p = Program::empty(Framework::Anchor);
     let mut ep = entry_point("go", vec![account("vault", AccountKind::UncheckedAccount)]);
@@ -221,7 +221,7 @@ fn a_write_is_listed_even_without_a_sink() {
     p.entry_points.push(ep);
     let m = map::build(&p);
     assert_eq!(m.summary.instructions, 1);
-    assert!(map::json(&m).unwrap().contains("suspect.map/v1"));
+    assert!(map::json(&m).unwrap().contains("suspect.map/v2"));
 }
 
 #[test]
@@ -234,5 +234,5 @@ fn an_empty_program_maps_to_an_empty_but_valid_document() {
     assert!(text.contains("cross-instruction disagreements"), "{text}");
     assert!(text.contains("none:"), "{text}");
     let v: serde_json::Value = serde_json::from_str(&map::json(&m).unwrap()).unwrap();
-    assert_eq!(v["schema"], "suspect.map/v1");
+    assert_eq!(v["schema"], "suspect.map/v2");
 }

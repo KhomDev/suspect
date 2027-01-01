@@ -306,6 +306,7 @@ fn build_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: format!("{}::{}", contract.name, func.name),
         body_resolved: true,
@@ -1060,14 +1061,6 @@ fn vy_direct_sender_field(
             if let Some(aliased) = local_aliases.get(target) {
                 return Some(aliased.clone());
             }
-        }
-    }
-    for sv in state_names {
-        let prefix = format!("self.{sv}[");
-        if let Some(idx) = clause.find(&prefix)
-            && clause[idx + prefix.len()..].contains("msg_sender")
-        {
-            return Some(sv.clone());
         }
     }
     None
@@ -1973,7 +1966,7 @@ def drain(recipient: address):
             .unwrap();
         assert!(recipient.unbound);
         assert!(
-            !map.disagreements.is_empty(),
+            !map.minority_relations.is_empty(),
             "withdraw checks owner via helper while drain mutates Vault without owner check"
         );
     }
@@ -2574,7 +2567,7 @@ def initialize(token: address, yield_recipient: address):
                 &BTreeMap::new()
             )
             .as_deref(),
-            Some("balances")
+            None
         );
 
         let params = BTreeSet::new();

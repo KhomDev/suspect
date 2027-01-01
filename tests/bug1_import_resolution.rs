@@ -314,9 +314,8 @@ contract Ownable {
     let m = map::build(&prog);
     let ins = find_ins(&m, "Vault::drain");
     assert!(
-        ins.no_signer.is_some(),
-        "Vault must NOT inherit owner check from unrelated src/helpers/Ownable.sol; ins={:?}",
-        ins
+        ins.signers.is_empty() && ins.no_signer.is_none(),
+        "an unread modifier is neither a caller check nor proof that there is none: Vault must NOT inherit owner check from unrelated src/helpers/Ownable.sol"
     );
     let unknowns = all_unknowns(&prog);
     assert!(
@@ -419,8 +418,8 @@ contract BaseOwn {
     let m = map::build(&prog);
     let ins = find_ins(&m, "Vault::drain");
     assert!(
-        ins.no_signer.is_some(),
-        "must NOT fall back to local BaseOwn"
+        ins.signers.is_empty() && ins.no_signer.is_none(),
+        "an unread modifier is neither a caller check nor proof that there is none: must NOT fall back to local BaseOwn"
     );
     let unknowns = all_unknowns(&prog);
     assert!(
@@ -463,8 +462,8 @@ contract Ownable {
     let m = map::build(&prog);
     let ins = find_ins(&m, "Vault::drain");
     assert!(
-        ins.no_signer.is_some(),
-        "must NOT fall back to local Ownable"
+        ins.signers.is_empty() && ins.no_signer.is_none(),
+        "an unread modifier is neither a caller check nor proof that there is none: must NOT fall back to local Ownable"
     );
     let unknowns = all_unknowns(&prog);
     assert!(

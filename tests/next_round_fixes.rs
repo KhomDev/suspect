@@ -1419,3 +1419,51 @@ module demo::router {
         uncond_ep.guards
     );
 }
+
+fn guards_of_a_call_to_an_assert_helper(call: &str) -> (usize, Vec<String>) {
+    let source = format!(
+        r#"
+module demo::vault {{
+    use std::signer;
+    struct Pool has key {{ value: u64 }}
+    fun assert_admin(sender: &signer) {{
+        assert!(signer::address_of(sender) == @demo, 1);
+    }}
+    public entry fun go(sender: &signer, pool: &mut Pool, flag: bool) {{
+        {call}
+        pool.value = pool.value + 1;
+    }}
+}}
+"#
+    );
+    let program = move_lang::parse_files(&[("sources/vault.move".into(), source)], None);
+    let go = program
+        .entry_points
+        .iter()
+        .find(|e| e.name.contains("go"))
+        .unwrap();
+    (
+        go.guards.len(),
+        go.unknowns.iter().map(|u| u.reason.clone()).collect(),
+    )
+}
+
+#[test]
+fn a_move_assert_helper_called_in_a_branch_is_unknown_and_not_a_guard() {
+    let (guards, unknowns) =
+        guards_of_a_call_to_an_assert_helper("if (flag) { assert_admin(sender); };");
+    assert_eq!(guards, 0);
+    assert!(
+        unknowns
+            .iter()
+            .any(|u| u == "conditional check: assert_admin(..)"),
+        "{unknowns:?}"
+    );
+}
+
+#[test]
+fn twin_a_move_assert_helper_called_on_every_path_is_a_guard() {
+    let (guards, unknowns) = guards_of_a_call_to_an_assert_helper("assert_admin(sender);");
+    assert!(guards > 0);
+    assert!(unknowns.is_empty(), "{unknowns:?}");
+}

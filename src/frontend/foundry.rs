@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod callers;
+
 use super::guard_eval::{self, BoolExpr, GuardEvalResult, RequiredAtom, SyntaxStyle};
 use crate::ir::{
     AccountKind, AccountParam, ArithKind, ArithSite, Constraint, EntryPoint, Framework, Guard,
@@ -72,6 +74,7 @@ struct BodyAnalysis {
     checked_params: BTreeSet<String>,
     called_helpers: BTreeSet<String>,
     called_super: BTreeSet<String>,
+    unconditional_calls: Vec<callers::Call>,
     unknowns: Vec<Unknown>,
 }
 
@@ -221,6 +224,7 @@ pub fn parse_files_with_remappings(
         let modifiers = collect_inherited_modifiers(i, &contracts, &resolved_bases);
         let helpers = collect_inherited_helpers(i, &contracts, &resolved_bases);
         let parent_methods = collect_parent_methods(i, &contracts, &resolved_bases);
+        let functions = callers::Functions::of(i, &contracts, &resolved_bases);
         let state_type_name = qualified_contract_name(c, &name_counts);
 
         for f in &c.functions {
@@ -241,6 +245,7 @@ pub fn parse_files_with_remappings(
                 &modifiers,
                 &helpers,
                 &parent_methods,
+                &functions,
             );
             program.entry_points.push(ep);
         }
@@ -796,6 +801,7 @@ fn build_entry_point(
     modifiers: &BTreeMap<String, ParsedModifier>,
     helpers: &BTreeMap<String, ParsedFunction>,
     parent_methods: &BTreeMap<String, ParsedFunction>,
+    functions: &callers::Functions,
 ) -> EntryPoint {
     let param_names: BTreeSet<String> = func.params.iter().map(|p| p.name.clone()).collect();
     let mut analysis = if func.body_resolved {
@@ -863,6 +869,16 @@ fn build_entry_point(
             }
             merge_analysis(&mut analysis, h_res);
         }
+    }
+
+    if !analysis.caller_authorized {
+        let applied: Vec<&ParsedModifier> = func
+            .modifiers
+            .iter()
+            .filter_map(|(name, _)| modifiers.get(name))
+            .collect();
+        let unresolved = functions.unresolved(&analysis.unconditional_calls, &applied);
+        analysis.unknowns.extend(unresolved);
     }
 
     let mut accounts = Vec::new();
@@ -935,6 +951,7 @@ fn build_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: format!("{state_type_name}::{}", func.name),
         body_resolved: func.body_resolved,
@@ -964,6 +981,7 @@ fn merge_analysis(dst: &mut BodyAnalysis, src: BodyAnalysis) {
     dst.checked_params.extend(src.checked_params);
     dst.called_helpers.extend(src.called_helpers);
     dst.called_super.extend(src.called_super);
+    dst.unconditional_calls.extend(src.unconditional_calls);
     dst.unknowns.extend(src.unknowns);
 }
 
@@ -1152,6 +1170,23 @@ fn find_matching(tokens: &[Tok], open_idx: usize, open: &str, close: &str) -> Op
         }
     }
     None
+}
+
+fn block_after(tokens: &[Tok], word: usize) -> Option<(usize, usize)> {
+    let ends_a_header = |i: &usize| matches!(tokens[*i].text.as_str(), "(" | "{" | ";");
+    let at = (word..tokens.len()).find(ends_a_header)?;
+    match tokens[at].text.as_str() {
+        "(" => block_after(tokens, find_matching(tokens, at, "(", ")")?),
+        "{" => {
+            let close = find_matching(tokens, at, "{", "}")?;
+            if tokens.get(at + 2).is_some_and(|t| t.text == ":") {
+                block_after(tokens, close)
+            } else {
+                Some((at, close))
+            }
+        }
+        _ => None,
+    }
 }
 
 fn parse_contracts(file: &str, tokens: &[Tok]) -> (Vec<ParsedContract>, Vec<Unknown>) {
@@ -1598,6 +1633,7 @@ fn analyze_body(
     let mut local_storage_aliases: BTreeMap<String, (String, bool)> = BTreeMap::new();
     let mut cond_end_stack: Vec<usize> = Vec::new();
     let mut guard_suppress_end: usize = 0;
+    let mut assembly_end: usize = 0;
     let mut seen_early_return = false;
     let mut early_return_guards: Vec<(String, Span)> = Vec::new();
     let mut i = 0usize;
@@ -1664,6 +1700,13 @@ fn analyze_body(
                     span,
                 ));
             } else {
+                res.unconditional_calls
+                    .extend(callers::calls_that_must_agree(
+                        file,
+                        cond_tokens,
+                        true,
+                        &local_sender_aliases,
+                    ));
                 record_guard_via_eval(
                     cond_tokens,
                     true,
@@ -1690,6 +1733,15 @@ fn analyze_body(
             let branch_end = find_branch_end(tokens, branch_start);
             let span = Span::new(file, tokens[i].line, tokens[close].line);
             let cond_str = tokens_to_expr_str(cond_tokens);
+            if !in_cond && branch_reverts(tokens, branch_start) {
+                res.unconditional_calls
+                    .extend(callers::calls_that_must_agree(
+                        file,
+                        cond_tokens,
+                        false,
+                        &local_sender_aliases,
+                    ));
+            }
             if i < guard_suppress_end {
                 cond_end_stack.push(branch_end);
             } else if !in_cond
@@ -1757,23 +1809,16 @@ fn analyze_body(
             cond_end_stack.push(branch_end);
         }
 
-        if t == "try" || t == "catch" {
-            let mut j = i + 1;
-            while j < tokens.len() && tokens[j].text != "{" && tokens[j].text != ";" {
-                if tokens[j].text == "("
-                    && let Some(c) = find_matching(tokens, j, "(", ")")
-                {
-                    j = c + 1;
-                } else {
-                    j += 1;
-                }
-            }
-            if j < tokens.len()
-                && tokens[j].text == "{"
-                && let Some(close) = find_matching(tokens, j, "{", "}")
-            {
-                cond_end_stack.push((close + 1).min(tokens.len()));
-            }
+        if t == "try" && !in_cond {
+            let (calls, unknown) = callers::in_a_try(file, tokens, i, &local_sender_aliases);
+            res.unconditional_calls.extend(calls);
+            res.unknowns.extend(unknown);
+        }
+
+        if matches!(t, "try" | "catch")
+            && let Some((_, close)) = block_after(tokens, i)
+        {
+            cond_end_stack.push(close);
         }
 
         if (t == "for" || t == "while")
@@ -1812,7 +1857,7 @@ fn analyze_body(
                     span: span.clone(),
                 });
                 if indexes_sender || extra_sender {
-                    res.caller_authorized = true;
+                    res.caller_authorized |= cond_end_stack.is_empty();
                     res.guards.push(Guard {
                         kind: GuardKind::KeyEq,
                         detail: format!("self.{sv}[msg_sender] scoped mutation"),
@@ -1838,6 +1883,19 @@ fn analyze_body(
             && (tokens[i + 1].text == "{" || tokens[i + 1].text == "(")
         {
             let span = Span::new(file, tokens[i].line, tokens[i].line);
+            let opens = (i..tokens.len()).find(|at| tokens[*at].text == "{");
+            assembly_end = opens
+                .and_then(|open| find_matching(tokens, open, "{", "}"))
+                .unwrap_or(tokens.len());
+            if !in_cond && tokens[i..assembly_end].iter().any(|t| t.text == "caller") {
+                res.unknowns.push(Unknown::at(
+                    format!(
+                        "{}inline assembly that reads the caller",
+                        callers::CALLER_CHECK_NOT_RESOLVED
+                    ),
+                    span.clone(),
+                ));
+            }
             res.unknowns
                 .push(Unknown::at("inline assembly block not analyzed", span));
         }
@@ -1995,6 +2053,14 @@ fn analyze_body(
             });
         }
 
+        if !in_cond
+            && i >= assembly_end
+            && !is_conditional_call_site(tokens, i)
+            && let Some(call) = callers::call_at(file, tokens, i, &local_sender_aliases, false)
+        {
+            res.unconditional_calls.push(call);
+        }
+
         if is_ident_word(t)
             && i + 1 < tokens.len()
             && tokens[i + 1].text == "("
@@ -2039,7 +2105,7 @@ fn analyze_body(
                     span: span.clone(),
                 });
                 if indexes_msg_sender {
-                    res.caller_authorized = true;
+                    res.caller_authorized |= cond_end_stack.is_empty();
                     res.guards.push(Guard {
                         kind: GuardKind::KeyEq,
                         detail: format!("self.{t}[msg_sender] scoped mutation"),
@@ -2157,24 +2223,10 @@ fn slice_has_top_level_revert(tokens: &[Tok]) -> bool {
             i = find_branch_end(tokens, i + 1);
             continue;
         }
-        if t == "try" || t == "catch" {
-            let mut j = i + 1;
-            while j < tokens.len() && tokens[j].text != "{" && tokens[j].text != ";" {
-                if tokens[j].text == "("
-                    && let Some(c) = find_matching(tokens, j, "(", ")")
-                {
-                    j = c + 1;
-                } else {
-                    j += 1;
-                }
-            }
-            if j < tokens.len()
-                && tokens[j].text == "{"
-                && let Some(close) = find_matching(tokens, j, "{", "}")
-            {
-                i = close + 1;
-                continue;
-            }
+        if matches!(t, "try" | "catch")
+            && let Some((_, close)) = block_after(tokens, i)
+        {
+            i = i.max(close);
         }
         if t == "{"
             && let Some(close) = find_matching(tokens, i, "{", "}")
@@ -2271,24 +2323,10 @@ fn extract_sol_branch(
             j = find_branch_end(slice, j + 1);
             continue;
         }
-        if t == "try" || t == "catch" {
-            let mut k = j + 1;
-            while k < slice.len() && slice[k].text != "{" && slice[k].text != ";" {
-                if slice[k].text == "("
-                    && let Some(c) = find_matching(slice, k, "(", ")")
-                {
-                    k = c + 1;
-                } else {
-                    k += 1;
-                }
-            }
-            if k < slice.len()
-                && slice[k].text == "{"
-                && let Some(close) = find_matching(slice, k, "{", "}")
-            {
-                j = close + 1;
-                continue;
-            }
+        if matches!(t, "try" | "catch")
+            && let Some((_, close)) = block_after(slice, j)
+        {
+            j = j.max(close);
         }
         j += 1;
     }
@@ -2515,7 +2553,6 @@ fn plain_param_copy(
     if out.is_empty() { None } else { Some(out) }
 }
 
-#[cfg(test)]
 fn split_top_level_op<'a>(cond: &'a [Tok], op: &str) -> Vec<&'a [Tok]> {
     let mut parts = Vec::new();
     let mut depth = 0usize;
@@ -2725,32 +2762,6 @@ fn sol_canon_term(
     compact
 }
 
-fn sol_mapping_sender_state_field(
-    expr: &str,
-    state_names: &BTreeSet<String>,
-    sender_aliases: &BTreeSet<String>,
-) -> Option<String> {
-    let compact: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
-    for sv in state_names {
-        let prefix = format!("{sv}[");
-        if let Some(pos) = compact.find(&prefix) {
-            let left_ok = pos == 0
-                || !(compact.as_bytes()[pos - 1].is_ascii_alphanumeric()
-                    || compact.as_bytes()[pos - 1] == b'_');
-            if left_ok {
-                let rest = &compact[pos + prefix.len()..];
-                if let Some(close) = rest.find(']') {
-                    let inner = &rest[..close];
-                    if sol_mentions_sender_str(inner, sender_aliases) {
-                        return Some(sv.clone());
-                    }
-                }
-            }
-        }
-    }
-    None
-}
-
 fn format_sol_str(expr: &str, state_names: &BTreeSet<String>) -> String {
     let mut out = expr
         .replace("msg.sender", "msg_sender")
@@ -2877,12 +2888,6 @@ fn apply_sol_guard_eval(
                     let other_clean = guard_eval::strip_outer_parens(other).trim();
                     if state_names.contains(other_clean) {
                         res.caller_auth_fields.insert(other_clean.to_string());
-                    } else if let Some(sv) = sol_mapping_sender_state_field(
-                        other_clean,
-                        state_names,
-                        local_sender_aliases,
-                    ) {
-                        res.caller_auth_fields.insert(sv);
                     }
                     res.guards.push(Guard {
                         kind: GuardKind::Signer,
@@ -2895,13 +2900,6 @@ fn apply_sol_guard_eval(
                     && (sol_mentions_sender_str(lhs, local_sender_aliases)
                         || sol_mentions_sender_str(rhs, local_sender_aliases))
                 {
-                    if let Some(sv) = sol_mapping_sender_state_field(
-                        &format!("{lhs} != {rhs}"),
-                        state_names,
-                        local_sender_aliases,
-                    ) {
-                        res.caller_auth_fields.insert(sv);
-                    }
                     res.guards.push(Guard {
                         kind: GuardKind::Signer,
                         detail,
@@ -2933,11 +2931,6 @@ fn apply_sol_guard_eval(
                 }
                 let detail = format_sol_str(s, state_names);
                 if sol_mentions_sender_str(s, local_sender_aliases) {
-                    if let Some(sv) =
-                        sol_mapping_sender_state_field(s, state_names, local_sender_aliases)
-                    {
-                        res.caller_auth_fields.insert(sv);
-                    }
                     res.guards.push(Guard {
                         kind: GuardKind::Signer,
                         detail,
@@ -3086,7 +3079,7 @@ contract Vault {
             .unwrap();
         assert!(recipient.unbound);
         assert!(
-            !map.disagreements.is_empty(),
+            !map.minority_relations.is_empty(),
             "withdraw checks owner while sweep mutates Vault without owner check"
         );
     }

@@ -1268,6 +1268,7 @@ fn build_dispatch_arm_entry_point(
             }
             FnResolution::Ambiguous(amb_name) => {
                 let mut ep = EntryPoint {
+                    checks: None,
                     name: ep_name,
                     handler: format!("{}::{callee_display}", entry_fn.name),
                     body_resolved: false,
@@ -1303,6 +1304,7 @@ fn build_dispatch_arm_entry_point(
             }
             FnResolution::UnresolvedImport(imp_path) => {
                 let mut ep = EntryPoint {
+                    checks: None,
                     name: ep_name,
                     handler: format!("{}::{callee_display}", entry_fn.name),
                     body_resolved: false,
@@ -1340,6 +1342,7 @@ fn build_dispatch_arm_entry_point(
             }
             FnResolution::ImportDepthLimit(_) => {
                 let mut ep = EntryPoint {
+                    checks: None,
                     name: ep_name,
                     handler: format!("{}::{callee_display}", entry_fn.name),
                     body_resolved: false,
@@ -1377,6 +1380,7 @@ fn build_dispatch_arm_entry_point(
             }
             FnResolution::Missing => {
                 let mut ep = EntryPoint {
+                    checks: None,
                     name: ep_name,
                     handler: format!("{}::{callee_display}", entry_fn.name),
                     body_resolved: false,
@@ -1820,6 +1824,7 @@ fn finalize_entry_point(
     }
 
     EntryPoint {
+        checks: None,
         name: ep_name.to_string(),
         handler: handler.to_string(),
         body_resolved: true,

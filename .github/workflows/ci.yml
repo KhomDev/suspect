@@ -120,13 +120,13 @@ jobs:
       - run: cargo llvm-cov --all-targets --fail-under-lines 85
 
   mutants:
-    name: mutants (${{ github.event.inputs.mutants_mode || 'diff' }}, shard ${{ matrix.shard }} of 12)
+    name: mutants (${{ github.event.inputs.mutants_mode || 'diff' }}, shard ${{ matrix.shard }} of 20)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -140,6 +140,8 @@ jobs:
       - name: Mutate a slice of the changed lines
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/scripts/memlimit-test-runner.sh
+          CARGO_INCREMENTAL: "1"
+          CARGO_PROFILE_DEV_DEBUG: "0"
         run: |
           # Pull request: diff against origin/main.
           # Push to main: diff against the commit before the push.
@@ -148,7 +150,7 @@ jobs:
           SHARD="${{ matrix.shard }}/${{ strategy.job-total }}"
           echo "mutants mode: $MODE (shard $SHARD)"
           if [ "$MODE" = "full" ]; then
-            cargo mutants --shard "$SHARD" --timeout 60 --jobs 2
+            cargo mutants --shard "$SHARD" --timeout 120 --jobs 2
             exit 0
           fi
 
@@ -174,8 +176,10 @@ jobs:
             exit 0
           fi
 
-          TOTAL_MUTANTS=$(cargo mutants --in-diff "$DIFF_FILE" --list 2>/dev/null | grep -c '^src/' || true)
-          SHARD_MUTANTS=$(cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --list 2>/dev/null | grep -c '^src/' || true)
+          cargo mutants --in-diff "$DIFF_FILE" --list > /tmp/all_mutants.txt
+          cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --list > /tmp/shard_mutants.txt
+          TOTAL_MUTANTS=$(grep -c '^src/' /tmp/all_mutants.txt || true)
+          SHARD_MUTANTS=$(grep -c '^src/' /tmp/shard_mutants.txt || true)
           if [ "$TOTAL_MUTANTS" -eq 0 ] || [ "$SHARD_MUTANTS" -eq 0 ]; then
             MSG="### Mutation shard ${SHARD}: Skipped (0 mutants in diff for this shard; ${TOTAL_MUTANTS} total in diff — nothing tested)"
             echo "$MSG"
@@ -184,7 +188,17 @@ jobs:
           fi
 
           echo "### Mutation shard ${SHARD}: Testing ${SHARD_MUTANTS} of ${TOTAL_MUTANTS} mutants in diff" >> "$GITHUB_STEP_SUMMARY"
-          cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --timeout 60 --jobs 2
+          cargo mutants --in-diff "$DIFF_FILE" --shard "$SHARD" --timeout 120 --jobs 2
+      - name: Keep the list of survivors
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: |
+            mutants.out/missed.txt
+            mutants.out/timeout.txt
+            mutants.out/caught.txt
+          if-no-files-found: ignore
 
   panel:
     name: real-code panel

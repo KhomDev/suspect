@@ -1,15 +1,15 @@
 [package]
 name = "suspect"
-version = "0.4.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.95"
 license-file = "LICENSE"
 repository = "https://github.com/KhomDev/suspect"
 homepage = "https://khomdev.org/tools"
-description = "Account-constraint map for Solana, Foundry (Solidity), Titanoboa/Moccasin (Vyper), Move (Sui & Aptos), and CosmWasm smart contracts. Never a verdict. Offline and deterministic."
+description = "Shows which checks bind each account in a Solana Anchor program, and which checks a change removes. Offline, no verdicts. Other frameworks are experimental."
 readme = "README.md"
-keywords = ["solana", "solidity", "vyper", "move", "static-analysis"]
-categories = ["command-line-utilities", "development-tools::testing"]
+keywords = ["solana", "anchor", "security", "static-analysis", "audit"]
+categories = ["command-line-utilities", "development-tools"]
 # The benchmark harness is repository material, not part of the published
 # library: `eval/` holds corpus tooling and per-round measurement scripts, and
 # the corpus itself is cloned at run time into a gitignored directory. Keeping it
@@ -21,7 +21,8 @@ exclude = [
     "mutants.out/",
     ".commandcode/",
     "gh-runs.txt",
-    "docs/assets/",
+    "docs/history/",
+    "*.local.md",
     ".github/",
     ".cargo/",
     "deny.toml",
@@ -50,10 +51,10 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 syn = { version = "2.0.119", features = ["full", "parsing", "printing", "extra-traits", "visit", "visit-mut"] }
 walkdir = "2"
+tempfile = "3.27.0"
 
 [dev-dependencies]
 proptest = { version = "1.6.0", default-features = false, features = ["std"] }
-tempfile = "3.27.0"
 
 [workspace]
 resolver = "3"

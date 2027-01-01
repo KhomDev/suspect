@@ -84,11 +84,19 @@ contract Vault {
         role_neq.no_signer.is_none(),
         "require(roles[msg.sender] != 0) must still authorize caller"
     );
-    assert!(has_constraint(
+    assert!(!has_constraint(
         role_neq,
         "self",
         "self.roles == msg_sender.key()"
     ));
+    assert!(
+        role_neq
+            .accounts
+            .iter()
+            .flat_map(|a| &a.guards)
+            .any(|g| g.detail.contains("roles") && g.detail.contains("msg_sender")),
+        "the lookup itself is still listed"
+    );
 }
 
 #[test]
@@ -228,7 +236,7 @@ def role_mapping_neq(to: address):
 
     let role_neq = find_ins(&m, "role_mapping_neq");
     assert!(role_neq.no_signer.is_none());
-    assert!(has_constraint(
+    assert!(!has_constraint(
         role_neq,
         "self",
         "self.roles == msg_sender.key()"

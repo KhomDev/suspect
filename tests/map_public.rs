@@ -42,7 +42,7 @@ fn expand(base: &Path, pattern: &str) -> Vec<PathBuf> {
 fn measure(dir: &Path) -> Option<Value> {
     let (program, _w) = load_program(dir, FrameworkChoice::Auto).ok()?;
     let m = map::build(&program);
-    let text = map::text(&m);
+    let text = map::text(&m).replace(env!("CARGO_PKG_VERSION"), "VERSION");
     Some(json!({
         "sha256": sha256::hex(&sha256::digest(text.as_bytes())),
         "instructions": m.summary.instructions,

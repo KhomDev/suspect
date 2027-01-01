@@ -1,8 +1,8 @@
 # Mutant survivors (B6)
 
 `cargo-mutants` runs in CI over the files changed since `origin/main`, split into
-twelve shards (R5: `cargo mutants --shard k/12`, which deals the mutants of every changed file round-robin; the earlier
-split by file (`i % 4`) left one job with 985 of about 2,100 mutants and hit the 60-minute limit). A red shard means at
+twenty shards since 1.0 (twelve before; `cargo mutants --shard k/20` deals the mutants of every changed file round-robin; the
+earlier split by file (`i % 4`) left one job with 985 of about 2,100 mutants and hit the 60-minute limit). A red shard means at
 least one surviving mutant (`MISSED`). This file records what is known about the
 survivors, what was added to kill them, and which ones are judged equivalent.
 
@@ -638,3 +638,36 @@ The engineering condition "zero unexplained mutants" (Â§11, base prompt) is **
 met** at `17afb7e`, and this document no longer claims otherwise. The R4 head
 adds `src/map.rs`, `tests/map.rs` and the two rank features, which carry their own
 new mutants; the next mutants run must be read at the same granularity.
+
+# 1.0: the diff run of `52763578127` (commit `c66c190`)
+
+2,349 mutants of the lines changed since `main`: 2,278 were caught and 71 were not. None of the 71 was excluded.
+
+| what was done | count |
+|---|---|
+| a new case in `tests/engine_cases.txt`, `tests/map_facts.rs`, `tests/caller_checks.rs`, `tests/diff_lines.rs` or `tests/diff.rs` | 58 |
+| the code could not matter, or was written more simply, so it is gone | 13 |
+
+Two of the cases showed defects, not only missing tests: a condition was lost after a block with a name, and a Solidity `try`
+that depends on the caller was printed as "no signer". Both are fixed. One simplification that looked safe
+(`partly` in `status`) changed 24 accounts of a public program from "sometimes" to "unbound"; it was taken back and
+`tests/map_facts.rs` now holds that shape.
+
+The 52 exclusions in `src/frontend/foundry.rs` moved with their lines. Their proofs are unchanged.
+
+# 1.0: the diff run of `52772319881` (commit `465f7f3`)
+
+2,374 mutants of the lines changed since `main`: 2,339 were caught, 29 were not, and 6 made a loop that never ended. None of
+the 35 was excluded.
+
+| where | count | what was done |
+|---|---|---|
+| Anchor engine and map | 11 | nine by new cases in `tests/engine_cases.txt` and a stricter test in `tests/map_facts.rs`; one condition removed and one index sum written without arithmetic, because neither could matter |
+| Solidity frontend | 24 | the search for the block of a `try` has no loop and no arithmetic now; new cases in `tests/caller_checks.rs` |
+
+Rewriting that search showed a defect: the options in `try x.f{gas: 1}(..)` were read as the block. The 10-minute fuzz run on
+the same commit (`52772986740`) found another: a program with two instructions of one name differed from itself in
+`suspect diff`. Both are fixed, with tests in `tests/caller_checks.rs` and `tests/diff.rs`.
+
+The run after it (`52789488799`, commit `823bd06`) caught 2,364 of 2,368. Two of the last four only made the diff slower, so the
+comparison they changed is gone; the other two are now caught by a test in `tests/map_facts.rs`.

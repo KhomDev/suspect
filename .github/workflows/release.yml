@@ -1,0 +1,140 @@
+name: release
+
+# A tag builds the programs and prepares a draft release. A person publishes the draft.
+# A pull request that changes this file builds the same archives and publishes nothing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "Cargo.toml"
+      - "server.json"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  versions:
+    name: one version everywhere
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Cargo.toml, Cargo.lock, server.json, the changelog and the tag agree
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, tomllib
+          version = tomllib.load(open("Cargo.toml", "rb"))["package"]["version"]
+          lock = next(p for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "suspect")
+          server = json.load(open("server.json", encoding="utf-8"))
+          found = {"Cargo.lock": lock["version"], "server.json": server["version"]}
+          found.update({f"server.json package {i}": p["version"] for i, p in enumerate(server["packages"])})
+          if os.environ["TAG"]:
+              found["tag"] = os.environ["TAG"].removeprefix("v")
+          wrong = {place: other for place, other in found.items() if other != version}
+          assert not wrong, f"Cargo.toml says {version}, but {wrong}"
+          release = re.escape(version.split("-")[0])
+          assert re.search(rf"^## \[{release}\]", open("CHANGELOG.md", encoding="utf-8").read(), re.M), "no changelog section"
+          print(version)
+          PY
+
+  build:
+    name: ${{ matrix.target }}
+    needs: versions
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-apple-darwin, os: macos-15 }
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked --target "${{ matrix.target }}"
+      - name: Run what was built
+        run: |
+          bin="target/${{ matrix.target }}/release"
+          "$bin/suspect" --version
+          "$bin/suspect" map examples/two-withdraws | grep "not in: withdraw_fees"
+          "$bin/suspect" diff examples/vault-anchor-fixed examples/vault-anchor | grep "checks removed"
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"release","version":"1"}}}' \
+            | "$bin/suspect-mcp" | grep '"serverInfo"'
+      - name: Pack
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')"
+          name="suspect-$version-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          bin="target/${{ matrix.target }}/release"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "$bin/suspect.exe" "$bin/suspect-mcp.exe" LICENSE README.md "dist/$name/"
+            (cd dist && 7z a "$name.zip" "$name" > /dev/null)
+          else
+            cp "$bin/suspect" "$bin/suspect-mcp" LICENSE README.md "dist/$name/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+          fi
+          rm -r "dist/$name"
+          ls -l dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  checksums:
+    name: checksums
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: SHA-256 sums
+        run: |
+          test "$(ls dist | wc -l)" -eq 4
+          (cd dist && sha256sum suspect-* > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  draft:
+    name: draft release
+    if: github.ref_type == 'tag'
+    needs: checksums
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-files
+          path: dist
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          flags="--draft --verify-tag"
+          case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" $flags --title "$GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md dist/*

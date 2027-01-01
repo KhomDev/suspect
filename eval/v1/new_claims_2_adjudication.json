@@ -1,0 +1,10 @@
+{
+ "n-034": {
+  "label": "wrong",
+  "reason": "src/instructions/do_execute_multisig_flow.rs:50-55 refuses a caller that is not an owner as soon as one meta is the caller, so the check is made when some meta equals the caller. The text says that no meta differs from the caller: with the metas [caller, other] the check is made and the text denies it."
+ },
+ "n-036": {
+  "label": "wrong",
+  "reason": "src/instructions/do_execute_multisig_flow.rs:50-55 refuses a caller that is not an owner as soon as one meta is the caller, so the check is made when some meta equals the caller. The text says that no meta differs from the caller: with the metas [caller, other] the check is made and the text denies it."
+ }
+}

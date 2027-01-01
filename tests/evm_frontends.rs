@@ -251,7 +251,7 @@ fn suspect_mcp_stdio_roundtrip_and_server_json_valid() {
     )
     .unwrap();
     let parsed: Value = serde_json::from_str(&manifest).unwrap();
-    assert_eq!(parsed["name"], "io.github.khomdev/suspect");
+    assert_eq!(parsed["name"], "io.github.KhomDev/suspect");
     assert_eq!(parsed["packages"][0]["transport"]["type"], "stdio");
 
     let dir = tempdir().unwrap();

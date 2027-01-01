@@ -1,0 +1,1120 @@
+{
+ "suspect_commit": "415518daa42a894d56afea84836d8f90c03146a7",
+ "drawn_per_type": {
+  "binding": 20,
+  "unbound": 20,
+  "disagreement": 20,
+  "no_signer": 1,
+  "unknown": 20
+ },
+ "claims": [
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "disagreement",
+   "claim": "State type `ChildAllocation`, relation `child_vault == child_vault.key()`. Always enforced in `allocate` (account `child_allocation`, src/instructions/allocate.rs:38); `harvest` (account `child_allocation`, src/instructions/harvest.rs:32); `deallocate` (account `child_allocation`, src/instructions/deallocate.rs:38); `rebalance` (account `child_allocation`, src/instructions/rebalance.rs:40). Instruction `update_weights` also takes this state type as writable (account `child_allocation`, src/instructions/update_weights.rs:16) and does not enforce it.",
+   "places": [
+    "src/instructions/update_weights.rs:16",
+    "src/instructions/allocate.rs:38",
+    "src/instructions/harvest.rs:32",
+    "src/instructions/deallocate.rs:38"
+   ],
+   "id": "r2-001",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "unknown",
+   "claim": "In instruction `set_holder_group_max` (src/lib.rs:92-98), the tool could not follow this place, which may hold a check on `authority_wallet_role`: checked in a form this tool does not follow: `authority_wallet_role.has_role(Roles::TransferAdmin)` (src/instructions/transfer_restrictions/set_holder_group_max.rs:11).",
+   "places": [
+    "src/instructions/transfer_restrictions/set_holder_group_max.rs:11"
+   ],
+   "id": "r2-002",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "unknown",
+   "claim": "In instruction `repay_vault` (src/lib.rs:2142-2181), the tool could not follow this place, which may hold a check on `assets_list`, `collateral`, `exchange_authority`, `owner`, `state`, `synthetic`, `token_program`, `user_token_account_repay`, `vault`, `vault_entry`: an `#[access_control(..)]` argument could not be read (src/lib.rs:2141).",
+   "places": [
+    "src/lib.rs:2141"
+   ],
+   "id": "r2-003",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "disagreement",
+   "claim": "State type `Pool`, relation `authority == authority.key()`. Always enforced in `pause` (account `pool`, src/lib.rs:683); `unpause` (account `pool`, src/lib.rs:719); `authorize_funder` (account `pool`, src/lib.rs:783); `deauthorize_funder` (account `pool`, src/lib.rs:783); `close_pool` (account `pool`, src/lib.rs:912). Instruction `create_user` also takes this state type as writable (account `pool`, src/lib.rs:653) and does not enforce it.",
+   "places": [
+    "src/lib.rs:653",
+    "src/lib.rs:683",
+    "src/lib.rs:719",
+    "src/lib.rs:783"
+   ],
+   "id": "r2-004",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "binding",
+   "claim": "In instruction `enforce_transfer_restrictions` (src/lib.rs:127-129), account `security_associated_account_to` is tied to account `transfer_rule` by PDA seeds, declared on transfer_rule, at src/contexts/enforce_transfer_restrictions.rs:57-62. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/contexts/enforce_transfer_restrictions.rs:47",
+    "src/contexts/enforce_transfer_restrictions.rs:57-62"
+   ],
+   "id": "r2-005",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "unbound",
+   "claim": "In instruction `create_bucket` (src/lib.rs:20-36), no check was found for account `rebalance_authority` (src/context.rs:69).",
+   "places": [
+    "src/context.rs:69",
+    "src/context.rs:28-86",
+    "src/context.rs:361-377",
+    "src/instructions/create_bucket.rs:7-31",
+    "src/lib.rs:20-36",
+    "src/state/bucket.rs:44-51",
+    "src/state/issue_authority.rs:10-12",
+    "src/state/withdraw_authority.rs:10-12"
+   ],
+   "id": "r2-006",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "RohanKapurDEV/orion",
+   "type": "binding",
+   "claim": "In instruction `close_payment_config` (src/lib.rs:84-90), account `merchant_authority` is tied to account `init_authority` by PDA seeds, at src/instructions/close_payment_config.rs:10. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/close_payment_config.rs:10"
+   ],
+   "id": "r2-007",
+   "commit": "a029868ee56161b90589bbe3ddc629aa3a42ddaf",
+   "root": "programs/recurring"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `pending_vault == pending_vault.key()`. Always enforced in `approve_request` (account `vault`, src/instructions/approve_request.rs:62); `cancel_queued_deposit_request` (account `vault` with `asset_pending_vault`, src/extensions/subscription_queue/instructions/cancel_queued_deposit_request.rs:51); `create_deposit_request` (account `vault`, src/instructions/create_deposit_request.rs:60). Instruction `claim` also takes this state type as writable (account `vault`, src/instructions/claim.rs:47) and enforces it only sometimes: the optional account `pending_vault` is given.",
+   "places": [
+    "src/instructions/claim.rs:47",
+    "src/instructions/approve_request.rs:62",
+    "src/extensions/subscription_queue/instructions/cancel_queued_deposit_request.rs:51",
+    "src/instructions/create_deposit_request.rs:60"
+   ],
+   "id": "r2-008",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "unknown",
+   "claim": "In instruction `create_item_class` (src/lib.rs:299-465), the tool could not follow this place, which may hold a check on `item_class`: checked in a form this tool does not follow: `key == remaining_accounts[2].key` (src/utils.rs:1171).",
+   "places": [
+    "src/utils.rs:1171"
+   ],
+   "id": "r2-009",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "binding",
+   "claim": "In instruction `borrow_vault` (src/lib.rs:2002-2070), account `collateral_price_feed` is tied to account `vault` by field equality, at src/context.rs:1157. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:1157"
+   ],
+   "id": "r2-010",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "raresloth/carbon",
+   "type": "unbound",
+   "claim": "In instruction `buy_virtual` (src/lib.rs:57-64), no check was found for account `collection_edition` (src/instructions/buy_virtual.rs:62).",
+   "places": [
+    "src/instructions/buy_virtual.rs:62",
+    "src/instructions/buy_virtual.rs:22-116",
+    "src/instructions/buy_virtual.rs:128-224",
+    "src/lib.rs:57-64",
+    "src/state/collection_config.rs:56-75",
+    "src/state/listing.rs:131-137",
+    "src/state/listing.rs:139-150",
+    "src/state/mint_record.rs:20-31",
+    "src/util/checks.rs:10-12",
+    "src/util/checks.rs:14-22",
+    "src/util/checks.rs:24-31",
+    "src/util/checks.rs:33-38",
+    "src/util/checks.rs:56-62",
+    "src/util/checks.rs:64-71",
+    "src/util/checks.rs:73-91",
+    "src/util/mint.rs:20-112",
+    "src/util/transfer.rs:11-48",
+    "src/util/transfer.rs:50-114",
+    "src/util/transfer.rs:116-153",
+    "src/util/transfer.rs:156-253",
+    "src/util/transfer.rs:255-361"
+   ],
+   "id": "r2-011",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "repo": "RohanKapurDEV/orion",
+   "type": "unbound",
+   "claim": "In instruction `transfer_merchant_authority` (src/lib.rs:24-29), no check was found for account `proposed_authority` (src/instructions/transfer_merchant_authority.rs:17).",
+   "places": [
+    "src/instructions/transfer_merchant_authority.rs:17",
+    "src/instructions/transfer_merchant_authority.rs:6-19",
+    "src/instructions/transfer_merchant_authority.rs:21-28",
+    "src/lib.rs:24-29"
+   ],
+   "id": "r2-012",
+   "commit": "a029868ee56161b90589bbe3ddc629aa3a42ddaf",
+   "root": "programs/recurring"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "unbound",
+   "claim": "In instruction `set_admin` (src/lib.rs:1498-1504), no check was found for account `new_admin` (src/context.rs:443).",
+   "places": [
+    "src/context.rs:443",
+    "src/context.rs:434-444",
+    "src/lib.rs:1498-1504",
+    "src/lib.rs:2657-2661"
+   ],
+   "id": "r2-013",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "unknown",
+   "claim": "In instruction `approve_request` (src/lib.rs:71-76), the tool could not follow this place, which may hold a check on `vault`: the body of method `get_fee` is not in this source tree (src/extensions/fee/processor.rs:105-107).",
+   "places": [
+    "src/extensions/fee/processor.rs:105-107"
+   ],
+   "id": "r2-014",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "proxycapital/solana-civ",
+   "type": "binding",
+   "claim": "In instruction `initialize_game` (src/lib.rs:19-25), account `player` is tied to account `game` by PDA seeds, declared on game, at src/instructions/game.rs:502. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/game.rs:508",
+    "src/instructions/game.rs:502"
+   ],
+   "id": "r2-015",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "root": "programs/solciv"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "unbound",
+   "claim": "In instruction `initialize_pool` (src/lib.rs:87-130), no check was found for account `authority` (src/lib.rs:589).",
+   "places": [
+    "src/lib.rs:589",
+    "src/lib.rs:87-130",
+    "src/lib.rs:588-648"
+   ],
+   "id": "r2-016",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "disagreement",
+   "claim": "State type `Build`, relation `builder == builder.key()`. Always enforced in `add_ingredient_pnft` (account `build`, src/instructions/add_ingredient_pnft.rs:48); `add_ingredient_spl` (account `build`, src/instructions/add_ingredient_spl.rs:25); `receive_item` (account `build`, src/instructions/receive_item.rs:45); `return_ingredient_pnft` (account `build`, src/instructions/return_ingredient_pnft.rs:49); `return_ingredient_spl` (account `build`, src/instructions/return_ingredient_spl.rs:26); `destroy_ingredient_spl` (account `build`, src/instructions/destroy_ingredient_spl.rs:24); `close_build` (account `build`, src/instructions/close_build.rs:8). Instruction `add_payment` also takes this state type as writable (account `build`, src/instructions/add_payment.rs:10) and does not enforce it.",
+   "places": [
+    "src/instructions/add_payment.rs:10",
+    "src/instructions/add_ingredient_pnft.rs:48",
+    "src/instructions/add_ingredient_spl.rs:25",
+    "src/instructions/receive_item.rs:45"
+   ],
+   "id": "r2-017",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "wormhole-foundation/multigov",
+   "type": "unbound",
+   "claim": "In instruction `update_governance_authority` (src/lib.rs:116-120), no check was found for account `new_authority` (src/context.rs:437).",
+   "places": [
+    "src/context.rs:437",
+    "src/context.rs:432-439",
+    "src/lib.rs:116-120"
+   ],
+   "id": "r2-018",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "unknown",
+   "claim": "In instruction `initialize_deposit_fee` (src/lib.rs:89-94), the tool could not follow this place, which may hold a check on `vault`: checked in a form this tool does not follow: `entry_type != 0` (src/extensions/tlv.rs:145).",
+   "places": [
+    "src/extensions/tlv.rs:145"
+   ],
+   "id": "r2-019",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "disagreement",
+   "claim": "State type `TransferRestrictionData`, relation `access_control_account == authority_wallet_role.access_control`. Always enforced in `initialize_transfer_restriction_group` (account `transfer_restriction_data`, src/contexts/initialize_transfer_restriction_group.rs:40); `initialize_transfer_restriction_holder` (account `transfer_restriction_data`, src/contexts/initialize_transfer_restriction_holder.rs:43); `initialize_holder_group` (account `transfer_restriction_data`, src/contexts/initialize_holder_group.rs:55); `revoke_holder` (account `transfer_restriction_data`, src/contexts/revoke_holder.rs:30); `revoke_holder_group` (account `transfer_restriction_data`, src/contexts/revoke_holder_group.rs:52); `initialize_default_security_accounts` (account `transfer_restriction_data`, src/contexts/initialize_default_security_accounts.rs:87); `set_address_permission` (account `transfer_restriction_data`, src/contexts/set_address_permission.rs:126). Instruction `pause` also takes this state type as writable (account `transfer_restriction_data`, src/contexts/pause.rs:14) and does not enforce it.",
+   "places": [
+    "src/contexts/pause.rs:14",
+    "src/contexts/initialize_transfer_restriction_group.rs:40",
+    "src/contexts/initialize_transfer_restriction_holder.rs:43",
+    "src/contexts/initialize_holder_group.rs:55"
+   ],
+   "id": "r2-020",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "proxycapital/solana-civ",
+   "type": "unknown",
+   "claim": "In instruction `create_gems` (src/lib.rs:103-110), the tool could not follow this place, which may hold a check on `metadata_account`, `mint_account`: checked in a form this tool does not follow: `metadata_account.key() == find_metadata_account(mint_account.key()).0` (src/instructions/mint.rs:103).",
+   "places": [
+    "src/instructions/mint.rs:103"
+   ],
+   "id": "r2-021",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "root": "programs/solciv"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "binding",
+   "claim": "In instruction `redeem` (src/lib.rs:151-158), account `withdraw_authority` is tied to account `common.bucket` by PDA seeds, at src/context.rs:256-259. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:255",
+    "src/context.rs:256-259"
+   ],
+   "id": "r2-022",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "RohanKapurDEV/orion",
+   "type": "binding",
+   "claim": "In instruction `withdraw_from_merchant_token_account` (src/lib.rs:70-82), account `payment_token_account` is tied to account `merchant_authority` by cpi-callee spl_token::transfer, at src/instructions/withdraw_from_merchant_token_account.rs:83. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/withdraw_from_merchant_token_account.rs:36",
+    "src/instructions/withdraw_from_merchant_token_account.rs:83"
+   ],
+   "id": "r2-023",
+   "commit": "a029868ee56161b90589bbe3ddc629aa3a42ddaf",
+   "root": "programs/recurring"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "disagreement",
+   "claim": "State type `SecurityAssociatedAccount`, relation `holder == holder_group_current.holder`. Always enforced in `update_wallet_group` (account `security_associated_account`, src/contexts/update_wallet_group.rs:66). Instruction `revoke_security_associated_account` also takes this state type as writable (account `security_associated_account`, src/contexts/revoke_security_associated_account.rs:14) and does not enforce it.",
+   "places": [
+    "src/contexts/revoke_security_associated_account.rs:14",
+    "src/contexts/update_wallet_group.rs:66"
+   ],
+   "id": "r2-024",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "cubik-so/v2",
+   "type": "binding",
+   "claim": "In instruction `project_create` (src/lib.rs:18-21), account `create_key` is tied to account `project_account` by PDA seeds, declared on project_account, at src/instructions/project_create.rs:24. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/project_create.rs:19",
+    "src/instructions/project_create.rs:24"
+   ],
+   "id": "r2-025",
+   "commit": "478f558696bc07db62d2d1ccbc88d54588f72fc6",
+   "root": "programs/cubik"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "binding",
+   "claim": "In instruction `approve_request` (src/lib.rs:71-76), account `vault_token_account` is tied to account `vault` by token authority, at src/instructions/approve_request.rs:55. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/approve_request.rs:51",
+    "src/instructions/approve_request.rs:55"
+   ],
+   "id": "r2-026",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "unbound",
+   "claim": "In instruction `execute_transaction` (src/lib.rs:25-27), no check was found for account `owner_delegate` (src/contexts/execute_transfer_hook.rs:25).",
+   "places": [
+    "src/contexts/execute_transfer_hook.rs:25",
+    "src/contexts/execute_transfer_hook.rs:7-55",
+    "src/instructions/transfer_hook/execute.rs:14-100",
+    "src/lib.rs:25-27",
+    "src/utils.rs:95-101"
+   ],
+   "id": "r2-027",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (src/lib.rs:134-138), the tool could not follow this place, which may hold a check on `oracle`: the body of method `gt` is not in this source tree (src/state/oracle/mod.rs:69).",
+   "places": [
+    "src/state/oracle/mod.rs:69"
+   ],
+   "id": "r2-028",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "disagreement",
+   "claim": "State type `ChildAllocation`, relation `child_shares_account == allocator_child_shares_account.key()`. Always enforced in `allocate` (account `child_allocation`, src/instructions/allocate.rs:61); `harvest` (account `child_allocation`, src/instructions/harvest.rs:53); `deallocate` (account `child_allocation`, src/instructions/deallocate.rs:52); `rebalance` (account `child_allocation`, src/instructions/rebalance.rs:63). Instruction `remove_child` also takes this state type as writable (account `child_allocation`, src/instructions/remove_child.rs:51) and enforces it only sometimes: child_allocation.child_shares_account != Pubkey::default().",
+   "places": [
+    "src/instructions/remove_child.rs:51",
+    "src/instructions/allocate.rs:61",
+    "src/instructions/harvest.rs:53",
+    "src/instructions/deallocate.rs:52"
+   ],
+   "id": "r2-029",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "disagreement",
+   "claim": "State type `HolderGroup`, relation `holder == holder.key()`. Always enforced in `initialize_security_associated_account` (account `holder_group`, src/contexts/initialize_security_associated_account.rs:42); `revoke_security_associated_account` (account `holder_group`, src/contexts/revoke_security_associated_account.rs:33); `revoke_holder_group` (account `holder_group`, src/contexts/revoke_holder_group.rs:28); `set_address_permission` (account `holder_group_new` with `transfer_restriction_holder`, src/contexts/set_address_permission.rs:74). Instruction `set_address_permission` also takes this state type as writable (account `holder_group_current`, src/contexts/set_address_permission.rs:86) and does not enforce it.",
+   "places": [
+    "src/contexts/set_address_permission.rs:86",
+    "src/contexts/initialize_security_associated_account.rs:42",
+    "src/contexts/revoke_security_associated_account.rs:33",
+    "src/contexts/revoke_holder_group.rs:28"
+   ],
+   "id": "r2-030",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "unknown",
+   "claim": "In instruction `initialize_extra_account_meta_list` (src/lib.rs:29-33), the tool could not follow this place, which may hold a check on `authority_wallet_role`: checked in a form this tool does not follow: `authority_wallet_role.has_role(Roles::ContractAdmin)` (src/instructions/transfer_hook/initialize_extra_meta_list.rs:13-16).",
+   "places": [
+    "src/instructions/transfer_hook/initialize_extra_meta_list.rs:13-16"
+   ],
+   "id": "r2-031",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "raresloth/carbon",
+   "type": "unbound",
+   "claim": "In instruction `buy_virtual` (src/lib.rs:57-64), no check was found for account `edition` (src/instructions/buy_virtual.rs:47).",
+   "places": [
+    "src/instructions/buy_virtual.rs:47",
+    "src/instructions/buy_virtual.rs:22-116",
+    "src/instructions/buy_virtual.rs:128-224",
+    "src/lib.rs:57-64",
+    "src/state/collection_config.rs:56-75",
+    "src/state/listing.rs:131-137",
+    "src/state/listing.rs:139-150",
+    "src/state/mint_record.rs:20-31",
+    "src/util/checks.rs:10-12",
+    "src/util/checks.rs:14-22",
+    "src/util/checks.rs:24-31",
+    "src/util/checks.rs:33-38",
+    "src/util/checks.rs:56-62",
+    "src/util/checks.rs:64-71",
+    "src/util/checks.rs:73-91",
+    "src/util/mint.rs:20-112",
+    "src/util/transfer.rs:11-48",
+    "src/util/transfer.rs:50-114",
+    "src/util/transfer.rs:116-153",
+    "src/util/transfer.rs:156-253",
+    "src/util/transfer.rs:255-361"
+   ],
+   "id": "r2-032",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "repo": "raresloth/carbon",
+   "type": "binding",
+   "claim": "In instruction `close_mint_record` (src/lib.rs:86-88), account `mint` is tied to account `mint_record` by field equality, declared on mint_record, at src/instructions/close_mint_record.rs:42. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/close_mint_record.rs:14",
+    "src/instructions/close_mint_record.rs:42"
+   ],
+   "id": "r2-033",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "no_signer",
+   "claim": "In instruction `skip_canceled_queue_request` (src/lib.rs:240-242), tokens or lamports move (other at src/extensions/fifo_queues/skip_canceled_queue_request.rs:17) and no account is declared or checked as a signer.",
+   "places": [
+    "src/extensions/fifo_queues/skip_canceled_queue_request.rs:17",
+    "src/extensions/fifo_queues/fifo_queue.rs:69-96",
+    "src/extensions/fifo_queues/skip_canceled_queue_request.rs:13-31",
+    "src/extensions/fifo_queues/skip_canceled_queue_request.rs:37-50",
+    "src/extensions/request_extensions.rs:82-93",
+    "src/extensions/tlv.rs:13-28",
+    "src/extensions/tlv.rs:81-83",
+    "src/extensions/tlv.rs:104-138",
+    "src/extensions/vault_extensions.rs:110-120",
+    "src/extensions/vault_extensions.rs:125-136",
+    "src/lib.rs:240-242"
+   ],
+   "id": "r2-034",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "binding",
+   "claim": "In instruction `allocate` (src/lib.rs:31-33), account `child_program` is tied to account `child_vault` by program owner, declared on child_vault, at src/instructions/allocate.rs:39. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/allocate.rs:43",
+    "src/instructions/allocate.rs:39"
+   ],
+   "id": "r2-035",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "unknown",
+   "claim": "In instruction `create_item_class` (src/lib.rs:299-465), the tool could not follow this place, which may hold a check on `parent`: the body of method `set_inherited` is not in this source tree (src/utils.rs:916).",
+   "places": [
+    "src/utils.rs:916"
+   ],
+   "id": "r2-036",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "unbound",
+   "claim": "In instruction `end_item_activation` (src/lib.rs:1484-1572), no check was found for account `receiver` (src/lib.rs:2866).",
+   "places": [
+    "src/lib.rs:2866",
+    "src/lib.rs:1484-1572",
+    "src/lib.rs:2820-2870",
+    "src/utils.rs:44-51",
+    "src/utils.rs:53-59",
+    "src/utils.rs:466-472",
+    "src/utils.rs:587-613",
+    "src/utils.rs:643-829",
+    "src/utils.rs:1093-1110",
+    "src/utils.rs:1112-1117",
+    "src/utils.rs:1119-1142",
+    "src/utils.rs:1144-1150",
+    "src/utils.rs:1152-1168",
+    "src/utils.rs:1170-1176",
+    "src/utils.rs:1178-1184",
+    "src/utils.rs:1186-1221",
+    "src/utils.rs:1311-1334",
+    "src/utils.rs:1851-1898",
+    "src/utils.rs:1920-2001"
+   ],
+   "id": "r2-037",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "binding",
+   "claim": "In instruction `start_build` (src/lib.rs:1981-1983), account `recipe` is tied to account `item_class` by PDA seeds, at src/instructions/start_build.rs:20. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/start_build.rs:20"
+   ],
+   "id": "r2-038",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "disagreement",
+   "claim": "State type `ChildAllocation`, relation `child_vault == child_vault.key()`. Always enforced in `allocate` (account `child_allocation`, src/instructions/allocate.rs:38); `harvest` (account `child_allocation`, src/instructions/harvest.rs:32); `deallocate` (account `child_allocation`, src/instructions/deallocate.rs:38); `rebalance` (account `child_allocation`, src/instructions/rebalance.rs:40). Instruction `remove_child` also takes this state type as writable (account `child_allocation`, src/instructions/remove_child.rs:19) and does not enforce it.",
+   "places": [
+    "src/instructions/remove_child.rs:19",
+    "src/instructions/allocate.rs:38",
+    "src/instructions/harvest.rs:32",
+    "src/instructions/deallocate.rs:38"
+   ],
+   "id": "r2-039",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "disagreement",
+   "claim": "State type `Pool`, relation `authority == authority.key()`. Always enforced in `pause` (account `pool`, src/lib.rs:683); `unpause` (account `pool`, src/lib.rs:719); `authorize_funder` (account `pool`, src/lib.rs:783); `deauthorize_funder` (account `pool`, src/lib.rs:783); `close_pool` (account `pool`, src/lib.rs:912). Instruction `close_user` also takes this state type as writable (account `pool`, src/lib.rs:879) and does not enforce it.",
+   "places": [
+    "src/lib.rs:879",
+    "src/lib.rs:683",
+    "src/lib.rs:719",
+    "src/lib.rs:783"
+   ],
+   "id": "r2-040",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "binding",
+   "claim": "In instruction `initialize` (src/lib.rs:19-21), account `shares_mint` is tied to account `allocator_vault` by field equality, at src/instructions/initialize.rs:37. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/initialize.rs:30",
+    "src/instructions/initialize.rs:37"
+   ],
+   "id": "r2-041",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "binding",
+   "claim": "In instruction `initialize_security_associated_account` (src/lib.rs:65-71), account `holder` is tied to account `holder_group` by field equality, declared on holder_group, at src/contexts/initialize_security_associated_account.rs:42. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/contexts/initialize_security_associated_account.rs:35",
+    "src/contexts/initialize_security_associated_account.rs:42"
+   ],
+   "id": "r2-042",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "cubik-so/v2",
+   "type": "unbound",
+   "claim": "In instruction `project_create` (src/lib.rs:18-21), no check was found for account `treasury` (src/instructions/project_create.rs:33).",
+   "places": [
+    "src/instructions/project_create.rs:33",
+    "src/instructions/project_create.rs:15-46",
+    "src/instructions/project_create.rs:49-118",
+    "src/lib.rs:18-21"
+   ],
+   "id": "r2-043",
+   "commit": "478f558696bc07db62d2d1ccbc88d54588f72fc6",
+   "root": "programs/cubik"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "disagreement",
+   "claim": "State type `Pool`, relation `x_token_pool_vault == x_token_pool_vault.key()`. Always enforced in `pause` (account `pool`, src/lib.rs:684). Instruction `unpause` also takes this state type as writable (account `pool`, src/lib.rs:717) and does not enforce it.",
+   "places": [
+    "src/lib.rs:717",
+    "src/lib.rs:684"
+   ],
+   "id": "r2-044",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "unbound",
+   "claim": "In instruction `rebalance` (src/lib.rs:114-122), no check was found for account `user_authority` (src/context.rs:163).",
+   "places": [
+    "src/context.rs:163",
+    "src/context.rs:127-195",
+    "src/context.rs:466-489",
+    "src/context.rs:492-529",
+    "src/context.rs:531-547",
+    "src/instructions/rebalance.rs:16-100",
+    "src/instructions/rebalance.rs:103-130",
+    "src/instructions/rebalance.rs:139-169",
+    "src/instructions/rebalance.rs:171-208",
+    "src/instructions/rebalance.rs:213-244",
+    "src/lib.rs:114-122",
+    "src/util.rs:26-28",
+    "src/util.rs:67-77"
+   ],
+   "id": "r2-045",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "disagreement",
+   "claim": "State type `ItemClass`, relation `parent == parent_class.key()`. Always enforced in `drain_item_class` (account `item_class`, src/lib.rs:2595). Instruction `update_item_class` also takes this state type as writable (account `item_class`, src/utils.rs:1171) and enforces it only sometimes: parent.key() != System::id().",
+   "places": [
+    "src/utils.rs:1171",
+    "src/lib.rs:2595"
+   ],
+   "id": "r2-046",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "unbound",
+   "claim": "In instruction `rebalance` (src/lib.rs:114-122), no check was found for account `output_b_fees` (src/context.rs:176).",
+   "places": [
+    "src/context.rs:176",
+    "src/context.rs:127-195",
+    "src/context.rs:466-489",
+    "src/context.rs:492-529",
+    "src/context.rs:531-547",
+    "src/instructions/rebalance.rs:16-100",
+    "src/instructions/rebalance.rs:103-130",
+    "src/instructions/rebalance.rs:139-169",
+    "src/instructions/rebalance.rs:171-208",
+    "src/instructions/rebalance.rs:213-244",
+    "src/lib.rs:114-122",
+    "src/util.rs:26-28",
+    "src/util.rs:67-77"
+   ],
+   "id": "r2-047",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "unbound",
+   "claim": "In instruction `item_artifact_join_namespace` (src/lib.rs:1772-1810), no check was found for account `namespace` (src/lib.rs:2878).",
+   "places": [
+    "src/lib.rs:2878",
+    "src/lib.rs:1772-1810",
+    "src/lib.rs:2873-2885",
+    "src/utils.rs:1901-1911",
+    "src/utils.rs:2003-2026"
+   ],
+   "id": "r2-048",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "binding",
+   "claim": "In instruction `initialize_pool` (src/lib.rs:87-130), account `pool` is tied to account `pool_signer` by PDA seeds, declared on pool_signer, at src/lib.rs:637-639. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:644",
+    "src/lib.rs:637-639"
+   ],
+   "id": "r2-049",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "raresloth/carbon",
+   "type": "unknown",
+   "claim": "In instruction `buy_nft` (src/lib.rs:50-55), the tool could not follow this place, which may hold a check on `mint`: checked in a form this tool does not follow: `mint.is_initialized()` (src/util/checks.rs:66).",
+   "places": [
+    "src/util/checks.rs:66"
+   ],
+   "id": "r2-050",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "unbound",
+   "claim": "In instruction `init` (src/lib.rs:191-248), no check was found for account `admin` (src/context.rs:880).",
+   "places": [
+    "src/context.rs:880",
+    "src/context.rs:875-886",
+    "src/decimal.rs:12-14",
+    "src/decimal.rs:24-26",
+    "src/decimal.rs:39-44",
+    "src/decimal.rs:45-50",
+    "src/lib.rs:191-248"
+   ],
+   "id": "r2-051",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "upsideos/upsideos-solana-rwa",
+   "type": "disagreement",
+   "claim": "State type `TransferRestrictionData`, relation `access_control_account == access_control_account.key()`. Always enforced in `set_holder_max` (account `transfer_restriction_data`, src/contexts/set_holder_max.rs:26); `set_lockup_escrow_account` (account `transfer_restriction_data`, src/contexts/set_lockup_escrow_account.rs:41); `set_address_permission` (account `transfer_restriction_data`, src/contexts/set_address_permission.rs:138). Instruction `pause` also takes this state type as writable (account `transfer_restriction_data`, src/contexts/pause.rs:14) and does not enforce it.",
+   "places": [
+    "src/contexts/pause.rs:14",
+    "src/contexts/set_holder_max.rs:26",
+    "src/contexts/set_lockup_escrow_account.rs:41",
+    "src/contexts/set_address_permission.rs:138"
+   ],
+   "id": "r2-052",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "root": "programs/transfer-restrictions"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "binding",
+   "claim": "In instruction `close_user` (src/lib.rs:450-454), account `user` is tied to account `owner` by field equality, at src/lib.rs:884. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/lib.rs:881",
+    "src/lib.rs:884"
+   ],
+   "id": "r2-053",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "wormhole-foundation/multigov",
+   "type": "binding",
+   "claim": "In instruction `create_vesting` (src/lib.rs:729-737), account `global_config` is tied to account `admin` by field equality, declared on admin, at src/contexts/create_vesting.rs:13. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/contexts/create_vesting.rs:40",
+    "src/contexts/create_vesting.rs:13"
+   ],
+   "id": "r2-054",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "binding",
+   "claim": "In instruction `update_rebalance_authority` (src/lib.rs:43-50), account `bucket` is tied to account `authority` by field equality, at src/context.rs:118. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:111",
+    "src/context.rs:118"
+   ],
+   "id": "r2-055",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "disagreement",
+   "claim": "State type `Bucket`, relation `authority == authority.key()`. Always enforced in `update_rebalance_authority` (account `bucket`, src/context.rs:118); `authorize_collateral` (account `bucket`, src/context.rs:118); `remove_collateral` (account `bucket`, src/context.rs:118); `set_collateral_allocations` (account `bucket`, src/context.rs:118). Instruction `rebalance` also takes this state type as writable (account `bucket`, src/context.rs:132) and does not enforce it.",
+   "places": [
+    "src/context.rs:132",
+    "src/context.rs:118"
+   ],
+   "id": "r2-056",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "proxycapital/solana-civ",
+   "type": "binding",
+   "claim": "In instruction `move_unit` (src/lib.rs:42-44), account `player` is tied to account `player_account` by field equality, declared on player_account, at src/instructions/unit.rs:432. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/unit.rs:434",
+    "src/instructions/unit.rs:432"
+   ],
+   "id": "r2-057",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "root": "programs/solciv"
+  },
+  {
+   "repo": "cubik-so/v2",
+   "type": "unbound",
+   "claim": "In instruction `sponsor_create_custody` (src/lib.rs:124-130), no check was found for account `program_config_pda` (src/instructions/sponsor_create_custody.rs:37).",
+   "places": [
+    "src/instructions/sponsor_create_custody.rs:37",
+    "src/instructions/sponsor_create_custody.rs:16-55",
+    "src/instructions/sponsor_create_custody.rs:58-67",
+    "src/instructions/sponsor_create_custody.rs:70-151",
+    "src/lib.rs:124-130"
+   ],
+   "id": "r2-058",
+   "commit": "478f558696bc07db62d2d1ccbc88d54588f72fc6",
+   "root": "programs/cubik"
+  },
+  {
+   "repo": "cubik-so/v2",
+   "type": "disagreement",
+   "claim": "State type `EventTeam`, relation `authority == authority.key()`. Always enforced in `event_update` (account `event_team_account`, src/instructions/event_update.rs:16); `event_team_create` (account `event_team_account`, src/instructions/event_team_create.rs:44-48); `event_participant_invite` (account `event_team_account` with `team`, src/instructions/event_participant_invite.rs:9); `event_participant_update` (account `event_team_account` with `team`, src/instructions/event_participant_update.rs:14). Instruction `event_team_close` also takes this state type as writable (account `to_close_event_team_account`, src/instructions/event_team_close.rs:12) and does not enforce it.",
+   "places": [
+    "src/instructions/event_team_close.rs:12",
+    "src/instructions/event_update.rs:16",
+    "src/instructions/event_team_create.rs:44-48",
+    "src/instructions/event_participant_invite.rs:9"
+   ],
+   "id": "r2-059",
+   "commit": "478f558696bc07db62d2d1ccbc88d54588f72fc6",
+   "root": "programs/cubik"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "unbound",
+   "claim": "In instruction `init` (src/lib.rs:191-248), no check was found for account `exchange_authority` (src/context.rs:881).",
+   "places": [
+    "src/context.rs:881",
+    "src/context.rs:875-886",
+    "src/decimal.rs:12-14",
+    "src/decimal.rs:24-26",
+    "src/decimal.rs:39-44",
+    "src/decimal.rs:45-50",
+    "src/lib.rs:191-248"
+   ],
+   "id": "r2-060",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "wormhole-foundation/multigov",
+   "type": "unknown",
+   "claim": "In instruction `receive_message` (src/lib.rs:804-875), the tool could not follow this place, which may hold a check on `posted_vaa`: the body of method `emitter_chain` is not in this source tree (src/context.rs:662).",
+   "places": [
+    "src/context.rs:662"
+   ],
+   "id": "r2-061",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `authority == authority.key()`. Always enforced in `initialize_vault` (account `vault`, src/instructions/initialize_vault.rs:15); `invite_new_authority` (account `vault`, src/instructions/invite_new_authority.rs:16); `update_vault` (account `vault`, src/instructions/update_vault.rs:23); `update_vault_nav` (account `vault`, src/instructions/update_nav.rs:11); `approve_request` (account `vault`, src/instructions/approve_request.rs:39); `reject_request` (account `vault`, src/instructions/reject_request.rs:40); `initialize_deposit_fee` (account `vault`, src/extensions/fee/instructions/initialize_deposit_fee.rs:27); `initialize_withdrawal_fee` (account `vault`, src/extensions/fee/instructions/initialize_withdrawal_fee.rs:27); `update_deposit_fee` (account `vault`, src/extensions/vault_extensions.rs:75); `update_withdrawal_fee` (account `vault`, src/extensions/vault_extensions.rs:75); `initialize_pausable_subscriptions` (account `vault`, src/extensions/pausable_subscriptions/instructions/initialize_pausable_subscriptions.rs:28); `update_pausable_subscriptions` (account `vault`, src/extensions/vault_extensions.rs:75); `initialize_pausable_redemptions` (account `vault`, src/extensions/pausable_redemptions/instructions/initialize_pausable_redemptions.rs:26); `update_pausable_redemptions` (account `vault`, src/extensions/vault_extensions.rs:75); `initialize_min_subscription` (account `vault`, src/extensions/min_subscription/instructions/initialize_min_subscription.rs:27); `update_min_subscription` (account `vault`, src/extensions/vault_extensions.rs:75); `initialize_min_redemption` (account `vault`, src/extensions/min_redemption/instructions/initialize_min_redemption.rs:27); `update_min_redemption` (account `vault`, src/extensions/vault_extensions.rs:75); `initialize_subscription_queue` (account `vault`, src/extensions/subscription_queue/instructions/initialize_subscription_queue.rs:23); `initialize_redemption_queue` (account `vault`, src/extensions/redemption_queue/instructions/initialize_redemption_queue.rs:23); `withdraw_assets` (account `vault`, src/instructions/withdraw_assets.rs:18). Instruction `cancel_request` also takes this state type as writable (account `vault`, src/instructions/cancel_request.rs:26) and does not enforce it.",
+   "places": [
+    "src/instructions/cancel_request.rs:26",
+    "src/instructions/initialize_vault.rs:15",
+    "src/instructions/invite_new_authority.rs:16",
+    "src/instructions/update_vault.rs:23"
+   ],
+   "id": "r2-062",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "disagreement",
+   "claim": "State type `ItemClassV1`, relation `authority == authority.key()`. Always enforced in `create_recipe` (account `item_class`, src/instructions/create_recipe.rs:18). Instruction `start_build` also takes this state type as writable (account `item_class`, src/instructions/start_build.rs:23) and does not enforce it.",
+   "places": [
+    "src/instructions/start_build.rs:23",
+    "src/instructions/create_recipe.rs:18"
+   ],
+   "id": "r2-063",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "unbound",
+   "claim": "In instruction `withdraw` (src/lib.rs:118-120), no check was found for account `owner` (src/instructions/withdraw.rs:22).",
+   "places": [
+    "src/instructions/withdraw.rs:22",
+    "src/instructions/withdraw.rs:18-65",
+    "src/instructions/withdraw.rs:67-189",
+    "src/lib.rs:118-120",
+    "src/math.rs:10-28",
+    "src/math.rs:31-49",
+    "src/utils.rs:112-255",
+    "src/utils.rs:257-284",
+    "src/utils.rs:287-295",
+    "src/utils.rs:298-306"
+   ],
+   "id": "r2-064",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "unbound",
+   "claim": "In instruction `initialize` (src/lib.rs:19-21), no check was found for account `curator` (src/instructions/initialize.rs:16).",
+   "places": [
+    "src/instructions/initialize.rs:16",
+    "src/instructions/initialize.rs:12-60",
+    "src/instructions/initialize.rs:62-118",
+    "src/lib.rs:19-21"
+   ],
+   "id": "r2-065",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "raresloth/carbon",
+   "type": "unknown",
+   "claim": "In instruction `buy_nft` (src/lib.rs:50-55), the tool could not follow this place, which may hold a check on `buyer_token_account`: checked in a form this tool does not follow: `buyer_token_account.is_initialized()` (src/util/checks.rs:66).",
+   "places": [
+    "src/util/checks.rs:66"
+   ],
+   "id": "r2-066",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "root": "carbon-anchor/programs/carbon"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "binding",
+   "claim": "In instruction `create_vault_entry` (src/lib.rs:1934-1963), account `vault_entry` is tied to account `owner` by PDA seeds, at src/context.rs:1059. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/context.rs:1059"
+   ],
+   "id": "r2-067",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "wormhole-foundation/multigov",
+   "type": "unbound",
+   "claim": "In instruction `update_vesting_admin` (src/lib.rs:129-133), no check was found for account `new_vesting_admin` (src/context.rs:462).",
+   "places": [
+    "src/context.rs:462",
+    "src/context.rs:457-464",
+    "src/lib.rs:129-133"
+   ],
+   "id": "r2-068",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "unknown",
+   "claim": "In instruction `stake` (src/lib.rs:210-247), the tool could not follow this place, which may hold a check on `pool`, `user`: the body of method `user_earned_amount` is not in this source tree (src/lib.rs:63).",
+   "places": [
+    "src/lib.rs:63"
+   ],
+   "id": "r2-069",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "Synthetify/synthetify-protocol",
+   "type": "unknown",
+   "claim": "In instruction `withdraw_vault` (src/lib.rs:2073-2139), the tool could not follow this place, which may hold a check on `assets_list`, `collateral_price_feed`: the body of method `sub` is not in this source tree (src/math.rs:297).",
+   "places": [
+    "src/math.rs:297"
+   ],
+   "id": "r2-070",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "root": "programs/exchange"
+  },
+  {
+   "repo": "wormhole-foundation/multigov",
+   "type": "unknown",
+   "claim": "In instruction `receive_message` (src/lib.rs:804-875), the tool could not follow this place, which may hold a check on `posted_vaa`: checked in a form this tool does not follow: `posted_vaa.emitter_address() == message_executor.hub_dispatcher` (src/context.rs:673).",
+   "places": [
+    "src/context.rs:673"
+   ],
+   "id": "r2-071",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "root": "solana/programs/staking"
+  },
+  {
+   "repo": "bucket-dao/bucket-program",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (src/lib.rs:134-138), the tool could not follow this place, which may hold a check on `oracle`: the body of `from_bytes_mut` is not in this source tree (src/state/oracle/pyth.rs:146).",
+   "places": [
+    "src/state/oracle/pyth.rs:146"
+   ],
+   "id": "r2-072",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "root": "programs/bucket-program"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "disagreement",
+   "claim": "State type `Request`, relation `owner == args.owner`. Always enforced in `approve_request` (account `request`, src/instructions/approve_request.rs:156); `reject_request` (account `request`, src/instructions/reject_request.rs:167). Instruction `claim` also takes this state type as writable (account `request`, src/instructions/claim.rs:140) and enforces it only sometimes: one of: request.operator == user.key() || request.owner == user.key().",
+   "places": [
+    "src/instructions/claim.rs:140",
+    "src/instructions/approve_request.rs:156",
+    "src/instructions/reject_request.rs:167"
+   ],
+   "id": "r2-073",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "proxycapital/solana-civ",
+   "type": "unknown",
+   "claim": "In instruction `create_gems` (src/lib.rs:103-110), the tool could not follow this place, which may hold a check on `mint_account`: the body of `find_metadata_account` is not in this source tree (src/instructions/mint.rs:103).",
+   "places": [
+    "src/instructions/mint.rs:103"
+   ],
+   "id": "r2-074",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "root": "programs/solciv"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "unknown",
+   "claim": "In instruction `mint` (src/lib.rs:114-116), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (src/lib.rs:114-116).",
+   "places": [
+    "src/lib.rs:114-116"
+   ],
+   "id": "r2-075",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "unbound",
+   "claim": "In instruction `close_pool` (src/lib.rs:457-583), no check was found for account `refundee` (src/lib.rs:901).",
+   "places": [
+    "src/lib.rs:901",
+    "src/lib.rs:457-583",
+    "src/lib.rs:900-939"
+   ],
+   "id": "r2-076",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "solanabr/solana-vault-standard",
+   "type": "unknown",
+   "claim": "In instruction `harvest` (src/lib.rs:39-41), the tool could not follow this place, which may hold a check on `child_shares_mint`, `child_vault`: checked in a form this tool does not follow: `child_shares_mint.key() == expected_shares_mint` (src/instructions/harvest.rs:100-104).",
+   "places": [
+    "src/instructions/harvest.rs:100-104"
+   ],
+   "id": "r2-077",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "root": "programs/svs-9"
+  },
+  {
+   "repo": "raindrops-protocol/raindrops",
+   "type": "binding",
+   "claim": "In instruction `receive_item` (src/lib.rs:2010-2012), account `build` is tied to account `item_mint` by field equality, at src/instructions/receive_item.rs:46. Enforced always (on every path that succeeds).",
+   "places": [
+    "src/instructions/receive_item.rs:43",
+    "src/instructions/receive_item.rs:46"
+   ],
+   "id": "r2-078",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "root": "rust/item"
+  },
+  {
+   "repo": "solana-foundation/vault",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `pending_vault == pending_vault.key()`. Always enforced in `approve_request` (account `vault`, src/instructions/approve_request.rs:62); `cancel_queued_deposit_request` (account `vault` with `asset_pending_vault`, src/extensions/subscription_queue/instructions/cancel_queued_deposit_request.rs:51); `create_deposit_request` (account `vault`, src/instructions/create_deposit_request.rs:60). Instruction `cancel_request` also takes this state type as writable (account `vault`, src/instructions/cancel_request.rs:55) and enforces it only sometimes: the optional account `asset_pending_vault` is given.",
+   "places": [
+    "src/instructions/cancel_request.rs:55",
+    "src/instructions/approve_request.rs:62",
+    "src/extensions/subscription_queue/instructions/cancel_queued_deposit_request.rs:51",
+    "src/instructions/create_deposit_request.rs:60"
+   ],
+   "id": "r2-079",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "root": "programs/async_vault"
+  },
+  {
+   "repo": "step-finance/reward-pool",
+   "type": "unknown",
+   "claim": "In instruction `stake` (src/lib.rs:210-247), the tool could not follow this place, which may hold a check on `pool`: the body of method `reward_per_token` is not in this source tree (src/lib.rs:53).",
+   "places": [
+    "src/lib.rs:53"
+   ],
+   "id": "r2-080",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "root": "programs/reward-pool"
+  },
+  {
+   "repo": "proxycapital/solana-civ",
+   "type": "disagreement",
+   "claim": "State type `Game`, relation `player == player.key()`. Always enforced in `move_unit` (account `game`, src/instructions/unit.rs:430); `found_city` (account `game`, src/instructions/unit.rs:419); `upgrade_tile` (account `game`, src/instructions/unit.rs:456); `attack_unit` (account `game`, src/instructions/unit.rs:466); `attack_city` (account `game`, src/instructions/unit.rs:478); `end_turn` (account `game`, src/instructions/game.rs:515); `close_game` (account `game`, src/instructions/game.rs:527). Instruction `initialize_player` also takes this state type as writable (account `game`, src/instructions/player.rs:71) and does not enforce it.",
+   "places": [
+    "src/instructions/player.rs:71",
+    "src/instructions/unit.rs:430",
+    "src/instructions/unit.rs:419",
+    "src/instructions/unit.rs:456"
+   ],
+   "id": "r2-081",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "root": "programs/solciv"
+  }
+ ]
+}

@@ -12,6 +12,7 @@ fuzz/corpus/**/crash-*
 # local scratch
 /tmp
 *.local.md
+*.local.html
 
 # python tooling
 __pycache__/
