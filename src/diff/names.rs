@@ -67,11 +67,9 @@ fn collect(tokens: TokenStream, out: &mut Names) {
         match token {
             TokenTree::Group(group) => collect(group.stream(), out),
             TokenTree::Ident(_) => {
-                let has_a_type = matches!(
-                    tokens.peek(),
-                    Some(TokenTree::Punct(p)) if p.as_char() == ':' && p.spacing() == Spacing::Alone
-                );
-                if has_a_type || DECLARES_THE_NEXT_WORD.contains(&before.as_str()) {
+                if is_a_single_colon(tokens.peek())
+                    || DECLARES_THE_NEXT_WORD.contains(&before.as_str())
+                {
                     out.declared.insert(word.clone());
                 }
                 out.used.insert(word.clone());
@@ -80,6 +78,77 @@ fn collect(tokens: TokenStream, out: &mut Names) {
         }
         before = word;
     }
+}
+
+const A_KEY: &str = "Pubkey";
+const NUMBERS_AND_FLAGS: [&str; 11] = [
+    "u8", "u16", "u32", "u64", "u128", "i8", "i16", "i32", "i64", "i128", "bool",
+];
+
+pub(super) struct Keys {
+    names: BTreeSet<String>,
+}
+
+impl Keys {
+    pub(super) fn of(program: &Program) -> Self {
+        let (mut names, mut others) = (BTreeSet::new(), BTreeSet::new());
+        for (_, source) in &program.sources {
+            if let Ok(tokens) = source.parse::<TokenStream>() {
+                sort_by_type(tokens, &mut names, &mut others);
+            }
+        }
+        names.retain(|name| !others.contains(name));
+        Keys { names }
+    }
+
+    pub(super) fn are_compared_in(&self, comparison: &str) -> bool {
+        [" == ", " != "]
+            .iter()
+            .filter_map(|operator| comparison.split_once(operator))
+            .any(|(left, right)| self.is_one(left) || self.is_one(right))
+    }
+
+    fn is_one(&self, side: &str) -> bool {
+        let element_of = side
+            .strip_suffix(']')
+            .and_then(|list| list.rsplit_once('['))
+            .map_or(side, |(list, _)| list);
+        side.ends_with(".key()")
+            || side.ends_with("::ID")
+            || side.ends_with("::id()")
+            || words(element_of)
+                .last()
+                .is_some_and(|name| self.names.contains(*name))
+    }
+}
+
+fn sort_by_type(tokens: TokenStream, keys: &mut BTreeSet<String>, others: &mut BTreeSet<String>) {
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        match token {
+            TokenTree::Group(group) => sort_by_type(group.stream(), keys, others),
+            TokenTree::Ident(name) if is_a_single_colon(tokens.peek()) => {
+                let type_words: TokenStream =
+                    tokens.clone().skip(1).take_while(is_in_a_type).collect();
+                let type_text = type_words.to_string();
+                let type_words = words(&type_text);
+                if type_words.contains(&A_KEY) {
+                    keys.insert(name.to_string());
+                } else if type_words.iter().any(|w| NUMBERS_AND_FLAGS.contains(w)) {
+                    others.insert(name.to_string());
+                }
+            }
+            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+        }
+    }
+}
+
+fn is_in_a_type(token: &TokenTree) -> bool {
+    !matches!(token, TokenTree::Punct(p) if matches!(p.as_char(), ',' | ';' | '='))
+}
+
+fn is_a_single_colon(token: Option<&TokenTree>) -> bool {
+    matches!(token, Some(TokenTree::Punct(p)) if p.as_char() == ':' && p.spacing() == Spacing::Alone)
 }
 
 fn is_word_char(c: char) -> bool {

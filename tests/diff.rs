@@ -803,6 +803,35 @@ fn an_amount_limit_on_the_line_of_a_check_that_is_not_followed_is_not_an_access_
 }
 
 #[test]
+fn a_comparison_of_a_value_that_is_not_followed_counts_only_when_a_side_is_a_key() {
+    let held = "let held = ctx.accounts.other.delegation();";
+    for (check, listed) in [
+        ("require!(held.amount == 1000000, E);", false),
+        (
+            "require!(held.amount == ctx.accounts.vault.total, E);",
+            false,
+        ),
+        (
+            "require!(held.amount <= ctx.accounts.vault.total, E);",
+            false,
+        ),
+        ("require!(!held.paused, E);", false),
+        ("require!(held.index != 0 || held.paused, E);", false),
+        ("require!(held.voter == ctx.accounts.vault.admin, E);", true),
+        ("require!(held.voter != ctx.accounts.vault.admin, E);", true),
+        ("require!(held.voter == SomeProgram::ID, E);", true),
+        ("require!(held.voter == SomeProgram::id(), E);", true),
+        (
+            "require!(held.paused || ctx.accounts.vault.admin == held.voter, E);",
+            true,
+        ),
+    ] {
+        let lines = lines_when_deleted(&format!("{held} {check}"), "");
+        assert_eq!(!lines.is_empty(), listed, "{check}: {lines:?}");
+    }
+}
+
+#[test]
 fn a_gap_on_the_same_line_as_an_unchanged_check_still_makes_a_lost_check_unclear() {
     let kept = "let held = ctx.accounts.peer.delegation(); require_keys_eq!(held.voter, ctx.accounts.vault.admin);";
     let lost = "require_keys_eq!(ctx.accounts.vault.owner, ctx.accounts.other.key());";
@@ -820,6 +849,20 @@ fn a_gap_on_the_same_line_as_an_unchanged_check_still_makes_a_lost_check_unclear
         unclear.reason.as_deref().unwrap().contains("pack("),
         "{unclear:#?}"
     );
+}
+
+#[test]
+fn a_key_check_on_an_account_without_a_name_is_listed_when_it_goes_and_not_when_it_comes() {
+    let check = "require_keys_eq!(ctx.remaining_accounts[0].key(), ctx.accounts.vault.admin);";
+    let nameless = "require!(ctx.remaining_accounts[0].key() == SomeProgram::ID, E);";
+    let kinds: Vec<ChangeKind> = lines_when_deleted(check, "")
+        .into_iter()
+        .map(|(kind, _)| kind)
+        .collect();
+    assert_eq!(kinds, [ChangeKind::Removed, ChangeKind::Unbound]);
+    assert_eq!(lines_when_deleted(nameless, "").len(), 1);
+    let with = |check: &str| program(&format!("{check} {PAY}"), TWO_VAULTS);
+    assert!(diff_of(&with(""), &with(nameless)).changes.is_empty());
 }
 
 fn broken(source: &str) -> String {

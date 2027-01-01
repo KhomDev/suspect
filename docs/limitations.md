@@ -65,7 +65,9 @@ Each of these is listed as `not followed` with its place, and an account it may 
   compared; a `<`, `>` or `!=` between them is not.
 - A changed condition around a check, unless the check stops or starts to run on every path.
 - A new account that is already tied to something.
-- Checks on accounts from `remaining_accounts`.
+- A new check on an account from `remaining_accounts`. A removed one is listed only when it compares a key.
+- A removed comparison with a key that the tool does not recognise as one. It knows `x.key()`, `X::ID` and a name that the source
+  declares with the type `Pubkey`.
 - Which of two similar instructions was renamed, when several fit. Renames that it matched are listed in the output.
 
 On 72 real commits that a reader said change access, the diff was silent on 26 (`eval/v1/g5_control.json`). By the reader's notes,

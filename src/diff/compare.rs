@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::names::{Identifiers, names_account, with_accounts_renamed};
+use super::names::{Identifiers, Keys, names_account, with_accounts_renamed};
 use super::{Change, ChangeKind, Rename};
 use crate::checks::{
-    Check, CheckKind, CheckReport, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Statement,
-    not_followed,
+    Check, CheckKind, EnforcedAt, Enforcement, SELECTS_A_BRANCH, Side, Statement, not_followed,
 };
 use crate::ir::{EntryPoint, Program};
 use crate::map::{AccountMap, AccountStatus, Gap, InstructionMap, Map};
@@ -67,11 +66,6 @@ impl Rule {
             .into_iter()
             .flatten()
     }
-}
-
-fn names_an_identity(check: &Check, report: &CheckReport) -> bool {
-    let reason = not_followed(&check.text);
-    report.unresolved.iter().any(|gap| gap.reason == reason)
 }
 
 fn operator(equal: bool) -> &'static str {
@@ -197,6 +191,7 @@ fn grouped(changes: Vec<Change>) -> Vec<Change> {
 }
 
 fn instructions<'a>((program, map): Tree<'a>) -> Vec<Instruction<'a>> {
+    let keys = Keys::of(program);
     program
         .entry_points
         .iter()
@@ -212,17 +207,17 @@ fn instructions<'a>((program, map): Tree<'a>) -> Vec<Instruction<'a>> {
                 .to_string(),
             ep,
             map: ins,
-            rules: rules(ep, ins),
+            rules: rules(ep, ins, &keys),
         })
         .collect()
 }
 
-fn rules(ep: &EntryPoint, ins: &InstructionMap) -> BTreeMap<String, Rule> {
+fn rules(ep: &EntryPoint, ins: &InstructionMap, keys: &Keys) -> BTreeMap<String, Rule> {
     let mut found: Vec<Rule> = match &ep.checks {
         Some(report) => report
             .checks
             .iter()
-            .filter(|check| limits_who_or_what(check) || names_an_identity(check, report))
+            .filter(|check| limits_who_or_what(check) || compares_a_key(check, keys))
             .filter_map(access_rule)
             .collect(),
         None => legacy_rules(ep, ins),
@@ -235,11 +230,16 @@ fn rules(ep: &EntryPoint, ins: &InstructionMap) -> BTreeMap<String, Rule> {
         .collect()
 }
 
+fn compares_a_key(check: &Check, keys: &Keys) -> bool {
+    alternatives(&check.text)
+        .flatten()
+        .any(|comparison| keys.are_compared_in(comparison))
+}
+
 fn limits_who_or_what(check: &Check) -> bool {
     check.signer.is_some()
         || !check.identifies.is_empty()
         || !check.identifies_in_some.is_empty()
-        || !check.bonds.is_empty()
         || !check.compares_the_key_of.is_empty()
         || check
             .statement

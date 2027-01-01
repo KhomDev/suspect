@@ -57,7 +57,7 @@ Without a flag it prints one screen, at most a few rows per section, and only se
 | `added`, `strengthened` | the reverse of the first two |
 | `instruction-removed`, `instruction-added` | |
 
-A check is compared when it is about who or what an account is: a signature, a type, an address, an equality with a key, or an
+A check is compared when it is about who or what an account is: a signature, a type, an address, a comparison with a key, or an
 equality between something read from two different accounts, such as `batch.index == proposal.index`.
 
 | Exit code | Meaning |

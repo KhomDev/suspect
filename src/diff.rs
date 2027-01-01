@@ -139,8 +139,8 @@ pub fn build(old: &Source, new: &Source) -> anyhow::Result<Diff> {
             "a condition that only limits amounts, times or flags is not compared, unless it is an \
              equality between values of two different accounts"
                 .to_string(),
-            "accounts taken from `remaining_accounts` have no declared name, so a check on them is \
-             not compared"
+            "accounts taken from `remaining_accounts` have no declared name, so a new check on them \
+             is not listed, and a removed one only when it compares a key"
                 .to_string(),
             "a new account is listed only when nothing ties it to another account, a signer or a \
              fixed address"
