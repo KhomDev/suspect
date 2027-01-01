@@ -68,8 +68,9 @@ Each of these is listed as `not followed` with its place, and an account it may 
 - Checks on accounts from `remaining_accounts`.
 - Which of two similar instructions was renamed, when several fit. Renames that it matched are listed in the output.
 
-On 72 real commits that did change a check, the diff was silent on 28. Most of those changed only amounts or times
-(`eval/v1/g5_control.json`).
+On 72 real commits that a reader said change access, the diff was silent on 26 (`eval/v1/g5_control.json`). By the reader's notes,
+about ten of those changed only amounts, times or counts. The others changed what this section lists, or something that is not a
+check, such as the accounts passed to another program.
 
 ## Repository checks
 

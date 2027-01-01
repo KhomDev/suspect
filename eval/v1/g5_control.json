@@ -1,7 +1,7 @@
 {
  "note": "Not a gate.",
  "commits": 72,
- "with_changes": 44,
+ "with_changes": 46,
  "rows": [
   {
    "number": 2,
@@ -56,7 +56,7 @@
    "repo": "sunrise-stake/app",
    "commit": "18dde720c47e095cd85bb190ec5970824c7368cb",
    "instructions": 22,
-   "changes": 6,
+   "changes": 7,
    "reader": "Removes, adds and changes account fields in LockGSol, RecoverTickets and UpdateLockAccount and adds an update_nft call."
   },
   {
@@ -128,7 +128,7 @@
    "repo": "sunrise-stake/app",
    "commit": "8252a67ff5f4da65a47289987fee6dc9f38d92b8",
    "instructions": 8,
-   "changes": 3,
+   "changes": 4,
    "reader": "Adds resize_state, adds liquidity pool accounts and a require_gte check on the pool proportion."
   },
   {
@@ -304,7 +304,7 @@
    "repo": "sunrise-stake/app",
    "commit": "086e207733a66bee83a16e037cbef83799cee40c",
    "instructions": 22,
-   "changes": 0,
+   "changes": 1,
    "reader": "Changes the type of nft_mint in LockGSol from SystemAccount to UncheckedAccount."
   },
   {
@@ -416,7 +416,7 @@
    "repo": "AdrenaFoundation/sablier",
    "commit": "22cda00c4c6286d5360df26f0b6a3e9bb9b1bcc7",
    "instructions": 30,
-   "changes": 0,
+   "changes": 1,
    "reader": "Adds a require that the worker is not already in the pool."
   },
   {

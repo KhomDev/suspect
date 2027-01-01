@@ -107,6 +107,8 @@ suspect diff --git main..HEAD
 suspect diff --git main..HEAD --fail-on removed,weakened   # exit code 3 when a check went away
 ```
 
+With `--fail-on`, the exit code is 2 when a changed file could not be parsed, because then the answer is not known.
+
 [docs/github-action/suspect-diff.yml](https://github.com/KhomDev/suspect/blob/main/docs/github-action/suspect-diff.yml) runs
 it on every pull request.
 
@@ -128,7 +130,8 @@ must reach 80%, and each kind of claim 85%.
 | 4 | 76 | 75 (98.7%) | 92.9% | passed |
 | 5 | 84 | 81 (96.4%) | 90.0% | passed: 17 of 20 "no check was found" claims, exactly the bar of 85% |
 
-Round 5 was run on the engine of commit `1b3d301`. Changes to the engine after that commit are not measured. The three wrong claims
+Round 5 was run on the engine of commit `1b3d301`. One thing in the map changed since: an instruction whose accounts struct was not
+found is no longer said to need no signer. On the 101 programs of the protocol the JSON is the same, byte for byte. The three wrong claims
 of round 5 are one defect: Anchor itself refuses some accounts as the target of `close = ..`, and the tool said "no check was found".
 
 The sample takes up to 20 claims of each kind, so the share is not that of all lines the tool prints. "No signer" claims are rare:
@@ -145,8 +148,18 @@ right account in the right instruction. A reader called 7 of the 16 weak example
 **Is the diff quiet otherwise?** For 50 of 50 commits that change no access check, from 14 repositories, it printed no change
 (bar 90%).
 
-**Does it hold up?** No crash or hang on 101 public programs, and the same bytes on two runs. 25,000 lines took 0.58 s on a busy
-computer, and 0.30 s on a quiet one with an earlier build. The largest program, 148,919 lines, took 21 s.
+**Does it hold up?** No crash or hang on 101 public programs, and the same bytes on two runs.
+
+**How fast is it?** It depends on the program, not only on its size:
+
+| Program | Lines | Time | For 25,000 lines |
+|---|---|---|---|
+| nearest to 25,000 lines, the one the gate uses | 22,322 | 0.33 s | 0.37 s |
+| slowest for its size | 13,993 | 2.5 s | 4.6 s |
+| largest | 148,919 | 8.2 s | 1.4 s |
+
+The gate asks for less than 1 s and looks at the first program only, which is a favourable one. With three programs running at once,
+24 of the 73 with at least 2,000 lines needed more than 1 s for 25,000 lines.
 
 What was not measured: how many checks the tool fails to follow and lists as undecided, and anything about frameworks other than
 Anchor. Results, samples and pinned commits are in [eval/v1](https://github.com/KhomDev/suspect/tree/main/eval/v1).

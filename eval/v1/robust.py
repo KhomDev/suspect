@@ -10,6 +10,7 @@ from candidates import HERE
 
 ROOT = HERE.parent.parent
 RUNS_FOR_SPEED = 5
+LINES_BEFORE_START_UP_TIME_IS_SMALL = 2_000
 
 
 def programs(corpus: Path) -> list[tuple[str, Path]]:
@@ -56,20 +57,27 @@ def main() -> None:
         rows = list(pool.map(check, programs(args.corpus)))
     fetched = [row for row in rows if row["fetched"]]
     nearest = min((row for row in fetched if row["lines"]), key=lambda row: abs(row["lines"] - 25_000))
-    folder = dict(programs(args.corpus))[nearest["program"]]
-    median = statistics.median(run(folder)[3] for _ in range(RUNS_FOR_SPEED))
-    scaled = median * 25_000 / nearest["lines"]
+    folders = dict(programs(args.corpus))
+
+    def timed_alone(row: dict) -> dict:
+        median = statistics.median(run(folders[row["program"]])[3] for _ in range(RUNS_FOR_SPEED))
+        return {"program": row["program"], "lines": row["lines"], "median_seconds": round(median, 3), "seconds_for_25000_lines": round(median * 25_000 / row["lines"], 3)}
+
+    speed = timed_alone(nearest)
+    big_enough = [row for row in fetched if (row["lines"] or 0) >= LINES_BEFORE_START_UP_TIME_IS_SMALL]
     revision = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     result = {
         "suspect_commit": revision,
         "programs": len(fetched),
         "not_fetched": [row["program"] for row in rows if not row["fetched"]],
         "failed": [row["program"] for row in fetched if not row["passed"]],
-        "speed": {"program": nearest["program"], "lines": nearest["lines"], "median_seconds": round(median, 3), "seconds_for_25000_lines": round(scaled, 3)},
+        "speed": speed,
+        "slowest_for_its_size": timed_alone(max(big_enough, key=lambda row: row["seconds"] / row["lines"])),
+        "largest": timed_alone(max(big_enough, key=lambda row: row["lines"])),
         "slowest": max(fetched, key=lambda row: row["seconds"]),
         "rows": rows,
     }
-    result["passed_without_fuzzing"] = not result["failed"] and scaled < gate["max_seconds_for_25000_lines"]
+    result["passed_without_fuzzing"] = not result["failed"] and speed["seconds_for_25000_lines"] < gate["max_seconds_for_25000_lines"]
     (HERE / "g6_result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({key: value for key, value in result.items() if key != "rows"}, indent=1))
 

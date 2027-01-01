@@ -263,3 +263,14 @@ Passed, on the engine of commit `1b3d301`: 81 of 84 claims are correct (96.4%), 
 - The first two readers were cut off after 57 and 49 labels. They had written them within about three minutes, too fast for reading
   each source, so none was used. All 106 said "correct". Two new readers labelled all 84 claims.
 - Changes to the engine after `1b3d301` are not measured by this round.
+
+## After round 5
+
+Commit `7053ce5` changed the diff: it compares more checks of keys and ties of two accounts, and names files that could not be read.
+It changed one thing in the map: no "no signer" for an instruction whose accounts struct was not found. `map --json` of
+`1b3d301` and of `7053ce5` gave the same bytes on all 101 programs of this protocol (`same_maps.py`), so round 5 was not repeated.
+
+- G4, run 8: 13 of 16, the same pairs as in run 7. G5, run 8: 50 of 50. The wider rule was going to be taken back if G5 had failed.
+- The control, which is not a gate: 46 of 72 commits have changes; before, 44.
+- G6 was run again on a quiet computer. `robust.py` now also times the slowest program for its size and the largest one, because the
+  one program that the gate looks at is a favourable one. The gate was not changed.
