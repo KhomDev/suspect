@@ -40,7 +40,7 @@
    "repo": "SRWA-Cypherpunk/SRWA",
    "commit": "df3b25e2ed9e4a8285bd0d7176acaf0f8c86d1b8",
    "instructions": 20,
-   "changes": 3,
+   "changes": 4,
    "reader": "Makes mint a signer in ApproveSrwa, replaces the mint owner check and adds token-2022 mint creation calls."
   },
   {
@@ -496,7 +496,7 @@
    "repo": "snowflake-so/snowflake-safe-program",
    "commit": "4039ee827c6018cf063bbe8e9b3b6795ac6158c1",
    "instructions": 11,
-   "changes": 1,
+   "changes": 2,
    "reader": "Adds a safe_signer account to CreateSafe, removes the approvals check before execution and adds flow data checks."
   },
   {

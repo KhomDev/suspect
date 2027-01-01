@@ -63,7 +63,8 @@ Each of these is listed as `not followed` with its place, and an account it may 
 
 - A change to a condition that limits only amounts, times or flags. An equality between values of two different accounts is
   compared; a `<`, `>` or `!=` between them is not.
-- A changed condition around a check, unless the check stops or starts to run on every path.
+- A changed condition around a check, unless the check stops or starts to run on every path. So when two branches make the same
+  check and one of them loses it, nothing is listed.
 - A new account that is already tied to something.
 - A new check on an account from `remaining_accounts`. A removed one is listed only when it compares a key.
 - A removed comparison with a key that the tool does not recognise as one. It knows `x.key()`, `X::ID` and a name that the source
@@ -73,6 +74,10 @@ Each of these is listed as `not followed` with its place, and an account it may 
 On 72 real commits that a reader said change access, the diff was silent on 26 (`eval/v1/g5_control.json`). By the reader's notes,
 about ten of those changed only amounts, times or counts. The others changed what this section lists, or something that is not a
 check, such as the accounts passed to another program.
+
+108 `require_keys_eq!` statements were deleted one at a time from 32 real programs, and the diff listed 98. Of the other ten, nine
+were at places that are not in the map either, and one was the case with two branches above. Of 97 deleted `require_gt!` and
+`require_gte!` statements it listed one, which compares two keys (`eval/v1/delete_checks_result.json`).
 
 ## Repository checks
 

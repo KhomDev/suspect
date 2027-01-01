@@ -266,11 +266,19 @@ Passed, on the engine of commit `1b3d301`: 81 of 84 claims are correct (96.4%), 
 
 ## After round 5
 
-Commit `7053ce5` changed the diff: it compares more checks of keys and ties of two accounts, and names files that could not be read.
-It changed one thing in the map: no "no signer" for an instruction whose accounts struct was not found. `map --json` of
-`1b3d301` and of `7053ce5` gave the same bytes on all 101 programs of this protocol (`same_maps.py`), so round 5 was not repeated.
+The diff was changed after round 5: it compares every check of a key and every equality between two accounts, and names files that
+could not be read. One thing changed in the map: no "no signer" for an instruction whose accounts struct was not found. `map --json`
+of `1b3d301` and of `a976a08` gave the same bytes on all 101 programs of this protocol (`same_maps.py`), so round 5 was not repeated.
 
-- G4, run 8: 13 of 16, the same pairs as in run 7. G5, run 8: 50 of 50. The wider rule was going to be taken back if G5 had failed.
+| Commit | G4 | G5 | What was wrong with it |
+|---|---|---|---|
+| `7053ce5`, run 8 | 13 of 16 | 50 of 50 | two checks on one line were taken for each other; mutation testing found it |
+| `ce86238`, run 9 | 13 of 16 | 50 of 50 | it also compared amounts that were read from an account; neither gate showed it |
+| `a976a08`, run 10 | 13 of 16 | 50 of 50 | |
+
+- The same pairs are found as in run 7. The wider rule was going to be taken back if G5 had failed.
 - The control, which is not a gate: 46 of 72 commits have changes; before, 44.
-- G6 was run again on a quiet computer. `robust.py` now also times the slowest program for its size and the largest one, because the
-  one program that the gate looks at is a favourable one. The gate was not changed.
+- `delete_checks.py`, which is not a gate either, was written after the rule. It deletes one check at a time from the programs above.
+  Listed: 98 of 108 key checks and 1 of 97 amount checks; that one compares two keys.
+- G6 was run again on a quiet computer, on `7053ce5`. `robust.py` now also times the slowest program for its size and the largest
+  one, because the one program that the gate looks at is a favourable one. The gate was not changed.

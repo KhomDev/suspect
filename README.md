@@ -145,6 +145,8 @@ new, on repositories used before. In the first, 45 of 64 were correct (70.3%); t
 **Does the diff show a removed or added check?** In 13 of 16 public commits that add a missing check (81%, bar 70%), the diff named the
 right account in the right instruction. A reader called 7 of the 16 weak examples; they are counted.
 
+As a second look, not a gate: 108 `require_keys_eq!` statements were deleted one at a time from 32 programs, and the diff listed 98.
+
 **Is the diff quiet otherwise?** For 50 of 50 commits that change no access check, from 14 repositories, it printed no change
 (bar 90%).
 
