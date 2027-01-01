@@ -63,6 +63,29 @@ fn readme_diff_example_matches_the_command() {
     block("README.md", "GENERATED DIFF EXAMPLE", "text", shown);
 }
 
+const INSTALL_FROM_CRATES_IO: &str = "cargo install suspect --locked";
+const INSTALL_FROM_SOURCE: &str =
+    "cargo install --locked --git https://github.com/KhomDev/suspect suspect";
+const NOT_PUBLISHED: &str = "1.0.0 is not published yet";
+
+#[test]
+fn install_text_says_that_1_0_is_not_published_until_the_version_is_final() {
+    let is_final = !env!("CARGO_PKG_VERSION").contains('-');
+    for file in ["README.md", "skills/suspect/SKILL.md"] {
+        let text = std::fs::read_to_string(root().join(file)).expect(file);
+        let states = (
+            text.contains(NOT_PUBLISHED),
+            text.contains(INSTALL_FROM_SOURCE),
+        );
+        assert!(text.contains(INSTALL_FROM_CRATES_IO), "{file}");
+        assert_eq!(
+            states,
+            (!is_final, !is_final),
+            "{file}: a final version has no note that it is not published; a release candidate has one"
+        );
+    }
+}
+
 #[test]
 fn generator_example_matches_fixture() {
     let dir = root().join("examples/vault-anchor");

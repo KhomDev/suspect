@@ -26,9 +26,14 @@ All known gaps are in [docs/limitations.md](https://github.com/KhomDev/suspect/b
 
 ## Install
 
+**1.0.0 is not published yet.** crates.io still has 0.4.0, which has no `suspect diff` and no `suspect.map/v2`. Until 1.0.0 is
+there, build the current source (Rust 1.95 or newer):
+
 ```bash
-cargo install suspect --locked   # Rust 1.95 or newer
+cargo install --locked --git https://github.com/KhomDev/suspect suspect
 ```
+
+After that, `cargo install suspect --locked` is enough. The GitHub workflow below installs 1.0.0, so it works only then.
 
 ## A map
 

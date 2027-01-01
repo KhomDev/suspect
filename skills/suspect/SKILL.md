@@ -51,8 +51,10 @@ you use a line from them.
 
 ## Set up the server
 
+1.0.0 is not published yet, and `cargo install suspect --locked` installs 0.4.0, which has no `suspect_diff`. Build the source:
+
 ```sh
-cargo install suspect --locked
+cargo install --locked --git https://github.com/KhomDev/suspect suspect
 claude mcp add suspect -- suspect-mcp
 ```
 
