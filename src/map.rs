@@ -181,7 +181,70 @@ pub struct Disagreement {
     pub note: String,
 }
 
+fn side_looks_fixed(side: &str) -> bool {
+    let s = side.trim();
+    if s.is_empty() {
+        return false;
+    }
+    if s.starts_with("PDA of seeds")
+        || s.contains("::ID")
+        || s.contains("::id()")
+        || s == "id()"
+        || s == "crate::ID"
+        || s.starts_with('"')
+        || s.starts_with('[')
+        || s.contains("Pubkey::")
+    {
+        return true;
+    }
+    let last = s.rsplit("::").next().unwrap_or(s);
+    last.chars().any(|c| c.is_ascii_uppercase())
+        && last
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
 impl AccountMap {
+    pub(crate) fn checked_only_against_caller(&self) -> Option<&GuardFact> {
+        if self.status != AccountStatus::Checked {
+            return None;
+        }
+        if self.signer
+            || self.kind.starts_with("Program<")
+            || self.kind.starts_with("Sysvar<")
+            || self.constraints.iter().any(|c| {
+                matches!(
+                    c.kind.as_str(),
+                    "seeds" | "address" | "init" | "owner" | "signer"
+                )
+            })
+        {
+            return None;
+        }
+        let mut caller_guard = None;
+        for g in self.guards.iter().filter(|g| g.enforcement.is_always()) {
+            if matches!(
+                g.kind.as_str(),
+                "signer" | "seeds" | "address" | "owner" | "init"
+            ) {
+                return None;
+            }
+            if let Some((lhs, rhs)) = g.detail.split_once(" == ") {
+                if side_looks_fixed(lhs) || side_looks_fixed(rhs) {
+                    return None;
+                }
+                if caller_guard.is_none() {
+                    caller_guard = Some(g);
+                }
+            }
+        }
+        caller_guard
+    }
+
+    pub(crate) fn is_other_checked(&self) -> bool {
+        self.status == AccountStatus::Checked && self.checked_only_against_caller().is_none()
+    }
+
     pub(crate) fn only_picks_a_branch(&self) -> Option<&Comparison> {
         self.compared.first().filter(|_| {
             matches!(
