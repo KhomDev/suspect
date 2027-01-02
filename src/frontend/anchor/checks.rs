@@ -684,7 +684,7 @@ fn is_key_type(ty: Option<&str>) -> Option<bool> {
         .then_some(false)
 }
 
-fn key_type_of(val: &Val) -> Option<bool> {
+pub(super) fn key_type_of(val: &Val) -> Option<bool> {
     match val {
         Val::Data { ty, .. } => is_key_type(ty.as_deref()),
         Val::Key(_) | Val::Account { .. } | Val::Owner(_) | Val::Derived { .. } => Some(true),
@@ -1729,7 +1729,7 @@ impl<'a> Machine<'_, 'a> {
                 if matches!(&local.pat, syn::Pat::Wild(_)) {
                     self.dropped(&val, path, frame, &init.expr);
                 }
-                let val = with_type(val, annotated_type(&local.pat));
+                let val = self.with_annotated_type(val, annotated_type(&local.pat));
                 let mut stays_when = None;
                 if let Some((_, otherwise)) = &init.diverge {
                     let question = question_of(&local.pat, &val, &init.expr);
@@ -3172,12 +3172,23 @@ impl<'a> Machine<'_, 'a> {
         }
     }
 
+    fn with_annotated_type(&self, val: Val, ty: Option<String>) -> Val {
+        if let Some(ref ty) = ty
+            && !preserves_key_type(ty)
+            && key_type_of(inner_value(&val)) == Some(true)
+        {
+            return self.blend(format!("{} as {ty}", val.text()), &[&val]);
+        }
+        with_type(val, ty)
+    }
+
     fn indexed(&self, base: Val, at: &Val, index: &Expr, path: &Path) -> Val {
-        if matches!(index, Expr::Range(_)) {
+        if let Expr::Range(range) = index {
             return match base {
                 Val::Bytes { .. } => part_of_bytes(&base, &format!("[{}]", at.text())),
                 Val::Items(_) => self.blend(format!("{}[..]", base.text()), &[&base]),
-                other => other,
+                other if is_whole_range(range, &other) => other,
+                other => self.blend(format!("{}[{}]", other.text(), at.text()), &[&other]),
             };
         }
         match &base {
@@ -3369,10 +3380,12 @@ impl<'a> Machine<'_, 'a> {
             return Some(Some((account, format!("{at}{dot}{member}"))));
         }
         if let Expr::Index(index) = expr
-            && !matches!(peel(&index.index), Expr::Range(_))
             && let Some((account, list)) = self.place(&index.expr, path, frame)?
         {
             let at = self.eval(&index.index, path, frame)?;
+            if matches!(peel(&index.index), Expr::Range(_)) {
+                return Some(Some((account, list)));
+            }
             return Some(Some((account, format!("{list}[{}]", at.text()))));
         }
         Some(match self.eval(expr, path, frame)? {
@@ -3832,6 +3845,95 @@ fn element_type(ty: &str) -> String {
                 .and_then(|rest| rest.split([';', ']']).next())
         });
     inner.unwrap_or(ty).to_string()
+}
+
+fn literal_usize(expr: &Expr) -> Option<usize> {
+    match peel(expr) {
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Int(lit),
+            ..
+        }) => lit.base10_parse::<usize>().ok(),
+        _ => None,
+    }
+}
+
+fn is_u8_array_of_len(ty: &str, len: usize) -> bool {
+    let compact: String = ty.chars().filter(|c| !c.is_whitespace()).collect();
+    let compact = compact.trim_start_matches('&').trim_start_matches("mut");
+    compact == format!("[u8;{len}]")
+}
+
+fn is_32_byte_value(val: &Val) -> bool {
+    match inner_value(val) {
+        v if key_type_of(v) == Some(true) => true,
+        Val::Data { ty: Some(ty), .. } => is_u8_array_of_len(ty, 32),
+        _ => false,
+    }
+}
+
+fn is_whole_range(range: &syn::ExprRange, base: &Val) -> bool {
+    let start_ok = range
+        .start
+        .as_deref()
+        .is_none_or(|e| literal_usize(e) == Some(0));
+    if !start_ok {
+        return false;
+    }
+    let Some(end) = range.end.as_deref() else {
+        return true;
+    };
+    let Some(end) = literal_usize(end) else {
+        return false;
+    };
+    if !is_32_byte_value(base) {
+        return false;
+    }
+    match range.limits {
+        syn::RangeLimits::HalfOpen(_) => end == 32,
+        syn::RangeLimits::Closed(_) => end == 31,
+    }
+}
+
+pub(super) fn preserves_key_type(ty: &str) -> bool {
+    let compact: String = ty.chars().filter(|c| !c.is_whitespace()).collect();
+    let inner = ["Result<", "Option<"]
+        .iter()
+        .find_map(|head| compact.strip_prefix(head)?.strip_suffix('>'))
+        .map(|rest| rest.split(',').next().unwrap_or(rest))
+        .unwrap_or(&compact);
+    let base = inner.trim_start_matches('&').trim_start_matches("mut");
+    if base == "_" || base == "[u8]" || base == "[u8;32]" || base == "Vec<u8>" {
+        return true;
+    }
+    if is_key_type(Some(base)) == Some(true) {
+        return true;
+    }
+    let head = base.split('<').next().unwrap_or(base);
+    let head = head.rsplit("::").next().unwrap_or(head);
+    matches!(
+        head,
+        "Account"
+            | "InterfaceAccount"
+            | "AccountLoader"
+            | "AccountInfo"
+            | "Signer"
+            | "UncheckedAccount"
+            | "Program"
+            | "Interface"
+            | "Sysvar"
+            | "SystemAccount"
+            | "Box"
+            | "Cow"
+            | "Ref"
+            | "RefMut"
+    )
+}
+
+pub(super) fn turbofish_preserves_key(tf: &syn::AngleBracketedGenericArguments) -> bool {
+    tf.args.iter().all(|arg| match arg {
+        syn::GenericArgument::Type(ty) => preserves_key_type(&super::type_to_string(ty)),
+        _ => true,
+    })
 }
 
 fn with_type(val: Val, ty: Option<String>) -> Val {
