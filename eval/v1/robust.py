@@ -31,6 +31,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="G6: no crash, no hang, equal bytes on two runs, and speed.")
     parser.add_argument("--corpus", required=True, type=Path)
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--allow-missing", action="store_true", help="Proceed when documented upstream repos could not be fetched.")
     args = parser.parse_args()
     gate = json.loads((HERE / "gates.json").read_text(encoding="utf-8"))["g6"]
     binary = str(args.binary.resolve())
@@ -56,6 +57,11 @@ def main() -> None:
     with ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(check, programs(args.corpus)))
     fetched = [row for row in rows if row["fetched"]]
+    missing = [row["program"] for row in rows if not row["fetched"]]
+    if missing and not args.allow_missing:
+        raise SystemExit(f"missing {len(missing)} of {len(rows)} programs (pass --allow-missing if documented): {missing[:5]}")
+    if not fetched:
+        raise SystemExit("0 programs fetched under corpus")
     nearest = min((row for row in fetched if row["lines"]), key=lambda row: abs(row["lines"] - 25_000))
     folders = dict(programs(args.corpus))
 
