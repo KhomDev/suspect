@@ -55,7 +55,16 @@ fn every_tool_install_names_its_tool() {
         seen.push(tool.to_string());
     }
     seen.sort();
-    assert_eq!(seen, ["cargo-fuzz", "cargo-llvm-cov", "cargo-mutants"]);
+    assert_eq!(
+        seen,
+        [
+            "cargo-deny",
+            "cargo-deny,cargo-audit",
+            "cargo-fuzz",
+            "cargo-llvm-cov",
+            "cargo-mutants"
+        ]
+    );
 }
 
 fn ci() -> String {
