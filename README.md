@@ -109,7 +109,7 @@ In a repository, compare two revisions without touching the working tree:
 
 ```bash
 suspect diff --git main..HEAD
-suspect diff --git main..HEAD --fail-on removed,weakened   # exit code 3 when a check went away
+suspect diff --git main..HEAD --fail-on loss               # exit code 3 on any lost, weakened, replaced or unclear check
 ```
 
 With `--fail-on`, the exit code is 2 when a changed file could not be parsed, because then the answer is not known.

@@ -16,7 +16,7 @@ you use a line from them.
 
 1. **Reviewing a change:** run the diff first.
    MCP: `suspect_diff` with `repository` and `revisions` (`<old>..<new>`), or with `old` and `new`.
-   CLI: `suspect diff --git <old>..<new> <repository>`.
+   CLI: `suspect diff --git <old>..<new> <repository>` (add `--fail-on loss` to exit 3 on any lost, weakened, replaced or unclear check).
 2. **Reviewing a whole program:** run the map. It prints a one-screen summary.
    MCP: `suspect_map` with `target`. CLI: `suspect map <path>`.
 3. **Take one instruction at a time.** Ask for it in full instead of asking for the whole map.
