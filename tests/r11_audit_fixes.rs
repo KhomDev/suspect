@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use suspect::frontend::{cosmwasm, foundry, move_lang, vyper};
 use suspect::map;
 

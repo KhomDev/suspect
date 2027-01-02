@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::anyhow;
+use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::diff::{self, ChangeKind};
@@ -12,7 +13,7 @@ use crate::scan::{self, FrameworkChoice};
 #[command(
     name = "suspect",
     version,
-    about = "Maps which checks bind each account in an Anchor program, and shows when a change removes one. It asks questions; it never gives a verdict. Other frameworks are experimental."
+    about = if cfg!(feature = "experimental") { "Maps which checks bind each account in an Anchor program, and shows when a change removes one. It asks questions; it never gives a verdict. Other frameworks are experimental." } else { "Maps which checks bind each account in an Anchor program, and shows when a change removes one. It asks questions; it never gives a verdict." }
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -21,28 +22,34 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
+    #[cfg(feature = "experimental")]
     #[command(hide = true)]
     #[command(about = "Experimental and frozen: print ranked hypotheses for a target tree")]
     Scan(ScanArgs),
+    #[cfg(feature = "experimental")]
     #[command(hide = true)]
     #[command(
         about = "Experimental and frozen: explain why a generator exists and how it can be wrong"
     )]
     Explain { id: String },
+    #[cfg(feature = "experimental")]
     #[command(hide = true)]
     #[command(about = "Experimental and frozen: emit the falsifier for a hypothesis")]
     Falsify(FalsifyArgs),
+    #[cfg(feature = "experimental")]
     #[command(hide = true)]
     #[command(about = "Experimental and frozen: run the experiment a hypothesis names")]
     Confirm(ConfirmArgs),
+    #[cfg(feature = "experimental")]
     #[command(hide = true)]
     #[command(about = "Experimental and frozen: print a question card for a hypothesis")]
     Card(CardArgs),
+    #[cfg(feature = "experimental")]
     #[command(hide = true)]
     #[command(about = "Experimental and frozen: print what the hypothesis generators examined")]
     Coverage(ScanArgs),
     #[command(
-        about = "Map every account of every instruction: what checks it, on which paths, and what no check was found for. Anchor is supported; every other framework is experimental"
+        about = if cfg!(feature = "experimental") { "Map every account of every instruction: what checks it, on which paths, and what no check was found for. Anchor is supported; every other framework is experimental" } else { "Map every account of every instruction of an Anchor program: what checks it, on which paths, and what no check was found for" }
     )]
     Map(MapArgs),
     #[command(
@@ -196,6 +203,7 @@ pub struct MapArgs {
     pub sarif: bool,
 }
 
+#[cfg(feature = "experimental")]
 #[derive(Args, Clone)]
 pub struct ScanArgs {
     #[arg(help = "Target directory or file")]
@@ -242,6 +250,7 @@ pub struct ScanArgs {
     pub text: bool,
 }
 
+#[cfg(feature = "experimental")]
 #[derive(Args)]
 pub struct ConfirmArgs {
     #[arg(help = "Hypothesis id from a run")]
@@ -275,6 +284,7 @@ pub struct ConfirmArgs {
     pub param: Vec<String>,
 }
 
+#[cfg(feature = "experimental")]
 #[derive(Args)]
 pub struct FalsifyArgs {
     #[arg(help = "Hypothesis id from a run")]
@@ -291,6 +301,7 @@ pub struct FalsifyArgs {
     pub budget: usize,
 }
 
+#[cfg(feature = "experimental")]
 #[derive(Args)]
 pub struct CardArgs {
     pub id: String,
@@ -316,14 +327,20 @@ fn run(cli: Cli) -> Result<ExitCode> {
     match cli.cmd {
         Cmd::Diff(args) => return cmd_diff(args),
         Cmd::Mcp => return cmd_mcp(),
+        #[cfg(feature = "experimental")]
         Cmd::Scan(args) => cmd_scan(args, false),
+        #[cfg(feature = "experimental")]
         Cmd::Coverage(args) => cmd_scan(args, true),
+        #[cfg(feature = "experimental")]
         Cmd::Explain { id } => {
             println!("{}", explain(&id)?);
             Ok(())
         }
+        #[cfg(feature = "experimental")]
         Cmd::Falsify(args) => cmd_falsify(args),
+        #[cfg(feature = "experimental")]
         Cmd::Confirm(args) => cmd_confirm(args),
+        #[cfg(feature = "experimental")]
         Cmd::Card(args) => cmd_card(args),
         Cmd::Map(args) => cmd_map(args),
     }?;
@@ -443,6 +460,7 @@ fn framework(s: &str) -> Result<FrameworkChoice> {
     })
 }
 
+#[cfg(feature = "experimental")]
 fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
     let mut overrides =
         crate::params::parse_assignments(&args.param).map_err(|e| anyhow!("{e}"))?;
@@ -516,6 +534,7 @@ fn cmd_scan(args: ScanArgs, coverage_only: bool) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "experimental")]
 fn cmd_confirm(args: ConfirmArgs) -> Result<()> {
     let overrides = crate::params::parse_assignments(&args.param).map_err(|e| anyhow!("{e}"))?;
     crate::params::install(overrides).map_err(|e| anyhow!("{e}"))?;
@@ -539,6 +558,7 @@ fn cmd_confirm(args: ConfirmArgs) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "experimental")]
 fn cmd_falsify(args: FalsifyArgs) -> Result<()> {
     let fw = framework(&args.framework)?;
     let (run, program, _w) = scan::scan_with(&args.target, fw, args.budget, true)?;
@@ -548,6 +568,7 @@ fn cmd_falsify(args: FalsifyArgs) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "experimental")]
 fn cmd_card(args: CardArgs) -> Result<()> {
     let fw = framework(&args.framework)?;
     let (run, program, _w) = scan::scan_with(&args.target, fw, args.budget, true)?;
@@ -572,6 +593,7 @@ fn cmd_card(args: CardArgs) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "experimental")]
 pub fn explain(id: &str) -> Result<String> {
     let text = match id {
         "SX01" => {
@@ -652,12 +674,14 @@ pub fn explain(id: &str) -> Result<String> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn explain_known_and_unknown() {
         assert!(explain("SX01").unwrap().contains("constraint lattice"));
         assert!(explain("SX99").is_err());
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn every_implemented_generator_explains_itself() {
         for id in crate::generators::implemented_ids() {

@@ -7,6 +7,7 @@ const VERDICT_WORDS: [&str; 4] = ["severity", "vulnerable", "exploitab", "critic
 
 struct Mapped {
     text: String,
+    #[allow(dead_code)]
     json: String,
     value: Value,
 }
@@ -397,6 +398,7 @@ pub struct Vault { pub total: u64, pub owner_a: Pubkey, pub owner_b: Pubkey }
 "#,
 )];
 
+#[cfg(feature = "experimental")]
 const NATIVE_TAGS: &[(&str, &str)] = &[(
     "src/lib.rs",
     r#"
@@ -515,6 +517,7 @@ fn deep_nesting(depth: usize) -> String {
     )
 }
 
+#[cfg(feature = "experimental")]
 fn all_fixtures() -> Vec<(&'static str, Vec<(&'static str, String)>)> {
     let fixed: Vec<(&'static str, &[(&str, &str)])> = vec![
         ("loader", LOADER),
@@ -542,10 +545,12 @@ fn all_fixtures() -> Vec<(&'static str, Vec<(&'static str, String)>)> {
     out
 }
 
+#[cfg(feature = "experimental")]
 fn borrowed<'a>(files: &'a [(&'static str, String)]) -> Vec<(&'a str, &'a str)> {
     files.iter().map(|(p, b)| (*p, b.as_str())).collect()
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn every_adversarial_fixture_is_deterministic_and_carries_no_verdict() {
     for (name, files) in all_fixtures() {
@@ -749,6 +754,7 @@ fn direction_dependent_if_else_constraints_are_recorded_with_both_branches() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn native_numeric_tag_dispatch_splits_instructions_and_reads_signer_and_lamports() {
     let m = map_tree(NATIVE_TAGS);
@@ -890,6 +896,7 @@ pub struct Vault { pub amount: u64 }
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn r7_native_rejecting_err_arm_is_not_an_instruction() {
     let src = r#"

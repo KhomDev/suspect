@@ -1,10 +1,16 @@
 pub mod anchor;
+#[cfg(feature = "experimental")]
 pub mod cosmwasm;
+#[cfg(feature = "experimental")]
 pub mod foundry;
+#[cfg(feature = "experimental")]
 pub(crate) mod guard_eval;
+#[cfg(feature = "experimental")]
 pub mod move_lang;
+#[cfg(feature = "experimental")]
 pub mod native;
 pub(crate) mod parse;
 pub(crate) mod rejection;
 pub(crate) mod syntax;
+#[cfg(feature = "experimental")]
 pub mod vyper;

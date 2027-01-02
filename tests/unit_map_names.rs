@@ -38,6 +38,7 @@ fn entry_point(name: &str, accounts: Vec<AccountParam>) -> EntryPoint {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn every_account_kind_renders_a_stable_name() {
     let kinds = vec![
@@ -143,6 +144,7 @@ fn every_sink_kind_has_a_distinct_stable_name() {
     assert_eq!(seen.len(), 8, "eight distinct sinks: {seen:?}");
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_long_guard_detail_is_printed_whole_in_the_full_view() {
     let long = format!("vault == {}", "a".repeat(80));
@@ -173,6 +175,7 @@ fn a_long_guard_detail_is_printed_whole_in_the_full_view() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn solidity_and_vyper_frameworks_are_supported_in_map() {
     for (fw, expected) in [

@@ -35,6 +35,7 @@ pub(crate) fn is_quotient(e: &syn::Expr) -> bool {
     }
 }
 
+#[cfg(feature = "experimental")]
 pub(crate) fn quotient_in_text(text: &str) -> bool {
     syn::parse_str::<syn::Expr>(text)
         .map(|e| is_quotient(&e))
@@ -143,6 +144,7 @@ pub(crate) fn signers_required_when(cond: &syn::Expr, want: bool) -> Vec<&syn::E
     out
 }
 
+#[cfg(feature = "experimental")]
 fn mentions_error(tokens: &str) -> bool {
     tokens.contains("Err")
         || tokens.contains("err!")
@@ -151,6 +153,7 @@ fn mentions_error(tokens: &str) -> bool {
         || tokens.contains("panic!")
 }
 
+#[cfg(feature = "experimental")]
 fn stmt_rejects(stmt: &syn::Stmt) -> bool {
     use quote::ToTokens;
     match stmt {
@@ -160,6 +163,7 @@ fn stmt_rejects(stmt: &syn::Stmt) -> bool {
     }
 }
 
+#[cfg(feature = "experimental")]
 fn expr_rejects(e: &syn::Expr) -> bool {
     use quote::ToTokens;
     match peel(e) {
@@ -176,10 +180,12 @@ fn expr_rejects(e: &syn::Expr) -> bool {
     }
 }
 
+#[cfg(feature = "experimental")]
 pub(crate) fn block_rejects(b: &syn::Block) -> bool {
     b.stmts.iter().any(stmt_rejects)
 }
 
+#[cfg(feature = "experimental")]
 pub(crate) fn branch_rejects(e: &syn::Expr) -> bool {
     match peel(e) {
         syn::Expr::Block(b) => block_rejects(&b.block),
@@ -433,6 +439,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn the_text_form_matches_the_ast_form_and_never_guesses() {
         assert!(quotient_in_text("(a as u128) / (b as u128)"));
@@ -465,6 +472,7 @@ mod tests {
             .collect()
     }
 
+    #[cfg(feature = "experimental")]
     fn stmt(src: &str) -> syn::Stmt {
         syn::parse_str(src).unwrap()
     }
@@ -545,6 +553,7 @@ mod tests {
         assert_eq!(required("a.key() == b.key()", true), Vec::<String>::new());
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn every_error_form_counts_as_a_rejection() {
         assert!(mentions_error("return Err (E)"));
@@ -583,6 +592,7 @@ mod tests {
         assert!(!branch_rejects(&e("x += 1")));
     }
 
+    #[cfg(feature = "experimental")]
     fn if_required(src: &str) -> Vec<String> {
         let node: syn::ExprIf = syn::parse_str(src).unwrap();
         crate::frontend::rejection::condition_needed(&node)
@@ -593,6 +603,7 @@ mod tests {
             .collect()
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn an_if_requires_a_signer_only_when_exactly_one_branch_rejects() {
         assert_eq!(if_required("if !a.is_signer { return Err(E); }"), ["a"]);
@@ -614,6 +625,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn a_macro_statement_rejects_only_when_its_path_names_an_error() {
         assert!(stmt_rejects(&stmt("Err!(E);")));
@@ -623,6 +635,7 @@ mod tests {
         assert!(!expr_rejects(&e("msg!(x)")));
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn a_question_mark_rejects_when_either_side_names_an_error() {
         assert!(expr_rejects(&e("Err(E)?")));
@@ -630,6 +643,7 @@ mod tests {
         assert!(!expr_rejects(&e("maybe(x)?")));
     }
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn an_error_path_without_a_call_is_still_a_rejection() {
         assert!(expr_rejects(&e("Err")));

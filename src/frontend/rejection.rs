@@ -178,6 +178,7 @@ fn needed_to_pass(node: &ExprIf, value_is_returned: bool, terms: Terms) -> Neede
 }
 
 #[cfg(test)]
+#[cfg(feature = "experimental")]
 pub(crate) fn condition_needed(node: &ExprIf) -> Option<bool> {
     match needed_to_pass(node, false, Terms::ERRORS) {
         Needed::Condition(want) => Some(want),

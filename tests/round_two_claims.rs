@@ -248,6 +248,7 @@ fn a_required_value_that_is_read_from_an_account_belongs_to_that_account() {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_entry_point_in_an_anchor_crate_is_labelled_experimental() {
     let mixed = anchor_go("ctx.accounts.vault.total += 1;", TWO_ACCOUNTS)

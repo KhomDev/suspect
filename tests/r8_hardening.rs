@@ -3,6 +3,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
+#[cfg(feature = "experimental")]
 const NATIVE_PDA_HELPER: &str = r#"
 use solana_program::{
     account_info::{next_account_info, AccountInfo},
@@ -448,6 +449,7 @@ fn stdlib_shadowed_method_chains_map_deterministically_in_every_format() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn native_pda_helper_fixture_maps_deterministically_and_lists_both_instructions() {
     let dir = single_file(NATIVE_PDA_HELPER);
@@ -574,6 +576,7 @@ fn workspace_member_scanned_alone_matches_its_slice_of_the_workspace_map() {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn r8_target_fixtures_emit_note_only_sarif() {
     for (label, src) in [
@@ -590,6 +593,7 @@ fn r8_target_fixtures_emit_note_only_sarif() {
     }
 }
 
+#[cfg(feature = "experimental")]
 const STDLIB_BINARY_SEARCH_OK: &str = r#"
 use anchor_lang::prelude::*;
 
@@ -666,6 +670,7 @@ pub enum ErrorCode {
 }
 "#;
 
+#[cfg(feature = "experimental")]
 const TWO_CRATE_MERGE_MINE: &str = r#"
 use anchor_lang::prelude::*;
 
@@ -726,6 +731,7 @@ impl<'info> QuarryStake<'info> {
 }
 "#;
 
+#[cfg(feature = "experimental")]
 const TWO_CRATE_MINE: &str = r#"
 use anchor_lang::prelude::*;
 
@@ -822,6 +828,7 @@ pub struct Miner {
 }
 "#;
 
+#[cfg(feature = "experimental")]
 fn dump_ir(dir: &Path) -> Value {
     let out = Command::new(env!("CARGO_BIN_EXE_suspect"))
         .arg("scan")
@@ -839,6 +846,7 @@ fn dump_ir(dir: &Path) -> Value {
     serde_json::from_slice(&out.stdout).expect("IR JSON parses")
 }
 
+#[cfg(feature = "experimental")]
 fn ir_unknown_reasons(dir: &Path) -> Vec<(String, String, String)> {
     let ir = dump_ir(dir);
     let mut out = Vec::new();
@@ -861,6 +869,7 @@ fn ir_unknown_reasons(dir: &Path) -> Vec<(String, String, String)> {
     out
 }
 
+#[cfg(feature = "experimental")]
 fn constraint_kinds(acct: &Value) -> Vec<(String, String)> {
     acct["constraints"]
         .as_array()
@@ -898,6 +907,7 @@ fn guard_details(acct: &Value) -> Vec<String> {
         .collect()
 }
 
+#[cfg(feature = "experimental")]
 fn instruction_in_file<'a>(map: &'a Value, name: &str, file: &str) -> &'a Value {
     let hits: Vec<&Value> = map["instructions"]
         .as_array()
@@ -914,6 +924,7 @@ fn instruction_in_file<'a>(map: &'a Value, name: &str, file: &str) -> &'a Value 
     hits[0]
 }
 
+#[cfg(feature = "experimental")]
 fn account_names(ix: &Value) -> Vec<String> {
     ix["accounts"]
         .as_array()
@@ -923,6 +934,7 @@ fn account_names(ix: &Value) -> Vec<String> {
         .collect()
 }
 
+#[cfg(feature = "experimental")]
 fn two_crate_workspace() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     write_tree(
@@ -936,6 +948,7 @@ fn two_crate_workspace() -> tempfile::TempDir {
     dir
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn native_pda_helper_binds_derived_account_with_canonical_seeds_and_address() {
     let dir = single_file(NATIVE_PDA_HELPER);
@@ -997,6 +1010,7 @@ fn native_pda_helper_binds_derived_account_with_canonical_seeds_and_address() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn stdlib_position_and_ok_chains_emit_no_struct_method_unknowns() {
     for (label, src) in [
@@ -1032,6 +1046,7 @@ fn stdlib_position_and_ok_chains_emit_no_struct_method_unknowns() {
     assert_eq!(bound_to(pool), ["authority", "custody_mint"]);
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn composite_validate_propagates_nested_stake_guards_and_bindings() {
     let dir = single_file(COMPOSITE_VALIDATE);
@@ -1071,6 +1086,7 @@ fn composite_validate_propagates_nested_stake_guards_and_bindings() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn same_named_accounts_in_two_crates_keep_composite_validate_propagation() {
     let dir = two_crate_workspace();

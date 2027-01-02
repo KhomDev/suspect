@@ -25,7 +25,11 @@ fn fixtures() -> Vec<(String, PathBuf)> {
             continue;
         }
         let has_src = has_source(&path, 0);
-        if has_src {
+        #[cfg(not(feature = "experimental"))]
+        let include = has_src && is_anchor_fixture(&path);
+        #[cfg(feature = "experimental")]
+        let include = has_src;
+        if include {
             let name = path
                 .file_name()
                 .and_then(|s| s.to_str())
@@ -35,7 +39,12 @@ fn fixtures() -> Vec<(String, PathBuf)> {
         }
     }
     assert!(
-        out.len() >= 10,
+        out.len()
+            >= if cfg!(feature = "experimental") {
+                10
+            } else {
+                2
+            },
         "expected the committed fixtures, found {}",
         out.len()
     );
@@ -239,4 +248,31 @@ fn golden_map_text_for_every_fixture() {
         missing.is_empty(),
         "no golden map for {missing:?}; run UPDATE_GOLDEN=1 cargo test --test map"
     );
+}
+
+#[cfg(not(feature = "experimental"))]
+fn is_anchor_fixture(dir: &Path) -> bool {
+    fn scan(p: &Path, depth: usize) -> bool {
+        if depth > 5 {
+            return false;
+        }
+        let Ok(rd) = std::fs::read_dir(p) else {
+            return false;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if scan(&path, depth + 1) {
+                    return true;
+                }
+            } else if path.extension().and_then(|s| s.to_str()) == Some("rs")
+                && let Ok(text) = std::fs::read_to_string(&path)
+                && (text.contains("#[program]") || text.contains("anchor_lang"))
+            {
+                return true;
+            }
+        }
+        false
+    }
+    scan(dir, 0)
 }

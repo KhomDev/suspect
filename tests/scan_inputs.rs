@@ -71,6 +71,7 @@ fn a_symbolic_link_is_named_and_not_followed() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn each_sign_of_a_pinocchio_program_is_enough() {
     for sign in [

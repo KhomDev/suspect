@@ -1,4 +1,5 @@
 mod anchor;
+#[cfg(feature = "experimental")]
 mod legacy;
 mod render;
 
@@ -6,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::checks::{EnforcedAt, Enforcement};
 use crate::ir::{AccountKind, Constraint, EntryPoint, Framework, Program};
+#[cfg(feature = "experimental")]
 use crate::relations;
 use crate::run::{Input, Tool};
 use crate::span::Span;
@@ -321,13 +323,18 @@ pub struct MapSummary {
 }
 
 pub fn build(program: &Program) -> Map {
+    #[cfg(feature = "experimental")]
     let rels = relations::build(program);
     let mut instructions = Vec::new();
-    for (i, ep) in program.entry_points.iter().enumerate() {
+    #[allow(clippy::unused_enumerate_index)]
+    for (_i, ep) in program.entry_points.iter().enumerate() {
         let called_by_chain = program.chain_invoked.iter().any(|n| n == &ep.name);
         let accounts = match &ep.checks {
             Some(report) => anchor::accounts(ep, report),
-            None => legacy::accounts(program, ep, &rels[i]),
+            #[cfg(feature = "experimental")]
+            None => legacy::accounts(program, ep, &rels[_i]),
+            #[cfg(not(feature = "experimental"))]
+            None => Vec::new(),
         };
         let unresolved = gaps(ep, &accounts);
         let unbound_accounts = accounts
@@ -357,7 +364,16 @@ pub fn build(program: &Program) -> Map {
     let (disagreements, minority_relations) = if program.framework == Framework::Anchor {
         anchor::disagreements(program)
     } else {
-        legacy::disagreements(program, &rels)
+        {
+            #[cfg(feature = "experimental")]
+            {
+                legacy::disagreements(program, &rels)
+            }
+            #[cfg(not(feature = "experimental"))]
+            {
+                (Vec::new(), Vec::new())
+            }
+        }
     };
 
     let count = |status: AccountStatus| {
@@ -407,7 +423,11 @@ pub fn build(program: &Program) -> Map {
             .to_string(),
         "arithmetic, ordering and economic rules are not examined".to_string(),
     ];
-    if !crate::facts::is_supported(program.framework) {
+    #[cfg(feature = "experimental")]
+    let fw_supported = crate::facts::is_supported(program.framework);
+    #[cfg(not(feature = "experimental"))]
+    let fw_supported = matches!(program.framework, Framework::Anchor);
+    if !fw_supported {
         blind_spots.push(format!(
             "framework {} is not supported in this build",
             framework_name(program.framework)
@@ -531,9 +551,10 @@ fn signers(ep: &EntryPoint) -> Vec<RequiredSigner> {
     out
 }
 
-const MAY_HIDE_A_CALLER_CHECK: [&str; 3] = [
+const MAY_HIDE_A_CALLER_CHECK: &[&str] = &[
     "unresolved sender flow",
     "unresolved modifier",
+    #[cfg(feature = "experimental")]
     crate::frontend::foundry::callers::CALLER_CHECK_NOT_RESOLVED,
 ];
 

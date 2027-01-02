@@ -1,10 +1,14 @@
 pub mod sarif;
 
+#[cfg(feature = "experimental")]
 use serde_json::json;
 
+#[cfg(feature = "experimental")]
 use crate::hypothesis::Hypothesis;
+#[cfg(feature = "experimental")]
 use crate::run::Run;
 
+#[cfg(feature = "experimental")]
 pub fn text(run: &Run) -> String {
     let mut s = String::new();
     s.push_str(&format!(
@@ -81,6 +85,7 @@ pub fn text(run: &Run) -> String {
     s
 }
 
+#[cfg(feature = "experimental")]
 pub fn text_map_first(run: &Run, map: &crate::map::Map) -> String {
     let mut s = String::new();
     s.push_str(&format!(
@@ -108,6 +113,7 @@ pub fn text_map_first(run: &Run, map: &crate::map::Map) -> String {
     s
 }
 
+#[cfg(feature = "experimental")]
 fn gate_tag(h: &Hypothesis) -> String {
     match &h.gate {
         Some(g) => format!(" [experimental: gate {} {}]", g.gate_set, g.decision),
@@ -115,6 +121,7 @@ fn gate_tag(h: &Hypothesis) -> String {
     }
 }
 
+#[cfg(feature = "experimental")]
 fn render_hypothesis(s: &mut String, n: usize, h: &Hypothesis) {
     s.push_str(&format!(
         "{n:>2}. {} [{}]{} score={}\n",
@@ -147,12 +154,14 @@ fn render_hypothesis(s: &mut String, n: usize, h: &Hypothesis) {
     }
 }
 
+#[cfg(feature = "experimental")]
 pub fn json(run: &Run) -> anyhow::Result<String> {
     let mut s = serde_json::to_string_pretty(run)?;
     s.push('\n');
     Ok(s)
 }
 
+#[cfg(feature = "experimental")]
 pub fn sarif(run: &Run) -> anyhow::Result<String> {
     let mut rules = Vec::new();
     for id in crate::generators::implemented_ids() {
@@ -203,7 +212,7 @@ pub fn sarif(run: &Run) -> anyhow::Result<String> {
     Ok(s)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "experimental"))]
 mod tests {
     use super::*;
     use crate::scan::{FrameworkChoice, build_run, scan};

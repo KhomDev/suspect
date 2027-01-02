@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use suspect::{frontend, map};
 
 fn map_contract(name: &str, contract_rs: &str) -> (suspect::ir::Program, map::Map, String) {

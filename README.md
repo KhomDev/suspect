@@ -19,7 +19,7 @@ question for the person who reviews the code.
 - **It does not judge arithmetic, amounts, times or the order of operations.** The diff does not compare conditions on them.
 - **What it cannot follow it lists as unknown**, for example macros that generate code, trait objects and bodies in other
   crates. `suspect map --unresolved` prints those places.
-- **Only Anchor is supported.** Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm are experimental: no accuracy
+- **Only Anchor is in the default build.** Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm are behind `--features experimental` (off by default): no accuracy
   was measured for them in this version, and the output says so.
 
 All known gaps are in [docs/limitations.md](https://github.com/KhomDev/suspect/blob/main/docs/limitations.md).
@@ -223,7 +223,7 @@ None of these was run against `suspect`, so there is no comparison here, only li
 ## History
 
 `suspect` began as a bug guesser. That part did not work: on known production bugs it found 0 of 17 where a plain checklist
-found 3. It is frozen, hidden from `--help`, and needs `--experimental`. The measurements are in
+found 3. It is frozen and moved behind `--features experimental` (off by default). The measurements are in
 [docs/benchmark.md](https://github.com/KhomDev/suspect/blob/main/docs/benchmark.md) and the round-by-round reports in
 [docs/history](https://github.com/KhomDev/suspect/tree/main/docs/history).
 
