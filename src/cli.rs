@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, anyhow, bail};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::diff::{self, ChangeKind};
 use crate::render;
@@ -61,6 +61,46 @@ const DIFF_EXIT_CODES: &str = "Exit codes:
   3  --fail-on was given and the diff holds a change of one of those kinds";
 const FOUND_WHAT_FAIL_ON_NAMES: u8 = 3;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FailOn {
+    Loss,
+    Removed,
+    Weakened,
+    Unbound,
+    NoSigner,
+    Changed,
+    Unclear,
+    Added,
+    Strengthened,
+    InstructionRemoved,
+    InstructionAdded,
+}
+
+impl FailOn {
+    pub fn kinds(self) -> &'static [ChangeKind] {
+        match self {
+            Self::Loss => &[
+                ChangeKind::Removed,
+                ChangeKind::Weakened,
+                ChangeKind::Unbound,
+                ChangeKind::NoSigner,
+                ChangeKind::Changed,
+                ChangeKind::Unclear,
+            ],
+            Self::Removed => &[ChangeKind::Removed],
+            Self::Weakened => &[ChangeKind::Weakened],
+            Self::Unbound => &[ChangeKind::Unbound],
+            Self::NoSigner => &[ChangeKind::NoSigner],
+            Self::Changed => &[ChangeKind::Changed],
+            Self::Unclear => &[ChangeKind::Unclear],
+            Self::Added => &[ChangeKind::Added],
+            Self::Strengthened => &[ChangeKind::Strengthened],
+            Self::InstructionRemoved => &[ChangeKind::InstructionRemoved],
+            Self::InstructionAdded => &[ChangeKind::InstructionAdded],
+        }
+    }
+}
+
 #[derive(Args)]
 pub struct DiffArgs {
     #[arg(
@@ -84,9 +124,9 @@ pub struct DiffArgs {
         value_enum,
         value_delimiter = ',',
         value_name = "KIND",
-        help = "Exit with code 3 when the diff holds a change of this kind (repeatable, or separated by commas)"
+        help = "Exit with code 3 when the diff holds a change of this kind; `loss` covers every kind that can hide a lost or undecidable check (removed, weakened, unbound, no-signer, changed, unclear)"
     )]
-    pub fail_on: Vec<ChangeKind>,
+    pub fail_on: Vec<FailOn>,
     #[arg(
         long,
         group = "format",
@@ -362,7 +402,12 @@ fn cmd_diff(args: DiffArgs) -> Result<ExitCode> {
             not_compared.join(", ")
         );
     }
-    Ok(if diff.has_any(&args.fail_on) {
+    let kinds: Vec<ChangeKind> = args
+        .fail_on
+        .iter()
+        .flat_map(|f| f.kinds().iter().copied())
+        .collect();
+    Ok(if diff.has_any(&kinds) {
         ExitCode::from(FOUND_WHAT_FAIL_ON_NAMES)
     } else {
         ExitCode::SUCCESS

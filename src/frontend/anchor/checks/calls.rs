@@ -128,10 +128,7 @@ fn views_the_same_data(owner: Option<&str>, name: &str) -> bool {
     matches!(
         (owner, name),
         (Some("Ref" | "RefMut"), "map" | "clone")
-            | (
-                _,
-                "cast_ref" | "cast_mut" | "cast_slice" | "cast_slice_mut" | "split_at"
-            )
+            | (_, "cast_ref" | "cast_mut" | "cast_slice" | "cast_slice_mut")
     )
 }
 
@@ -257,6 +254,8 @@ impl<'a> Machine<'_, 'a> {
         }
         if views_the_same_data(owner.as_deref(), &name)
             && let Some(viewed) = args.first().cloned()
+            && (matches!(owner.as_deref(), Some("Ref" | "RefMut"))
+                || matches!(inner_value(&viewed), Val::Bytes { .. }))
         {
             return match args.get(1) {
                 Some(Val::Closure(at)) => self.apply(*at, vec![viewed], path, frame),
@@ -588,6 +587,13 @@ impl<'a> Machine<'_, 'a> {
             let mut all = vec![me];
             all.extend(args);
             return self.enter(def, all, path, frame, &span);
+        }
+        if matches!(name.as_str(), "into" | "try_into")
+            && let Some(turbofish) = &node.turbofish
+            && !super::turbofish_preserves_key(turbofish)
+            && super::key_type_of(inner_value(&recv)) == Some(true)
+        {
+            return Some(self.blend(format!("{}.{name}()", recv.text()), &[&recv]));
         }
         self.known_method(recv, &name, args, path, frame, span)
     }

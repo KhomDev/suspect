@@ -66,6 +66,7 @@ pub struct WithdrawFees<'info> {
 suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: anchor; 2 instructions; 4 accounts; 0 unbound; 46 LOC
 bodies read: 2 of 2; places that could not be followed: 0
+other checked accounts not tied to another account (signer, program, sysvar, PDA or constant): 1
 
 only the type of these accounts is checked
   withdraw_fees: vault [src/lib.rs:16-18]
@@ -109,7 +110,7 @@ In a repository, compare two revisions without touching the working tree:
 
 ```bash
 suspect diff --git main..HEAD
-suspect diff --git main..HEAD --fail-on removed,weakened   # exit code 3 when a check went away
+suspect diff --git main..HEAD --fail-on loss               # exit code 3 on any lost, weakened, replaced or unclear check
 ```
 
 With `--fail-on`, the exit code is 2 when a changed file could not be parsed, because then the answer is not known.
