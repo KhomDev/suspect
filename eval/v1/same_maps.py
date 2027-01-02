@@ -11,13 +11,25 @@ def main() -> None:
     parser.add_argument("--corpus", required=True, type=Path)
     parser.add_argument("--old", required=True, type=Path)
     parser.add_argument("--new", required=True, type=Path)
+    parser.add_argument("--allow-missing", action="store_true", help="Proceed when documented upstream repos could not be fetched.")
     args = parser.parse_args()
 
     def read(binary: Path, folder: Path) -> tuple[int, bytes]:
         done = subprocess.run([str(binary.resolve()), "map", "--json", str(folder)], capture_output=True)
         return done.returncode, done.stdout
 
-    found = [(name, folder) for name, folder in programs(args.corpus) if folder.exists()]
+    all_programs = programs(args.corpus)
+    missing = [name for name, folder in all_programs if not folder.exists()]
+    found = [(name, folder) for name, folder in all_programs if folder.exists()]
+    if missing:
+        print(f"missing {len(missing)} of {len(all_programs)} programs:")
+        for name in missing:
+            print("missing:", name)
+        if not args.allow_missing:
+            raise SystemExit(2)
+    if not found:
+        print("error: 0 programs found under", args.corpus)
+        raise SystemExit(2)
     with ThreadPoolExecutor(3) as pool:
         same = list(pool.map(lambda item: read(args.old, item[1]) == read(args.new, item[1]), found))
     print(sum(same), "of", len(found), "maps are the same bytes")

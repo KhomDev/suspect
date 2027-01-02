@@ -46,9 +46,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Not a gate. Delete one check at a time from real programs and see whether the diff lists it.")
     parser.add_argument("--corpus", required=True, type=Path)
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--allow-missing", action="store_true", help="Proceed when documented upstream repos could not be fetched.")
     args = parser.parse_args()
     binary = str(args.binary.resolve())
-    folders = [(name, folder) for name, folder in programs(args.corpus) if folder.exists() and "whole repository" not in name]
+    all_folders = [(name, folder) for name, folder in programs(args.corpus) if "whole repository" not in name]
+    missing = [name for name, folder in all_folders if not folder.exists()]
+    if missing and not args.allow_missing:
+        raise SystemExit(f"missing {len(missing)} program folders (pass --allow-missing if documented): {missing[:5]}")
+    folders = [(name, folder) for name, folder in all_folders if folder.exists()]
+    if not folders:
+        raise SystemExit("0 program folders found")
 
     def without(site: tuple[str, Path, str, Path, int, int]) -> dict:
         name, folder, macro, file, start, end = site
