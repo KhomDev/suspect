@@ -1,0 +1,551 @@
+{
+ "total_repos": 89,
+ "fetched": 88,
+ "failed_count": 1,
+ "failed": [
+  {
+   "url": "https://github.com/MeteoraAg/damm-v2.git",
+   "commit": "ca5cc75a691520751e0942808a2ec02602ce5380",
+   "dest": ".corpus/panel/meteora-damm-v2",
+   "status": "failed",
+   "error": "remote: Repository not found.\nfatal: repository 'https://github.com/MeteoraAg/damm-v2.git/' not found"
+  }
+ ],
+ "rows": [
+  {
+   "url": "https://github.com/NadirAliOfficial/Char-Coin.git",
+   "commit": "703c916936124aac7f11e5aa52ac17f619de891c",
+   "dest": ".corpus/v1/clones/NadirAliOfficial__Char-Coin",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/A-Network-2026/A-Network-2026.git",
+   "commit": "d1e1ca234277e05c8db4666f26b0bdcf98b0106c",
+   "dest": ".corpus/v1/clones/A-Network-2026__A-Network-2026",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/nina-protocol/nina.git",
+   "commit": "04dfd9f3b15b53833b1c7dae77729ca3306b29ae",
+   "dest": ".corpus/v1/clones/nina-protocol__nina",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/kai-builds-ai/perk-protocol-public.git",
+   "commit": "ccafa4b754933aaed3d1c0f25aa986ad3471d4c2",
+   "dest": ".corpus/v1/clones/kai-builds-ai__perk-protocol-public",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Phat1911/Tributary.git",
+   "commit": "0d56003abe63e3e0f33cab8fd1afe19d4fe31c52",
+   "dest": ".corpus/v1/clones/Phat1911__Tributary",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/omnipair/omnipair-rs.git",
+   "commit": "84a8ef7a2a3a81e750435b86d7191bf43413d6a4",
+   "dest": ".corpus/v1/clones/omnipair__omnipair-rs",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/paraloom-labs/paraloom-core.git",
+   "commit": "9e8c8e6d403a4793b841ac1c569eefd11d60c9ad",
+   "dest": ".corpus/v1/clones/paraloom-labs__paraloom-core",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/wen-community/wen-program-library.git",
+   "commit": "c4f8047db6acf1499f7bd349b14943c611e2b5f2",
+   "dest": ".corpus/v1/clones/wen-community__wen-program-library",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/madschristensen99/wrapsynth.git",
+   "commit": "09d735301cd1098f433cf2a60cddd246a350d748",
+   "dest": ".corpus/v1/clones/madschristensen99__wrapsynth",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/circlefin/solana-cctp-contracts.git",
+   "commit": "ec16e95d28ee47f7832df4203ae07b5981d146fc",
+   "dest": ".corpus/v1/clones/circlefin__solana-cctp-contracts",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/StockpileLabs/stockpile.git",
+   "commit": "2df1b6615f92ad542be59c8b6ec5c3a698680ec1",
+   "dest": ".corpus/v1/clones/StockpileLabs__stockpile",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/tributary-so/tributary.git",
+   "commit": "eaadc9cb119084335bec189d59348d3f38d50bf9",
+   "dest": ".corpus/v1/clones/tributary-so__tributary",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/upsideos/upsideos-solana-rwa.git",
+   "commit": "ce74f27ed59550546de89b8065f70e7785e75d5c",
+   "dest": ".corpus/v1/clones/upsideos__upsideos-solana-rwa",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/solanabr/solana-vault-standard.git",
+   "commit": "ceb54f34b683404f51459538777b85695018b28f",
+   "dest": ".corpus/v1/clones/solanabr__solana-vault-standard",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/RohanKapurDEV/orion.git",
+   "commit": "a029868ee56161b90589bbe3ddc629aa3a42ddaf",
+   "dest": ".corpus/v1/clones/RohanKapurDEV__orion",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/step-finance/reward-pool.git",
+   "commit": "03e994526eedcd745586c17bf9ae36791cc3de40",
+   "dest": ".corpus/v1/clones/step-finance__reward-pool",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Synthetify/synthetify-protocol.git",
+   "commit": "2d41a50aca4a7d280dfca6f13e3f4c05717623d8",
+   "dest": ".corpus/v1/clones/Synthetify__synthetify-protocol",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/proxycapital/solana-civ.git",
+   "commit": "230151fbd3e32e83bbc000d857d66d9f43c3d351",
+   "dest": ".corpus/v1/clones/proxycapital__solana-civ",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/raindrops-protocol/raindrops.git",
+   "commit": "8d269b2fce46fe6cc1a90da0496ceef6040f8231",
+   "dest": ".corpus/v1/clones/raindrops-protocol__raindrops",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/bucket-dao/bucket-program.git",
+   "commit": "7050ee4a4e1f1a644483164713f8ffbb7fa5d064",
+   "dest": ".corpus/v1/clones/bucket-dao__bucket-program",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/solana-foundation/vault.git",
+   "commit": "42f9fd70556563a292771b3d2e2d258403354af5",
+   "dest": ".corpus/v1/clones/solana-foundation__vault",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/wormhole-foundation/multigov.git",
+   "commit": "228ddee41a0abae98f611951a60d32a3d2c7df3b",
+   "dest": ".corpus/v1/clones/wormhole-foundation__multigov",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/cubik-so/v2.git",
+   "commit": "478f558696bc07db62d2d1ccbc88d54588f72fc6",
+   "dest": ".corpus/v1/clones/cubik-so__v2",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/raresloth/carbon.git",
+   "commit": "6406eef6b7ad9407020221732eab1088ef3a8bb8",
+   "dest": ".corpus/v1/clones/raresloth__carbon",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/rodrigooler/raxion.git",
+   "commit": "76bc7a1c3950d00f121f094b0b45600acd123508",
+   "dest": ".corpus/v1/clones/rodrigooler__raxion",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/defi0x1/token-swap-program.git",
+   "commit": "39639904f69cec7dc2a8ad0bf7d977bc258e9f17",
+   "dest": ".corpus/v1/clones/defi0x1__token-swap-program",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/gks2022004/dark-bridge.git",
+   "commit": "f9c5b21812afb3e66ffbb0da0e4106757c873b0b",
+   "dest": ".corpus/v1/clones/gks2022004__dark-bridge",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/solace-labs/Solace-Wallet.git",
+   "commit": "77dfddd65cde461234b81a9f5ee561c47372c332",
+   "dest": ".corpus/v1/clones/solace-labs__Solace-Wallet",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Outlier1217/quilvion-multichain-testnet.git",
+   "commit": "6db75fda283f976296f5a1df9680e7e4b116fd8d",
+   "dest": ".corpus/v1/clones/Outlier1217__quilvion-multichain-testnet",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/LayerZero-Labs/monorepo-external.git",
+   "commit": "02ccabdc1a9b011a42777fa94a54460ddf0fb445",
+   "dest": ".corpus/v1/clones/LayerZero-Labs__monorepo-external",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/marinade-finance/liquid-staking-referral-program.git",
+   "commit": "167132edcaaf3fb8b7be6196fd51f206b1288a6b",
+   "dest": ".corpus/v1/clones/marinade-finance__liquid-staking-referral-program",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Kamino-Finance/scope.git",
+   "commit": "eff5d61b35f21246c02c263087c57f80238f52e7",
+   "dest": ".corpus/v1/clones/Kamino-Finance__scope",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/VK-RED/clobby.git",
+   "commit": "0efd626a4940b42ab6cecce220a247cc2e579567",
+   "dest": ".corpus/v1/clones/VK-RED__clobby",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/holaplex/reward-center-program.git",
+   "commit": "d0f52488a18fdefcbfa1e3a7c7039988ed631ce1",
+   "dest": ".corpus/v1/clones/holaplex__reward-center-program",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/advent-labs/advent.git",
+   "commit": "065e332d13f2c4539dad85d1827d32d9ce5e1293",
+   "dest": ".corpus/v1/clones/advent-labs__advent",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/restacked-dev/valhalla.git",
+   "commit": "7aa9ddfb149f6f8b97efc5d523ca03a8b76aebf6",
+   "dest": ".corpus/v1/clones/restacked-dev__valhalla",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/smartcontractkit/chainlink-solana.git",
+   "commit": "2b8b24ffb4a3fce4f890a8280558368283e30d23",
+   "dest": ".corpus/v1/clones/smartcontractkit__chainlink-solana",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/AdrenaFoundation/sablier.git",
+   "commit": "90aa5079adca3353e4804442701d28e89eae3ff0",
+   "dest": ".corpus/v1/clones/AdrenaFoundation__sablier",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/across-protocol/contracts.git",
+   "commit": "1cf673d8df1b8c5d46a15953e598010987028b54",
+   "dest": ".corpus/v1/clones/across-protocol__contracts",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/mithraiclabs/spl-token-staking.git",
+   "commit": "f86382d587a7b5baeae48e6215dac89e70d4767e",
+   "dest": ".corpus/v1/clones/mithraiclabs__spl-token-staking",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/metaDAOproject/openbook-twap.git",
+   "commit": "8af06ad6fa8e83638651d3cef6eb7c72d84cbaaf",
+   "dest": ".corpus/v1/clones/metaDAOproject__openbook-twap",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/snowflake-so/snowflake-safe-program.git",
+   "commit": "f7881693707185b0cb6fbea36cca24fac23a3b29",
+   "dest": ".corpus/v1/clones/snowflake-so__snowflake-safe-program",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/SAID-Protocol/said.git",
+   "commit": "7db0c1043631b67001a71d5e9b34ea8a6629f783",
+   "dest": ".corpus/v1/clones/SAID-Protocol__said",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/LibrePlex/libreplex-program-library.git",
+   "commit": "3524949456fc75a90b4b7417682efca337b52ded",
+   "dest": ".corpus/v1/clones/LibrePlex__libreplex-program-library",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/sablier-labs/solsab.git",
+   "commit": "de2c7c89b19e83f01f617a2c9cefd1dcc0466f0e",
+   "dest": ".corpus/v1/clones/sablier-labs__solsab",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/SRWA-Cypherpunk/SRWA.git",
+   "commit": "fab67ef08b3fbd49518f1bcb32ab15efe58173f8",
+   "dest": ".corpus/v1/clones/SRWA-Cypherpunk__SRWA",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Aurory-Game/comptoir.git",
+   "commit": "0e7229a20e106e33d90531f38c5ed7df80673b9e",
+   "dest": ".corpus/v1/clones/Aurory-Game__comptoir",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/port-finance/sundial.git",
+   "commit": "9395556b5742f80fb8dfd3d0d1d0cdf933547318",
+   "dest": ".corpus/v1/clones/port-finance__sundial",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/StrataFoundation/strata.git",
+   "commit": "d7f5dc684659d5be8bfda48fffba60403c57e114",
+   "dest": ".corpus/v1/clones/StrataFoundation__strata",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/sunrise-stake/app.git",
+   "commit": "85d43a229386b83c6b2e6a2088d3a3e914339546",
+   "dest": ".corpus/v1/clones/sunrise-stake__app",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/usedispatch/msg.git",
+   "commit": "516724b096e9c1bf5ca6de01d3af7a1f9c350564",
+   "dest": ".corpus/v1/clones/usedispatch__msg",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/yuribodo/zksettle.git",
+   "commit": "a3574f96964d58e5844e4a810c94036e9e28ef4b",
+   "dest": ".corpus/v1/clones/yuribodo__zksettle",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/plutoniansgame/canvas.git",
+   "commit": "1109f237bbb0187234fd70de66b9052ffc098eaa",
+   "dest": ".corpus/v1/clones/plutoniansgame__canvas",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/pyth-network/governance.git",
+   "commit": "44102f0fecd11d39144c67df4e0f9d188dc78f0d",
+   "dest": ".corpus/v1/clones/pyth-network__governance",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/debridge-finance/debridge-solana-sdk.git",
+   "commit": "e442dd77f2cab1082a7140be3602314567e4b4b6",
+   "dest": ".corpus/v1/clones/debridge-finance__debridge-solana-sdk",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/magicblock-labs/SOAR.git",
+   "commit": "0522ab43fdb5252eaf239783457d7ffc39b4ec97",
+   "dest": ".corpus/v1/clones/magicblock-labs__SOAR",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/metaplex-foundation/aura-staking.git",
+   "commit": "4156294b2b502356ba2b68ca4e38e43fbb91398a",
+   "dest": ".corpus/v1/clones/metaplex-foundation__aura-staking",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/cascade-protocol/splits.git",
+   "commit": "4ea8c9f5b016af00afeda44bae214b80611b69e1",
+   "dest": ".corpus/v1/clones/cascade-protocol__splits",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/saber-hq/pool-manager.git",
+   "commit": "3b9405ae2cd370d0317b03b0ef0cbaa33975d8fe",
+   "dest": ".corpus/v1/clones/saber-hq__pool-manager",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/reserve-protocol/reserve-index-dtfs-solana.git",
+   "commit": "35248a6c91770d0c6e557fb2b54636f878f2dd2e",
+   "dest": ".corpus/v1/clones/reserve-protocol__reserve-index-dtfs-solana",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/meditatingsloth/solora-anchor.git",
+   "commit": "c03fcc9470c8b72dfab0e88a8367766bafb172f4",
+   "dest": ".corpus/v1/clones/meditatingsloth__solora-anchor",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/mayflower-systems/mayflower.git",
+   "commit": "bb3f5031e3cae240136d98c0199dea00a9e2fee1",
+   "dest": ".corpus/v1/clones/mayflower-systems__mayflower",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/tnywlf/x-nft.git",
+   "commit": "8810cd9f9a68dcc8e74c3e8669a3b3771bba8ed8",
+   "dest": ".corpus/v1/clones/tnywlf__x-nft",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/SolCharms/xAndria.git",
+   "commit": "d0496b1d86fac85ba813d4c7989b8b53f5b8980e",
+   "dest": ".corpus/v1/clones/SolCharms__xAndria",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/skew-labs/skewarchive.git",
+   "commit": "6cb12983cb6cb8ecdeb1fe292edd9757501e2d52",
+   "dest": ".corpus/v1/clones/skew-labs__skewarchive",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Dijo-404/axios.git",
+   "commit": "d59f1e51ea726fb7fd2f17ef00a758642d176859",
+   "dest": ".corpus/v1/clones/Dijo-404__axios",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/smartcontractkit/chainlink-ccip-solana.git",
+   "commit": "41a43aef58b58f273f8f2754a846b8630dd70b4e",
+   "dest": ".corpus/v1/clones/smartcontractkit__chainlink-ccip-solana",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Nakshatra480/SolFit.git",
+   "commit": "d39896bc163ac3d0ff57d51749cd6e552ff31caf",
+   "dest": ".corpus/v1/clones/Nakshatra480__SolFit",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Trong-Tra/TwoPeek.git",
+   "commit": "83928dd2d986df5c7e0e1ecbc6908684af29ccf8",
+   "dest": ".corpus/v1/clones/Trong-Tra__TwoPeek",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/unwindfi/unwind-protocol.git",
+   "commit": "23df12364bf818c8ab12c0d9f920481aab50bd77",
+   "dest": ".corpus/v1/clones/unwindfi__unwind-protocol",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Spkap/Permit402.git",
+   "commit": "168bd79a38f0739b1e0c74df6a478631d7442696",
+   "dest": ".corpus/v1/clones/Spkap__Permit402",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Jayant818/perpPrime.git",
+   "commit": "e3fc50ca0557fa80530c2ee8c479fbe5f07190c8",
+   "dest": ".corpus/v1/clones/Jayant818__perpPrime",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/kmazanec/meridian.git",
+   "commit": "bf628e5de755e07f36325a0dafc9cb5a860ee364",
+   "dest": ".corpus/v1/clones/kmazanec__meridian",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Micoh18/x402Warden-Solana.git",
+   "commit": "b416acf4a10f03b78b7c8177802bf03a92d98042",
+   "dest": ".corpus/v1/clones/Micoh18__x402Warden-Solana",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Kamino-Finance/kfarms.git",
+   "commit": "f4191331df7d3085e10183a280c00389d6e628c2",
+   "dest": ".corpus/sweep/kfarms",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/marinade-finance/validator-bonds.git",
+   "commit": "27b039720c59f333b401af767043339314db746f",
+   "dest": ".corpus/sweep/validator-bonds",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/blockworks-foundation/mango-v4.git",
+   "commit": "ee671d24bb4f9386adc2d146f5180d4760838222",
+   "dest": ".corpus/sweep/mango-v4",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/TribecaHQ/tribeca.git",
+   "commit": "5ea1ea0b3695947f70d271ae5a004eb0d2a129f5",
+   "dest": ".corpus/sweep/tribeca",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/nosana-ci/nosana-programs.git",
+   "commit": "79b69715642e650538995ac78d5920885f1929fe",
+   "dest": ".corpus/sweep/nosana-programs",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/orca-so/whirlpools.git",
+   "commit": "cc683ec92acb5e7606caa3d8e514d9383e9c7c11",
+   "dest": ".corpus/panel/orca-whirlpools",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/raydium-io/raydium-clmm.git",
+   "commit": "6d7a0f82d2f293c553c69aaf943377367c6c4cc6",
+   "dest": ".corpus/panel/raydium-clmm",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/mrgnlabs/marginfi-v2.git",
+   "commit": "8665b8d1afc4d39bf7e575a85c663580e35c6314",
+   "dest": ".corpus/panel/marginfi-v2",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Squads-Protocol/v4.git",
+   "commit": "3a39735d0c56249bf2ce4b16b3229d7be87ad55f",
+   "dest": ".corpus/panel/squads-v4",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/marinade-finance/liquid-staking-program.git",
+   "commit": "6909edc329dbf3fefcb0e6605b852c2d5f9ca8fe",
+   "dest": ".corpus/panel/marinade-liquid-staking",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/Kamino-Finance/klend.git",
+   "commit": "686913ee421e0c5f3dc44c4c8344461ee0e4fb89",
+   "dest": ".corpus/panel/kamino-klend",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/tensor-foundation/marketplace.git",
+   "commit": "8be7f2c3d60c18871e0913b5f837408eeb69047d",
+   "dest": ".corpus/panel/tensor-marketplace",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/MeteoraAg/damm-v2.git",
+   "commit": "ca5cc75a691520751e0942808a2ec02602ce5380",
+   "dest": ".corpus/panel/meteora-damm-v2",
+   "status": "failed",
+   "error": "remote: Repository not found.\nfatal: repository 'https://github.com/MeteoraAg/damm-v2.git/' not found"
+  },
+  {
+   "url": "https://github.com/solana-labs/solana-program-library.git",
+   "commit": "264ca72de06b0c2b45c0b15d298000fe3f82db2e",
+   "dest": ".corpus/panel/spl",
+   "status": "ok"
+  },
+  {
+   "url": "https://github.com/anza-xyz/pinocchio.git",
+   "commit": "b45dd2a98e3437a42140bafd98b49b78c9e76305",
+   "dest": ".corpus/panel/pinocchio",
+   "status": "ok"
+  }
+ ]
+}

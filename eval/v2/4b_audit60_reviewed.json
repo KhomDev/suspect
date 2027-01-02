@@ -1,0 +1,24 @@
+{
+  "seed": "suspect-1.0-eval-v2-4b-audit60",
+  "reviewed_by": "manual inspection of all 60 mutants",
+  "total_reviewed": 60,
+  "semantic_no_ops": 0,
+  "orphan_bump_macro_artifacts": 5,
+  "orphan_bump_indices": [
+    20,
+    21,
+    36,
+    39,
+    53
+  ],
+  "valid_source_weakenings": 60,
+  "missed_by_gate_in_audit60": [
+    13,
+    28,
+    32,
+    34,
+    43,
+    45
+  ],
+  "notes": "0 of 60 mutants were semantic no-ops. 5 of 60 (#20, #21, #36, #39, #53) deleted `seeds = [...]` while leaving `bump = ...` behind (Anchor's proc-macro would reject an orphan `bump` at compile time, though suspect parses source offline). 6 of 60 (#13, #28, #32, #34, #43, #45) were real weakenings that exited 0 under `suspect diff --fail-on loss`."
+}

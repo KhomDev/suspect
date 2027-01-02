@@ -6,7 +6,7 @@ from pathlib import Path
 from candidates import HERE, rank
 
 GATES = json.loads((HERE / "gates.json").read_text(encoding="utf-8"))["g2"]
-ROUNDS = {1: (0, 12), 2: (12, 24), 3: (24, 36), 4: (50, 62), 5: (62, 74)}
+ROUNDS = {1: (0, 12), 2: (12, 24), 3: (24, 36), 4: (50, 62), 5: (62, 74), 6: (74, 86)}
 
 
 def place(span: dict) -> str:

@@ -1,0 +1,2671 @@
+{
+ "total_fetched": 100,
+ "same": 61,
+ "different": 39,
+ "diffs": [
+  {
+   "program": "A-Network-2026/A-Network-2026",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "bridge_in",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "config",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "nina-protocol/nina",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "redeemable_init",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `authority.key() == []`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "authority",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "omnipair/omnipair-rs",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 9,
+   "changed_instructions_sample": [
+    {
+     "ins": "add_liquidity",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "borrow",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "claim_protocol_fees",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "flashloan",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded",
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `generate_gamm_pair_seeds!` is not expanded",
+      "macro `generate_gamm_pair_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "initialize",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `\"omLP\" == last_4_chars`",
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded",
+      "macro `generate_gamm_pair_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `\"omLP\" == lp_mint_key`",
+      "macro `generate_gamm_pair_seeds!` is not expanded",
+      "macro `generate_gamm_pair_seeds!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "lp_mint",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "tributary-so/tributary",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 2,
+   "changed_instructions_sample": [
+    {
+     "ins": "execute_composable",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `post_val_accounts.len() >= post_validation_pda.num_pinned_accounts`",
+      "checked in a form this tool does not follow: `remaining_mid.len() >= pre_validation_pda.num_pinned_accounts`",
+      "checked in a form this tool does not follow: `forward_accounts_start < remaining_mid.len()`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `forward_accounts_start < remaining_accounts.len()`",
+      "checked in a form this tool does not follow: `idx < remaining_accounts.len()`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "composable_policy",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "post_validation_pda",
+       "old_status": "sometimes",
+       "new_status": "sometimes"
+      },
+      {
+       "acct": "pre_validation_pda",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "pre_validation_program",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "execute_payment",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `!topology.is_empty()`",
+      "checked in a form this tool does not follow: `topology.len() <= MAX_REFERRAL_CHAIN_DEPTH`",
+      "checked in a form this tool does not follow: `referral_slice[..].is_writable`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "gateway",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "user_payment",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "user_token_account",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 24,
+     "bodies_read": 24,
+     "accounts": 148,
+     "unbound_accounts": 6,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 4,
+     "unknown_accounts": 7,
+     "no_signer": 0,
+     "disagreements": 3,
+     "unresolved": 27
+    },
+    "summary_new": {
+     "instructions": 24,
+     "bodies_read": 24,
+     "accounts": 148,
+     "unbound_accounts": 6,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 4,
+     "unknown_accounts": 7,
+     "no_signer": 0,
+     "disagreements": 3,
+     "unresolved": 33
+    }
+   }
+  },
+  {
+   "program": "solanabr/solana-vault-standard",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 5,
+   "changed_instructions_sample": [
+    {
+     "ins": "add_child",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `child_program.key() == DEFAULT_ALLOWED_PROGRAMS[..] || child_program.key() == allowed_programs.programs[..count][..]`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "allowed_programs",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "child_program",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "deposit",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "allocator_vault",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "mint",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "allocator_vault",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "redeem",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "allocator_vault",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "withdraw",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "allocator_vault",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "Synthetify/synthetify-protocol",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 6,
+   "changed_instructions_sample": [
+    {
+     "ins": "burn",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "assets_list",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "state",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "check_account_collateralization",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "assets_list",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "state",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "liquidate",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "assets_list",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "state",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "mint",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "assets_list",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "state",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "withdraw",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "assets_list",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "state",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "bucket-dao/bucket-program",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 5,
+   "changed_instructions_sample": [
+    {
+     "ins": "authorize_collateral",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `bucket.collateral[..].count(..) != 1`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "bucket",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "deposit",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded",
+      "the files read hold no body of `cast_slice_mut`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `common.bucket.collateral[..].count(..) == 1`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "common.bucket",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "depositor_collateral",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "oracle",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "rebalance",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `bucket.rebalance_authority != payer.key() && bucket.collateral[..].count(..) != 1 || bucket.rebalance_authority == payer.key()`",
+      "checked in a form this tool does not follow: `bucket.collateral[..].count(..) == 1`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "bucket",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "payer",
+       "old_status": "checked",
+       "new_status": "checked"
+      }
+     ]
+    },
+    {
+     "ins": "redeem",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `common.bucket.collateral[..].count(..) == 1`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "common.bucket",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "remove_collateral",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "bucket",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 8,
+     "bodies_read": 8,
+     "accounts": 57,
+     "unbound_accounts": 7,
+     "type_only_accounts": 3,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 1,
+     "no_signer": 0,
+     "disagreements": 0,
+     "unresolved": 16
+    },
+    "summary_new": {
+     "instructions": 8,
+     "bodies_read": 8,
+     "accounts": 57,
+     "unbound_accounts": 7,
+     "type_only_accounts": 3,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 1,
+     "no_signer": 0,
+     "disagreements": 0,
+     "unresolved": 17
+    }
+   }
+  },
+  {
+   "program": "wormhole-foundation/multigov",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "cast_vote",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `offset + CheckpointData::CHECKPOINT_SIZE <= data.len()`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `offset + CheckpointData::CHECKPOINT_SIZE <= voter_checkpoints_loader.len()`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "vote_weight_window_lengths",
+       "old_status": "checked",
+       "new_status": "checked"
+      },
+      {
+       "acct": "voter_checkpoints",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "voter_checkpoints_next",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "gks2022004/dark-bridge",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "relay_bridge_confidential_out",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `ix_pubkey == vault_owner`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `ed25519_ix.data == vault_owner`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "instructions_sysvar",
+       "old_status": "checked",
+       "new_status": "checked"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "solace-labs/Solace-Wallet",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 11,
+   "changed_instructions_sample": [
+    {
+     "ins": "add_guardians",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded",
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "wallet",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "add_trusted_pubkey",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded",
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "wallet",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "approve_and_execute_sol_transfer",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded",
+      "macro `invariant!` is declared or imported in this source and not expanded",
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "guardian",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "to_account",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "transfer",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "wallet",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "approve_and_execute_spl_transfer",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded",
+      "macro `invariant!` is declared or imported in this source and not expanded",
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "guardian",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "reciever_account",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "transfer",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "wallet",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "approve_guardianship",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `invariant!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "wallet",
+       "old_status": "checked",
+       "new_status": "checked"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 19,
+     "bodies_read": 19,
+     "accounts": 73,
+     "unbound_accounts": 1,
+     "type_only_accounts": 2,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 2,
+     "no_signer": 1,
+     "disagreements": 3,
+     "unresolved": 2
+    },
+    "summary_new": {
+     "instructions": 19,
+     "bodies_read": 19,
+     "accounts": 73,
+     "unbound_accounts": 1,
+     "type_only_accounts": 2,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 5,
+     "no_signer": 0,
+     "disagreements": 2,
+     "unresolved": 7
+    }
+   }
+  },
+  {
+   "program": "Kamino-Finance/scope",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "refresh_price_list",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `warn!` is declared or imported in this source and not expanded",
+      "macro `warn!` is declared or imported in this source and not expanded",
+      "macro `warn!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `warn!` is not expanded",
+      "macro `warn!` is not expanded",
+      "macro `warn!` is not expanded"
+     ]
+    }
+   ]
+  },
+  {
+   "program": "advent-labs/advent",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "fixed_deposit",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "market",
+       "old_status": "type-only",
+       "new_status": "type-only"
+      },
+      {
+       "acct": "portfolio",
+       "old_status": "type-only",
+       "new_status": "type-only"
+      },
+      {
+       "acct": "positions",
+       "old_status": "type-only",
+       "new_status": "type-only"
+      },
+      {
+       "acct": "reserve",
+       "old_status": "type-only",
+       "new_status": "type-only"
+      },
+      {
+       "acct": "settlement_table",
+       "old_status": "type-only",
+       "new_status": "type-only"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "mithraiclabs/spl-token-staking",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 5,
+   "changed_instructions_sample": [
+    {
+     "ins": "claim_all",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `stake_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "dangerously_mint_stake_mint",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `stake_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "deposit",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `stake_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "update_token_meta",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `stake_pool_signer_seeds!` is not expanded",
+      "macro `stake_pool_signer_seeds!` is not expanded; a check or a write may be inside it",
+      "macro `stake_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "withdraw",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `stake_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `stake_pool_signer_seeds!` is not expanded",
+      "macro `stake_pool_signer_seeds!` is not expanded"
+     ]
+    }
+   ]
+  },
+  {
+   "program": "metaplex-foundation/aura-staking",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "close_voter",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "registrar",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "voter",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "cascade-protocol/splits",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "execute_split",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "mint",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "split_config",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "token_program",
+       "old_status": "checked",
+       "new_status": "checked"
+      },
+      {
+       "acct": "vault",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "saber-hq/pool-manager",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 8,
+   "changed_instructions_sample": [
+    {
+     "ins": "apply_new_admin",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `gen_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `gen_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "commit_new_admin",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `gen_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `gen_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "pause_swap",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `gen_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `gen_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "ramp_a",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `gen_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `gen_pool_signer_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "send_fees_to_beneficiary",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `gen_pool_signer_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `gen_pool_signer_seeds!` is not expanded"
+     ]
+    }
+   ]
+  },
+  {
+   "program": "skew-labs/skewarchive",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 12,
+   "changed_instructions_sample": [
+    {
+     "ins": "admin_settle",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `option.key() == p`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "option",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "position_registry",
+       "old_status": "sometimes",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "atomic_fill_from_relay",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "option",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "position_registry",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "seller_cm",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "calculate_margin",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "cm",
+       "old_status": "checked",
+       "new_status": "checked"
+      }
+     ]
+    },
+    {
+     "ins": "call_variation_margin",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "cm",
+       "old_status": "checked",
+       "new_status": "checked"
+      }
+     ]
+    },
+    {
+     "ins": "governance_committee_op",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `proposal.target == m`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "committee",
+       "old_status": "checked",
+       "new_status": "checked"
+      },
+      {
+       "acct": "proposal",
+       "old_status": "checked",
+       "new_status": "checked"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 124,
+     "bodies_read": 124,
+     "accounts": 705,
+     "unbound_accounts": 3,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 25,
+     "unknown_accounts": 9,
+     "no_signer": 1,
+     "disagreements": 10,
+     "unresolved": 125
+    },
+    "summary_new": {
+     "instructions": 124,
+     "bodies_read": 124,
+     "accounts": 705,
+     "unbound_accounts": 3,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 22,
+     "unknown_accounts": 12,
+     "no_signer": 1,
+     "disagreements": 7,
+     "unresolved": 128
+    }
+   }
+  },
+  {
+   "program": "Nakshatra480/SolFit",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 8,
+   "changed_instructions_sample": [
+    {
+     "ins": "claim_reward",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `user.key() == s.user`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "cohort",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "user",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "deposit",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "cohort",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "user",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "mark_success",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "cohort",
+       "old_status": "checked",
+       "new_status": "type-only"
+      }
+     ]
+    },
+    {
+     "ins": "pick_square",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `user.key() == s.user`"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "cohort",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "user",
+       "old_status": "bound",
+       "new_status": "checked"
+      }
+     ]
+    },
+    {
+     "ins": "retarget",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "cohort",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 16,
+     "bodies_read": 16,
+     "accounts": 78,
+     "unbound_accounts": 0,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 0,
+     "no_signer": 1,
+     "disagreements": 2,
+     "unresolved": 0
+    },
+    "summary_new": {
+     "instructions": 16,
+     "bodies_read": 16,
+     "accounts": 78,
+     "unbound_accounts": 0,
+     "type_only_accounts": 1,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 2,
+     "no_signer": 1,
+     "disagreements": 1,
+     "unresolved": 2
+    }
+   }
+  },
+  {
+   "program": "kmazanec/meridian",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "settle_market",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `read_le!` is declared or imported in this source and not expanded",
+      "macro `read_le!` is declared or imported in this source and not expanded",
+      "macro `read_le!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `read_le!` is not expanded",
+      "macro `read_le!` is not expanded",
+      "macro `read_le!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "price_update",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "sweep/kfarms",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 10,
+   "changed_instructions_sample": [
+    {
+     "ins": "harvest_reward",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `gen_signer_seeds_two!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded",
+      "macro `gen_signer_seeds_two!` is not expanded"
+     ]
+    },
+    {
+     "ins": "refresh_user_state",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "set_stake_delegated",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "stake",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "transfer_ownership",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    }
+   ]
+  },
+  {
+   "program": "sweep/validator-bonds",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 2,
+   "changed_instructions_sample": [
+    {
+     "ins": "claim_settlement_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `stake_list.key() == Pubkey::new_from_array(state[..][STATE_STAKE_LIST_ACCOUNT_OFFSET..STATE_STAKE_LIST_ITEM_SIZE_OFFSET])`",
+      "checked in a form this tool does not follow: `stake_list[..][..STAKE_LIST_HEADER_LEN] == STAKE_LIST_DISCRIMINATOR`",
+      "checked in a form this tool does not follow: `record[..PUBKEY_BYTES] == stake_account_to.key()`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `stake_list.key() == Pubkey::new_from_array(state[..])`",
+      "checked in a form this tool does not follow: `stake_list[..] == STAKE_LIST_DISCRIMINATOR`",
+      "checked in a form this tool does not follow: `stake_list[..][..] == stake_account_to.key()`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "marinade_liquid_stake_list",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "marinade_liquid_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "stake_account_to",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "withdraw_stake",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `stake_state is `StakeStateV2::Initialized (meta)``",
+      "checked in a form this tool does not follow: `stake_state.authorized.withdrawer == bonds_withdrawer_authority.key()`",
+      "checked in a form this tool does not follow: `stake_state.authorized.staker == PDA of seeds [SETTLEMENT_STAKER_AUTHORITY_SEED, settlement.key()]`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `stake_account.authorized.withdrawer == bonds_withdrawer_authority.key()`",
+      "checked in a form this tool does not follow: `stake_account.authorized.staker == PDA of seeds [SETTLEMENT_STAKER_AUTHORITY_SEED, settlement.key()]`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "bonds_withdrawer_authority",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "settlement",
+       "old_status": "checked",
+       "new_status": "checked"
+      },
+      {
+       "acct": "stake_account",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 25,
+     "bodies_read": 25,
+     "accounts": 181,
+     "unbound_accounts": 6,
+     "type_only_accounts": 1,
+     "sometimes_accounts": 1,
+     "unknown_accounts": 15,
+     "no_signer": 0,
+     "disagreements": 3,
+     "unresolved": 127
+    },
+    "summary_new": {
+     "instructions": 25,
+     "bodies_read": 25,
+     "accounts": 181,
+     "unbound_accounts": 6,
+     "type_only_accounts": 1,
+     "sometimes_accounts": 1,
+     "unknown_accounts": 15,
+     "no_signer": 0,
+     "disagreements": 3,
+     "unresolved": 128
+    }
+   }
+  },
+  {
+   "program": "sweep/mango-v4",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 59,
+   "changed_instructions_sample": [
+    {
+     "ins": "account_buyback_fees_with_mngo",
+     "diff_keys": [
+      "accounts"
+     ],
+     "account_diffs": [
+      {
+       "acct": "fees_oracle",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "mngo_oracle",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "admin_perp_withdraw_fees",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `group_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `group_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "admin_token_withdraw_fees",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `group_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `group_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "alt_extend",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `group_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `group_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "compute_account_data",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `require_msg_typed!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `require_msg_typed!` is not expanded"
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 106,
+     "bodies_read": 106,
+     "accounts": 736,
+     "unbound_accounts": 53,
+     "type_only_accounts": 14,
+     "sometimes_accounts": 1,
+     "unknown_accounts": 34,
+     "no_signer": 2,
+     "disagreements": 3,
+     "unresolved": 703
+    },
+    "summary_new": {
+     "instructions": 106,
+     "bodies_read": 106,
+     "accounts": 736,
+     "unbound_accounts": 53,
+     "type_only_accounts": 14,
+     "sometimes_accounts": 1,
+     "unknown_accounts": 34,
+     "no_signer": 2,
+     "disagreements": 3,
+     "unresolved": 704
+    }
+   }
+  },
+  {
+   "program": "sweep/tribeca",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 23,
+   "changed_instructions_sample": [
+    {
+     "ins": "activate_proposal",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded",
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "electorate",
+       "old_status": "bound",
+       "new_status": "checked"
+      },
+      {
+       "acct": "governor",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "proposal",
+       "old_status": "bound",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "activate_proposal",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `locker_seeds!` is declared or imported in this source and not expanded",
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded",
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `locker_seeds!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "escrow",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "escrow_owner",
+       "old_status": "bound",
+       "new_status": "checked"
+      },
+      {
+       "acct": "governor",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "locker",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "proposal",
+       "old_status": "bound",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "activate_proposal",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `electorate_seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `electorate_seeds!` is not expanded"
+     ]
+    },
+    {
+     "ins": "approve_program_lock_privilege",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "executable_id",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "governor",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "smart_wallet",
+       "old_status": "bound",
+       "new_status": "checked"
+      }
+     ]
+    },
+    {
+     "ins": "cancel_proposal",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded",
+      "macro `assert_keys_eq!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [],
+     "account_diffs": [
+      {
+       "acct": "governor",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "proposal",
+       "old_status": "bound",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "proposer",
+       "old_status": "bound",
+       "new_status": "checked"
+      }
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 33,
+     "bodies_read": 33,
+     "accounts": 176,
+     "unbound_accounts": 0,
+     "type_only_accounts": 13,
+     "sometimes_accounts": 1,
+     "unknown_accounts": 7,
+     "no_signer": 0,
+     "disagreements": 0,
+     "unresolved": 10
+    },
+    "summary_new": {
+     "instructions": 33,
+     "bodies_read": 33,
+     "accounts": 176,
+     "unbound_accounts": 0,
+     "type_only_accounts": 13,
+     "sometimes_accounts": 1,
+     "unknown_accounts": 37,
+     "no_signer": 0,
+     "disagreements": 0,
+     "unresolved": 48
+    }
+   }
+  },
+  {
+   "program": "sweep/nosana-programs",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 19,
+   "changed_instructions_sample": [
+    {
+     "ins": "add_fee",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `transfer_tokens_to_vault!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `transfer_tokens_to_vault!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "user",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "assign",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `transfer_tokens_to_vault_with_signer!` is declared or imported in this source and not expanded",
+      "macro `transfer_fee!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `transfer_tokens_to_vault_with_signer!` is not expanded",
+      "macro `transfer_fee!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "project_metadata",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "project_nft",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "rewards_reflection",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "rewards_vault",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "user",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "claim",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `transfer_tokens_from_vault!` is declared or imported in this source and not expanded",
+      "macro `seeds!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `transfer_tokens_from_vault!` is not expanded",
+      "macro `seeds!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "user",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "claim_fee",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `seeds!` is declared or imported in this source and not expanded",
+      "macro `transfer_fee!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `seeds!` is not expanded",
+      "macro `transfer_fee!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "rewards_reflection",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "claim_transfer",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `seeds!` is declared or imported in this source and not expanded",
+      "macro `transfer_tokens_from_vault!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `seeds!` is not expanded",
+      "macro `transfer_tokens_from_vault!` is not expanded"
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/orca-whirlpools",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 3,
+   "changed_instructions_sample": [
+    {
+     "ins": "initialize_pool_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `slice.len() >= 2`",
+      "checked in a form this tool does not follow: `slice.len() >= 2`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`",
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "token_mint_a",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "token_mint_b",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "initialize_pool_with_adaptive_fee",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `slice.len() >= 2`",
+      "checked in a form this tool does not follow: `slice.len() >= 2`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`",
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "token_mint_a",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "token_mint_b",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "initialize_reward_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `slice.len() >= 2`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "reward_mint",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/orca-whirlpools (whole repository)",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 3,
+   "changed_instructions_sample": [
+    {
+     "ins": "initialize_pool_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `slice.len() >= 2`",
+      "checked in a form this tool does not follow: `slice.len() >= 2`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`",
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "token_mint_a",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "token_mint_b",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "initialize_pool_with_adaptive_fee",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `slice.len() >= 2`",
+      "checked in a form this tool does not follow: `slice.len() >= 2`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`",
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "token_mint_a",
+       "old_status": "bound",
+       "new_status": "bound"
+      },
+      {
+       "acct": "token_mint_b",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    },
+    {
+     "ins": "initialize_reward_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "checked in a form this tool does not follow: `slice.len() >= 2`"
+     ],
+     "old_unresolved": [
+      "checked in a form this tool does not follow: `tlv_data.len() >= 2`"
+     ],
+     "account_diffs": [
+      {
+       "acct": "reward_mint",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/marginfi-v2",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 64,
+   "changed_instructions_sample": [
+    {
+     "ins": "drift_claim_bad_debt",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `bank_signer!` is declared or imported in this source and not expanded",
+      "macro `bank_signer!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `bank_signer!` is not expanded",
+      "macro `bank_signer!` is not expanded"
+     ]
+    },
+    {
+     "ins": "drift_deposit",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `bank_signer!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `bank_signer!` is not expanded"
+     ]
+    },
+    {
+     "ins": "drift_harvest_reward",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `bank_signer!` is declared or imported in this source and not expanded",
+      "macro `bank_signer!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `bank_signer!` is not expanded",
+      "macro `bank_signer!` is not expanded"
+     ]
+    },
+    {
+     "ins": "drift_init_user",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `bank_signer!` is declared or imported in this source and not expanded",
+      "macro `bank_signer!` is declared or imported in this source and not expanded",
+      "macro `bank_signer!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `bank_signer!` is not expanded",
+      "macro `bank_signer!` is not expanded",
+      "macro `bank_signer!` is not expanded"
+     ]
+    },
+    {
+     "ins": "drift_withdraw",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `check!` is declared or imported in this source and not expanded",
+      "macro `bank_signer!` is declared or imported in this source and not expanded",
+      "macro `check!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `check!` is not expanded",
+      "macro `bank_signer!` is not expanded",
+      "macro `check!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "bank",
+       "old_status": "bound",
+       "new_status": "bound"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/marginfi-v2 (whole repository)",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 70,
+   "changed_instructions_sample": [
+    {
+     "ins": "Execute@{'file': 'programs/test_transfer_hook/src/lib.rs', 'start': 197, 'end': 200}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "InitializeExtraAccountMetaList@{'file': 'programs/test_transfer_hook/src/lib.rs', 'start': 201, 'end': 206}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "UpdateExtraAccountMetaList@{'file': 'programs/test_transfer_hook/src/lib.rs', 'start': 207, 'end': 212}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "admin_close_account",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `check!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `check!` is not expanded"
+     ]
+    },
+    {
+     "ins": "drift_claim_bad_debt",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `bank_signer!` is declared or imported in this source and not expanded",
+      "macro `bank_signer!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `bank_signer!` is not expanded",
+      "macro `bank_signer!` is not expanded"
+     ]
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 134,
+     "bodies_read": 130,
+     "accounts": 944,
+     "unbound_accounts": 100,
+     "type_only_accounts": 12,
+     "sometimes_accounts": 3,
+     "unknown_accounts": 29,
+     "no_signer": 4,
+     "disagreements": 5,
+     "unresolved": 1647
+    },
+    "summary_new": {
+     "instructions": 131,
+     "bodies_read": 127,
+     "accounts": 932,
+     "unbound_accounts": 93,
+     "type_only_accounts": 12,
+     "sometimes_accounts": 3,
+     "unknown_accounts": 29,
+     "no_signer": 4,
+     "disagreements": 5,
+     "unresolved": 1649
+    }
+   }
+  },
+  {
+   "program": "panel/marinade-liquid-staking",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "deposit_stake_account",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `require_lte!` is declared or imported in this source and not expanded",
+      "macro `require_lte!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `require_lte!` is not expanded",
+      "macro `require_lte!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "stake_account",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/marinade-liquid-staking (whole repository)",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 1,
+   "changed_instructions_sample": [
+    {
+     "ins": "deposit_stake_account",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `require_lte!` is declared or imported in this source and not expanded",
+      "macro `require_lte!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `require_lte!` is not expanded",
+      "macro `require_lte!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "stake_account",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/kamino-klend",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 52,
+   "changed_instructions_sample": [
+    {
+     "ins": "abort_obligation_ownership_transfer",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "accept_obligation_ownership",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "approve_obligation_ownership_transfer",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "borrow_obligation_liquidity",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `check_refresh_ixs!` is declared or imported in this source and not expanded",
+      "macro `gen_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `check_refresh_ixs!` is not expanded",
+      "macro `gen_signer_seeds!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "referrer_token_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "borrow_obligation_liquidity_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `refresh_farms!` is declared or imported in this source and not expanded",
+      "macro `gen_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `refresh_farms!` is not expanded",
+      "macro `gen_signer_seeds!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "borrow_accounts.referrer_token_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "farms_accounts.obligation_farm_user_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "farms_accounts.reserve_farm_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/kamino-klend (whole repository)",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 52,
+   "changed_instructions_sample": [
+    {
+     "ins": "abort_obligation_ownership_transfer",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "accept_obligation_ownership",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "approve_obligation_ownership_transfer",
+     "diff_keys": [
+      "unresolved"
+     ],
+     "new_unresolved": [
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `xmsg!` is not expanded"
+     ]
+    },
+    {
+     "ins": "borrow_obligation_liquidity",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `check_refresh_ixs!` is declared or imported in this source and not expanded",
+      "macro `gen_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `check_refresh_ixs!` is not expanded",
+      "macro `gen_signer_seeds!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "referrer_token_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    },
+    {
+     "ins": "borrow_obligation_liquidity_v2",
+     "diff_keys": [
+      "unresolved",
+      "accounts"
+     ],
+     "new_unresolved": [
+      "macro `refresh_farms!` is declared or imported in this source and not expanded",
+      "macro `gen_signer_seeds!` is declared or imported in this source and not expanded",
+      "macro `xmsg!` is declared or imported in this source and not expanded"
+     ],
+     "old_unresolved": [
+      "macro `refresh_farms!` is not expanded",
+      "macro `gen_signer_seeds!` is not expanded",
+      "macro `xmsg!` is not expanded"
+     ],
+     "account_diffs": [
+      {
+       "acct": "borrow_accounts.referrer_token_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "farms_accounts.obligation_farm_user_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      },
+      {
+       "acct": "farms_accounts.reserve_farm_state",
+       "old_status": "unknown",
+       "new_status": "unknown"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "program": "panel/meteora-damm-v2 (whole repository)",
+   "old_exit": 0,
+   "new_exit": 2,
+   "old_err": "",
+   "new_err": "suspect: native Solana is experimental and not included in the default build (Anchor only); rebuild with `--features experimental` to enable it"
+  },
+  {
+   "program": "panel/spl-token-lending",
+   "old_exit": 0,
+   "new_exit": 2,
+   "old_err": "",
+   "new_err": "suspect: native Solana is experimental and not included in the default build (Anchor only); rebuild with `--features experimental` to enable it"
+  },
+  {
+   "program": "panel/spl-token-lending (whole repository)",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 122,
+   "changed_instructions_sample": [
+    {
+     "ins": "AddRequiredSignatory@{'file': 'governance/program/src/processor/mod.rs', 'start': 207, 'end': 209}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "AddSignatory@{'file': 'governance/program/src/processor/mod.rs', 'start': 140, 'end': 142}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "Approve@{'file': 'managed-token/program/src/lib.rs', 'start': 93, 'end': 96}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "BorrowObligationLiquidity@{'file': 'token-lending/program/src/processor.rs', 'start': 90, 'end': 101}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "Burn@{'file': 'managed-token/program/src/lib.rs', 'start': 85, 'end': 88}",
+     "kind": "added_or_removed"
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 124,
+     "bodies_read": 116,
+     "accounts": 484,
+     "unbound_accounts": 225,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 0,
+     "no_signer": 52,
+     "disagreements": 0,
+     "unresolved": 45
+    },
+    "summary_new": {
+     "instructions": 10,
+     "bodies_read": 10,
+     "accounts": 27,
+     "unbound_accounts": 1,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 0,
+     "no_signer": 0,
+     "disagreements": 0,
+     "unresolved": 6
+    }
+   }
+  },
+  {
+   "program": "panel/spl-token-swap",
+   "old_exit": 0,
+   "new_exit": 2,
+   "old_err": "",
+   "new_err": "suspect: native Solana is experimental and not included in the default build (Anchor only); rebuild with `--features experimental` to enable it"
+  },
+  {
+   "program": "panel/spl-token-swap (whole repository)",
+   "old_exit": 0,
+   "new_exit": 0,
+   "changed_instructions_count": 122,
+   "changed_instructions_sample": [
+    {
+     "ins": "AddRequiredSignatory@{'file': 'governance/program/src/processor/mod.rs', 'start': 207, 'end': 209}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "AddSignatory@{'file': 'governance/program/src/processor/mod.rs', 'start': 140, 'end': 142}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "Approve@{'file': 'managed-token/program/src/lib.rs', 'start': 93, 'end': 96}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "BorrowObligationLiquidity@{'file': 'token-lending/program/src/processor.rs', 'start': 90, 'end': 101}",
+     "kind": "added_or_removed"
+    },
+    {
+     "ins": "Burn@{'file': 'managed-token/program/src/lib.rs', 'start': 85, 'end': 88}",
+     "kind": "added_or_removed"
+    }
+   ],
+   "summary_diff": {
+    "summary_old": {
+     "instructions": 124,
+     "bodies_read": 116,
+     "accounts": 484,
+     "unbound_accounts": 225,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 0,
+     "no_signer": 52,
+     "disagreements": 0,
+     "unresolved": 45
+    },
+    "summary_new": {
+     "instructions": 10,
+     "bodies_read": 10,
+     "accounts": 27,
+     "unbound_accounts": 1,
+     "type_only_accounts": 0,
+     "sometimes_accounts": 0,
+     "unknown_accounts": 0,
+     "no_signer": 0,
+     "disagreements": 0,
+     "unresolved": 6
+    }
+   }
+  },
+  {
+   "program": "panel/pinocchio-token",
+   "old_exit": 0,
+   "new_exit": 2,
+   "old_err": "warning: token: no entry points found in scanned source files",
+   "new_err": "suspect: Pinocchio is experimental and not included in the default build (Anchor only); rebuild with `--features experimental` to enable it"
+  },
+  {
+   "program": "panel/pinocchio-token (whole repository)",
+   "old_exit": 0,
+   "new_exit": 2,
+   "old_err": "warning: sdk/README.md: symbolic link; not followed\nwarning: pinocchio: no entry points found in scanned source files",
+   "new_err": "suspect: Pinocchio is experimental and not included in the default build (Anchor only); rebuild with `--features experimental` to enable it"
+  }
+ ]
+}

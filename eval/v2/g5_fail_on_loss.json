@@ -1,0 +1,12 @@
+{
+ "g5_neutral_50": {
+  "total": 50,
+  "fired_exit3": 0,
+  "errors_exit2": 0
+ },
+ "g5_control_72": {
+  "total": 72,
+  "fired_exit3": 22,
+  "errors_exit2": 0
+ }
+}
