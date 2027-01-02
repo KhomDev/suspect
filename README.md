@@ -66,6 +66,7 @@ pub struct WithdrawFees<'info> {
 suspect map - account-constraint map (suspect 1.0.0-rc.1)
 framework: anchor; 2 instructions; 4 accounts; 0 unbound; 46 LOC
 bodies read: 2 of 2; places that could not be followed: 0
+other checked accounts not tied to another account (signer, program, sysvar, PDA or constant): 1
 
 only the type of these accounts is checked
   withdraw_fees: vault [src/lib.rs:16-18]
