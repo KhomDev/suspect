@@ -132,8 +132,13 @@ must reach 80%, and each kind of claim 85%.
 | 1 | 85 | 74 (87.1%) | 78.3% | failed |
 | 2 | 81 | 74 (91.4%) | 83.2% | failed: 15 of 20 "could not be followed" claims |
 | 3 | 83 | 80 (96.4%) | 89.9% | failed: 2 of 3 "no signer" claims |
-| 4 | 76 | 75 (98.7%) | 92.9% | passed |
+| 4 | 76 | 75 (98.7%) | 92.9% | passed, but labelled too fast: see below |
 | 5 | 84 | 81 (96.4%) | 90.0% | passed: 17 of 20 "no check was found" claims, exactly the bar of 85% |
+
+**Do not lean on rounds 3 and 4.** Two readers of round 5 were replaced because they had written 57 and 49 labels in about three
+minutes, about 20 a minute, too fast for reading each source. By the agents' logs, the readers of rounds 3 and 4 worked at 17 to
+22 a minute, so their labels are no better founded. Rounds 1 and 2 were labelled at 11 to 15 a minute, and round 5 at 10. Round 4 had
+already been replaced by round 5, which alone decides the release. The logs are not in this repository.
 
 Round 5 was run on the engine of commit `1b3d301`. One thing in the map changed since: an instruction whose accounts struct was not
 found is no longer said to need no signer. On the 101 programs of the protocol the JSON is the same, byte for byte. The three wrong claims
