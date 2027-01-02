@@ -743,3 +743,99 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod caller_check_tests {
+    use super::*;
+
+    #[test]
+    fn side_looks_fixed_distinguishes_constants_and_caller_names() {
+        for fixed in [
+            r#"PDA of seeds [b"v"]"#,
+            "system_program::ID",
+            "spl_token::id()",
+            "id()",
+            "crate::ID",
+            r#""literal""#,
+            "[1u8; 32]",
+            "Pubkey::default()",
+            "ADMIN",
+            "ADMIN_2",
+            "mod_a::ADMIN_1",
+        ] {
+            assert!(side_looks_fixed(fixed), "expected fixed: {fixed}");
+        }
+        for caller in [
+            "",
+            "claimed",
+            "admin_2",
+            "Admin",
+            "vault.authority",
+            "A_b",
+            "123",
+        ] {
+            assert!(!side_looks_fixed(caller), "expected non-fixed: {caller}");
+        }
+    }
+
+    fn base_checked_account(kind: &str, signer: bool) -> AccountMap {
+        AccountMap {
+            name: "a".into(),
+            kind: kind.into(),
+            writable: false,
+            signer,
+            optional: false,
+            span: Span::new("lib.rs", 1, 1),
+            by_type: None,
+            constraints: Vec::new(),
+            guards: vec![GuardFact {
+                kind: "key-eq".into(),
+                detail: "a.authority == claimed".into(),
+                span: Span::new("lib.rs", 2, 2),
+                enforced_at: EnforcedAt::Handler,
+                enforcement: Enforcement::Always,
+                also_at: Vec::new(),
+            }],
+            compared: Vec::new(),
+            bound_to: Vec::new(),
+            status: AccountStatus::Checked,
+            unbound: false,
+            examined: Vec::new(),
+            unresolved: Vec::new(),
+            passed_to: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn checked_only_against_caller_skips_signers_programs_sysvars_and_pinned_attrs() {
+        assert!(
+            base_checked_account("Account<Vault>", false)
+                .checked_only_against_caller()
+                .is_some()
+        );
+        assert!(
+            base_checked_account("Signer", true)
+                .checked_only_against_caller()
+                .is_none()
+        );
+        assert!(
+            base_checked_account("Program<System>", false)
+                .checked_only_against_caller()
+                .is_none()
+        );
+        assert!(
+            base_checked_account("Sysvar<Rent>", false)
+                .checked_only_against_caller()
+                .is_none()
+        );
+        let mut pinned = base_checked_account("Account<Vault>", false);
+        pinned.constraints.push(ConstraintFact {
+            kind: "address".into(),
+            detail: "address = ADMIN".into(),
+            span: Span::new("lib.rs", 1, 1),
+            enforced_at: EnforcedAt::Attribute,
+            enforcement: Enforcement::Always,
+        });
+        assert!(pinned.checked_only_against_caller().is_none());
+    }
+}

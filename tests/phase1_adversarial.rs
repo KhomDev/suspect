@@ -215,3 +215,95 @@ fn adversarial_cases_never_produce_false_bound_or_false_always() {
         );
     }
 }
+
+#[test]
+fn phase1_mutant_killers() {
+    // kills turbofish_preserves_key -> false
+    let m = map_case(
+        "require!(ctx.accounts.vault.authority.to_bytes().try_into::<[u8; 32]>().unwrap() == ctx.accounts.authority.key().to_bytes().try_into::<[u8; 32]>().unwrap(), E::Bad);",
+        "",
+        STD_ACCOUNTS,
+    );
+    assert_eq!(account_status(&m, "vault"), AccountStatus::Bound);
+
+    // kills preserves_key_type || -> && across _, &[u8], [u8; 32], Vec<u8>
+    for ty in ["_", "&[u8]", "[u8; 32]", "Vec<u8>"] {
+        let m = map_case(
+            &format!(
+                "let a: {ty} = ctx.accounts.vault.authority.to_bytes().into(); let b: {ty} = ctx.accounts.authority.key().to_bytes().into(); require!(a == b, E::Bad);"
+            ),
+            "",
+            STD_ACCOUNTS,
+        );
+        assert_eq!(
+            account_status(&m, "vault"),
+            AccountStatus::Bound,
+            "type {ty} should preserve key"
+        );
+    }
+
+    // kills is_u8_array_of_len & is_32_byte_value mutants
+    let arr_accounts = "#[derive(Accounts)] pub struct P<'info> { #[account(mut)] pub vault: Account<'info, ArrVault>, #[account(mut)] pub authority: Signer<'info>, }";
+    let arr_extra = "#[account] pub struct ArrVault { pub raw32: [u8; 32], pub raw64: [u8; 64], pub count: u64 }";
+    let m32 = map_case(
+        "require!(ctx.accounts.vault.raw32[..32] == ctx.accounts.authority.key().to_bytes()[..32], E::Bad);",
+        arr_extra,
+        arr_accounts,
+    );
+    assert_eq!(account_status(&m32, "vault"), AccountStatus::Bound);
+    let m64 = map_case(
+        "require!(ctx.accounts.vault.raw64[..32] == ctx.accounts.authority.key().to_bytes()[..32], E::Bad);",
+        arr_extra,
+        arr_accounts,
+    );
+    assert_ne!(account_status(&m64, "vault"), AccountStatus::Bound);
+    let mu64 = map_case(
+        "require!(ctx.accounts.vault.count[..32] == ctx.accounts.authority.key().to_bytes()[..32], E::Bad);",
+        arr_extra,
+        arr_accounts,
+    );
+    assert_ne!(account_status(&mu64, "vault"), AccountStatus::Bound);
+
+    // kills views_the_same_data -> true (unknown free function on raw bytes must emit unresolved)
+    let m_view = map_case(
+        "let d = ctx.accounts.vault.to_account_info().try_borrow_data()?; let _ = unknown_raw_fn(&d);",
+        "",
+        STD_ACCOUNTS,
+    );
+    assert!(
+        m_view.instructions[0]
+            .unresolved
+            .iter()
+            .any(|u| u.reason.contains("unknown_raw_fn")),
+        "expected unknown_raw_fn in unresolved: {:?}",
+        m_view.instructions[0].unresolved
+    );
+
+    // kills extract_cfg_attr_lists < -> > (3-part cfg_attr) and single-part cfg_attr
+    let cfg3_accounts = r#"#[derive(Accounts)] pub struct P<'info> { #[cfg_attr(feature = "strict", doc = "x", account(mut, has_one = authority))] #[cfg_attr(feature = "empty")] pub vault: Account<'info, Vault>, #[account(mut)] pub authority: Signer<'info>, }"#;
+    let m_cfg3 = map_case("", "", cfg3_accounts);
+    assert_eq!(account_status(&m_cfg3, "vault"), AccountStatus::Sometimes);
+
+    // kills is_check_macro_name -> true (non-check import must not shadow msg!)
+    let m_msg = map_case(
+        r#"msg!("ok"); require_keys_eq!(ctx.accounts.vault.authority, ctx.accounts.authority.key());"#,
+        "use other_crate::msg;",
+        STD_ACCOUNTS,
+    );
+    assert!(
+        !m_msg.instructions[0]
+            .unresolved
+            .iter()
+            .any(|u| u.reason.contains("msg!")),
+        "msg! should not be shadowed: {:?}",
+        m_msg.instructions[0].unresolved
+    );
+
+    // kills collect_block_macros -> () (macro_rules! inside function body)
+    let m_blk = map_case(
+        "macro_rules! require { ($c:expr, $e:expr) => { if !$c { msg!('w'); } }; } require!(ctx.accounts.vault.authority == ctx.accounts.authority.key(), E::Bad);",
+        "",
+        STD_ACCOUNTS,
+    );
+    assert_ne!(account_status(&m_blk, "vault"), AccountStatus::Bound);
+}
