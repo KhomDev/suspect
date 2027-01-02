@@ -1,0 +1,100 @@
+{
+ "repos": [
+  {
+   "repo": "solana-foundation/program-examples",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": ".",
+   "stars": 1438,
+   "instructions": 115,
+   "loc": 39188
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs",
+   "stars": 42,
+   "instructions": 8,
+   "loc": 1163
+  },
+  {
+   "repo": "cutupdev/Solana-Perpetual-Dex-Smart-Contract",
+   "commit": "661c75595a217b53c425eb35bd582f9d5c713442",
+   "root": "programs",
+   "stars": 46,
+   "instructions": 12,
+   "loc": 2099
+  },
+  {
+   "repo": "nhuxhr/solpot",
+   "commit": "b0bdd55c39dc0ea4e095c83f75d2d9531bb33cbf",
+   "root": "programs",
+   "stars": 4,
+   "instructions": 12,
+   "loc": 538
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": ".",
+   "stars": 53,
+   "instructions": 562,
+   "loc": 187241
+  },
+  {
+   "repo": "baindlapranayraj/fully-baked-amm",
+   "commit": "8a18d81c0afd61a1e109cb0e9a54215e21dcc348",
+   "root": "programs",
+   "stars": 31,
+   "instructions": 4,
+   "loc": 822
+  },
+  {
+   "repo": "s6nqou/pump-anchor",
+   "commit": "5abf44d920f8b161437283b5936aa407e59d4ee1",
+   "root": "programs",
+   "stars": 15,
+   "instructions": 6,
+   "loc": 373
+  },
+  {
+   "repo": "solanabr/academy-courses",
+   "commit": "5d16e3707a50d3b88b2e1589eb51e9086f2357aa",
+   "root": ".",
+   "stars": 1,
+   "instructions": 58,
+   "loc": 9101
+  },
+  {
+   "repo": "andi-nugroho/solana-programs",
+   "commit": "1cf67926091de0394ad1bfe4b67c19df1d66825a",
+   "root": ".",
+   "stars": 7,
+   "instructions": 32,
+   "loc": 4464
+  },
+  {
+   "repo": "GitBolt/solana-linktree",
+   "commit": "b27bc4a4f9d31d7b3e0d2c33101ac5e31e1e96d1",
+   "root": ".",
+   "stars": 2,
+   "instructions": 4,
+   "loc": 223
+  },
+  {
+   "repo": "me-imfhd/solana-contracts",
+   "commit": "76e8559b6f7e29d03757b1ba571d1c9ed4567a26",
+   "root": "programs",
+   "stars": 6,
+   "instructions": 28,
+   "loc": 2513
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs",
+   "stars": 2,
+   "instructions": 5,
+   "loc": 239
+  }
+ ]
+}

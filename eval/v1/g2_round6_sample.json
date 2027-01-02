@@ -1,0 +1,990 @@
+{
+ "suspect_commit": "1a332d9da7548a012919bb1136ca1a0208f8c84a",
+ "drawn_per_type": {
+  "binding": 20,
+  "unbound": 20,
+  "disagreement": 8,
+  "no_signer": 7,
+  "unknown": 20
+ },
+ "claims": [
+  {
+   "repo": "me-imfhd/solana-contracts",
+   "type": "unknown",
+   "claim": "In instruction `initialize_extra_account_meta_list` (06-enforced-transfer-hook/src/lib.rs:18-30), the tool could not follow this place, which may hold a check on `enforcing_account`: the files read hold no body of `ExtraAccountMeta::new_with_pubkey` (06-enforced-transfer-hook/src/lib.rs:77).",
+   "places": [
+    "06-enforced-transfer-hook/src/lib.rs:77"
+   ],
+   "id": "r6-001",
+   "commit": "76e8559b6f7e29d03757b1ba571d1c9ed4567a26",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `mint` (compression/cutils/anchor/programs/cutils/src/lib.rs:41-46), no check was found for account `leaf_owner` (compression/cutils/anchor/programs/cutils/src/actions/mint.rs:26).",
+   "places": [
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:26",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:14-66",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:74-76",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:78-205",
+    "compression/cutils/anchor/programs/cutils/src/lib.rs:41-46"
+   ],
+   "id": "r6-002",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `pull_lever` (basics/cross-program-invocation/anchor-v1/programs/hand/src/lib.rs:16-25), this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer (invoke at basics/cross-program-invocation/anchor-v1/programs/hand/src/lib.rs:17).",
+   "places": [
+    "basics/cross-program-invocation/anchor-v1/programs/hand/src/lib.rs:17",
+    "basics/cross-program-invocation/anchor-v1/programs/hand/src/lib.rs:16-25",
+    "basics/cross-program-invocation/anchor-v1/programs/hand/src/lib.rs:29-33"
+   ],
+   "id": "r6-003",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `withdraw_two_cnfts` (compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:151-266), this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer (invoke-signed at compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:225).",
+   "places": [
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:225",
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:48-81",
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:151-266",
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:299-340"
+   ],
+   "id": "r6-004",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "type": "binding",
+   "claim": "In instruction `add_interest` (program/src/lib.rs:105-122), account `thread_authority` is tied to account `thread` by field equality, declared on thread, at program/src/lib.rs:190. Enforced always (on every path that succeeds).",
+   "places": [
+    "program/src/lib.rs:193",
+    "program/src/lib.rs:190"
+   ],
+   "id": "r6-005",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41), no check was found for account `source_token_account` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:16).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:16",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:31-55",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:57-70",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:72-106",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-006",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41), no check was found for account `owner_delegate` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:22).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:22",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:31-55",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:57-70",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:72-106",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-007",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "binding",
+   "claim": "In instruction `check_contributions` (finance/fundraiser/anchor/programs/fundraiser/src/lib.rs:38-44), account `fundraiser` is tied to account `mint_to_raise` by field equality, declared on mint_to_raise, at finance/fundraiser/anchor/programs/fundraiser/src/instructions/checker.rs:14. Enforced always (on every path that succeeds).",
+   "places": [
+    "finance/fundraiser/anchor/programs/fundraiser/src/instructions/checker.rs:17",
+    "finance/fundraiser/anchor/programs/fundraiser/src/instructions/checker.rs:14"
+   ],
+   "id": "r6-008",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "type": "unknown",
+   "claim": "In instruction `initialize_account` (program/src/lib.rs:20-82), the tool could not follow this place, which may hold a check on `thread_authority`: the files read hold no body of `Thread::pubkey` (program/src/lib.rs:160).",
+   "places": [
+    "program/src/lib.rs:160"
+   ],
+   "id": "r6-009",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs"
+  },
+  {
+   "repo": "andi-nugroho/solana-programs",
+   "type": "binding",
+   "claim": "In instruction `refund` (anchor-escrow/programs/escrow/src/lib.rs:19-21), account `vault` is tied to account `escrow` by token authority, at anchor-escrow/programs/escrow/src/instructions/refund.rs:55. Enforced always (on every path that succeeds).",
+   "places": [
+    "anchor-escrow/programs/escrow/src/instructions/refund.rs:50",
+    "anchor-escrow/programs/escrow/src/instructions/refund.rs:55"
+   ],
+   "id": "r6-010",
+   "commit": "1cf67926091de0394ad1bfe4b67c19df1d66825a",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:43-45), no check was found for account `source_token_account` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:16).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:16",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:31-54",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:56-80",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:82-116",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:43-45",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-011",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unknown",
+   "claim": "In instruction `create_system_account` (basics/rent/anchor/programs/rent-example/src/lib.rs:10-46), the tool could not follow this place, which may hold a check on `new_account`: the files read hold no body of method `cpi_handle_mut` (basics/rent/anchor/programs/rent-example/src/lib.rs:36).",
+   "places": [
+    "basics/rent/anchor/programs/rent-example/src/lib.rs:36"
+   ],
+   "id": "r6-012",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "andi-nugroho/solana-programs",
+   "type": "unknown",
+   "claim": "In instruction `withdraw_collateral` (anchor-collateral-stablecoin/programs/stablecoin/src/lib.rs:73-80), the tool could not follow this place, which may hold a check on `price_update`: checked in a form this tool does not follow: `health_factor >= config.min_health_factor_bps` (anchor-collateral-stablecoin/programs/stablecoin/src/instructions/redeem_collateral.rs:191).",
+   "places": [
+    "anchor-collateral-stablecoin/programs/stablecoin/src/instructions/redeem_collateral.rs:191"
+   ],
+   "id": "r6-013",
+   "commit": "1cf67926091de0394ad1bfe4b67c19df1d66825a",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `withdraw_cnft` (compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:87-148), this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer (invoke-signed at compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:141).",
+   "places": [
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:141",
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:48-81",
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:87-148",
+    "compression/cnft-vault/anchor/programs/cnft-vault/src/lib.rs:270-296"
+   ],
+   "id": "r6-014",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "nhuxhr/solpot",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `withdrawer == withdrawer.key()`. Always enforced in `withdraw` (account `vault`, sol-pot/src/account.rs:32). Instruction `claim_prize` also takes this state type as writable (account `vault`, sol-pot/src/account.rs:78) and does not enforce it.",
+   "places": [
+    "sol-pot/src/account.rs:78",
+    "sol-pot/src/account.rs:32"
+   ],
+   "id": "r6-015",
+   "commit": "b0bdd55c39dc0ea4e095c83f75d2d9531bb33cbf",
+   "root": "programs"
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "type": "unknown",
+   "claim": "In instruction `remove_account` (program/src/lib.rs:124-142), the tool could not follow this place, which may hold a check on `thread`: checked in a form this tool does not follow: `thread.key() == thread.pubkey()` (program/src/lib.rs:211).",
+   "places": [
+    "program/src/lib.rs:211"
+   ],
+   "id": "r6-016",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs"
+  },
+  {
+   "repo": "s6nqou/pump-anchor",
+   "type": "binding",
+   "claim": "In instruction `create` (pump/src/lib.rs:38-40), account `mint` is tied to account `bonding_curve` by PDA seeds, declared on bonding_curve, at pump/src/instructions.rs:54. Enforced always (on every path that succeeds).",
+   "places": [
+    "pump/src/instructions.rs:44",
+    "pump/src/instructions.rs:54"
+   ],
+   "id": "r6-017",
+   "commit": "5abf44d920f8b161437283b5936aa407e59d4ee1",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "disagreement",
+   "claim": "State type `AirdropState`, relation `authority == authority.key()`. Always enforced in `update_tree` (account `airdrop_state`, tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer/src/lib.rs:148). Instruction `claim_airdrop` also takes this state type as writable (account `airdrop_state`, tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer/src/lib.rs:161) and does not enforce it.",
+   "places": [
+    "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer/src/lib.rs:161",
+    "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer/src/lib.rs:148"
+   ],
+   "id": "r6-018",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unknown",
+   "claim": "In instruction `harvest` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:91-93), the tool could not follow this place, which may hold a check on the instruction: it reads `remaining_accounts`; those accounts are not declared, so they are not listed here and neither are their checks (tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:91-93).",
+   "places": [
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:91-93"
+   ],
+   "id": "r6-019",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "andi-nugroho/solana-programs",
+   "type": "binding",
+   "claim": "In instruction `take` (anchor-escrow/programs/escrow/src/lib.rs:23-26), account `escrow` is tied to account `mint_a` by field equality, at anchor-escrow/programs/escrow/src/instructions/take.rs:83. Enforced always (on every path that succeeds).",
+   "places": [
+    "anchor-escrow/programs/escrow/src/instructions/take.rs:76",
+    "anchor-escrow/programs/escrow/src/instructions/take.rs:83"
+   ],
+   "id": "r6-020",
+   "commit": "1cf67926091de0394ad1bfe4b67c19df1d66825a",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `check_accounts` (basics/checking-accounts/anchor/programs/anchor-program-example/src/lib.rs:9-13), no check was found for account `account_to_create` (basics/checking-accounts/anchor/programs/anchor-program-example/src/lib.rs:22).",
+   "places": [
+    "basics/checking-accounts/anchor/programs/anchor-program-example/src/lib.rs:22",
+    "basics/checking-accounts/anchor/programs/anchor-program-example/src/lib.rs:9-13",
+    "basics/checking-accounts/anchor/programs/anchor-program-example/src/lib.rs:19-32"
+   ],
+   "id": "r6-021",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "type": "unbound",
+   "claim": "In instruction `transfer_ownership` (rwa-tokenization/src/lib.rs:35-40), no check was found for account `mint` (rwa-tokenization/src/instructions/transfer_ownership.rs:30).",
+   "places": [
+    "rwa-tokenization/src/instructions/transfer_ownership.rs:30",
+    "rwa-tokenization/src/instructions/transfer_ownership.rs:9-35",
+    "rwa-tokenization/src/instructions/transfer_ownership.rs:38-65",
+    "rwa-tokenization/src/lib.rs:35-40"
+   ],
+   "id": "r6-022",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs"
+  },
+  {
+   "repo": "solanabr/academy-courses",
+   "type": "binding",
+   "claim": "In instruction `withdraw` (courses/_draft/building-your-first-solana-program/lessons/deploy-and-publish-the-idl/exercise/solution.rs:126-151), account `vault_state` is tied to account `authority` by field equality, at courses/btc-to-sol-evolution/lessons/an-anchor-vault/wire-deposit/starter.rs:101. Enforced always (on every path that succeeds).",
+   "places": [
+    "courses/btc-to-sol-evolution/lessons/an-anchor-vault/wire-deposit/starter.rs:101"
+   ],
+   "id": "r6-023",
+   "commit": "5d16e3707a50d3b88b2e1589eb51e9086f2357aa",
+   "root": "."
+  },
+  {
+   "repo": "baindlapranayraj/fully-baked-amm",
+   "type": "binding",
+   "claim": "In instruction `deposite_asset` (fully-backed-amm/src/lib.rs:22-25), account `provider_token_b` is tied to account `mint_b` by token mint, at fully-backed-amm/src/instructions/deposit_asset.rs:29. Enforced always (on every path that succeeds).",
+   "places": [
+    "fully-backed-amm/src/instructions/deposit_asset.rs:27",
+    "fully-backed-amm/src/instructions/deposit_asset.rs:29"
+   ],
+   "id": "r6-024",
+   "commit": "8a18d81c0afd61a1e109cb0e9a54215e21dcc348",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unknown",
+   "claim": "In instruction `initialize_feed` (finance/perpetual-futures/anchor/programs/mock-price-feed/src/lib.rs:27-40), the tool could not follow this place, which may hold a check on `feed`: `BorshAccount` is a type this tool does not know; it may check the account (finance/perpetual-futures/anchor/programs/mock-price-feed/src/lib.rs:61).",
+   "places": [
+    "finance/perpetual-futures/anchor/programs/mock-price-feed/src/lib.rs:61"
+   ],
+   "id": "r6-025",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "me-imfhd/solana-contracts",
+   "type": "unknown",
+   "claim": "In instruction `buy_nft` (06-royalty-enforced-marketplace/src/lib.rs:28-30), the tool could not follow this place, which may hold a check on `mint`: the files read hold no body of method `parse` (06-royalty-enforced-marketplace/src/instructions/buy_nft.rs:144).",
+   "places": [
+    "06-royalty-enforced-marketplace/src/instructions/buy_nft.rs:144"
+   ],
+   "id": "r6-026",
+   "commit": "76e8559b6f7e29d03757b1ba571d1c9ed4567a26",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "binding",
+   "claim": "In instruction `place_bet` (finance/betting-market/anchor/programs/betting-market/src/lib.rs:64-66), account `bettor` is tied to account `bettor_token_account` by token authority, declared on bettor_token_account, at finance/betting-market/anchor/programs/betting-market/src/instructions/place_bet.rs:44. Enforced always (on every path that succeeds).",
+   "places": [
+    "finance/betting-market/anchor/programs/betting-market/src/instructions/place_bet.rs:16",
+    "finance/betting-market/anchor/programs/betting-market/src/instructions/place_bet.rs:44"
+   ],
+   "id": "r6-027",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-Perpetual-Dex-Smart-Contract",
+   "type": "disagreement",
+   "claim": "State type `User`, relation `user == trader.key()`. Always enforced in `close_position` (account `user`, perpetual-dex/src/instructions/close_position.rs:25); `add_margin` (account `user`, perpetual-dex/src/instructions/add_margin.rs:12); `remove_margin` (account `user`, perpetual-dex/src/instructions/remove_margin.rs:13); `withdraw_collateral` (account `user_account` with `user`, perpetual-dex/src/instructions/withdraw_collateral.rs:12). Instruction `open_position` also takes this state type as writable (account `user`, perpetual-dex/src/instructions/open_position.rs:32) and does not enforce it.",
+   "places": [
+    "perpetual-dex/src/instructions/open_position.rs:32",
+    "perpetual-dex/src/instructions/close_position.rs:25",
+    "perpetual-dex/src/instructions/add_margin.rs:12",
+    "perpetual-dex/src/instructions/remove_margin.rs:13"
+   ],
+   "id": "r6-028",
+   "commit": "661c75595a217b53c425eb35bd582f9d5c713442",
+   "root": "programs"
+  },
+  {
+   "repo": "andi-nugroho/solana-programs",
+   "type": "unknown",
+   "claim": "In instruction `withdraw_collateral` (anchor-collateral-stablecoin/programs/stablecoin/src/lib.rs:73-80), the tool could not follow this place, which may hold a check on `price_update`: the files read hold no body of method `get_price_no_older_than` (anchor-collateral-stablecoin/programs/stablecoin/src/instructions/redeem_collateral.rs:172-176).",
+   "places": [
+    "anchor-collateral-stablecoin/programs/stablecoin/src/instructions/redeem_collateral.rs:172-176"
+   ],
+   "id": "r6-029",
+   "commit": "1cf67926091de0394ad1bfe4b67c19df1d66825a",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:43-45), no check was found for account `meta_list` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:24).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:24",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:31-54",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:56-80",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:82-116",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:43-45",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-030",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "nhuxhr/solpot",
+   "type": "binding",
+   "claim": "In instruction `reset_lottery` (sol-pot/src/lib.rs:168-202), account `winner` is tied to account `lottery` by field equality, at sol-pot/src/state.rs:161. Enforced only sometimes: lottery.claimable.",
+   "places": [
+    "sol-pot/src/account.rs:87",
+    "sol-pot/src/state.rs:161"
+   ],
+   "id": "r6-031",
+   "commit": "b0bdd55c39dc0ea4e095c83f75d2d9531bb33cbf",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `configure_admin` (tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/lib.rs:18-21), the only checks found for account `new_admin` (tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/instructions/configure_admin.rs:8) are `admin.key() != new_admin.key()`, and none of them says which account it must be.",
+   "places": [
+    "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/instructions/configure_admin.rs:8",
+    "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/instructions/configure_admin.rs:4-23",
+    "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/instructions/configure_admin.rs:26-40",
+    "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/instructions/configure_admin.rs:42-48",
+    "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/src/lib.rs:18-21"
+   ],
+   "id": "r6-032",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:43-45), no check was found for account `destination_token_account` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:20).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:20",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:31-54",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:56-80",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:82-116",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:43-45",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-033",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "solanabr/academy-courses",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (courses/_draft/building-your-first-solana-program/lessons/harden-the-vault/exercise/starter.rs:121-134), the tool could not follow this place, which may hold a check on `vault`: the files read hold 33 bodies named `deposit`, and which one runs here is not known (courses/_draft/building-your-first-solana-program/lessons/harden-the-vault/exercise/starter.rs:132).",
+   "places": [
+    "courses/_draft/building-your-first-solana-program/lessons/harden-the-vault/exercise/starter.rs:132"
+   ],
+   "id": "r6-034",
+   "commit": "5d16e3707a50d3b88b2e1589eb51e9086f2357aa",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `mint` (compression/cutils/anchor/programs/cutils/src/lib.rs:41-46), no check was found for account `collection_mint` (compression/cutils/anchor/programs/cutils/src/actions/mint.rs:45).",
+   "places": [
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:45",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:14-66",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:74-76",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:78-205",
+    "compression/cutils/anchor/programs/cutils/src/lib.rs:41-46"
+   ],
+   "id": "r6-035",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "nhuxhr/solpot",
+   "type": "binding",
+   "claim": "In instruction `withdraw` (sol-pot/src/lib.rs:46-61), account `withdrawer` is tied to account `vault` by field equality, declared on vault, at sol-pot/src/account.rs:32. Enforced always (on every path that succeeds).",
+   "places": [
+    "sol-pot/src/account.rs:30",
+    "sol-pot/src/account.rs:32"
+   ],
+   "id": "r6-036",
+   "commit": "b0bdd55c39dc0ea4e095c83f75d2d9531bb33cbf",
+   "root": "programs"
+  },
+  {
+   "repo": "me-imfhd/solana-contracts",
+   "type": "unknown",
+   "claim": "In instruction `initialize_extra_account_meta_list` (06-enforced-transfer-hook/src/lib.rs:18-30), the tool could not follow this place, which may hold a check on `enforcing_account`, `extra_account_meta_list`: the files read hold no body of `ExtraAccountMetaList::init` (06-enforced-transfer-hook/src/lib.rs:25-28).",
+   "places": [
+    "06-enforced-transfer-hook/src/lib.rs:25-28"
+   ],
+   "id": "r6-037",
+   "commit": "76e8559b6f7e29d03757b1ba571d1c9ed4567a26",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41), no check that rejects account `ab_wallet` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:26) was found; it only takes part in `ab_wallet.data_is_empty()`, `ab_wallet.allowed`, which picks a branch and rejects nothing by itself.",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:26",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:31-55",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:57-70",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:72-106",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-038",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "baindlapranayraj/fully-baked-amm",
+   "type": "binding",
+   "claim": "In instruction `withdraw_asset` (fully-backed-amm/src/lib.rs:32-35), account `mint_lp` is tied to account `user_token_lp` by token mint, declared on user_token_lp, at fully-backed-amm/src/instructions/withdraw_asset.rs:62. Enforced always (on every path that succeeds).",
+   "places": [
+    "fully-backed-amm/src/instructions/withdraw_asset.rs:51",
+    "fully-backed-amm/src/instructions/withdraw_asset.rs:62"
+   ],
+   "id": "r6-039",
+   "commit": "8a18d81c0afd61a1e109cb0e9a54215e21dcc348",
+   "root": "programs"
+  },
+  {
+   "repo": "andi-nugroho/solana-programs",
+   "type": "unknown",
+   "claim": "In instruction `deposit_collateral` (anchor-collateral-stablecoin/programs/stablecoin/src/lib.rs:61-71), the tool could not follow this place, which may hold a check on `price_update`: checked in a form this tool does not follow: `health_factor >= config.min_health_factor_bps` (anchor-collateral-stablecoin/programs/stablecoin/src/instructions/deposit_collateral.rs:221).",
+   "places": [
+    "anchor-collateral-stablecoin/programs/stablecoin/src/instructions/deposit_collateral.rs:221"
+   ],
+   "id": "r6-040",
+   "commit": "1cf67926091de0394ad1bfe4b67c19df1d66825a",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "type": "binding",
+   "claim": "In instruction `transfer_ownership` (rwa-tokenization/src/lib.rs:35-40), account `from_token_account` is tied to account `from` by cpi-callee spl_token::transfer, at rwa-tokenization/src/instructions/transfer_ownership.rs:54. Enforced always (on every path that succeeds).",
+   "places": [
+    "rwa-tokenization/src/instructions/transfer_ownership.rs:22",
+    "rwa-tokenization/src/instructions/transfer_ownership.rs:54"
+   ],
+   "id": "r6-041",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41), no check was found for account `destination_token_account` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:20).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:20",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:31-55",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:57-70",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:72-106",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-042",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unknown",
+   "claim": "In instruction `initialize_mint_close_authority` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:63-65), the tool could not follow this place, which may hold a check on `mint_account`, `payer`: checked in a form this tool does not follow: `extension_data.close_authority == OptionalNonZeroPubkey::try_from(payer.key())` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/mint_close_authority.rs:58).",
+   "places": [
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/mint_close_authority.rs:58"
+   ],
+   "id": "r6-043",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `chop_tree` (tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/lib.rs:28-30), no check was found for account `mint` (tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/instructions/chop_tree.rs:87).",
+   "places": [
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/instructions/chop_tree.rs:87",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/instructions/chop_tree.rs:9-51",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/instructions/chop_tree.rs:55-99",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/lib.rs:28-30",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/state/game_data.rs:11-28",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/state/player_data.rs:17-26",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/state/player_data.rs:28-51",
+    "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/src/state/player_data.rs:53-71"
+   ],
+   "id": "r6-044",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unknown",
+   "claim": "In instruction `transfer` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:87-89), the tool could not follow this place, which may hold a check on `mint_account`: the files read hold no body of method `get_extension` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/transfer_fee/transfer.rs:47).",
+   "places": [
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/transfer_fee/transfer.rs:47"
+   ],
+   "id": "r6-045",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "type": "unbound",
+   "claim": "In instruction `verify_ownership` (rwa-tokenization/src/lib.rs:51-53), no check was found for account `owner` (rwa-tokenization/src/instructions/verify_ownership.rs:20).",
+   "places": [
+    "rwa-tokenization/src/instructions/verify_ownership.rs:20",
+    "rwa-tokenization/src/instructions/verify_ownership.rs:8-25",
+    "rwa-tokenization/src/instructions/verify_ownership.rs:28-43",
+    "rwa-tokenization/src/lib.rs:51-53"
+   ],
+   "id": "r6-046",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs"
+  },
+  {
+   "repo": "me-imfhd/solana-contracts",
+   "type": "binding",
+   "claim": "In instruction `create_token_account` (04-token-2022/src/lib.rs:40-43), account `token_account` is tied to account `mint` by PDA seeds, at 04-token-2022/src/lib.rs:105. Enforced always (on every path that succeeds).",
+   "places": [
+    "04-token-2022/src/lib.rs:100",
+    "04-token-2022/src/lib.rs:105"
+   ],
+   "id": "r6-047",
+   "commit": "76e8559b6f7e29d03757b1ba571d1c9ed4567a26",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `pull_lever` (basics/cross-program-invocation/anchor/programs/hand/src/lib.rs:16-23), this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer (invoke at basics/cross-program-invocation/anchor/programs/hand/src/lib.rs:17).",
+   "places": [
+    "basics/cross-program-invocation/anchor/programs/hand/src/lib.rs:17",
+    "basics/cross-program-invocation/anchor/programs/hand/src/lib.rs:16-23",
+    "basics/cross-program-invocation/anchor/programs/hand/src/lib.rs:27-31"
+   ],
+   "id": "r6-048",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-Perpetual-Dex-Smart-Contract",
+   "type": "binding",
+   "claim": "In instruction `withdraw_collateral` (perpetual-dex/src/lib.rs:70-72), account `user_account` is tied to account `user` by field equality, at perpetual-dex/src/instructions/withdraw_collateral.rs:12. Enforced always (on every path that succeeds).",
+   "places": [
+    "perpetual-dex/src/instructions/withdraw_collateral.rs:8",
+    "perpetual-dex/src/instructions/withdraw_collateral.rs:12"
+   ],
+   "id": "r6-049",
+   "commit": "661c75595a217b53c425eb35bd582f9d5c713442",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `harvest` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:91-93), this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer (invoke at tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/transfer_fee/harvest.rs:30).",
+   "places": [
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/transfer_fee/harvest.rs:30",
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/transfer_fee/harvest.rs:7-11",
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/transfer_fee/harvest.rs:15-40",
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:91-93"
+   ],
+   "id": "r6-050",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "nhuxhr/solpot",
+   "type": "disagreement",
+   "claim": "State type `Vault`, relation `authority == authority.key()`. Always enforced in `set_authority` (account `vault`, sol-pot/src/account.rs:24); `set_withdrawer` (account `vault`, sol-pot/src/account.rs:24); `set_fee` (account `vault`, sol-pot/src/account.rs:60); `set_ticket_price` (account `vault`, sol-pot/src/account.rs:60); `set_time` (account `vault`, sol-pot/src/account.rs:60); `end_lottery` (account `vault`, sol-pot/src/account.rs:60); `reset_lottery` (account `vault`, sol-pot/src/account.rs:89). Instruction `claim_prize` also takes this state type as writable (account `vault`, sol-pot/src/account.rs:78) and does not enforce it.",
+   "places": [
+    "sol-pot/src/account.rs:78",
+    "sol-pot/src/account.rs:24",
+    "sol-pot/src/account.rs:60"
+   ],
+   "id": "r6-051",
+   "commit": "b0bdd55c39dc0ea4e095c83f75d2d9531bb33cbf",
+   "root": "programs"
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "type": "binding",
+   "claim": "In instruction `add_interest` (program/src/lib.rs:105-122), account `thread` is tied to account `thread_authority` by field equality, at program/src/lib.rs:190. Enforced always (on every path that succeeds).",
+   "places": [
+    "program/src/lib.rs:190"
+   ],
+   "id": "r6-052",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs"
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "type": "unbound",
+   "claim": "In instruction `verify_ownership` (rwa-tokenization/src/lib.rs:51-53), no check was found for account `token_account` (rwa-tokenization/src/instructions/verify_ownership.rs:16).",
+   "places": [
+    "rwa-tokenization/src/instructions/verify_ownership.rs:16",
+    "rwa-tokenization/src/instructions/verify_ownership.rs:8-25",
+    "rwa-tokenization/src/instructions/verify_ownership.rs:28-43",
+    "rwa-tokenization/src/lib.rs:51-53"
+   ],
+   "id": "r6-053",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41), no check was found for account `meta_list` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:24).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:24",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:15-28",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:31-55",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:57-70",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/instructions/tx_hook.rs:72-106",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/lib.rs:39-41",
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor-v1/programs/abl-token/src/state.rs:34-41"
+   ],
+   "id": "r6-054",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-Perpetual-Dex-Smart-Contract",
+   "type": "binding",
+   "claim": "In instruction `cancel_order` (perpetual-dex/src/lib.rs:35-37), account `trader` is tied to account `user` by field equality, declared on user, at perpetual-dex/src/instructions/cancel_order.rs:11. Enforced always (on every path that succeeds).",
+   "places": [
+    "perpetual-dex/src/instructions/cancel_order.rs:23",
+    "perpetual-dex/src/instructions/cancel_order.rs:11"
+   ],
+   "id": "r6-055",
+   "commit": "661c75595a217b53c425eb35bd582f9d5c713442",
+   "root": "programs"
+  },
+  {
+   "repo": "solanabr/academy-courses",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (courses/_draft/building-your-first-solana-program/lessons/deploy-and-publish-the-idl/exercise/starter.rs:105-120), the tool could not follow this place, which may hold a check on `vault`: the files read hold 33 bodies named `deposit`, and which one runs here is not known (courses/_draft/building-your-first-solana-program/lessons/deploy-and-publish-the-idl/exercise/starter.rs:118).",
+   "places": [
+    "courses/_draft/building-your-first-solana-program/lessons/deploy-and-publish-the-idl/exercise/starter.rs:118"
+   ],
+   "id": "r6-056",
+   "commit": "5d16e3707a50d3b88b2e1589eb51e9086f2357aa",
+   "root": "."
+  },
+  {
+   "repo": "s6nqou/pump-anchor",
+   "type": "binding",
+   "claim": "In instruction `create` (pump/src/lib.rs:38-40), account `associated_bonding_curve` is tied to account `mint` by token mint, at pump/src/instructions.rs:61. Enforced always (on every path that succeeds).",
+   "places": [
+    "pump/src/instructions.rs:59",
+    "pump/src/instructions.rs:61"
+   ],
+   "id": "r6-057",
+   "commit": "5abf44d920f8b161437283b5936aa407e59d4ee1",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:36-38), no check was found for account `source_token_account` (tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:16).",
+   "places": [
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:16",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:15-30",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:33-44",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:46-59",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:61-95",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:109-131",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:36-38",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/state.rs:32-39"
+   ],
+   "id": "r6-058",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "type": "unknown",
+   "claim": "In instruction `initialize_account` (program/src/lib.rs:20-82), the tool could not follow this place, which may hold a check on `thread`, `thread_authority`: checked in a form this tool does not follow: `thread.key() == Thread::pubkey(thread_authority.key(), thread_id)` (program/src/lib.rs:160).",
+   "places": [
+    "program/src/lib.rs:160"
+   ],
+   "id": "r6-059",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unknown",
+   "claim": "In instruction `initialize` (tokens/token-2022/transfer-hook/hello-world/anchor/programs/transfer-hook/src/lib.rs:44-47), the tool could not follow this place, which may hold a check on `mint_account`: checked in a form this tool does not follow: `extension_data.program_id == OptionalNonZeroPubkey::try_from(crate::ID)` (tokens/token-2022/transfer-hook/hello-world/anchor/programs/transfer-hook/src/lib.rs:131-135).",
+   "places": [
+    "tokens/token-2022/transfer-hook/hello-world/anchor/programs/transfer-hook/src/lib.rs:131-135"
+   ],
+   "id": "r6-060",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `execute` (security/timelock/anchor/programs/timelock/src/lib.rs:29-31), this instruction moves tokens or lamports, and no account is declared or checked as a signer (other at security/timelock/anchor/programs/timelock/src/instructions/execute.rs:12).",
+   "places": [
+    "security/timelock/anchor/programs/timelock/src/instructions/execute.rs:12",
+    "security/timelock/anchor/programs/timelock/src/instructions/execute.rs:9-20",
+    "security/timelock/anchor/programs/timelock/src/instructions/execute.rs:22-48",
+    "security/timelock/anchor/programs/timelock/src/lib.rs:29-31"
+   ],
+   "id": "r6-061",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "solanabr/academy-courses",
+   "type": "disagreement",
+   "claim": "State type `VaultState`, relation `owner == user.key()`. Always enforced in `transfer_between_vaults` (account `from_vault`, courses/_draft/building-your-first-solana-program/lessons/harden-the-vault/exercise/solution.rs:179). Instruction `deposit` also takes this state type as writable (account `vault_state`, courses/btc-to-sol-evolution/lessons/an-anchor-vault/wire-deposit/starter.rs:90) and does not enforce it.",
+   "places": [
+    "courses/btc-to-sol-evolution/lessons/an-anchor-vault/wire-deposit/starter.rs:90",
+    "courses/_draft/building-your-first-solana-program/lessons/harden-the-vault/exercise/solution.rs:179"
+   ],
+   "id": "r6-062",
+   "commit": "5d16e3707a50d3b88b2e1589eb51e9086f2357aa",
+   "root": "."
+  },
+  {
+   "repo": "solanabr/academy-courses",
+   "type": "unknown",
+   "claim": "In instruction `deposit` (courses/_draft/building-your-first-solana-program/lessons/cpi-moving-real-lamports/exercise/solution.rs:76-110), the tool could not follow this place, which may hold a check on `vault`: the files read hold 33 bodies named `deposit`, and which one runs here is not known (courses/_draft/building-your-first-solana-program/lessons/cpi-moving-real-lamports/exercise/solution.rs:107).",
+   "places": [
+    "courses/_draft/building-your-first-solana-program/lessons/cpi-moving-real-lamports/exercise/solution.rs:107"
+   ],
+   "id": "r6-063",
+   "commit": "5d16e3707a50d3b88b2e1589eb51e9086f2357aa",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `create_collection` (tokens/token-metadata/anchor/programs/token-metadata/src/lib.rs:26-28), no check was found for account `metadata` (tokens/token-metadata/anchor/programs/token-metadata/src/instructions/nft.rs:33).",
+   "places": [
+    "tokens/token-metadata/anchor/programs/token-metadata/src/instructions/nft.rs:33",
+    "tokens/token-metadata/anchor/programs/token-metadata/src/instructions/nft.rs:16-50",
+    "tokens/token-metadata/anchor/programs/token-metadata/src/instructions/nft.rs:59-133",
+    "tokens/token-metadata/anchor/programs/token-metadata/src/lib.rs:26-28"
+   ],
+   "id": "r6-064",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "GitBolt/interest-return-simulator",
+   "type": "unknown",
+   "claim": "In instruction `remove_account` (program/src/lib.rs:124-142), the tool could not follow this place, which may hold a check on `thread`: the files read hold no body of method `pubkey` (program/src/lib.rs:211).",
+   "places": [
+    "program/src/lib.rs:211"
+   ],
+   "id": "r6-065",
+   "commit": "5926cc9f71befa9c5325424190519e918473ee52",
+   "root": "programs"
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "type": "binding",
+   "claim": "In instruction `tokenize_asset` (rwa-tokenization/src/lib.rs:30-32), account `tokenization` is tied to account `mint` by cpi-callee spl_token::mint_to, at rwa-tokenization/src/instructions/tokenize_asset.rs:115. Enforced always (on every path that succeeds).",
+   "places": [
+    "rwa-tokenization/src/instructions/tokenize_asset.rs:48",
+    "rwa-tokenization/src/instructions/tokenize_asset.rs:115"
+   ],
+   "id": "r6-066",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "binding",
+   "claim": "In instruction `take_offer` (tokens/escrow/anchor/programs/escrow/src/lib.rs:28-31), account `token_mint_a` is tied to account `vault` by token mint, declared on vault, at tokens/escrow/anchor/programs/escrow/src/instructions/take_offer.rs:66. Enforced always (on every path that succeeds).",
+   "places": [
+    "tokens/escrow/anchor/programs/escrow/src/instructions/take_offer.rs:23",
+    "tokens/escrow/anchor/programs/escrow/src/instructions/take_offer.rs:66"
+   ],
+   "id": "r6-067",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-Perpetual-Dex-Smart-Contract",
+   "type": "disagreement",
+   "claim": "State type `User`, relation `user == trader.key()`. Always enforced in `close_position` (account `user`, perpetual-dex/src/instructions/close_position.rs:25); `add_margin` (account `user`, perpetual-dex/src/instructions/add_margin.rs:12); `remove_margin` (account `user`, perpetual-dex/src/instructions/remove_margin.rs:13); `withdraw_collateral` (account `user_account` with `user`, perpetual-dex/src/instructions/withdraw_collateral.rs:12). Instruction `liquidate_position` also takes this state type as writable (account `user`, perpetual-dex/src/instructions/liquidate_position.rs:21) and does not enforce it.",
+   "places": [
+    "perpetual-dex/src/instructions/liquidate_position.rs:21",
+    "perpetual-dex/src/instructions/close_position.rs:25",
+    "perpetual-dex/src/instructions/add_margin.rs:12",
+    "perpetual-dex/src/instructions/remove_margin.rs:13"
+   ],
+   "id": "r6-068",
+   "commit": "661c75595a217b53c425eb35bd582f9d5c713442",
+   "root": "programs"
+  },
+  {
+   "repo": "cutupdev/Solana-RWA-Smart-Contract",
+   "type": "disagreement",
+   "claim": "State type `RwaAsset`, relation `owner == owner.key()`. Always enforced in `tokenize_asset` (account `asset`, rwa-tokenization/src/instructions/tokenize_asset.rs:35); `update_asset_metadata` (account `asset`, rwa-tokenization/src/instructions/update_asset_metadata.rs:20); `set_asset_status` (account `asset`, rwa-tokenization/src/instructions/set_asset_status.rs:13). Instruction `redeem_asset` also takes this state type as writable (account `asset`, rwa-tokenization/src/instructions/redeem_asset.rs:10) and does not enforce it.",
+   "places": [
+    "rwa-tokenization/src/instructions/redeem_asset.rs:10",
+    "rwa-tokenization/src/instructions/tokenize_asset.rs:35",
+    "rwa-tokenization/src/instructions/update_asset_metadata.rs:20",
+    "rwa-tokenization/src/instructions/set_asset_status.rs:13"
+   ],
+   "id": "r6-069",
+   "commit": "6762cba6a4f49db96860dd21199884b7b6b2ba33",
+   "root": "programs"
+  },
+  {
+   "repo": "quicknode/solana-program-examples",
+   "type": "unknown",
+   "claim": "In instruction `init_mint` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:28-33), the tool could not follow this place, which may hold a check on `mint`: the files read hold no body of method `cpi_handle_mut` (tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/init_mint.rs:155).",
+   "places": [
+    "tokens/token-extensions/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/init_mint.rs:155"
+   ],
+   "id": "r6-070",
+   "commit": "5ff239845cd3a372b2693359e6b89c09c684b55f",
+   "root": "."
+  },
+  {
+   "repo": "me-imfhd/solana-contracts",
+   "type": "binding",
+   "claim": "In instruction `mint_token` (04-token-2022/src/lib.rs:64-75), account `receiver_ata` is tied to account `mint` by token mint, at 04-token-2022/src/lib.rs:165. Enforced always (on every path that succeeds).",
+   "places": [
+    "04-token-2022/src/lib.rs:163",
+    "04-token-2022/src/lib.rs:165"
+   ],
+   "id": "r6-071",
+   "commit": "76e8559b6f7e29d03757b1ba571d1c9ed4567a26",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `mint` (compression/cutils/anchor/programs/cutils/src/lib.rs:41-46), no check was found for account `bubblegum_signer` (compression/cutils/anchor/programs/cutils/src/actions/mint.rs:55).",
+   "places": [
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:55",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:14-66",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:74-76",
+    "compression/cutils/anchor/programs/cutils/src/actions/mint.rs:78-205",
+    "compression/cutils/anchor/programs/cutils/src/lib.rs:41-46"
+   ],
+   "id": "r6-072",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "no_signer",
+   "claim": "In instruction `emit` (tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:55-57), this instruction calls another program, which may move tokens or lamports, and no account is declared or checked as a signer (invoke at tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/metadata/emit.rs:15).",
+   "places": [
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/metadata/emit.rs:15",
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/metadata/emit.rs:7-10",
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/instructions/metadata/emit.rs:14-25",
+    "tokens/token-2022/extensions/anchor/programs/token-extensions/src/lib.rs:55-57"
+   ],
+   "id": "r6-073",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  },
+  {
+   "repo": "cutupdev/Solana-Perpetual-Dex-Smart-Contract",
+   "type": "disagreement",
+   "claim": "State type `Position`, relation `user == trader.key()`. Always enforced in `close_position` (account `position`, perpetual-dex/src/instructions/close_position.rs:33); `add_margin` (account `position`, perpetual-dex/src/instructions/add_margin.rs:20); `remove_margin` (account `position`, perpetual-dex/src/instructions/remove_margin.rs:21). Instruction `liquidate_position` also takes this state type as writable (account `position`, perpetual-dex/src/instructions/liquidate_position.rs:28) and does not enforce it.",
+   "places": [
+    "perpetual-dex/src/instructions/liquidate_position.rs:28",
+    "perpetual-dex/src/instructions/close_position.rs:33",
+    "perpetual-dex/src/instructions/add_margin.rs:20",
+    "perpetual-dex/src/instructions/remove_margin.rs:21"
+   ],
+   "id": "r6-074",
+   "commit": "661c75595a217b53c425eb35bd582f9d5c713442",
+   "root": "programs"
+  },
+  {
+   "repo": "solana-foundation/program-examples",
+   "type": "unbound",
+   "claim": "In instruction `tx_hook` (tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:36-38), no check that rejects account `destination_ab_wallet` (tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:28) was found; it only takes part in `destination_ab_wallet.data_is_empty()`, `destination_ab_wallet.allowed`, which picks a branch and rejects nothing by itself.",
+   "places": [
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:28",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:15-30",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:33-44",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:46-59",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:61-95",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/instructions/tx_hook.rs:109-131",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/lib.rs:36-38",
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/src/state.rs:32-39"
+   ],
+   "id": "r6-075",
+   "commit": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+   "root": "."
+  }
+ ]
+}

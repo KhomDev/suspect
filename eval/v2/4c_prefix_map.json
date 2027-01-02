@@ -1,0 +1,319 @@
+{
+ "suspect_commit": "1a332d9da7548a012919bb1136ca1a0208f8c84a",
+ "note": "n = 16 is small; descriptive only, not a release gate.",
+ "pairs": 16,
+ "pointed": 1,
+ "unbound": 1,
+ "type_only": 0,
+ "in_disagreements": 0,
+ "rows": [
+  {
+   "number": 4,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "974a7b7e2890519e5f7052999a93d2eb43b240a5",
+   "instruction": "agent_transfer",
+   "account": "agent",
+   "check": "vault.has_permission(&ctx.accounts.agent.key(), &ActionType::Transfer),",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut"
+   ],
+   "guards_before_fix": [],
+   "bound_to_before_fix": [
+    "vault"
+   ]
+  },
+  {
+   "number": 8,
+   "repo": "Nexgent-ai/Nexgent-token-lock",
+   "commit": "2c3f76a6e5238cb5ab5467a55d7c7d45a1fa6d4e",
+   "instruction": "initialize_lock",
+   "account": "vault_token_account",
+   "check": "constraint = vault_token_account.key() == NEXGENT_VAULT @ LockError::InvalidVault,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut"
+   ],
+   "guards_before_fix": [
+    "spl_token::transfer: destination.mint == source.mint"
+   ],
+   "bound_to_before_fix": [
+    "user_token_account"
+   ]
+  },
+  {
+   "number": 12,
+   "repo": "SolanaAEP/saep",
+   "commit": "ee51423ba86f3f545ff1ce09bd7ea473f2b3eecb",
+   "instruction": "claim_rental_revenue",
+   "account": "author_token_account",
+   "check": "constraint = author_token_account.owner == template.author @ TemplateRegistryError::Unauthorized,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut",
+    "token::mint = mint"
+   ],
+   "guards_before_fix": [
+    "spl_token::transfer: destination.mint == source.mint"
+   ],
+   "bound_to_before_fix": [
+    "escrow",
+    "mint"
+   ]
+  },
+  {
+   "number": 20,
+   "repo": "alrimarleskovar/RoundFinancial",
+   "commit": "44780aa3be528aecb42d40b71ec456371b6248c2",
+   "instruction": "deposit",
+   "account": "reserve_liquidity_mint",
+   "check": "#[account(address = state.underlying_mint @ YieldKaminoError::MintMismatch)]",
+   "status_before_fix": "NOT_FOUND",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  },
+  {
+   "number": 24,
+   "repo": "lamentierschweinchen/kommit",
+   "commit": "65f9c833da08a40544095c3b602d697a5e638f1b",
+   "instruction": "harvest",
+   "account": "escrow_token_account",
+   "check": "seeds = [Commitment::ESCROW_SEED, project.key().as_ref()],",
+   "status_before_fix": "NOT_FOUND",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  },
+  {
+   "number": 34,
+   "repo": "KelvinThai/drift_fork",
+   "commit": "1fb6e523e23b5ca3d23c20883e843c766d518472",
+   "instruction": "update_perp_market_oracle",
+   "account": "amm_cache",
+   "check": "seeds = [AMM_POSITIONS_CACHE.as_ref()],",
+   "status_before_fix": "NOT_FOUND",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  },
+  {
+   "number": 35,
+   "repo": "Tora-Build/soo",
+   "commit": "78280b9d37100b688a9230dafdb810b7de4473c7",
+   "instruction": "create_market",
+   "account": "usdc_mint",
+   "check": "#[account(address = sooth_market::USDC_MINT_DEVNET)]",
+   "status_before_fix": "unknown",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  },
+  {
+   "number": 44,
+   "repo": "ar-io/ar-io-solana-contracts",
+   "commit": "23ec50d822319ed44f9977ceb2bf3b6452e777b1",
+   "instruction": "reassign_name",
+   "account": "ant_asset",
+   "check": "constraint = ant_asset.key() == arns_record.ant @ ArnsError::InvalidAntAsset,",
+   "status_before_fix": "NOT_FOUND",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  },
+  {
+   "number": 55,
+   "repo": "rz1989s/meteora-cp-amm-fee-routing",
+   "commit": "a8a26e972792767e377fe83b3db4a5e3b63b1c73",
+   "instruction": "distribute_fees",
+   "account": "treasury_token_a",
+   "check": "treasury_account_a.mint == ctx.accounts.token_a_mint.key(),",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut"
+   ],
+   "guards_before_fix": [
+    "treasury_token_a.owner == treasury_authority.key()",
+    "claimed_token_a <= 0"
+   ],
+   "bound_to_before_fix": [
+    "treasury_authority"
+   ]
+  },
+  {
+   "number": 56,
+   "repo": "A2AXdev/solvo",
+   "commit": "58e2223b80296e972d7a22fb7c740b474cacb7b9",
+   "instruction": "claim",
+   "account": "provider_ata",
+   "check": "token::authority = provider,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut",
+    "token::mint = usdc_mint"
+   ],
+   "guards_before_fix": [
+    "spl_token::transfer: destination.mint == source.mint"
+   ],
+   "bound_to_before_fix": [
+    "payer_vault",
+    "usdc_mint"
+   ]
+  },
+  {
+   "number": 64,
+   "repo": "ayushcodes1729/health_fun",
+   "commit": "60cccb19ea8b3b5704e2334f46d2ec8df09b3442",
+   "instruction": "deposit_to_vault",
+   "account": "stake_account",
+   "check": "has_one = mint,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "init",
+    "space = 8 + StakeAccount::INIT_SPACE",
+    "payer = user",
+    "seeds = [b\"stake\", user.key().as_ref ()], bump = canonical"
+   ],
+   "guards_before_fix": [
+    "stake_account.owner == user.key()",
+    "stake_account.staked_amount == 0"
+   ],
+   "bound_to_before_fix": [
+    "user",
+    "user",
+    "vault"
+   ]
+  },
+  {
+   "number": 65,
+   "repo": "gabrhnz/wira",
+   "commit": "a641343502024958c195cd9eaaa885515b8bc41d",
+   "instruction": "refund_order",
+   "account": "order",
+   "check": "has_one = client @ FreelanceError::Unauthorized,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut"
+   ],
+   "guards_before_fix": [
+    "now > order.deadline",
+    "order.status == OrderStatus::Delivered || order.status == OrderStatus::InProgress"
+   ],
+   "bound_to_before_fix": [
+    "client_usdc",
+    "escrow_authority"
+   ]
+  },
+  {
+   "number": 68,
+   "repo": "skysail-labs/darknyx",
+   "commit": "3b272215f6cc2e59ef99fe031dae1d2ab9643e7c",
+   "instruction": "close_batch_validity_marker",
+   "account": "marker",
+   "check": "constraint = marker.payer == *authority.address() @ VaultError::Unauthorized,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "mut",
+    "close",
+    "has_one = payer",
+    "seeds = [BatchValidityMarker::SEED, merkle_root.as_ref ()], bump = <expr>"
+   ],
+   "guards_before_fix": [
+    "clock.slot >= marker.expiry_slot[..]"
+   ],
+   "bound_to_before_fix": [
+    "payer"
+   ]
+  },
+  {
+   "number": 74,
+   "repo": "dashmfer/App-Market",
+   "commit": "532b5fc9080311c40c67df55b14f7ef2c0f7b940",
+   "instruction": "confirm_receipt",
+   "account": "treasury",
+   "check": "ctx.accounts.treasury.key() == ctx.accounts.config.treasury,",
+   "status_before_fix": "unbound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": true,
+   "constraints_before_fix": [
+    "mut"
+   ],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  },
+  {
+   "number": 80,
+   "repo": "rade-nugroho/ARES-AGENT",
+   "commit": "75b6c74d6a8ba8efe28a2da4074a93c2970a2ae2",
+   "instruction": "verify_evidence",
+   "account": "evidence_registry",
+   "check": "has_one = authority,",
+   "status_before_fix": "bound",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [
+    "seeds = [b\"evidence\", authority.key().as_ref ()], bump = <expr>"
+   ],
+   "guards_before_fix": [],
+   "bound_to_before_fix": [
+    "authority"
+   ]
+  },
+  {
+   "number": 81,
+   "repo": "Sigil-Trade/sigil",
+   "commit": "77a9ed7031d8130518c779487e46d659d7a478a9",
+   "instruction": "finalize_session",
+   "account": "policy",
+   "check": "seeds = [b\"policy\", vault.key().as_ref()],",
+   "status_before_fix": "NOT_FOUND",
+   "in_disagreements": false,
+   "disagreement_relations": [],
+   "pointed": false,
+   "constraints_before_fix": [],
+   "guards_before_fix": [],
+   "bound_to_before_fix": []
+  }
+ ]
+}
