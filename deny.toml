@@ -1,5 +1,5 @@
-# cargo-deny configuration. Licence policy matches the sibling tools:
-# permissive licences only, so the published crate stays MIT-compatible.
+# cargo-deny configuration. The crate itself uses LicenseRef-MITNC-1.1 (LICENSE);
+# third-party dependencies stay on standard permissive licences.
 [graph]
 targets = []
 
@@ -18,8 +18,14 @@ allow = [
     "ISC",
     "Unicode-3.0",
     "Zlib",
+    "LicenseRef-MITNC-1.1",
 ]
 confidence-threshold = 0.9
+
+[[licenses.clarify]]
+crate = "suspect"
+expression = "LicenseRef-MITNC-1.1"
+license-files = [{ path = "LICENSE", hash = 0x0787954f }]
 
 [bans]
 multiple-versions = "warn"
