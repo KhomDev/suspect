@@ -3449,6 +3449,26 @@ impl<'a> Machine<'_, 'a> {
         let name = macro_name(mac);
         let span = self.span(mac, frame);
         let unit = Val::Items(Vec::new());
+        if super::is_macro_shadowed(mac, &self.resolver.model.shadowed_macros) {
+            let reason =
+                format!("macro `{name}!` is declared or imported in this source and not expanded");
+            return match crate::frontend::syntax::macro_arguments(mac.tokens.clone()) {
+                Some(args) => {
+                    let mut inside = path.clone();
+                    let mut vals = Vec::new();
+                    for arg in &args {
+                        vals.extend(self.eval(arg, &mut inside, frame));
+                    }
+                    self.note_values(reason, span, &vals);
+                    let refs: Vec<&Val> = vals.iter().collect();
+                    Some(self.blend(format!("{name}!(..)"), &refs))
+                }
+                None => {
+                    self.note_tokens(mac, path, span);
+                    Some(Val::opaque(format!("{name}!(..)")))
+                }
+            };
+        }
         let returns_error = name.starts_with("require") || name.starts_with("assert_keys");
         match name.as_str() {
             "require" | "assert" | "invariant" => {

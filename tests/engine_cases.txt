@@ -4448,3 +4448,27 @@ require!(bytemuck::cast_ref::<[u8; 32], u32>(&@vault.owner.to_bytes()) == bytemu
 ? checked in a form this tool does not follow: `bytemuck::cast_ref(vault.owner) == bytemuck::cast_ref(who.key())` | who
 ? the files read hold no body of `bytemuck::cast_ref` | who
 Handler Require: bytemuck::cast_ref(vault.owner) == bytemuck::cast_ref(who.key()) | reads the key of who
+
+## local macro_rules shadowing require is not trusted as Anchor require
+require!(@vault.owner == @who.key(), E);
+-- items
+macro_rules! require { ($c:expr, $e:expr) => { if !$c { msg!("warn"); } }; }
+-- facts
+? macro `require!` is declared or imported in this source and not expanded | vault,who
+
+## imported require_keys_eq from another crate is not trusted
+require_keys_eq!(@vault.owner, @who.key());
+-- items
+use other_crate::require_keys_eq;
+-- facts
+? macro `require_keys_eq!` is declared or imported in this source and not expanded | vault,who
+
+## qualified non-anchor require macro is not trusted
+my_mod::require!(@vault.owner == @who.key(), E);
+-- facts
+? macro `require!` is declared or imported in this source and not expanded | vault,who
+
+## anchor_lang qualified require still works
+anchor_lang::require!(@vault.owner == @who.key(), E);
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality

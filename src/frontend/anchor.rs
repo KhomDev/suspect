@@ -239,6 +239,7 @@ struct Model {
     type_aliases: BTreeMap<String, Type>,
     structs: BTreeMap<String, Vec<PlainStruct>>,
     bodies: BTreeMap<String, usize>,
+    shadowed_macros: BTreeSet<String>,
 }
 
 #[derive(Clone)]
@@ -502,7 +503,29 @@ fn collect_items(
                     .or_insert_with(|| (*t.ty).clone());
             }
             Item::Use(u) => {
+                let before = model.imports.len();
                 collect_use(module, u, &mut model.imports);
+                for imp in &model.imports[before..] {
+                    if imp.glob {
+                        continue;
+                    }
+                    let root = imp.target.first().map(String::as_str).unwrap_or("");
+                    if matches!(root, "anchor_lang" | "std" | "core" | "anyhow") {
+                        continue;
+                    }
+                    if let Some(name) = imp.alias.as_deref().or(imp.name.as_deref())
+                        && is_check_macro_name(name)
+                    {
+                        model.shadowed_macros.insert(name.to_string());
+                    }
+                }
+            }
+            Item::Macro(m) => {
+                if m.mac.path.is_ident("macro_rules")
+                    && let Some(ident) = &m.ident
+                {
+                    model.shadowed_macros.insert(ident.to_string());
+                }
             }
             Item::Mod(m) => {
                 if let Some((_, sub)) = &m.content {
@@ -513,6 +536,7 @@ fn collect_items(
                 }
             }
             Item::Fn(f) => {
+                collect_block_macros(&f.block, &mut model.shadowed_macros);
                 let is_instruction = in_program;
                 let def = make_fn(path, module, f, None, false, is_instruction);
                 model.free.push(def);
@@ -816,6 +840,7 @@ impl<'a> Expander<'a> {
                 &accounts,
                 acct_type.as_deref(),
                 &param_accounts,
+                &self.model.shadowed_macros,
             );
             let mut eff = scan;
             if !param_accounts.is_empty() {
@@ -1643,6 +1668,7 @@ struct Scan<'a> {
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
+    shadowed_macros: &'a BTreeSet<String>,
     conditions: super::syntax::LocalConditions<'a>,
     outcomes: Outcomes,
     conditional_depth: usize,
@@ -1656,6 +1682,7 @@ fn scan_fn<'a>(
     accounts: &'a BTreeMap<String, AccountParam>,
     accounts_type: Option<&'a str>,
     param_accounts: &'a BTreeMap<String, String>,
+    shadowed_macros: &'a BTreeSet<String>,
 ) -> ScanOut {
     let mut scan = Scan {
         def,
@@ -1663,6 +1690,7 @@ fn scan_fn<'a>(
         accounts,
         accounts_type,
         param_accounts,
+        shadowed_macros,
         conditions: super::syntax::collect_conditions(&def.block),
         outcomes: Outcomes::of_function(&def.block, def.returns, demand),
         conditional_depth: 0,
@@ -2299,6 +2327,15 @@ impl<'ast> Visit<'ast> for Scan<'_> {
             .last()
             .map(|s| s.ident.to_string())
             .unwrap_or_default();
+        if is_macro_shadowed(node, self.shadowed_macros) {
+            let at = Span::new(self.def.file.clone(), line(node.span()), line(node.span()));
+            self.out.base.unknowns.push(Unknown::at(
+                format!("macro `{id}!` is declared or imported in this source and not expanded"),
+                at,
+            ));
+            syn::visit::visit_macro(self, node);
+            return;
+        }
         let recorded = self.out.base.guards.len();
         match id.as_str() {
             "require" | "assert" | "invariant" => {
@@ -3720,6 +3757,52 @@ fn dedup_spans(v: Vec<Span>) -> Vec<Span> {
         }
     }
     out
+}
+
+fn is_check_macro_name(name: &str) -> bool {
+    matches!(
+        name,
+        "require"
+            | "require_eq"
+            | "require_neq"
+            | "require_gt"
+            | "require_gte"
+            | "require_keys_eq"
+            | "require_keys_neq"
+            | "assert"
+            | "assert_eq"
+            | "assert_ne"
+            | "assert_keys_eq"
+            | "assert_keys_neq"
+            | "invariant"
+    )
+}
+
+fn collect_block_macros(block: &syn::Block, out: &mut BTreeSet<String>) {
+    for stmt in &block.stmts {
+        if let syn::Stmt::Item(Item::Macro(m)) = stmt
+            && m.mac.path.is_ident("macro_rules")
+            && let Some(ident) = &m.ident
+        {
+            out.insert(ident.to_string());
+        }
+    }
+}
+
+pub(super) fn is_macro_shadowed(mac: &syn::Macro, shadowed: &BTreeSet<String>) -> bool {
+    let name = mac
+        .path
+        .segments
+        .last()
+        .map(|s| s.ident.to_string())
+        .unwrap_or_default();
+    if mac.path.segments.len() > 1 {
+        let first = mac.path.segments[0].ident.to_string();
+        if !matches!(first.as_str(), "anchor_lang" | "std" | "core" | "anyhow") {
+            return true;
+        }
+    }
+    shadowed.contains(&name)
 }
 
 #[cfg(test)]
