@@ -4472,3 +4472,23 @@ my_mod::require!(@vault.owner == @who.key(), E);
 anchor_lang::require!(@vault.owner == @who.key(), E);
 -- facts
 Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## cfg_attr account has_one is conditional on cfg
+-- accounts
+#[cfg_attr(feature = "strict", account(mut, has_one = authority))]
+#[cfg_attr(not(feature = "strict"), account(mut))]
+pub vault: Account<'info, Vault>,
+#[account(mut)] pub authority: Signer<'info>,
+-- facts
+Attribute HasOne: vault.authority == authority.key() @vault | is authority,vault | authority~vault field equality | if cfg(feature = "strict")
+Attribute Signer: authority.is_signer @authority | is authority | signs authority
+Attribute Type: owned by the program that declares `Vault`, with its discriminator @vault | is vault
+
+## unconditional account has_one stays always enforced
+-- accounts
+#[account(mut, has_one = authority)] pub vault: Account<'info, Vault>,
+#[account(mut)] pub authority: Signer<'info>,
+-- facts
+Attribute HasOne: vault.authority == authority.key() @vault | is authority,vault | authority~vault field equality
+Attribute Signer: authority.is_signer @authority | is authority | signs authority
+Attribute Type: owned by the program that declares `Vault`, with its discriminator @vault | is vault

@@ -313,6 +313,7 @@ struct AttributeItem {
     value: Option<Expr>,
     text: String,
     span: Span,
+    cfg: Option<String>,
 }
 
 fn module_prefix(path: &str) -> Vec<String> {
@@ -2773,10 +2774,8 @@ fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) 
     };
     let mut constraints = Vec::new();
     for attr in &f.attrs {
-        if let Meta::List(list) = &attr.meta
-            && list.path.is_ident("account")
-        {
-            constraints.extend(parse_account_constraints(list));
+        for (_, list) in extract_account_lists(attr) {
+            constraints.extend(parse_account_constraints(&list));
         }
     }
     let writable = constraints.iter().any(|c| {
@@ -2807,41 +2806,38 @@ fn parse_account_param(path: &str, f: &Field, aliases: &BTreeMap<String, Type>) 
 fn attribute_items(path: &str, f: &Field) -> Vec<AttributeItem> {
     let mut out = Vec::new();
     for attr in &f.attrs {
-        let Meta::List(list) = &attr.meta else {
-            continue;
-        };
-        if !list.path.is_ident("account") {
-            continue;
-        }
-        for part in split_top_commas(list.tokens.clone()) {
-            if part.is_empty() {
-                continue;
+        for (cfg, list) in extract_account_lists(attr) {
+            for part in split_top_commas(list.tokens.clone()) {
+                if part.is_empty() {
+                    continue;
+                }
+                let span = Span::new(
+                    path,
+                    part.span().start().line as u32,
+                    part.span().end().line as u32,
+                );
+                let (key, value) = match split_assign(&part) {
+                    Some((key, value)) => (key.to_string(), Some(value)),
+                    None => (tokens_before_at(part).to_string(), None),
+                };
+                let key = key.replace(' ', "");
+                let may_exist_already = key == "init_if_needed";
+                let key = if may_exist_already {
+                    "init".to_string()
+                } else {
+                    key
+                };
+                let value = value.map(tokens_before_at);
+                out.push(AttributeItem {
+                    may_exist_already,
+                    target: value.clone().and_then(first_ident_before_at),
+                    text: value.as_ref().map(ToString::to_string).unwrap_or_default(),
+                    value: value.and_then(|tokens| syn::parse2(tokens).ok()),
+                    key,
+                    span,
+                    cfg: cfg.clone(),
+                });
             }
-            let span = Span::new(
-                path,
-                part.span().start().line as u32,
-                part.span().end().line as u32,
-            );
-            let (key, value) = match split_assign(&part) {
-                Some((key, value)) => (key.to_string(), Some(value)),
-                None => (tokens_before_at(part).to_string(), None),
-            };
-            let key = key.replace(' ', "");
-            let may_exist_already = key == "init_if_needed";
-            let key = if may_exist_already {
-                "init".to_string()
-            } else {
-                key
-            };
-            let value = value.map(tokens_before_at);
-            out.push(AttributeItem {
-                may_exist_already,
-                target: value.clone().and_then(first_ident_before_at),
-                text: value.as_ref().map(ToString::to_string).unwrap_or_default(),
-                value: value.and_then(|tokens| syn::parse2(tokens).ok()),
-                key,
-                span,
-            });
         }
     }
     out
@@ -3754,6 +3750,46 @@ fn dedup_spans(v: Vec<Span>) -> Vec<Span> {
     for s in v {
         if seen.insert(s.clone()) {
             out.push(s);
+        }
+    }
+    out
+}
+
+fn extract_account_lists(attr: &syn::Attribute) -> Vec<(Option<String>, syn::MetaList)> {
+    let Meta::List(list) = &attr.meta else {
+        return Vec::new();
+    };
+    if list.path.is_ident("account") {
+        return vec![(None, list.clone())];
+    }
+    if !list.path.is_ident("cfg_attr") {
+        return Vec::new();
+    }
+    extract_cfg_attr_lists(list, None)
+}
+
+fn extract_cfg_attr_lists(
+    list: &syn::MetaList,
+    outer: Option<&str>,
+) -> Vec<(Option<String>, syn::MetaList)> {
+    let parts = split_top_commas(list.tokens.clone());
+    if parts.len() < 2 {
+        return Vec::new();
+    }
+    let cond_raw = parts[0].to_string();
+    let this_cond = format!("cfg({})", cond_raw.trim());
+    let cond = match outer {
+        Some(prev) => format!("{prev} && {this_cond}"),
+        None => this_cond,
+    };
+    let mut out = Vec::new();
+    for part in &parts[1..] {
+        if let Ok(Meta::List(inner)) = syn::parse2::<Meta>(part.clone()) {
+            if inner.path.is_ident("account") {
+                out.push((Some(cond.clone()), inner));
+            } else if inner.path.is_ident("cfg_attr") {
+                out.extend(extract_cfg_attr_lists(&inner, Some(&cond)));
+            }
         }
     }
     out

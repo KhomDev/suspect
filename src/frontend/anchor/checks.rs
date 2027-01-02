@@ -1036,7 +1036,29 @@ impl<'a> Machine<'_, 'a> {
             }
             frame.declared_on = Some(name.clone());
             for item in items {
-                self.attribute(&name, prefix, item, items, &mut scope, &mut frame);
+                if let Some(cfg) = &item.cfg {
+                    let mut inside = scope.clone();
+                    inside.label = Some(
+                        Label {
+                            text: cfg.clone(),
+                            span: item.span.clone(),
+                        }
+                        .inside(&scope.label),
+                    );
+                    self.attribute(&name, prefix, item, items, &mut inside, &mut frame);
+                    let mut without = scope.clone();
+                    without.label = Some(
+                        Label {
+                            text: format!("!({cfg})"),
+                            span: item.span.clone(),
+                        }
+                        .inside(&scope.label),
+                    );
+                    let unit = Val::Items(Vec::new());
+                    self.join(vec![(without, unit.clone()), (inside, unit)], &mut scope);
+                } else {
+                    self.attribute(&name, prefix, item, items, &mut scope, &mut frame);
+                }
             }
             frame.declared_on = None;
         }
