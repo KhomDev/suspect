@@ -3846,6 +3846,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn is_check_macro_name_only_matches_check_macros() {
+        assert!(is_check_macro_name("require"));
+        assert!(is_check_macro_name("require_keys_eq"));
+        assert!(is_check_macro_name("assert_eq"));
+        assert!(!is_check_macro_name("msg"));
+        assert!(!is_check_macro_name("my_helper"));
+    }
+
+    #[test]
     fn type_name_strips_references_and_mutability() {
         let t: syn::Type = syn::parse_quote!(&mut PoolState);
         assert_eq!(type_name(&t), "PoolState");
