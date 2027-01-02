@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use proptest::prelude::*;
 use suspect::hypothesis::{Evidence, fnv1a64, stable_id};
 use suspect::pretty::rust_spacing;

@@ -7,10 +7,11 @@ What `suspect` 1.0 does not do, or does badly. Measured error rates are in the [
 | Frontend | State |
 |---|---|
 | Anchor | supported; the only one with measured accuracy |
-| Native Solana, Pinocchio, Solidity (Foundry), Vyper (Moccasin, Titanoboa), Move (Sui, Aptos), CosmWasm | experimental. An older and simpler engine reads them. It does not say on which paths a check runs, so a check that only some calls reach is printed like one that always runs. No accuracy was measured in this version. |
-| `scan`, `explain`, `falsify`, `confirm`, `card`, `coverage` | frozen, hidden from `--help`, experimental. The hypotheses did worse than a plain checklist ([benchmark](benchmark.md)). |
+| Native Solana, Pinocchio, Solidity (Foundry), Vyper (Moccasin, Titanoboa), Move (Sui, Aptos), CosmWasm | behind `--features experimental` (off by default). An older and simpler engine reads them. It does not say on which paths a check runs, so a check that only some calls reach is printed like one that always runs. No accuracy was measured in this version. |
+| `scan`, `explain`, `falsify`, `confirm`, `card`, `coverage` | behind `--features experimental` (off by default); frozen and hidden from `--help`. The hypotheses did worse than a plain checklist ([benchmark](benchmark.md)). |
 
-An Anchor crate that also has a native `entrypoint!` is read as an Anchor program. Its native instructions go through the
+An Anchor crate that also has a native `entrypoint!` is read as an Anchor program. In the default build, the native part is
+not read and is reported as a warning and unresolved note; rebuild with `--features experimental` to read it through the
 experimental engine.
 
 ## What no source reader can see

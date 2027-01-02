@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "experimental")]
 use crate::coverage::Coverage;
+#[cfg(feature = "experimental")]
 use crate::hypothesis::Hypothesis;
 use crate::sha256;
 
+#[cfg(feature = "experimental")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Run {
     pub schema: String,
@@ -44,6 +47,7 @@ impl Input {
     }
 }
 
+#[cfg(feature = "experimental")]
 impl Run {
     pub fn schema_id() -> &'static str {
         "suspect.run/v1"
@@ -69,7 +73,7 @@ impl Run {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "experimental"))]
 mod tests {
     use super::*;
 

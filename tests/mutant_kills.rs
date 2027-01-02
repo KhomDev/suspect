@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use std::process::Command;
 
 fn scan(src: &str, params: &[&str]) -> serde_json::Value {

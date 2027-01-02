@@ -254,6 +254,7 @@ mod tests {
         crate::map::build(&crate::frontend::anchor::parse_files(&files, None))
     }
 
+    #[cfg(feature = "experimental")]
     fn native_map(src: &str) -> crate::map::Map {
         let p = crate::frontend::native::parse_files(
             &[("src/lib.rs".to_string(), src.to_string())],
@@ -274,6 +275,7 @@ mod tests {
             .collect()
     }
 
+    #[cfg(feature = "experimental")]
     const NATIVE: &str = r#"
 use solana_program::{account_info::{next_account_info, AccountInfo}, entrypoint::ProgramResult, pubkey::Pubkey};
 solana_program::entrypoint!(process_instruction);
@@ -294,6 +296,7 @@ fn deposit(_p: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
 }
 "#;
 
+    #[cfg(feature = "experimental")]
     #[test]
     fn unresolved_bodies_and_unbound_accounts_are_reported_at_their_own_lines() {
         let m = native_map(NATIVE);

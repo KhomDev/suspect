@@ -1,6 +1,6 @@
 ---
 name: suspect
-description: List which checks bind each account of an Anchor program, and show which checks a change removes, with the suspect CLI or the suspect-mcp server. Use it at the start of an Anchor review and on every pull request that touches instructions or accounts. Other frameworks are experimental.
+description: List which checks bind each account of an Anchor program, and show which checks a change removes, with the suspect CLI or the suspect-mcp server. Use it at the start of an Anchor review and on every pull request that touches instructions or accounts. Anchor is the default build; other frameworks require --features experimental.
 ---
 
 # suspect
@@ -9,8 +9,8 @@ description: List which checks bind each account of an Anchor program, and show 
 `suspect diff` compares two versions and lists the checks that a change removed, weakened or added. It does not decide
 whether something is a bug. It can be wrong, and it does not see the client, the deployed state or other programs.
 
-Anchor is supported. Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm are experimental: tell the user so before
-you use a line from them.
+Only Anchor is included in the default build. Native Solana, Pinocchio, Solidity, Vyper, Move and CosmWasm require
+`--features experimental` and are experimental: tell the user so before you use a line from them.
 
 ## Steps
 

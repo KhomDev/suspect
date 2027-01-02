@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use std::path::PathBuf;
 use std::process::Command;
 

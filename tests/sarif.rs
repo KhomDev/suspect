@@ -16,6 +16,17 @@ fn examples() -> Vec<PathBuf> {
         .expect("examples directory")
         .map(|e| e.expect("entry").path())
         .filter(|p| p.is_dir())
+        .filter(|p| {
+            #[cfg(not(feature = "experimental"))]
+            {
+                is_anchor_fixture(p)
+            }
+            #[cfg(feature = "experimental")]
+            {
+                let _ = p;
+                true
+            }
+        })
         .collect();
     dirs.sort();
     assert!(dirs.len() >= 2, "expected the example fixtures");
@@ -276,6 +287,7 @@ fn map_sarif_is_independent_of_the_working_directory() {
     );
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn map_sarif_on_evm_examples_emits_real_source_locations_and_framework() {
     for (name, expected_framework, expected_source) in [
@@ -323,6 +335,7 @@ fn map_sarif_on_evm_examples_emits_real_source_locations_and_framework() {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn map_sarif_on_move_and_cosmwasm_examples_emits_real_source_locations_and_framework() {
     for (name, expected_framework, expected_source) in [
@@ -373,4 +386,31 @@ fn map_sarif_on_move_and_cosmwasm_examples_emits_real_source_locations_and_frame
             );
         }
     }
+}
+
+#[cfg(not(feature = "experimental"))]
+fn is_anchor_fixture(dir: &Path) -> bool {
+    fn scan(p: &Path, depth: usize) -> bool {
+        if depth > 5 {
+            return false;
+        }
+        let Ok(rd) = std::fs::read_dir(p) else {
+            return false;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if scan(&path, depth + 1) {
+                    return true;
+                }
+            } else if path.extension().and_then(|s| s.to_str()) == Some("rs")
+                && let Ok(text) = std::fs::read_to_string(&path)
+                && (text.contains("#[program]") || text.contains("anchor_lang"))
+            {
+                return true;
+            }
+        }
+        false
+    }
+    scan(dir, 0)
 }

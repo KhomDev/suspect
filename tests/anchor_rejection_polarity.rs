@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use suspect::map;
 use suspect::scan::{FrameworkChoice, scan};
 

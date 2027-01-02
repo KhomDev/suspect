@@ -3,12 +3,19 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use walkdir::WalkDir;
 
+#[cfg(feature = "experimental")]
 use crate::coverage;
+#[cfg(feature = "experimental")]
 use crate::facts::Facts;
-use crate::frontend::{anchor, cosmwasm, foundry, move_lang, native, vyper};
+use crate::frontend::anchor;
+#[cfg(feature = "experimental")]
+use crate::frontend::{cosmwasm, foundry, move_lang, native, vyper};
+#[cfg(feature = "experimental")]
 use crate::generators;
 use crate::ir::{FileNotRead, Framework, Program, Unknown};
+#[cfg(feature = "experimental")]
 use crate::rank;
+#[cfg(feature = "experimental")]
 use crate::run::{Input, Run, Tool};
 
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
@@ -222,6 +229,7 @@ fn looks_like_a_version(s: &str) -> bool {
         && s.chars().any(|c| c.is_ascii_digit())
 }
 
+#[cfg(feature = "experimental")]
 fn is_evm_non_source_path(rel_path: &str) -> bool {
     let normalized = rel_path.replace('\\', "/");
     for seg in ["lib", "test", "tests", "script", "scripts"] {
@@ -232,6 +240,7 @@ fn is_evm_non_source_path(rel_path: &str) -> bool {
     false
 }
 
+#[cfg(feature = "experimental")]
 fn filter_evm_sources(
     files: &[SourceFile],
     ext: &str,
@@ -285,6 +294,7 @@ fn named_manifests(target: &Path, file_name: &str) -> Vec<(String, String)> {
     out
 }
 
+#[cfg(feature = "experimental")]
 fn is_move_non_source_path(rel_path: &str) -> bool {
     let normalized = rel_path.replace('\\', "/");
     for seg in ["tests", "test", "build", "examples"] {
@@ -295,6 +305,7 @@ fn is_move_non_source_path(rel_path: &str) -> bool {
     false
 }
 
+#[cfg(feature = "experimental")]
 fn filter_move_sources(files: &[SourceFile], single_file_target: bool) -> Vec<SourceFile> {
     let matching: Vec<SourceFile> = files
         .iter()
@@ -316,6 +327,7 @@ fn filter_move_sources(files: &[SourceFile], single_file_target: bool) -> Vec<So
     }
 }
 
+#[cfg(feature = "experimental")]
 fn is_cosmwasm_non_source_path(rel_path: &str) -> bool {
     let normalized = rel_path.replace('\\', "/");
     for seg in ["tests", "test", "benches", "examples"] {
@@ -326,6 +338,7 @@ fn is_cosmwasm_non_source_path(rel_path: &str) -> bool {
     false
 }
 
+#[cfg(feature = "experimental")]
 fn filter_cosmwasm_sources(files: &[SourceFile], single_file_target: bool) -> Vec<SourceFile> {
     let matching: Vec<SourceFile> = files
         .iter()
@@ -387,6 +400,7 @@ fn has_project_file(target: &Path, name: &str) -> bool {
     target.is_dir() && target.join(name).is_file()
 }
 
+#[cfg(feature = "experimental")]
 fn parse_remapping_entry(raw: &str) -> Option<(Option<String>, String, String)> {
     let line = raw.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -413,6 +427,7 @@ fn parse_remapping_entry(raw: &str) -> Option<(Option<String>, String, String)> 
     }
 }
 
+#[cfg(feature = "experimental")]
 fn load_foundry_remappings(target: &Path) -> Vec<(Option<String>, String, String)> {
     let mut out = Vec::new();
     if !target.is_dir() {
@@ -464,6 +479,7 @@ fn load_foundry_remappings(target: &Path) -> Vec<(Option<String>, String, String
     out
 }
 
+#[cfg(feature = "experimental")]
 fn cosmwasm_crate_names(
     manifests: &[(String, String)],
 ) -> std::collections::BTreeMap<String, String> {
@@ -494,6 +510,19 @@ fn cosmwasm_crate_names(
         }
     }
     out
+}
+
+#[cfg(not(feature = "experimental"))]
+fn framework_label(fw: Framework) -> &'static str {
+    match fw {
+        Framework::Anchor => "Anchor",
+        Framework::Native => "native Solana",
+        Framework::Pinocchio => "Pinocchio",
+        Framework::Solidity => "Solidity",
+        Framework::Vyper => "Vyper",
+        Framework::Move => "Move",
+        Framework::Cosmwasm => "CosmWasm",
+    }
 }
 
 pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, Vec<Warning>)> {
@@ -576,28 +605,38 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             // token-metadata processor) is read by both frontends. Entry points
             // the Anchor frontend already resolved are not duplicated.
             if tree_has_native_entrypoint(&rs) {
-                let native = native::parse_files(&rs, Framework::Native, None);
-                for ep in native.entry_points {
-                    if !p.entry_points.iter().any(|e| e.span == ep.span) {
-                        p.entry_points.push(ep);
+                #[cfg(feature = "experimental")]
+                {
+                    let native = native::parse_files(&rs, Framework::Native, None);
+                    for ep in native.entry_points {
+                        if !p.entry_points.iter().any(|e| e.span == ep.span) {
+                            p.entry_points.push(ep);
+                        }
                     }
-                }
-                for st in native.state_types {
-                    if !p.state_types.iter().any(|s| s.name == st.name) {
-                        p.state_types.push(st);
+                    for st in native.state_types {
+                        if !p.state_types.iter().any(|s| s.name == st.name) {
+                            p.state_types.push(st);
+                        }
                     }
+                    p.unknowns.extend(native.unknowns);
+                    p.entry_points.sort_by(|a, b| {
+                        (&a.span.file, a.span.start, &a.name).cmp(&(
+                            &b.span.file,
+                            b.span.start,
+                            &b.name,
+                        ))
+                    });
                 }
-                p.unknowns.extend(native.unknowns);
-                p.entry_points.sort_by(|a, b| {
-                    (&a.span.file, a.span.start, &a.name).cmp(&(
-                        &b.span.file,
-                        b.span.start,
-                        &b.name,
-                    ))
-                });
+                #[cfg(not(feature = "experimental"))]
+                {
+                    let note = "native entrypoint! found alongside Anchor code; the native part was not read (rebuild with --features experimental to include the experimental native frontend)";
+                    p.unknowns.push(Unknown::new(note));
+                    warnings.push((rel(target, target), note.to_string()));
+                }
             }
             p
         }
+        #[cfg(feature = "experimental")]
         Framework::Native | Framework::Pinocchio => {
             let rs: Vec<(String, String)> = files
                 .iter()
@@ -606,6 +645,7 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
                 .collect();
             native::parse_files(&rs, framework, None)
         }
+        #[cfg(feature = "experimental")]
         Framework::Solidity => {
             let sol = filter_evm_sources(&files, ".sol", single_file_target);
             let variant = if has_foundry_toml {
@@ -616,6 +656,7 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             let remappings = load_foundry_remappings(target);
             foundry::parse_files_with_remappings(&sol, variant, &remappings)
         }
+        #[cfg(feature = "experimental")]
         Framework::Vyper => {
             let vy = filter_evm_sources(&files, ".vy", single_file_target);
             let variant = if has_moccasin_toml {
@@ -625,15 +666,25 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             };
             vyper::parse_files(&vy, variant)
         }
+        #[cfg(feature = "experimental")]
         Framework::Move => {
             let mv = filter_move_sources(&files, single_file_target);
             let variant = move_lang::detect_dialect(&move_manifests, &mv);
             move_lang::parse_files(&mv, variant)
         }
+        #[cfg(feature = "experimental")]
         Framework::Cosmwasm => {
             let cw = filter_cosmwasm_sources(&files, single_file_target);
             let crate_names = cosmwasm_crate_names(&manifests);
             cosmwasm::parse_files_with_crates(&cw, Some("cosmwasm".to_string()), crate_names)
+        }
+        #[cfg(not(feature = "experimental"))]
+        other => {
+            let _ = single_file_target;
+            anyhow::bail!(
+                "{} is experimental and not included in the default build (Anchor only); rebuild with `--features experimental` to enable it",
+                framework_label(other)
+            );
         }
     };
     program.files_not_read = files_not_parsed(&program.unknowns, &files);
@@ -710,10 +761,12 @@ fn tree_has_native_entrypoint(files: &[(String, String)]) -> bool {
     })
 }
 
+#[cfg(feature = "experimental")]
 pub fn build_run(program: Program, budget: usize) -> Run {
     build_run_with(program, budget, false)
 }
 
+#[cfg(feature = "experimental")]
 pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Run {
     let facts = Facts::build(&program);
     let mut all = generators::run_all(&program, &facts);
@@ -813,6 +866,7 @@ pub fn build_run_with(program: Program, budget: usize, experimental: bool) -> Ru
     }
 }
 
+#[cfg(feature = "experimental")]
 pub fn scan(
     target: &Path,
     choice: FrameworkChoice,
@@ -821,6 +875,7 @@ pub fn scan(
     scan_with(target, choice, budget, false)
 }
 
+#[cfg(feature = "experimental")]
 pub fn scan_with(
     target: &Path,
     choice: FrameworkChoice,
@@ -832,7 +887,7 @@ pub fn scan_with(
     Ok((run, program, warnings))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "experimental"))]
 mod tests {
     use super::*;
     use std::fs;
@@ -911,7 +966,7 @@ pub struct Vault { pub authority: Pubkey, pub total: u64 }
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "experimental"))]
 mod extra_tests {
     use super::*;
     use std::fs;

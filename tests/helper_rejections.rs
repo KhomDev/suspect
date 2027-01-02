@@ -1,7 +1,9 @@
+#[cfg(feature = "experimental")]
+use support::native;
 mod support;
 use serde_json::Value;
 use support::{
-    VAULT_AND_AUTHORITY, accounts, anchor, anchor_go, bound_to, guard_lines, map_of, native,
+    VAULT_AND_AUTHORITY, accounts, anchor, anchor_go, bound_to, guard_lines, map_of,
     unknown_reasons,
 };
 
@@ -240,6 +242,7 @@ fn a_helper_called_both_ways_keeps_the_enforced_check_and_repeats_nothing() {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_helper_called_both_ways_keeps_the_enforced_check_and_repeats_nothing() {
     let helpers = native_helper(
@@ -325,23 +328,28 @@ fn an_accounts_method_follows_the_same_rule() {
     assert_eq!(unproven(&dropped), 1);
 }
 
+#[cfg(feature = "experimental")]
 const READ_TWO: &str = "let it = &mut accounts.iter();
 let vault = next_account_info(it)?;
 let authority = next_account_info(it)?;
 ";
 
+#[cfg(feature = "experimental")]
 fn native_source(call: &str, helpers: &str) -> String {
     native(&format!("{READ_TWO}{call}\nOk(())"), helpers)
 }
 
+#[cfg(feature = "experimental")]
 fn native_guards(source: &str) -> Vec<String> {
     guard_lines(&map_of(source), "process_instruction", "vault")
 }
 
+#[cfg(feature = "experimental")]
 fn native_helper(returns: &str, body: &str) -> String {
     format!("fn chk(v: &AccountInfo, a: &AccountInfo) {returns} {{ {body} }}")
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_helper_that_leaves_quietly_enforces_nothing() {
     for (returns, body, reported) in [
@@ -358,6 +366,7 @@ fn a_native_helper_that_leaves_quietly_enforces_nothing() {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_signer_check_that_returns_success_enforces_nothing() {
     let source = native_source("if !vault.is_signer { return Ok(()); }", "");
@@ -370,6 +379,7 @@ fn a_native_signer_check_that_returns_success_enforces_nothing() {
     assert_eq!(unproven(&source), 1);
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_error_counts_only_when_the_caller_passes_it_on() {
     for (body, guard) in [
@@ -404,6 +414,7 @@ fn a_native_error_counts_only_when_the_caller_passes_it_on() {
     }
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_bool_helper_is_enforced_when_the_caller_rejects_its_answer() {
     let source = native_source(
@@ -417,6 +428,7 @@ fn a_native_bool_helper_is_enforced_when_the_caller_rejects_its_answer() {
     assert_eq!(unproven(&source), 0);
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_dispatch_arm_that_discards_the_handler_error_enforces_nothing() {
     let guards = |arm: &str| {
@@ -488,6 +500,7 @@ fn a_check_inside_a_closure_counts_only_when_it_panics() {
     assert_enforced(&source("assert_eq!"));
 }
 
+#[cfg(feature = "experimental")]
 #[test]
 fn a_native_require_counts_only_when_the_caller_passes_its_error_on() {
     let helpers = native_helper(

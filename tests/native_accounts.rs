@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 mod support;
 use support::{account, account_names, guard_lines, map_of, native, unknown_reasons};
 use suspect::scan::{FrameworkChoice, load_program};

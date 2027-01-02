@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 mod support;
 
 use support::{accounts, anchor, native};

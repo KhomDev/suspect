@@ -7,9 +7,9 @@
 | `suspect map` printed every account | prints a one-screen summary; `--full` prints every account |
 | | `suspect map --instruction <name>` and `suspect map --unresolved` are new |
 | | `suspect diff` is new |
-| `scan`, `explain`, `falsify`, `confirm`, `card`, `coverage` | still there, hidden from `--help`, frozen and experimental |
+| `scan`, `explain`, `falsify`, `confirm`, `card`, `coverage` | moved behind `--features experimental` (off by default; frozen and hidden from `--help` when enabled) |
 
-Frontends other than Anchor print `experimental` in text, JSON (`"support": "experimental"`) and SARIF.
+Frontends other than Anchor are behind `--features experimental` (off by default). A default build errors with a message naming `--features experimental` on non-Anchor programs, and warns without going silent if an Anchor crate also contains a native `entrypoint!`. With `--features experimental`, non-Anchor frontends print `experimental` in text, JSON (`"support": "experimental"`) and SARIF.
 
 ## `suspect.map/v1` to `suspect.map/v2`
 

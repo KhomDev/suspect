@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 use suspect::frontend::foundry;
 use suspect::map::{self, InstructionMap};
 

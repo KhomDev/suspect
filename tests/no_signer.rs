@@ -1,5 +1,9 @@
+#![cfg(feature = "experimental")]
+
 use serde_json::Value;
-use suspect::frontend::{anchor, native};
+use suspect::frontend::anchor;
+#[cfg(feature = "experimental")]
+use suspect::frontend::native;
 use suspect::ir::{Framework, Program};
 use suspect::map;
 

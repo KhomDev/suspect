@@ -1,3 +1,5 @@
+#![cfg(feature = "experimental")]
+
 mod support;
 use support::{account, bound_to, entry_guards, guard_lines, map_of, native, unknown_reasons};
 

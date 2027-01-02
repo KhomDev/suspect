@@ -6,7 +6,7 @@ rust-version = "1.95"
 license-file = "LICENSE"
 repository = "https://github.com/KhomDev/suspect"
 homepage = "https://khomdev.org/tools"
-description = "Shows which checks bind each account in a Solana Anchor program, and which checks a change removes. Offline, no verdicts. Other frameworks are experimental."
+description = "Shows which checks bind each account in a Solana Anchor program, and which checks a change removes. Offline, no verdicts."
 readme = "README.md"
 keywords = ["solana", "anchor", "security", "static-analysis", "audit"]
 categories = ["command-line-utilities", "development-tools"]
@@ -41,6 +41,10 @@ path = "src/bin/suspect.rs"
 [[bin]]
 name = "suspect-mcp"
 path = "src/bin/suspect-mcp.rs"
+
+[features]
+default = []
+experimental = []
 
 [dependencies]
 anyhow = "1"
