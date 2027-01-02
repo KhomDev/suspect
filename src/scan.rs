@@ -604,35 +604,33 @@ pub fn load_program(target: &Path, choice: FrameworkChoice) -> Result<(Program, 
             // A mixed tree (metaplex: Anchor bubblegum plus the native
             // token-metadata processor) is read by both frontends. Entry points
             // the Anchor frontend already resolved are not duplicated.
+            #[cfg(feature = "experimental")]
             if tree_has_native_entrypoint(&rs) {
-                #[cfg(feature = "experimental")]
-                {
-                    let native = native::parse_files(&rs, Framework::Native, None);
-                    for ep in native.entry_points {
-                        if !p.entry_points.iter().any(|e| e.span == ep.span) {
-                            p.entry_points.push(ep);
-                        }
+                let native = native::parse_files(&rs, Framework::Native, None);
+                for ep in native.entry_points {
+                    if !p.entry_points.iter().any(|e| e.span == ep.span) {
+                        p.entry_points.push(ep);
                     }
-                    for st in native.state_types {
-                        if !p.state_types.iter().any(|s| s.name == st.name) {
-                            p.state_types.push(st);
-                        }
+                }
+                for st in native.state_types {
+                    if !p.state_types.iter().any(|s| s.name == st.name) {
+                        p.state_types.push(st);
                     }
-                    p.unknowns.extend(native.unknowns);
-                    p.entry_points.sort_by(|a, b| {
-                        (&a.span.file, a.span.start, &a.name).cmp(&(
-                            &b.span.file,
-                            b.span.start,
-                            &b.name,
-                        ))
-                    });
                 }
-                #[cfg(not(feature = "experimental"))]
-                {
-                    let note = "native entrypoint! found alongside Anchor code; the native part was not read (rebuild with --features experimental to include the experimental native frontend)";
-                    p.unknowns.push(Unknown::new(note));
-                    warnings.push((rel(target, target), note.to_string()));
-                }
+                p.unknowns.extend(native.unknowns);
+                p.entry_points.sort_by(|a, b| {
+                    (&a.span.file, a.span.start, &a.name).cmp(&(
+                        &b.span.file,
+                        b.span.start,
+                        &b.name,
+                    ))
+                });
+            }
+            #[cfg(not(feature = "experimental"))]
+            if tree_has_native_entrypoint(&rs) {
+                let note = "native entrypoint! found alongside Anchor code; the native part was not read (rebuild with --features experimental to include the experimental native frontend)";
+                p.unknowns.push(Unknown::new(note));
+                warnings.push((rel(target, target), note.to_string()));
             }
             p
         }
