@@ -5,7 +5,11 @@ use crate::map::Map;
 use crate::run::Tool;
 
 const DIFF_NOT_READ: &str = "suspect.diff/not-read";
-const MAP_RULES: [(&str, &str); 6] = [
+const MAP_RULES: [(&str, &str); 7] = [
+    (
+        "suspect.map/caller-checked-account",
+        "an account checked only against a value the caller passes, not another account or constant",
+    ),
     (
         "suspect.map/unbound-account",
         "an account with no binding to anything in this instruction",
@@ -70,6 +74,15 @@ pub fn map_sarif(map: &Map) -> anyhow::Result<String> {
                     format!(
                         "instruction {}: account {} ({}) has no binding to anything",
                         ins.name, a.name, a.kind
+                    ),
+                    vec![location(&a.span.file, a.span.start, a.span.end)],
+                ));
+            } else if let Some(g) = a.checked_only_against_caller() {
+                results.push(result(
+                    "suspect.map/caller-checked-account",
+                    format!(
+                        "instruction {}: account {} ({}) is compared only with a value the caller passes (`{}`)",
+                        ins.name, a.name, a.kind, g.detail
                     ),
                     vec![location(&a.span.file, a.span.start, a.span.end)],
                 ));

@@ -41,6 +41,17 @@ pub fn summary(map: &Map) -> String {
         map.summary.bodies_read, map.summary.instructions, map.summary.unresolved
     ));
 
+    let other_checked: usize = map
+        .instructions
+        .iter()
+        .flat_map(|ins| ins.accounts.iter())
+        .filter(|a| a.is_other_checked())
+        .count();
+    if other_checked > 0 {
+        s.push_str(&format!(
+            "other checked accounts not tied to another account (signer, program, sysvar, PDA or constant): {other_checked}\n"
+        ));
+    }
     let by_status = |status: AccountStatus| -> Vec<String> {
         map.instructions
             .iter()
@@ -150,6 +161,24 @@ pub fn summary(map: &Map) -> String {
         (
             "checked only on some paths",
             by_status(AccountStatus::Sometimes),
+        ),
+        (
+            "compared only with a value the caller passes",
+            map.instructions
+                .iter()
+                .flat_map(|ins| ins.accounts.iter().map(move |a| (ins, a)))
+                .filter_map(|(ins, a)| {
+                    let g = a.checked_only_against_caller()?;
+                    Some(format!(
+                        "{}: {} [{}] in `{}` [{}]",
+                        ins.name,
+                        a.name,
+                        a.span.display(),
+                        shown(&g.detail),
+                        g.span.display()
+                    ))
+                })
+                .collect(),
         ),
         ("no signer is required", no_signer),
         ("instructions that disagree", disagreements),

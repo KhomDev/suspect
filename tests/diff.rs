@@ -1008,3 +1008,110 @@ fn a_gate_is_an_error_when_a_file_of_the_new_version_was_not_read() {
         );
     }
 }
+
+fn run_diff_cli(old: &Path, new: &Path, extra: &[&str]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_suspect"));
+    cmd.arg("diff").arg(old).arg(new).args(extra);
+    cmd.output().unwrap()
+}
+
+#[test]
+fn fail_on_loss_stops_on_all_three_f2_cases_and_partial_key_slice() {
+    let good = anchor(
+        "pub fn withdraw(ctx: Context<Withdraw>, claimed: Pubkey) -> Result<()> { require_keys_eq!(ctx.accounts.vault.authority, ctx.accounts.authority.key()); **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= 1; Ok(()) }",
+        &accounts(
+            "Withdraw",
+            "#[account(mut)] pub vault: Account<'info, Vault>, #[account(mut)] pub authority: Signer<'info>,",
+        ),
+    );
+    let good_has_one = program(PAY, VAULT);
+    let moved = r#"use anchor_lang::prelude::*;
+declare_id!("11111111111111111111111111111111");
+#[path = "w.inc"]
+mod w;
+#[program]
+pub mod p {
+    use super::*;
+    pub fn withdraw(ctx: Context<Withdraw>) -> Result<()> { w::withdraw(ctx) }
+}
+#[account]
+pub struct Vault { pub authority: Pubkey }
+#[derive(Accounts)]
+pub struct Withdraw<'info> { #[account(mut)] pub vault: Account<'info, Vault>, pub authority: Signer<'info> }
+"#;
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    write(a.path(), &[("src/lib.rs", &good_has_one)]);
+    write(b.path(), &[("src/lib.rs", moved)]);
+    let out_loss = run_diff_cli(a.path(), b.path(), &["--fail-on", "loss"]);
+    assert_eq!(out_loss.status.code(), Some(3));
+
+    let other_crate = program(
+        "other_crate::verify(&ctx.accounts.vault, &ctx.accounts.authority)?; **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= 1;",
+        VAULT_WITHOUT_LINK,
+    );
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    write(a.path(), &[("src/lib.rs", &good_has_one)]);
+    write(b.path(), &[("src/lib.rs", &other_crate)]);
+    assert_eq!(
+        run_diff_cli(a.path(), b.path(), &["--fail-on", "removed,weakened"])
+            .status
+            .code(),
+        Some(0)
+    );
+    assert_eq!(
+        run_diff_cli(a.path(), b.path(), &["--fail-on", "loss"])
+            .status
+            .code(),
+        Some(3)
+    );
+
+    let claimed = anchor(
+        "pub fn withdraw(ctx: Context<Withdraw>, claimed: Pubkey) -> Result<()> { require_keys_eq!(ctx.accounts.vault.authority, claimed); **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= 1; Ok(()) }",
+        &accounts(
+            "Withdraw",
+            "#[account(mut)] pub vault: Account<'info, Vault>, #[account(mut)] pub authority: Signer<'info>,",
+        ),
+    );
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    write(a.path(), &[("src/lib.rs", &good)]);
+    write(b.path(), &[("src/lib.rs", &claimed)]);
+    assert_eq!(
+        run_diff_cli(a.path(), b.path(), &["--fail-on", "removed,weakened"])
+            .status
+            .code(),
+        Some(0)
+    );
+    assert_eq!(
+        run_diff_cli(a.path(), b.path(), &["--fail-on", "loss"])
+            .status
+            .code(),
+        Some(3)
+    );
+
+    let sliced = anchor(
+        "pub fn withdraw(ctx: Context<Withdraw>, claimed: Pubkey) -> Result<()> { require!(ctx.accounts.vault.authority.to_bytes()[..4] == ctx.accounts.authority.key().to_bytes()[..4], E::Bad); **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= 1; Ok(()) }",
+        &accounts(
+            "Withdraw",
+            "#[account(mut)] pub vault: Account<'info, Vault>, #[account(mut)] pub authority: Signer<'info>,",
+        ),
+    );
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    write(a.path(), &[("src/lib.rs", &good)]);
+    write(b.path(), &[("src/lib.rs", &sliced)]);
+    assert_eq!(
+        run_diff_cli(a.path(), b.path(), &["--fail-on", "loss"])
+            .status
+            .code(),
+        Some(3)
+    );
+
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    write(a.path(), &[("src/lib.rs", &good)]);
+    write(b.path(), &[("src/lib.rs", &good)]);
+    assert_eq!(
+        run_diff_cli(a.path(), b.path(), &["--fail-on", "loss"])
+            .status
+            .code(),
+        Some(0)
+    );
+}

@@ -4335,3 +4335,160 @@ Handler Signer: who.is_signer | is who | signs who | if n != 1
 match n { i if ctx.accounts.vault.total == i => return Ok(()), i if !@who.is_signer => return Ok(()), _ => {} }
 -- facts
 Handler Signer: who.is_signer | is who | signs who | if it only picks a branch; it rejects nothing by itself
+
+## key slice of four bytes is not a key check
+require!(@vault.owner.to_bytes()[..4] == @who.key().to_bytes()[..4], E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[..4] == who.key()[..4]` | who
+Handler Require: vault.owner[..4] == who.key()[..4] | reads the key of who
+
+## key slice via as_ref is not a key check
+require!(@vault.owner.as_ref()[..4] == @who.key().as_ref()[..4], E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[..4] == who.key()[..4]` | who
+Handler Require: vault.owner[..4] == who.key()[..4] | reads the key of who
+
+## key slice through local bytes is not a key check
+let a = @vault.owner.to_bytes();
+let b = @who.key().to_bytes();
+require!(a[..4] == b[..4], E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[..4] == who.key()[..4]` | who
+Handler Require: vault.owner[..4] == who.key()[..4] | reads the key of who
+
+## key slice in if return err is not a key check
+if @vault.owner.to_bytes()[..1] != @who.key().to_bytes()[..1] { return err!(E); }
+-- facts
+? checked in a form this tool does not follow: `vault.owner[..1] == who.key()[..1]` | who
+Handler Require: vault.owner[..1] == who.key()[..1] | reads the key of who
+
+## empty key slice checks nothing
+require!(@vault.owner.to_bytes()[..0] == @who.key().to_bytes()[..0], E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[..0] == who.key()[..0]` | who
+Handler Require: vault.owner[..0] == who.key()[..0] | reads the key of who
+
+## two bytes against a constant is not a key check
+require!(@who.key().to_bytes()[..2] == ADMIN.to_bytes()[..2], E);
+-- facts
+? checked in a form this tool does not follow: `who.key()[..2] == ADMIN[..2]` | who
+Handler Require: who.key()[..2] == ADMIN[..2] | reads the key of who
+
+## whole key slice with open range stays a key check
+require!(@vault.owner.to_bytes()[..] == @who.key().to_bytes()[..], E);
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## whole key slice with 32 bytes stays a key check
+require!(@vault.owner.to_bytes()[..32] == @who.key().to_bytes()[..32], E);
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## whole key slice with closed 31 bound stays a key check
+require!(@vault.owner.to_bytes()[0..=31] == @who.key().to_bytes()[0..=31], E);
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## try_into to a shorter array is not a key check
+let a: [u8; 4] = @vault.owner.to_bytes().try_into().unwrap();
+let b: [u8; 4] = @who.key().to_bytes().try_into().unwrap();
+require!(a == b, E);
+-- facts
+? checked in a form this tool does not follow: `a == b` | who
+Handler Require: a == b
+
+## try_into to 32 bytes stays a key check
+let a: [u8; 32] = @vault.owner.to_bytes().try_into().unwrap();
+let b: [u8; 32] = @who.key().to_bytes().try_into().unwrap();
+require!(a == b, E);
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## try_into turbofish to shorter array is not a key check
+require!(@vault.owner.to_bytes().try_into::<[u8; 4]>().unwrap() == @who.key().to_bytes().try_into::<[u8; 4]>().unwrap(), E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner.try_into() == who.key().try_into()` | who
+Handler Require: vault.owner.try_into() == who.key().try_into() | reads the key of who
+
+## key byte cast with as is not a key check
+require!((@vault.owner.to_bytes()[0] as u8) == (@who.key().to_bytes()[0] as u8), E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[0] == who.key()[0]` | who
+Handler Require: vault.owner[0] == who.key()[0] | reads the key of who
+
+## key chunks comparison is not a key check
+require!(@vault.owner.to_bytes().chunks(4).next() == @who.key().to_bytes().chunks(4).next(), E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[..] == who.key()[..]` | vault,who
+Handler Require: vault.owner[..] == who.key()[..] | reads the key of who
+
+## key split_at comparison is not a key check
+let (a, _) = @vault.owner.to_bytes().split_at(4);
+let (b, _) = @who.key().to_bytes().split_at(4);
+require!(a == b, E);
+-- facts
+? checked in a form this tool does not follow: `a == b` | who
+Handler Require: a == b
+
+## key byte xor comparison is not a key check
+require!((@vault.owner.to_bytes()[0] ^ @who.key().to_bytes()[0]) == 0, E);
+-- facts
+? checked in a form this tool does not follow: `vault.owner[0] ^ who.key()[0] == 0` | who
+Handler Require: vault.owner[0] ^ who.key()[0] == 0 | reads the key of who
+
+## key hash comparison is not a key check
+require!(anchor_lang::solana_program::hash::hash(&@vault.owner.to_bytes()) == anchor_lang::solana_program::hash::hash(&@who.key().to_bytes()), E);
+-- facts
+? checked in a form this tool does not follow: `anchor_lang::solana_program::hash::hash(vault.owner) == anchor_lang::solana_program::hash::hash(who.key())` | who
+Handler Require: anchor_lang::solana_program::hash::hash(vault.owner) == anchor_lang::solana_program::hash::hash(who.key()) | reads the key of who
+
+## bytemuck cast_ref on key bytes is not a key check
+require!(bytemuck::cast_ref::<[u8; 32], u32>(&@vault.owner.to_bytes()) == bytemuck::cast_ref::<[u8; 32], u32>(&@who.key().to_bytes()), E);
+-- facts
+? checked in a form this tool does not follow: `bytemuck::cast_ref(vault.owner) == bytemuck::cast_ref(who.key())` | who
+? the files read hold no body of `bytemuck::cast_ref` | who
+Handler Require: bytemuck::cast_ref(vault.owner) == bytemuck::cast_ref(who.key()) | reads the key of who
+
+## local macro_rules shadowing require is not trusted as Anchor require
+require!(@vault.owner == @who.key(), E);
+-- items
+macro_rules! require { ($c:expr, $e:expr) => { if !$c { msg!("warn"); } }; }
+-- facts
+? macro `require!` is declared or imported in this source and not expanded | vault,who
+
+## imported require_keys_eq from another crate is not trusted
+require_keys_eq!(@vault.owner, @who.key());
+-- items
+use other_crate::require_keys_eq;
+-- facts
+? macro `require_keys_eq!` is declared or imported in this source and not expanded | vault,who
+
+## qualified non-anchor require macro is not trusted
+my_mod::require!(@vault.owner == @who.key(), E);
+-- facts
+? macro `require!` is declared or imported in this source and not expanded | vault,who
+
+## anchor_lang qualified require still works
+anchor_lang::require!(@vault.owner == @who.key(), E);
+-- facts
+Handler KeyEq: vault.owner == who.key() | is vault,who | vault~who field equality
+
+## cfg_attr account has_one is conditional on cfg
+-- accounts
+#[cfg_attr(feature = "strict", account(mut, has_one = authority))]
+#[cfg_attr(not(feature = "strict"), account(mut))]
+pub vault: Account<'info, Vault>,
+#[account(mut)] pub authority: Signer<'info>,
+-- facts
+Attribute HasOne: vault.authority == authority.key() @vault | is authority,vault | authority~vault field equality | if cfg(feature = "strict")
+Attribute Signer: authority.is_signer @authority | is authority | signs authority
+Attribute Type: owned by the program that declares `Vault`, with its discriminator @vault | is vault
+
+## unconditional account has_one stays always enforced
+-- accounts
+#[account(mut, has_one = authority)] pub vault: Account<'info, Vault>,
+#[account(mut)] pub authority: Signer<'info>,
+-- facts
+Attribute HasOne: vault.authority == authority.key() @vault | is authority,vault | authority~vault field equality
+Attribute Signer: authority.is_signer @authority | is authority | signs authority
+Attribute Type: owned by the program that declares `Vault`, with its discriminator @vault | is vault

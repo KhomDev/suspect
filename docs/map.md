@@ -14,6 +14,7 @@ Without a flag it prints one screen, at most a few rows per section, and only se
 | `tested only to pick a branch; ...` | the account is compared, but the comparison rejects nothing by itself |
 | `only the type of these accounts is checked` | any account of that type is accepted |
 | `checked only on some paths` | every tie to another account or constant depends on a condition |
+| `compared only with a value the caller passes` | the account is compared only with an instruction argument or caller-chosen value |
 | `no signer is required` | tokens or lamports move, or another program is called that may move them, and nobody has to sign |
 | `instructions that disagree` | some instructions always enforce a relation on a state type and others do not |
 | `could not be decided from this source` | a place that was not followed may hold a check on the account |
@@ -66,8 +67,8 @@ equality between something read from two different accounts, such as `batch.inde
 | 2 | an error. With `--fail-on` also: a file of the new version could not be opened or parsed, so the answer is not known |
 | 3 | `--fail-on <kind>[,<kind>]` was given and there is a change of that kind |
 
-An `unclear` change is not a `removed` one. Add `unclear` to the list when the gate must also stop for a check that is gone from
-view while some code about the same account could not be followed.
+Use `--fail-on loss` to stop on every kind that can hide a lost or undecidable check (`removed`, `weakened`, `unbound`,
+`no-signer`, `changed`, `unclear`). Individual kinds still work when you want a narrower filter.
 
 A file that could not be read is named in every format, with the version it belongs to. An instruction that was declared in it is
 `unclear`, not `instruction-removed`. A file that is unreadable in the same way in both versions, byte for byte, is named too but

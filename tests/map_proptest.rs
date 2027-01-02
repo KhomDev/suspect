@@ -469,3 +469,94 @@ fn the_generator_renders_syntactically_valid_rust() {
     syn::parse_file(&src).expect("generated source parses as Rust");
     check_program(&[ix]).unwrap();
 }
+
+#[test]
+fn summary_and_sarif_name_account_compared_only_with_caller_argument() {
+    let src = r#"use anchor_lang::prelude::*;
+declare_id!("11111111111111111111111111111111");
+const ADMIN: Pubkey = Pubkey::new_from_array([1u8; 32]);
+#[program]
+pub mod m {
+    use super::*;
+    pub fn withdraw(ctx: Context<P>, claimed: Pubkey) -> Result<()> {
+        require_keys_eq!(ctx.accounts.vault.authority, claimed);
+        require_keys_eq!(ctx.accounts.pinned.key(), ADMIN);
+        Ok(())
+    }
+}
+#[account] pub struct Vault { pub authority: Pubkey }
+#[derive(Accounts)] pub struct P<'info> {
+    #[account(mut)] pub vault: Account<'info, Vault>,
+    pub pinned: UncheckedAccount<'info>,
+    #[account(mut)] pub authority: Signer<'info>,
+}
+"#;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), src).unwrap();
+    let (prog, _) =
+        suspect::scan::load_program(dir.path(), suspect::scan::FrameworkChoice::Anchor).unwrap();
+    let m = map::build(&prog);
+    let summary = map::summary(&m);
+    assert!(
+        summary.contains("compared only with a value the caller passes"),
+        "{summary}"
+    );
+    assert!(summary.contains("withdraw: vault"), "{summary}");
+    assert!(!summary.contains("withdraw: pinned"), "{summary}");
+    assert!(
+        summary.contains("other checked accounts not tied to another account"),
+        "{summary}"
+    );
+    let sarif: Value =
+        serde_json::from_str(&suspect::render::sarif::map_sarif(&m).unwrap()).unwrap();
+    let rules: Vec<&str> = sarif["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| r["ruleId"].as_str())
+        .collect();
+    assert!(
+        rules.contains(&"suspect.map/caller-checked-account"),
+        "{rules:?}"
+    );
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+    #[test]
+    fn every_non_bound_account_appears_in_summary_or_is_counted(ixs in program_strategy()) {
+        let src = render(&ixs);
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("src")).unwrap();
+        std::fs::write(dir.path().join("src/lib.rs"), &src).unwrap();
+        let (prog, _) = suspect::scan::load_program(dir.path(), suspect::scan::FrameworkChoice::Anchor).unwrap();
+        let m = map::build(&prog);
+        let summary = map::summary(&m);
+        let mut counted_other_checked = 0usize;
+        for ins in &m.instructions {
+            for acc in &ins.accounts {
+                if acc.status == map::AccountStatus::Bound {
+                    continue;
+                }
+                if acc.status == map::AccountStatus::Checked && !summary.contains(&format!("{}: {}", ins.name, acc.name)) {
+                    counted_other_checked += 1;
+                } else {
+                    prop_assert!(
+                        summary.contains(&acc.name) || summary.contains("and "),
+                        "non-bound account {}:{} ({:?}) missing from summary:
+{}",
+                        ins.name, acc.name, acc.status, summary
+                    );
+                }
+            }
+        }
+        if counted_other_checked > 0 {
+            prop_assert!(
+                summary.contains(&format!("other checked accounts not tied to another account (signer, program, sysvar, PDA or constant): {counted_other_checked}")),
+                "expected other checked count {counted_other_checked} in summary:
+{summary}"
+            );
+        }
+    }
+}
